@@ -1,0 +1,141 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import type { LocationView } from '../../../shared/api';
+import { INTENT_MINUTES, type IntentMinutes } from '../../../shared/types';
+import { api } from '../../api';
+import { useT } from '../../i18n';
+import { Card, ErrorBox, Loading, StateBadge } from '../components';
+import { fmtLength, fmtTime, lockKey } from '../format';
+import { useAction, useMe, usePoll } from '../hooks';
+
+type Res = { location: LocationView; serverNow: number };
+
+export function LocationPage() {
+  const t = useT();
+  const { id = '' } = useParams();
+  const me = useMe();
+  const res = usePoll(() => api<Res>('GET', `/locations/${id}`), [id], 15000);
+  const act = useAction();
+  const loc = res.data?.location;
+  if (res.error) return <ErrorBox error={res.error} />;
+  if (!loc) return <Loading />;
+  const mine = loc.intents.find((i) => i.mine);
+
+  return (
+    <div className="stack">
+      <div>
+        <h1>{loc.name}</h1>
+        {loc.address && <p className="muted">{loc.address}</p>}
+      </div>
+      <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>{loc.barOpen ? t('bar_open') : t('bar_closed')}</div>
+
+      <h2>{t('loc_tables')}</h2>
+      <div className="grid">
+        {loc.tables.map((tb) => (
+          <Card key={tb.id}>
+            <div className="row between">
+              <h3>{tb.name}</h3>
+              <StateBadge state={tb.state} />
+            </div>
+            <p className="muted small">
+              {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt) })}
+              {tb.state === 'locked' && tb.lockReason && t(lockKey(tb.lockReason))}
+              {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
+            </p>
+          </Card>
+        ))}
+      </div>
+
+      <h2>{t('loc_intents')}</h2>
+      <Card>
+        {loc.intents.length === 0 && <p className="muted">{t('loc_no_intents')}</p>}
+        <ul className="list">
+          {loc.intents.map((i) => (
+            <li key={i.id} className="row between">
+              <span>
+                <b>{i.userName}</b> {i.mine && <span className="muted">{t('loc_intent_mine')}</span>}
+              </span>
+              <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at), length: fmtLength(t, i.minutes) })}</span>
+              {i.mine && (
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() => act.run(() => api<Res>('DELETE', `/locations/${id}/intents/${i.id}`)).then((r) => r && res.set(r))}
+                >
+                  {t('loc_intent_remove')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {me?.user ? (
+        <IntentForm
+          key={mine?.id ?? 'new'}
+          busy={act.busy}
+          onSend={(at, minutes) =>
+            act.run(() => api<Res>('POST', `/locations/${id}/intents`, { at, minutes })).then((r) => {
+              if (r) res.set(r);
+              void api('GET', '/me');
+            })
+          }
+        />
+      ) : (
+        <p>
+          <Link to={`/login?next=/l/${id}`}>{t('auth_login')}</Link>
+        </p>
+      )}
+      <ErrorBox error={act.error} />
+    </div>
+  );
+}
+
+function IntentForm({ busy, onSend }: { busy: boolean; onSend: (at: number, minutes: IntentMinutes) => void }) {
+  const t = useT();
+  const [day, setDay] = useState<0 | 1>(0);
+  const [time, setTime] = useState(() => {
+    const d = new Date(Date.now() + 60 * 60_000);
+    return `${String(d.getHours()).padStart(2, '0')}:00`;
+  });
+  const [minutes, setMinutes] = useState<IntentMinutes>(60);
+  const submit = () => {
+    const [h, m] = time.split(':').map(Number);
+    const d = new Date();
+    d.setDate(d.getDate() + day);
+    d.setHours(h, m, 0, 0);
+    onSend(d.getTime(), minutes);
+  };
+  return (
+    <Card>
+      <h3>{t('loc_intent_title')}</h3>
+      <p className="muted small">{t('loc_intent_text')}</p>
+      <div className="form-row">
+        <label>
+          {t('loc_intent_day')}
+          <select value={day} onChange={(e) => setDay(Number(e.target.value) as 0 | 1)}>
+            <option value={0}>{t('loc_intent_today')}</option>
+            <option value={1}>{t('loc_intent_tomorrow')}</option>
+          </select>
+        </label>
+        <label>
+          {t('loc_intent_time')}
+          <input type="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} />
+        </label>
+        <label>
+          {t('loc_intent_length')}
+          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value) as IntentMinutes)}>
+            {INTENT_MINUTES.map((m) => (
+              <option key={m} value={m}>
+                {fmtLength(t, m)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <button className="btn btn-primary" disabled={busy || !time} onClick={submit}>
+        {t('loc_intent_send')}
+      </button>
+    </Card>
+  );
+}

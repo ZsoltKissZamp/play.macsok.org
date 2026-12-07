@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react';
+import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { RULES_VERSION } from '../../shared/types';
+import { api, refreshMe } from '../api';
+import { LANGS, setLang, useT, type Lang } from '../i18n';
+import { useAction, useMe } from './hooks';
+import { AdminHomePage, AdminLocationPage, AdminUsersPage, QrSheetPage } from './pages/Admin';
+import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
+import { BarPage } from './pages/Bar';
+import { HomePage } from './pages/Home';
+import { LocationPage } from './pages/Location';
+import { ProfilePage } from './pages/Profile';
+import { RulesPage } from './pages/Rules';
+import { TablePage } from './pages/Table';
+
+export function App() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    refreshMe()
+      .catch(() => undefined)
+      .finally(() => setReady(true));
+  }, []);
+  return (
+    <HashRouter>
+      <Header />
+      <main className="main">{ready ? <Gate /> : null}</main>
+      <Footer />
+    </HashRouter>
+  );
+}
+
+function Header() {
+  const t = useT();
+  const me = useMe();
+  const user = me?.user;
+  const bars = me?.barOf ?? [];
+  return (
+    <header className="top no-print">
+      <Link to="/" className="brand">
+        MACSOK <span>Play</span>
+      </Link>
+      <nav>
+        <NavLink to="/" end>
+          {t('nav_locations')}
+        </NavLink>
+        {bars.length > 0 && <NavLink to={`/bar/${bars[0]}`}>{t('nav_bar')}</NavLink>}
+        {user && (user.superadmin || user.adminOf.length > 0) && <NavLink to="/admin">{t('nav_admin')}</NavLink>}
+        {user ? <NavLink to="/profile">{user.name}</NavLink> : <NavLink to="/login">{t('nav_login')}</NavLink>}
+      </nav>
+    </header>
+  );
+}
+
+/** Banners about the account, and the rules gate before anything a player does. */
+function Gate() {
+  const me = useMe();
+  const { pathname } = useLocation();
+  const user = me?.user;
+  const free = /^\/(profile|verify|reset|bar|login|register|forgot)/.test(pathname);
+  if (user && user.rulesVersion < RULES_VERSION && !free) return <RulesPage />;
+  return (
+    <>
+      <Banners />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/l/:id" element={<LocationPage />} />
+        <Route path="/t/:qr" element={<TablePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot" element={<ForgotPage />} />
+        <Route path="/reset" element={<ResetPage />} />
+        <Route path="/verify" element={<VerifyPage />} />
+        <Route path="/rules" element={<RulesPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/bar/:id" element={<BarPage />} />
+        <Route path="/admin" element={<AdminHomePage />} />
+        <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route path="/admin/l/:id" element={<AdminLocationPage />} />
+        <Route path="/admin/l/:id/qr" element={<QrSheetPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
+  );
+}
+
+function Banners() {
+  const t = useT();
+  const me = useMe();
+  const { busy, run } = useAction();
+  const [sent, setSent] = useState(false);
+  const user = me?.user;
+  if (!user) return null;
+  return (
+    <div className="no-print">
+      {user.banned && <div className="alert alert-danger">{t('banned_banner')}</div>}
+      {!user.verified && (
+        <div className="alert alert-warn row">
+          <span>{t('verify_banner', { email: user.email })}</span>
+          {sent ? (
+            <span className="muted">{t('verify_sent')}</span>
+          ) : (
+            <button className="btn btn-sm" disabled={busy} onClick={() => run(() => api('POST', '/auth/resend')).then(() => setSent(true))}>
+              {t('verify_resend')}
+            </button>
+          )}
+        </div>
+      )}
+      {(me.activity?.overdueBalls ?? 0) > 0 && <div className="alert alert-danger">{t('overdue_banner')}</div>}
+    </div>
+  );
+}
+
+function Footer() {
+  const t = useT();
+  return (
+    <footer className="foot no-print">
+      <select aria-label={t('profile_lang')} value={t.lang} onChange={(e) => setLang(e.target.value as Lang)}>
+        {LANGS.map((l) => (
+          <option key={l.code} value={l.code}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+      <Link to="/rules">{t('rules_title')}</Link>
+      <a href="https://macsok.org">macsok.org</a>
+    </footer>
+  );
+}

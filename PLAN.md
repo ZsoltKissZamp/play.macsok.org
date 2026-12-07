@@ -1,0 +1,264 @@
+# play.macsok.org – ingyenes asztalfoglalás QR-kóddal
+
+Terv, 2026-12-07 (2. változat, a válaszok alapján). Kiindulás: a Sevent stackje (React + Vite + TS, Hono + MySQL, Plesk Node 21, GitHub Actions → `deploy` ág).
+
+## 1. Cél
+
+Regisztrált játékos a helyszínen beszkenneli az asztal QR-kódját, látja, hogy szabad-e, és ha igen, **ingyen** lefoglalja fél vagy egy órára (hosszabbítható). A labdát a pultnál kapja meg a foglalás felmutatásával, és lejáratkor visszaviszi. Előre csak **szándékot** lehet jelezni („18:00 körül jövök”), ez nem foglal le semmit: **mindig az kapja az asztalt, aki már ott van.**
+
+A rendszer lényege, hogy minden percről és minden labdáról tudjuk, kinél volt – ez a vandalizmus elleni fő védelem.
+
+## 2. Alapelvek (döntések)
+
+| Döntés | Következmény |
+| --- | --- |
+| Ingyenes | Nincs fizetés, kredit, számlázás. |
+| Labdát a pult adja ki, lejáratkor vissza kell adni | Van **pult szerepkör** és pult-nézet: kiadva / visszaadva. Vissza nem adott labda = figyelmeztetés a játékosnak. |
+| Foglalni csak a helyszínen lehet | Foglalás csak QR-szkennelésből indulhat. Nincs időpontra foglalás. |
+| Előre csak szándék | A szándék **soha nem blokkol** asztalt; tájékoztató jellegű. |
+| Aki ott van, az kapja | A helyszínen lévő, sorban álló játékos elsőbbséget kap a hosszabbítással szemben is. |
+
+## 3. Fogalmak
+
+| Fogalom | Leírás |
+| --- | --- |
+| **Helyszín** (location) | Fizikai hely (kocsma, klub). Név, cím, nyitvatartás, felelős(ök), pultosok. |
+| **Asztal** (table) | Egy helyszínhez tartozik, egy állandó QR-kóddal: `https://play.macsok.org/t/<qrToken>`. |
+| **Foglalás** (booking) | Játékos + asztal + kezdés + vége. 30 vagy 60 perc, hosszabbítható. Ide kötjük a labdát is. |
+| **Szándék** (intent) | „Ekkor körül jövök ide (esetleg erre az asztalra).” Nem foglal; mások látják. |
+| **Sor** (queue) | A helyszínen lévő játékosok, akik egy asztalra várnak. Csak QR-szkenneléssel lehet beállni – így biztos, hogy ott vannak. |
+| **Szabályzat** (rules) | Verziózott használati szabályzat; regisztrációnál kötelező elfogadni, új verziónál újra. |
+| **Hibajelentés** (report) | Fotó + leírás egy asztalról; foglalás elején és bármikor beküldhető. |
+
+### Asztal státuszai
+
+- **Szabad** – nincs futó foglalás, nincs zárolva, a helyszín nyitva van. (Ha van sor, a sor elején álló kap rá 3 percet – ld. 4.4.)
+- **Foglalt** – van futó foglalás. Mindenki látja, meddig tart, és hányan várnak rá.
+- **Zárolt** – admin/helyszínfelelős zárolta (javítás, rendezvény, sérülés), indoklással.
+- (+ **Zárva** – nyitvatartáson kívül.)
+
+A státuszt **nem tároljuk**, hanem lekéréskor számoljuk a foglalásokból, a sorból és a zárolásból → nincs szükség cronra.
+
+## 4. Felhasználói folyamatok
+
+### 4.1 Regisztráció (egyszer)
+1. Név, e-mail, jelszó **vagy** e-mailes belépőlink. E-mail megerősítés kötelező a foglaláshoz.
+2. **Szabályzat** képernyő: rövid, ikonos pontok, mindegyik mellett külön pipa:
+   - Nem görbítjük, nem rángatjuk a rudakat (és ha a klub így akarja: nincs pörgetés).
+   - Nem rugdossuk, nem toljuk, nem ülünk / támaszkodunk rá.
+   - Nem teszünk italt, poharat, telefont, ételt az asztalra; nem öntünk bele semmit.
+   - A labdát nem dobáljuk, nem ütjük ki szándékosan, nem visszük el.
+   - **A labdát a pultnál kapod, és a foglalás végén vissza kell vinni a pulthoz.**
+   - Nem állítunk semmit az asztalon (lábak, gumik, rudak, csavarok).
+   - Ha sérülést látsz, **játék előtt** jelezd – különben a te foglalásodhoz kötjük.
+   - Rongálás vagy vissza nem adott labda esetén a fiók letiltható, a kár megtéríthető.
+3. Mentjük: `user_id`, `rules_version`, időbélyeg, IP.
+
+### 4.2 Szándék előre (otthonról is)
+1. A főoldalon / helyszín oldalon: **„Jövök”** → helyszín, kb. időpont (pl. 18:00, ±30 perc ablak), opcionálisan asztal és játékosszám.
+2. A helyszín és az asztalok oldalán látszik: „18:00 körül 2 játékos jelezte, hogy jön.” Ebből mindenki láthatja, mikor lesz forgalom.
+3. A szándék **semmit nem foglal**. Ha az illető megérkezik, ugyanúgy szkennel, mint bárki más; ha az asztal foglalt, beáll a sorba.
+4. A szándék magától lejár az ablak végén; a játékos törölheti. Egy játékosnak egyszerre max. 1 aktív szándéka lehet.
+5. (Opcionális, 2. fázis) Visszajelzés: ha valaki rendszeresen jelez, de nem jön (nem szkennel a helyszínen), a szándékai halványabban / „nem megbízható” jelzéssel látszanak.
+
+### 4.3 QR-szkennelés → foglalás
+1. A telefon kamerája megnyitja a `/t/<qrToken>` oldalt (nem kell app).
+2. Bejelentkezés nélkül is látszik: helyszín, asztal, **státusz**, mikor szabadul, hányan várnak, jelzett szándékok.
+3. **Szabad** asztal, bejelentkezve (és nincs előtte senki a sorban):
+   - „Rendben van az asztal?” → *Igen* / *Hibát jelzek* (fotó).
+   - **30 perc** / **60 perc** → foglalás.
+4. Foglalás után a **„Mutasd a pultnál”** képernyő: nagy, jól látható kártya (név, asztal, lejárat, élő óra, hogy ne lehessen képernyőképpel csalni). A pultos ennek alapján adja a labdát, és a pult-nézetben rányom: **Labda kiadva**.
+5. **Foglalt**, és az övé: visszaszámláló, **Hosszabbítás**, **Befejezés most**, **Hibát jelzek**.
+6. **Foglalt**, és nem az övé: **„Beállok a sorba”** → látja a helyét a sorban és a várható időt.
+7. **Zárolt**: indok, várható feloldás.
+
+### 4.4 Sor – „aki ott van, az kapja”
+- Sorba állni csak az asztal QR-kódjának szkennelésével lehet (= a játékos a helyszínen van). Egyszerre csak egy sorban állhat, és nem lehet aktív foglalása.
+- Amikor az asztal felszabadul (lejárat vagy korai befejezés), a sor elején álló kap **3 percet**, hogy az oldalon megnyomja a „Foglalom” gombot (közben újra megerősíti, hogy ott van). Ha nem teszi, kiesik, és a következő jön. Ha a sor üres, bárki foglalhat.
+- Sorban állás 30 perc után magától lejár, ha nem frissíti (újraszkennelés) – így nem marad bent, aki hazament.
+- A szándék itt nem számít: aki jelezte, hogy jön, de nincs ott, nem előzhet meg senkit.
+
+### 4.5 Hosszabbítás
+- Csak a foglalás utolsó ~10 percében.
+- **Csak ha senki nem áll sorban az asztalra** (az ott lévőé az elsőbbség).
+- Nem ütközhet zárolással / zárási idővel.
+- Opcionális max. összidő egyben (pl. 2 óra), helyszínenként állítható.
+- Egy játékosnak egyszerre egy aktív foglalása lehet.
+
+### 4.6 Befejezés és labda vissza
+- Lejáratkor az asztal szabad lesz (számolt státusz), korai befejezéskor azonnal.
+- Lejárat előtt 5 perccel figyelmeztetés az oldalon (később push): „Vidd vissza a labdát a pulthoz.”
+- A pultos a pult-nézetben: **Labda visszaadva**. Ezzel zárul le a foglalás teljesen.
+- Ha a lejárat után X perccel (pl. 15) sincs visszaadva: a foglalás „labda tartozás” állapotú, a pult-nézetben pirosan látszik, a játékos **nem foglalhat újat**, amíg rendezve nincs (a pultos vagy admin rendezi: visszahozta / elveszett → figyelmeztetés vagy tiltás).
+
+### 4.7 Pult-nézet (pultos szerepkör)
+Tableten vagy a pultos telefonján, egyetlen képernyő a helyszín összes asztalával:
+- Asztalonként: ki foglalja, meddig, labda kint van-e, hányan várnak.
+- Gombok: **Labda kiadva** / **Labda visszaadva**.
+- Lista: lejárt, de vissza nem adott labdák.
+- Gyors akciók: foglalás lezárása (pl. elment a játékos), asztal zárolása („kiömlött rá valami”) + hibajelentés.
+- A pultos belépése: saját fiók `bar` szerepkörrel az adott helyszínhez, vagy egy helyszínhez kötött, hosszan élő „pult eszköz” belépés (nyitott kérdés).
+
+### 4.8 Admin / helyszínfelelős
+- Helyszínek, asztalok, pultosok kezelése; **QR-matrica nyomtatása** (asztalonként QR + név + szabálykivonat).
+- Asztal zárolása/feloldása indoklással (időzítve is).
+- Élő nézet (a pult-nézet bővített változata) és **napló**: adott asztal adott időpontjában ki játszott, kinél volt a labda.
+- Hibajelentések kezelése (új → vizsgálva → javítva), a kapcsolódó foglalásokkal.
+- Felhasználók: megjegyzés, figyelmeztetés, ideiglenes / végleges tiltás.
+- Szabályzat szerkesztése → új verzió.
+
+## 5. Visszaélések elleni védelem
+
+| Kockázat | Megoldás |
+| --- | --- |
+| Lefotózott QR-ral otthonról foglal / áll sorba | Egyszerre 1 foglalás vagy 1 sorhely; a sorhely lejár; a labdát személyesen kell felvenni a pultnál. Ha nem veszi fel 10 percen belül, a pultos lezárhatja a foglalást. Később: geolokáció. |
+| Szándékkal „foglal” | A szándék semmit nem blokkol. |
+| Fake fiókok | E-mail megerősítés; később telefonos ellenőrzés vagy admin-jóváhagyás. |
+| Rongálás | Szabályzat + állapot-ellenőrzés foglaláskor + teljes napló + tiltás. |
+| Labda nem jön vissza | Labda a foglaláshoz kötve; tartozás → nem foglalhat; figyelmeztetés/tiltás. |
+| Asztal végtelen tartása | Hosszabbítás csak üres sornál, max. összidő. |
+| Ketten egyszerre foglalnak | Tranzakció + `SELECT … FOR UPDATE` az asztal sorára. |
+
+## 6. Technikai felépítés
+
+### 6.1 Repo és deploy
+- Külön repo (mint a macsok.org), a Sevent mintájára:
+  ```
+  src/          React frontend (Vite)
+  server/       Hono app (app.ts, main.ts, db.ts, auth.ts, mail.ts, booking.ts)
+  shared/       közös típusok + validáció (zod)
+  ```
+- Build: `vite build` → `dist/`, `esbuild server/main.ts` → `dist-server/app.js`; GitHub Actions → `deploy` ág → Plesk (Node 21.7.3). Egy Node app szolgálja ki az API-t és a statikus fájlokat.
+- MySQL/MariaDB a Plesken; fejlesztéshez és tesztekhez memóriás `Storage`, mint a Seventben.
+
+### 6.2 Mi jön át a Seventből
+Hono szerver váz, `Storage` absztrakció (memória + MySQL), vitest-es API-tesztek, `qrcode-generator`, i18n (hu forrás, ro, en, de), telefonos elrendezés, deploy workflow.
+
+### 6.3 Ami más, mint a Seventben
+- **Kell bejelentkezés** (személyhez kell kötni az asztalt és a labdát). E-mail + jelszó (argon2id) és/vagy e-mailes belépőlink; `httpOnly` + `Secure` + `SameSite=Lax` cookie, szerveroldali `sessions` tábla. E-mail a Plesk SMTP-n (nodemailer).
+- Nincs offline / IndexedDB: a szerver az egyetlen igazság.
+- Szerepkörök: `player`, helyszínenként `bar` és `location_admin`, valamint `superadmin`.
+- Élő frissítés: a táblázatos nézetek (pult, asztal-oldal) 5–10 mp-enként lekérdeznek; SSE később, ha kell.
+
+### 6.4 Adatbázis (vázlat)
+
+```sql
+users(id, name, email UNIQUE, password_hash NULL, email_verified_at,
+      is_superadmin BOOL, status ENUM('active','warned','banned'), banned_until NULL, created_at)
+sessions(id, user_id, token_hash, expires_at, created_at)
+email_tokens(id, user_id, kind ENUM('verify','login','reset'), token_hash, expires_at)
+
+rules_versions(id, version INT, lang, body_md, published_at)
+rules_acceptances(user_id, rules_version, accepted_at, ip)          -- PK(user_id, rules_version)
+
+locations(id, name, address, lat, lng, timezone DEFAULT 'Europe/Bucharest',
+          opening_hours JSON, settings JSON)  -- hosszabbítási ablak, max. összidő, sor-türelmi idő, labda-határidő
+location_staff(location_id, user_id, role ENUM('bar','admin'))
+
+tables(id, location_id, name, qr_token UNIQUE, active BOOL,
+       locked BOOL, lock_reason NULL, locked_until NULL, locked_by NULL)
+
+bookings(id, table_id, user_id, starts_at, ends_at, ended_at NULL, condition_ok BOOL,
+         ball_out_at NULL, ball_out_by NULL, ball_back_at NULL, ball_back_by NULL,
+         ball_status ENUM('none','out','back','overdue','lost') DEFAULT 'none',
+         created_at, INDEX(table_id, ends_at), INDEX(user_id, ends_at))
+booking_events(id, booking_id, kind ENUM('create','extend','end','ball_out','ball_back','staff_end'),
+               minutes NULL, at, by_user)
+
+queue_entries(id, table_id, user_id, joined_at, refreshed_at, offered_at NULL,
+              status ENUM('waiting','offered','taken','expired','left'))
+intents(id, location_id, table_id NULL, user_id, around_at, window_min, players NULL,
+        status ENUM('active','arrived','expired','cancelled'), created_at)
+
+reports(id, table_id, user_id, booking_id NULL, kind ENUM('damage','dirty','missing_ball','other'),
+        text, photo_path NULL, status ENUM('new','checking','fixed','rejected'), created_at)
+user_notes(id, user_id, admin_id, kind ENUM('note','warning','ban'), text, created_at)
+```
+
+Időpontok UTC-ben, megjelenítéskor a helyszín időzónájában. Az `overdue` és a lejárt sor/szándék szintén lekéréskor számolódik (nem kell cron).
+
+### 6.5 API (Hono)
+
+```
+POST /api/auth/register | login | logout ;  GET /api/auth/verify?token=
+GET  /api/me                          + szabályzat-elfogadás hiányzik-e, labda-tartozás
+GET  /api/rules/current ; POST /api/rules/accept {version}
+
+GET  /api/locations                   + élő összesítés (szabad asztalok, szándékok)
+GET  /api/locations/:id               asztalok státusza, sorok, szándékok
+POST /api/intents                     {locationId, tableId?, aroundAt, players?}
+DELETE /api/intents/:id
+
+GET  /api/t/:qrToken                  asztal + számolt státusz + sor + saját foglalás/sorhely
+POST /api/t/:qrToken/book             {minutes: 30|60, conditionOk, reportId?}
+POST /api/t/:qrToken/queue            beállás / frissítés (csak szkennelésből)
+DELETE /api/queue/:id
+POST /api/bookings/:id/extend         {minutes: 30|60}
+POST /api/bookings/:id/end
+POST /api/reports                     multipart (fotó ≤ 2 MB, szerveren átméretezve)
+
+# pult
+GET  /api/bar/:locationId             élő nézet
+POST /api/bar/bookings/:id/ball-out | ball-back | ball-lost | end
+POST /api/bar/tables/:id/lock
+
+# admin
+CRUD /api/admin/locations, /tables, /staff
+POST /api/admin/tables/:id/lock|unlock
+GET  /api/admin/tables/:id/history?from=&to=
+GET/PATCH /api/admin/reports
+POST /api/admin/users/:id/note|warn|ban|unban
+POST /api/admin/rules
+GET  /api/admin/locations/:id/qr-sheet
+```
+
+Rate limit a belépésre, foglalásra, sorba állásra.
+
+### 6.6 Frontend oldalak
+
+```
+/                    saját foglalás / sorhely / szándék, vagy „Szkenneld be az asztal QR-kódját” + helyszínek
+/l/:locationId       helyszín: asztalok élőben, szándékok, „Jövök” gomb
+/t/:qrToken          asztal-oldal (a QR ide visz) – a legfontosabb képernyő
+/login /register /verify /rules
+/me                  profil, előzmények, nyelv
+/bar/:locationId     pult-nézet
+/admin/...           helyszínek, asztalok, személyzet, napló, jelentések, felhasználók, QR-nyomtatás
+```
+
+Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorban állónak felajánlva”, szürke zárolt. Visszaszámláló a kliensen, a szerver ideje a mérvadó (`serverNow` minden válaszban). PWA-ként telepíthető. Bejelentkezés nélkül a `/t/…` oldalon látszik a státusz, a gomb belépésre visz, majd vissza ugyanerre az asztalra.
+
+## 7. Ütemezés
+
+**1. fázis – MVP**
+- Repo, váz, deploy, séma + migrációk.
+- Regisztráció, e-mail megerősítés, belépés, szabályzat-kapu.
+- Asztal-oldal: státusz, foglalás 30/60, állapot-ellenőrzés, hosszabbítás, befejezés, „Mutasd a pultnál” kártya.
+- Sor (beállás szkenneléssel, 3 perces felajánlás, hosszabbítás tiltása sornál).
+- Pult-nézet: labda kiadva/visszaadva, tartozások.
+- Szándék jelzése és megjelenítése.
+- Admin: helyszín/asztal/személyzet, zárolás, QR-nyomtatás, napló.
+- Tesztek: ütközések, sor-logika, hosszabbítási szabályok, labda-tartozás, státuszszámítás.
+
+**2. fázis**
+- Hibajelentés fotóval + admin kezelés, figyelmeztetés/tiltás munkafolyamat.
+- Web push (lejárat előtt, sorban: „te jössz”).
+- Szándék-megbízhatóság, geolokációs ellenőrzés.
+- Statisztika: kihasználtság asztalonként/órára, szándékok vs. tényleges érkezés.
+
+**3. fázis (ha kell)**
+- Sevent-integráció: versenyhez az asztalok automatikus zárolása.
+
+## 8. Döntések (2026-12-07, 3. kör)
+
+1. **Asztalhasználat csak nyitott pultnál.** A pult-nézetben van „Pult nyitva / zárva” kapcsoló. Zárt pultnál minden asztal „Zárva”, foglalni és sorba állni nem lehet; zárásnál a futó foglalások véget érnek, a sor kiürül, a kint lévő labdák tartozásként megmaradnak.
+2. **Közös pult-fiók helyszínenként.** Az admin létrehoz egy pult-kulcsot (link + QR), a pult eszköze ezzel lép be; új kulcs generálásával a régi eszközök kijelentkeznek. A napló „pult” néven rögzíti a műveleteket.
+3. **Szándék csak helyszínre:** kezdési idő + tervezett időtartam (30 perc / 1 óra / másfél / 2 óra).
+4. **A pultos is zárolhat** asztalt (indoklással).
+5. Geolokáció nem kell; a jelenlétet a pultnál felvett labda bizonyítja.
+6. A QR-kód linkje `https://play.macsok.org/?t=<token>` – így a webszerver beállításától függetlenül mindig a főoldalra érkezik.
+
+### Még később eldöntendő
+- Több játékos megadása egy foglalásban (2v2).
+- Napló megőrzési ideje (javaslat: 12 hónap).
+- Szabályzat szerkesztése adminfelületről (az MVP-ben a szabályzat a kódban van, verziószámmal).

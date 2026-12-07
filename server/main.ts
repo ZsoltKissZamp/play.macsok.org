@@ -1,0 +1,70 @@
+// Entry point. On Plesk this is bundled into app.js (npm run build:server) and started by
+// Phusion Passenger; the built app sits next to it in public/.
+//
+// Environment:
+//   DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD – MySQL/MariaDB (production)
+//   DATA_FILE      – without DB_NAME: keep data in this JSON file (development)
+//   SESSION_SECRET – signs the login cookies (required in production; long and random)
+//   PUBLIC_URL     – default https://play.macsok.org (links in emails and QR codes)
+//   ADMIN_EMAILS   – comma-separated: these users administer everything
+//   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM – outgoing mail
+//   PORT           – default 3002 (Passenger sets its own)
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { createApp } from './app';
+import { createMailer } from './mail';
+import { memoryStorage, mysqlStorage, type Storage } from './storage';
+
+async function main() {
+  const env = process.env;
+  let storage: Storage;
+  const production = !!env.DB_NAME;
+  if (production) {
+    storage = await mysqlStorage({
+      host: env.DB_HOST ?? 'localhost',
+      port: Number(env.DB_PORT ?? 3306),
+      database: env.DB_NAME,
+      user: env.DB_USER,
+      password: env.DB_PASSWORD,
+    });
+    console.log(`play: MySQL ${env.DB_HOST ?? 'localhost'}/${env.DB_NAME}`);
+  } else {
+    storage = memoryStorage(env.DATA_FILE);
+    console.warn(`play: no DB_NAME, keeping data in ${env.DATA_FILE ?? 'memory'}`);
+  }
+
+  let secret = env.SESSION_SECRET;
+  if (!secret || secret.length < 16) {
+    if (production) throw new Error('SESSION_SECRET is missing or too short (at least 16 characters)');
+    secret = env.DATA_FILE ? `dev:${env.DATA_FILE}` : randomBytes(32).toString('hex');
+  }
+
+  const app = createApp({
+    storage,
+    secret,
+    mailer: createMailer(env),
+    publicUrl: (env.PUBLIC_URL ?? (production ? 'https://play.macsok.org' : 'http://localhost:5174')).replace(/\/$/, ''),
+    adminEmails: (env.ADMIN_EMAILS ?? '').split(','),
+    secureCookies: production && env.COOKIE_SECURE !== '0',
+  });
+
+  // The web server normally serves public/ itself; this is the fallback.
+  const here = typeof __dirname === 'undefined' ? process.cwd() : __dirname;
+  const publicDir = join(here, 'public');
+  if (existsSync(join(publicDir, 'index.html'))) {
+    const root = relative(process.cwd(), publicDir) || '.';
+    app.use('/*', serveStatic({ root }));
+    app.get('*', serveStatic({ path: join(root, 'index.html') }));
+  }
+
+  const port = Number(env.PORT ?? 3002);
+  serve({ fetch: app.fetch, port }, () => console.log(`play: listening on ${port}`));
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

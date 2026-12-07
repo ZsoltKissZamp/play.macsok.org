@@ -1,0 +1,38 @@
+{
+  "name": "play-macsok",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MACSOK Play – ingyenes csocsóasztal-foglalás QR-kóddal, pultnál kiadott labdával",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "DATA_FILE=server-data.json ADMIN_EMAILS=${ADMIN_EMAILS:-admin@example.com} tsx watch server/main.ts",
+    "build": "tsc -b && vite build",
+    "build:server": "esbuild server/main.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist-server/app.js --log-level=warning",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23",
+    "mysql2": "^3.26.1",
+    "nodemailer": "^10.6.4",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

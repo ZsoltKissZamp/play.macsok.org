@@ -1,0 +1,9 @@
+{
+  "name": "MACSOK Play",
+  "short_name": "Play",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f5f2",
+  "theme_color": "#17201c",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

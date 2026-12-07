@@ -1,0 +1,47 @@
+# Builds the app and the sync server on every push to main and publishes them to the
+# `deploy` branch, which Plesk pulls into play.macsok.org:
+#   app.js      – the API (Node.js, started by Plesk/Passenger; "Anwendungsstartdatei")
+#   public/     – the built app ("Dokumentenstamm" = /play.macsok.org/public)
+#   index.html  – only until the document root points to public/: forwards there
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:server
+      - name: Assemble the deploy folder
+        run: |
+          mkdir deploy
+          cp dist-server/app.js deploy/app.js
+          cp -r dist deploy/public
+          printf '<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=public/"><a href="public/">MACSOK Play</a>\n' > deploy/index.html
+      - name: Push to the deploy branch
+        run: |
+          cd deploy
+          git init -q -b deploy
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Build ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" deploy

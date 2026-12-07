@@ -1,0 +1,319 @@
+// Where the data is kept: MySQL/MariaDB in production, memory (optionally a JSON file) for
+// development and tests.
+//
+// Each location is one JSON document, changed under a row lock, so the booking rules
+// (shared/logic.ts) always see a consistent picture. Users are one row each; the log is
+// append-only.
+import { readFileSync, writeFileSync } from 'node:fs';
+import mysql from 'mysql2/promise';
+import type { EventKind, Id, LocationDoc, LogEvent, User } from '../shared/types';
+
+export interface EventQuery {
+  locationId?: Id;
+  tableId?: Id;
+  userId?: Id;
+  kinds?: EventKind[];
+  from?: number;
+  to?: number;
+  limit?: number;
+}
+
+export interface Storage {
+  /** False if the email is taken. */
+  createUser(u: User): Promise<boolean>;
+  getUser(id: Id): Promise<User | null>;
+  getUserByEmail(email: string): Promise<User | null>;
+  updateUser(id: Id, fn: (u: User) => User): Promise<User | null>;
+  /** Newest first; `q` matches name or email. */
+  listUsers(q?: string, limit?: number): Promise<User[]>;
+
+  listLocations(): Promise<LocationDoc[]>;
+  getLocation(id: Id): Promise<LocationDoc | null>;
+  createLocation(doc: LocationDoc): Promise<void>;
+  /** Changes one location atomically: `fn` changes the document it gets and returns a result. */
+  updateLocation<R>(id: Id, fn: (doc: LocationDoc) => R): Promise<{ doc: LocationDoc; result: R } | null>;
+  /** The location a table QR token belongs to. */
+  locationOfQr(token: string): Promise<Id | null>;
+
+  log(e: LogEvent): Promise<void>;
+  /** Newest first. */
+  events(q: EventQuery): Promise<LogEvent[]>;
+}
+
+const norm = (email: string) => email.trim().toLowerCase();
+
+// ------------------------------------------------------------------ memory
+
+export function memoryStorage(file?: string): Storage {
+  let users = new Map<Id, User>();
+  let locations = new Map<Id, LocationDoc>();
+  let events: LogEvent[] = [];
+  if (file) {
+    try {
+      const d = JSON.parse(readFileSync(file, 'utf8')) as { users: User[]; locations: LocationDoc[]; events: LogEvent[] };
+      users = new Map(d.users.map((u) => [u.id, u]));
+      locations = new Map(d.locations.map((l) => [l.id, l]));
+      events = d.events;
+    } catch {
+      /* new file */
+    }
+  }
+  const save = () =>
+    file && writeFileSync(file, JSON.stringify({ users: [...users.values()], locations: [...locations.values()], events }));
+  const clone = <T>(x: T): T => structuredClone(x);
+  // One change at a time, like the row lock in MySQL.
+  let chain: Promise<unknown> = Promise.resolve();
+  const serial = <R>(fn: () => R): Promise<R> => {
+    const p = chain.then(fn);
+    chain = p.catch(() => undefined);
+    return p;
+  };
+
+  return {
+    createUser: (u) =>
+      serial(() => {
+        if ([...users.values()].some((x) => norm(x.email) === norm(u.email))) return false;
+        users.set(u.id, clone(u));
+        save();
+        return true;
+      }),
+    async getUser(id) {
+      const u = users.get(id);
+      return u ? clone(u) : null;
+    },
+    async getUserByEmail(email) {
+      const u = [...users.values()].find((x) => norm(x.email) === norm(email));
+      return u ? clone(u) : null;
+    },
+    updateUser: (id, fn) =>
+      serial(() => {
+        const u = users.get(id);
+        if (!u) return null;
+        const next = fn(clone(u));
+        users.set(id, clone(next));
+        save();
+        return clone(next);
+      }),
+    async listUsers(q, limit = 100) {
+      const s = q?.trim().toLowerCase();
+      return [...users.values()]
+        .filter((u) => !s || u.name.toLowerCase().includes(s) || u.email.toLowerCase().includes(s))
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, limit)
+        .map(clone);
+    },
+
+    async listLocations() {
+      return [...locations.values()].map(clone);
+    },
+    async getLocation(id) {
+      const l = locations.get(id);
+      return l ? clone(l) : null;
+    },
+    createLocation: (doc) =>
+      serial(() => {
+        locations.set(doc.id, clone(doc));
+        save();
+      }),
+    updateLocation: (id, fn) =>
+      serial(() => {
+        const l = locations.get(id);
+        if (!l) return null;
+        const doc = clone(l);
+        const result = fn(doc); // throws: nothing is saved
+        locations.set(id, clone(doc));
+        save();
+        return { doc: clone(doc), result };
+      }),
+    async locationOfQr(token) {
+      for (const l of locations.values()) if (l.tables.some((t) => t.qrToken === token)) return l.id;
+      return null;
+    },
+
+    log: (e) =>
+      serial(() => {
+        events.push(clone(e));
+        save();
+      }),
+    async events(q) {
+      return events
+        .filter(
+          (e) =>
+            (!q.locationId || e.locationId === q.locationId) &&
+            (!q.tableId || e.tableId === q.tableId) &&
+            (!q.userId || e.userId === q.userId) &&
+            (!q.kinds || q.kinds.includes(e.kind)) &&
+            (q.from === undefined || e.at >= q.from) &&
+            (q.to === undefined || e.at < q.to),
+        )
+        .sort((a, b) => b.at - a.at)
+        .slice(0, q.limit ?? 500)
+        .map(clone);
+    },
+  };
+}
+
+// ------------------------------------------------------------------ MySQL / MariaDB
+
+export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> {
+  const pool = mysql.createPool({ ...config, connectionLimit: 5, charset: 'utf8mb4' });
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_users (
+    id VARCHAR(64) NOT NULL PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    name VARCHAR(255) NOT NULL,
+    created_at BIGINT NOT NULL,
+    data TEXT NOT NULL
+  ) DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_locations (
+    id VARCHAR(64) NOT NULL PRIMARY KEY,
+    data LONGTEXT NOT NULL,
+    updated_at BIGINT NOT NULL
+  ) DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_qr (
+    token VARCHAR(64) NOT NULL PRIMARY KEY,
+    location_id VARCHAR(64) NOT NULL,
+    INDEX (location_id)
+  ) DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_events (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    at BIGINT NOT NULL,
+    kind VARCHAR(32) NOT NULL,
+    location_id VARCHAR(64) NULL,
+    table_id VARCHAR(64) NULL,
+    user_id VARCHAR(64) NULL,
+    data TEXT NOT NULL,
+    INDEX (location_id, at),
+    INDEX (table_id, at),
+    INDEX (user_id, at)
+  ) DEFAULT CHARSET=utf8mb4`);
+
+  type Rows = mysql.RowDataPacket[];
+  const userOf = (r: mysql.RowDataPacket) => JSON.parse(r.data as string) as User;
+  const inTransaction = async <R>(fn: (conn: mysql.PoolConnection) => Promise<R>): Promise<R> => {
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const r = await fn(conn);
+      await conn.commit();
+      return r;
+    } catch (e) {
+      await conn.rollback();
+      throw e;
+    } finally {
+      conn.release();
+    }
+  };
+  const indexQr = async (conn: mysql.PoolConnection, doc: LocationDoc) => {
+    await conn.query('DELETE FROM play_qr WHERE location_id = ?', [doc.id]);
+    if (doc.tables.length)
+      await conn.query('INSERT INTO play_qr (token, location_id) VALUES ?', [doc.tables.map((t) => [t.qrToken, doc.id])]);
+  };
+
+  return {
+    async createUser(u) {
+      try {
+        await pool.query('INSERT INTO play_users (id, email, name, created_at, data) VALUES (?, ?, ?, ?, ?)', [
+          u.id,
+          norm(u.email),
+          u.name,
+          u.createdAt,
+          JSON.stringify(u),
+        ]);
+        return true;
+      } catch (e) {
+        if ((e as { code?: string }).code === 'ER_DUP_ENTRY') return false;
+        throw e;
+      }
+    },
+    async getUser(id) {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE id = ?', [id]);
+      return rows.length ? userOf(rows[0]) : null;
+    },
+    async getUserByEmail(email) {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE email = ?', [norm(email)]);
+      return rows.length ? userOf(rows[0]) : null;
+    },
+    updateUser: (id, fn) =>
+      inTransaction(async (conn) => {
+        const [rows] = await conn.query<Rows>('SELECT data FROM play_users WHERE id = ? FOR UPDATE', [id]);
+        if (!rows.length) return null;
+        const next = fn(userOf(rows[0]));
+        await conn.query('UPDATE play_users SET name = ?, data = ? WHERE id = ?', [next.name, JSON.stringify(next), id]);
+        return next;
+      }),
+    async listUsers(q, limit = 100) {
+      const s = q?.trim();
+      const [rows] = s
+        ? await pool.query<Rows>('SELECT data FROM play_users WHERE name LIKE ? OR email LIKE ? ORDER BY created_at DESC LIMIT ?', [
+            `%${s}%`,
+            `%${s.toLowerCase()}%`,
+            limit,
+          ])
+        : await pool.query<Rows>('SELECT data FROM play_users ORDER BY created_at DESC LIMIT ?', [limit]);
+      return rows.map(userOf);
+    },
+
+    async listLocations() {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_locations');
+      return rows.map((r) => JSON.parse(r.data as string) as LocationDoc);
+    },
+    async getLocation(id) {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_locations WHERE id = ?', [id]);
+      return rows.length ? (JSON.parse(rows[0].data as string) as LocationDoc) : null;
+    },
+    createLocation: (doc) =>
+      inTransaction(async (conn) => {
+        await conn.query('INSERT INTO play_locations (id, data, updated_at) VALUES (?, ?, ?)', [doc.id, JSON.stringify(doc), Date.now()]);
+        await indexQr(conn, doc);
+      }),
+    updateLocation: (id, fn) =>
+      inTransaction(async (conn) => {
+        const [rows] = await conn.query<Rows>('SELECT data FROM play_locations WHERE id = ? FOR UPDATE', [id]);
+        if (!rows.length) return null;
+        const doc = JSON.parse(rows[0].data as string) as LocationDoc;
+        const tokens = doc.tables.map((t) => t.qrToken).join();
+        const result = fn(doc);
+        await conn.query('UPDATE play_locations SET data = ?, updated_at = ? WHERE id = ?', [JSON.stringify(doc), Date.now(), id]);
+        if (doc.tables.map((t) => t.qrToken).join() !== tokens) await indexQr(conn, doc);
+        return { doc, result };
+      }),
+    async locationOfQr(token) {
+      const [rows] = await pool.query<Rows>('SELECT location_id FROM play_qr WHERE token = ?', [token]);
+      return rows.length ? (rows[0].location_id as string) : null;
+    },
+
+    async log(e) {
+      const { at, kind, locationId, tableId, userId, ...rest } = e;
+      await pool.query('INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES (?, ?, ?, ?, ?, ?)', [
+        at,
+        kind,
+        locationId ?? null,
+        tableId ?? null,
+        userId ?? null,
+        JSON.stringify(rest),
+      ]);
+    },
+    async events(q) {
+      const where: string[] = [];
+      const args: unknown[] = [];
+      if (q.locationId) (where.push('location_id = ?'), args.push(q.locationId));
+      if (q.tableId) (where.push('table_id = ?'), args.push(q.tableId));
+      if (q.userId) (where.push('user_id = ?'), args.push(q.userId));
+      if (q.kinds?.length) (where.push('kind IN (?)'), args.push(q.kinds));
+      if (q.from !== undefined) (where.push('at >= ?'), args.push(q.from));
+      if (q.to !== undefined) (where.push('at < ?'), args.push(q.to));
+      const [rows] = await pool.query<Rows>(
+        `SELECT * FROM play_events ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY at DESC, id DESC LIMIT ?`,
+        [...args, q.limit ?? 500],
+      );
+      return rows.map((r) => ({
+        ...(JSON.parse(r.data as string) as Omit<LogEvent, 'at' | 'kind'>),
+        at: Number(r.at),
+        kind: r.kind as EventKind,
+        locationId: (r.location_id as string | null) ?? undefined,
+        tableId: (r.table_id as string | null) ?? undefined,
+        userId: (r.user_id as string | null) ?? undefined,
+      }));
+    },
+  };
+}

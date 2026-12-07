@@ -1,0 +1,88 @@
+import { Link } from 'react-router-dom';
+import type { LocationSummary } from '../../../shared/api';
+import { api } from '../../api';
+import { useT } from '../../i18n';
+import { Card, ErrorBox, Loading } from '../components';
+import { fmtLength, fmtTime } from '../format';
+import { useMe, usePoll } from '../hooks';
+
+export function HomePage() {
+  const t = useT();
+  const me = useMe();
+  const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 15000);
+  const act = me?.activity;
+  return (
+    <div className="stack">
+      {act?.booking && (
+        <Card className="card-accent">
+          <h2>{t('home_my_booking')}</h2>
+          <p>
+            {act.booking.locationName} · <b>{act.booking.tableName}</b> · {t('until', { time: fmtTime(t, act.booking.endsAt) })}
+          </p>
+          <Link className="btn btn-primary" to={`/t/${act.booking.qrToken}`}>
+            {t('home_open_table')}
+          </Link>
+        </Card>
+      )}
+      {act?.queue && (
+        <Card className="card-accent">
+          <h2>{t('home_my_queue')}</h2>
+          <p>
+            {act.queue.locationName} · <b>{act.queue.tableName}</b> · {t('t_queue_pos', { n: act.queue.position })}
+          </p>
+          <Link className="btn btn-primary" to={`/t/${act.queue.qrToken}`}>
+            {t('home_open_table')}
+          </Link>
+        </Card>
+      )}
+      {act?.intent && (
+        <Card>
+          <h2>{t('home_my_intent')}</h2>
+          <p>
+            <Link to={`/l/${act.intent.locationId}`}>{act.intent.locationName}</Link> ·{' '}
+            {t('loc_intent_row', { time: fmtTime(t, act.intent.at), length: fmtLength(t, act.intent.minutes) })}
+          </p>
+        </Card>
+      )}
+
+      {!act?.booking && (
+        <Card className="scan">
+          <div className="scan-icon" aria-hidden>
+            ▣
+          </div>
+          <div>
+            <h2>{t('home_scan_title')}</h2>
+            <p className="muted">{t('home_scan_text')}</p>
+            {!me?.user && (
+              <p>
+                {t('home_welcome')}{' '}
+                <Link to="/register">{t('auth_register')}</Link> · <Link to="/login">{t('auth_login')}</Link>
+              </p>
+            )}
+          </div>
+        </Card>
+      )}
+
+      <h2>{t('nav_locations')}</h2>
+      <ErrorBox error={locs.error} />
+      {!locs.data && !locs.error && <Loading />}
+      {locs.data?.length === 0 && <p className="muted">{t('home_no_locations')}</p>}
+      <div className="grid">
+        {locs.data?.map((l) => (
+          <Link key={l.id} to={`/l/${l.id}`} className="card card-link">
+            <h3>{l.name}</h3>
+            {l.address && <p className="muted small">{l.address}</p>}
+            <p>
+              {l.barOpen ? (
+                <span className="badge badge-free">{t('home_free_tables', { free: l.free, total: l.tables })}</span>
+              ) : (
+                <span className="badge badge-closed">{t('state_closed')}</span>
+              )}
+              {l.intents > 0 && <span className="muted small"> · {t('home_intents', { n: l.intents })}</span>}
+            </p>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
