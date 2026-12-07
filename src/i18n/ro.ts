@@ -215,6 +215,7 @@ export const ro: Record<Key, string> = {
   admin_new_qr_confirm: 'Autocolantul vechi nu va mai funcționa. Continui?',
   admin_qr_sheet: 'Tipărește autocolante QR',
   admin_qr_hint: 'Scanează cu telefonul – rezervare cât timp barul e deschis.',
+  admin_qr_none: 'Această locație nu are încă mese active. Adaugă o masă pe pagina locației și autocolantele vor apărea aici.',
   admin_admins: 'Adminii locației',
   admin_add_admin: 'Adaugă admin (e-mail înregistrat)',
   admin_add: 'Adaugă',

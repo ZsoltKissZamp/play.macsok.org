@@ -357,8 +357,10 @@ export function QrSheetPage() {
   if (res.error) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
   const loc = res.data.location;
+  const tables = loc.tables.filter((x) => x.active && x.qrToken);
   return (
     <div className="stack">
+      {tables.length === 0 && <div className="alert alert-warn">{t('admin_qr_none')}</div>}
       <div className="row no-print">
         <Link className="btn btn-sm" to={`/admin/l/${id}`}>
           {t('back')}
@@ -368,21 +370,19 @@ export function QrSheetPage() {
         </button>
       </div>
       <div className="stickers">
-        {loc.tables
-          .filter((x) => x.active && x.qrToken)
-          .map((x) => (
-            <div key={x.id} className="sticker">
-              <div className="sticker-brand">
-                MACSOK <span>Play</span>
-              </div>
-              <div className="sticker-name">
-                {loc.name} · {x.name}
-              </div>
-              <Qr value={tableLink(x.qrToken!)} size={210} />
-              <div className="sticker-hint">{t('admin_qr_hint')}</div>
-              <div className="sticker-rules">🦾 🦵 🍺 🔧 ⚽</div>
+        {tables.map((x) => (
+          <div key={x.id} className="sticker">
+            <div className="sticker-brand">
+              MACSOK <span>Play</span>
             </div>
-          ))}
+            <div className="sticker-name">
+              {loc.name} · {x.name}
+            </div>
+            <Qr value={tableLink(x.qrToken!)} size={210} />
+            <div className="sticker-hint">{t('admin_qr_hint')}</div>
+            <div className="sticker-rules">🦾 🦵 🍺 🔧 ⚽</div>
+          </div>
+        ))}
       </div>
     </div>
   );

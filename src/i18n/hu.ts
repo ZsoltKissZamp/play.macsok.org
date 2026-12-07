@@ -225,6 +225,7 @@ export const hu = {
   admin_new_qr_confirm: 'A régi matrica nem fog működni. Folytatod?',
   admin_qr_sheet: 'QR-matricák nyomtatása',
   admin_qr_hint: 'Szkenneld be a telefonoddal – foglalás a pultnál nyitva tartás alatt.',
+  admin_qr_none: 'Ennél a helyszínnél még nincs aktív asztal. Vegyél fel asztalt a helyszín oldalán, utána itt megjelennek a matricák.',
   admin_admins: 'Helyszín-adminok',
   admin_add_admin: 'Admin hozzáadása (regisztrált e-mail)',
   admin_add: 'Hozzáadás',

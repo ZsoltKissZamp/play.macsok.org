@@ -215,6 +215,7 @@ export const de: Record<Key, string> = {
   admin_new_qr_confirm: 'Der alte Aufkleber funktioniert dann nicht mehr. Fortfahren?',
   admin_qr_sheet: 'QR-Aufkleber drucken',
   admin_qr_hint: 'Mit dem Handy scannen – Buchung, solange die Theke offen ist.',
+  admin_qr_none: 'Dieser Ort hat noch keine aktiven Tische. Lege auf der Ortsseite einen Tisch an, dann erscheinen hier die Aufkleber.',
   admin_admins: 'Admins des Ortes',
   admin_add_admin: 'Admin hinzufügen (registrierte E-Mail)',
   admin_add: 'Hinzufügen',

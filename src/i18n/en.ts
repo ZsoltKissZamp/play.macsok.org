@@ -215,6 +215,7 @@ export const en: Record<Key, string> = {
   admin_new_qr_confirm: 'The old sticker will stop working. Continue?',
   admin_qr_sheet: 'Print QR stickers',
   admin_qr_hint: 'Scan with your phone – booking while the bar is open.',
+  admin_qr_none: 'This location has no active tables yet. Add a table on the location page and the stickers will appear here.',
   admin_admins: 'Location admins',
   admin_add_admin: 'Add admin (registered email)',
   admin_add: 'Add',
