@@ -677,4 +677,9 @@ export const ro: Record<Key, string> = {
   photos_uploading: 'Se încarcă…',
   admin_avatar_remove: 'Șterge poza de profil',
   admin_avatar_remove_confirm: 'Ștergi poza de profil a lui {name}?',
+  err_google: 'Autentificarea cu Google nu a reușit. Încearcă din nou sau intră cu e-mail și parolă.',
+  ev_google_link: 'Cont Google conectat',
+  auth_google: 'Continuă cu Google',
+  auth_or: 'sau',
+  auth_google_in_app: 'Dacă autentificarea cu Google dă eroare, deschide pagina în browserul telefonului (din meniu: „Deschide în browser”).',
 };

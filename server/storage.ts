@@ -43,6 +43,7 @@ export interface Storage {
   createUser(u: User): Promise<boolean>;
   getUser(id: Id): Promise<User | null>;
   getUserByEmail(email: string): Promise<User | null>;
+  getUserByGoogle(sub: string): Promise<User | null>;
   updateUser(id: Id, fn: (u: User) => User): Promise<User | null>;
   /** Newest first; `q` matches name or email. */
   listUsers(q?: string, limit?: number): Promise<User[]>;
@@ -145,6 +146,10 @@ export function memoryStorage(file?: string): Storage {
     },
     async getUserByEmail(email) {
       const u = [...users.values()].find((x) => norm(x.email) === norm(email));
+      return u ? clone(u) : null;
+    },
+    async getUserByGoogle(sub) {
+      const u = [...users.values()].find((x) => x.googleSub === sub);
       return u ? clone(u) : null;
     },
     updateUser: (id, fn) =>
@@ -268,6 +273,9 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     created_at BIGINT NOT NULL,
     data TEXT NOT NULL
   ) DEFAULT CHARSET=utf8mb4`);
+  // Added later: the Google account, to find its user.
+  const [googleCol] = await pool.query<mysql.RowDataPacket[]>("SHOW COLUMNS FROM play_users LIKE 'google_sub'");
+  if (!googleCol.length) await pool.query('ALTER TABLE play_users ADD COLUMN google_sub VARCHAR(64) NULL UNIQUE');
   await pool.query(`CREATE TABLE IF NOT EXISTS play_locations (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     data LONGTEXT NOT NULL,
@@ -338,12 +346,13 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
   return {
     async createUser(u) {
       try {
-        await pool.query('INSERT INTO play_users (id, email, name, created_at, data) VALUES (?, ?, ?, ?, ?)', [
+        await pool.query('INSERT INTO play_users (id, email, name, created_at, data, google_sub) VALUES (?, ?, ?, ?, ?, ?)', [
           u.id,
           norm(u.email),
           u.name,
           u.createdAt,
           JSON.stringify(u),
+          u.googleSub ?? null,
         ]);
         return true;
       } catch (e) {
@@ -359,12 +368,21 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE email = ?', [norm(email)]);
       return rows.length ? userOf(rows[0]) : null;
     },
+    async getUserByGoogle(sub) {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE google_sub = ?', [sub]);
+      return rows.length ? userOf(rows[0]) : null;
+    },
     updateUser: (id, fn) =>
       inTransaction(async (conn) => {
         const [rows] = await conn.query<Rows>('SELECT data FROM play_users WHERE id = ? FOR UPDATE', [id]);
         if (!rows.length) return null;
         const next = fn(userOf(rows[0]));
-        await conn.query('UPDATE play_users SET name = ?, data = ? WHERE id = ?', [next.name, JSON.stringify(next), id]);
+        await conn.query('UPDATE play_users SET name = ?, data = ?, google_sub = ? WHERE id = ?', [
+          next.name,
+          JSON.stringify(next),
+          next.googleSub ?? null,
+          id,
+        ]);
         return next;
       }),
     async listUsers(q, limit = 100) {

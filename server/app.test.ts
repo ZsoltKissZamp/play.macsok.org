@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes } from '../shared/api';
 import { RULES_VERSION } from '../shared/types';
+import { createHash } from 'node:crypto';
 import { createApp } from './app';
 import type { Mail } from './mail';
 import { memoryStorage } from './storage';
 import { makeJpeg, toBase64 } from '../shared/test/jpeg';
 
-function setup() {
+function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
   let clock = Date.UTC(2026, 11, 7, 17, 0);
   const mails: Mail[] = [];
   const storage = memoryStorage();
@@ -19,6 +20,7 @@ function setup() {
     secureCookies: false,
     cronSecret: 'cron-secret-cron-secret',
     now: () => clock,
+    ...extra,
   });
 
   /** A browser: keeps its cookies. */
@@ -650,6 +652,92 @@ describe('API', () => {
     const after = (await bar<Res>('DELETE', `/api/locations/${id}/photos/${tablePhoto}`)).json.location;
     expect(after.tables[0].photos).toHaveLength(3);
     expect((await anna('GET', `/api/img/${tablePhoto}`)).status).toBe(404);
+  });
+
+  it('continue with Google: new account, linking, takeover of an unverified address, refusals', async () => {
+    let claims: Record<string, unknown> = {};
+    let sent = new URLSearchParams();
+    const google = { clientId: 'cid.apps.googleusercontent.com', clientSecret: 'shh' };
+    const jwt = (c: Record<string, unknown>) => `e30.${Buffer.from(JSON.stringify(c)).toString('base64url')}.sig`;
+    const fetchMock = (async (url: string, init: RequestInit) => {
+      expect(url).toBe('https://oauth2.googleapis.com/token');
+      sent = new URLSearchParams(init.body as URLSearchParams);
+      return new Response(JSON.stringify({ id_token: jwt(claims) }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as unknown as typeof fetch;
+    const s = setup({ google, fetch: fetchMock });
+    type C = ReturnType<typeof s.client>;
+    /** The whole round: the app → Google (simulated) → back. */
+    async function viaGoogle(c: C, who: Record<string, unknown>, next = '/', tamper = (q: string) => q) {
+      const start = await c('GET', `/api/auth/google/start?next=${encodeURIComponent(next)}&lang=ro`);
+      expect(start.status).toBe(302);
+      const to = new URL(start.headers.get('location')!);
+      expect(to.origin + to.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+      expect(to.searchParams.get('client_id')).toBe(google.clientId);
+      expect(to.searchParams.get('redirect_uri')).toBe('https://play.test/api/auth/google/callback');
+      claims = {
+        iss: 'https://accounts.google.com',
+        aud: google.clientId,
+        exp: 4102444800,
+        nonce: to.searchParams.get('nonce'),
+        email_verified: true,
+        ...who,
+      };
+      sent = new URLSearchParams();
+      const back = await c('GET', tamper(`/api/auth/google/callback?code=c0de&state=${to.searchParams.get('state')}`));
+      if (sent.get('code_verifier'))
+        expect(createHash('sha256').update(sent.get('code_verifier')!).digest('base64url')).toBe(to.searchParams.get('code_challenge'));
+      return back.headers.get('location');
+    }
+    const meOf = async (c: C) => (await c<MeRes>('GET', '/api/me')).json;
+
+    // A new player: verified at once, the rules still to accept, back where they came from.
+    const zoli = s.client();
+    expect((await meOf(zoli)).google).toBe(true);
+    expect(await viaGoogle(zoli, { sub: 'g-zoli', email: 'zoli@gmail.com', name: 'Zoli Kiss' }, '/t/abc')).toBe('/#/t/abc');
+    expect((await meOf(zoli)).user).toMatchObject({ name: 'Zoli Kiss', verified: true, rulesVersion: 0, lang: 'ro' });
+    expect(s.mails.filter((m) => m.to === 'zoli@gmail.com')).toEqual([]);
+    // No password to log in with.
+    expect((await s.client()('POST', '/api/auth/login', { email: 'zoli@gmail.com', password: '' })).status).toBe(401);
+    // Again, from another phone: the same account.
+    const zoli2 = s.client();
+    await viaGoogle(zoli2, { sub: 'g-zoli', email: 'zoli@gmail.com', name: 'Zoli' });
+    expect((await meOf(zoli2)).user!.id).toBe((await meOf(zoli)).user!.id);
+
+    // A registered (verified) player links their Google account; the password keeps working.
+    const bela = await s.player('bela');
+    const belaId = (await meOf(bela)).user!.id;
+    const belaG = s.client();
+    await viaGoogle(belaG, { sub: 'g-bela', email: 'bela@x.hu', name: 'Béla G' });
+    expect((await meOf(belaG)).user).toMatchObject({ id: belaId, name: 'bela' });
+    expect((await s.client()('POST', '/api/auth/login', { email: 'bela@x.hu', password: 'jelszo123' })).status).toBe(200);
+    // Another Google account with the same address cannot take it.
+    expect(await viaGoogle(s.client(), { sub: 'g-other', email: 'bela@x.hu' })).toBe('/#/login?error=err_google');
+
+    // Someone registered an address that is not theirs: the owner takes it over with Google.
+    const squatter = s.client();
+    await squatter('POST', '/api/auth/register', { name: 'Ál', email: 'cili@x.hu', password: 'jelszo123' });
+    const cili = s.client();
+    await viaGoogle(cili, { sub: 'g-cili', email: 'cili@x.hu', name: 'Cili' });
+    expect((await meOf(cili)).user).toMatchObject({ verified: true });
+    expect((await meOf(squatter)).user).toBeNull();
+    expect((await s.client()('POST', '/api/auth/login', { email: 'cili@x.hu', password: 'jelszo123' })).status).toBe(401);
+
+    // Refused: a forged state, an address Google did not check, a token for another app, a foreign next.
+    const fail = '/#/login?error=err_google';
+    expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu' }, '/', (q) => q.replace(/state=[^&]+/, 'state=forged'))).toBe(fail);
+    expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu', email_verified: false })).toBe(fail);
+    expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu', aud: 'someone-else' })).toBe(fail);
+    expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu', nonce: 'replayed' })).toBe(fail);
+    expect(await viaGoogle(s.client(), { sub: 'g-y', email: 'y@x.hu' }, '//evil.example')).toBe('/#/');
+    // Without the cookie of the start (another browser): refused.
+    expect((await s.client()('GET', '/api/auth/google/callback?code=c&state=s')).headers.get('location')).toBe(fail);
+    // Cancelled at Google: back to the login, no error.
+    expect((await s.client()('GET', '/api/auth/google/callback?error=access_denied')).headers.get('location')).toBe('/#/login');
+
+    // Without the setup it is off.
+    const plain = setup();
+    expect((await plain.client()<MeRes>('GET', '/api/me')).json.google).toBe(false);
+    expect((await plain.client()('GET', '/api/auth/google/start')).status).toBe(404);
   });
 });
 

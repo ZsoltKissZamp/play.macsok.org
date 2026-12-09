@@ -8,6 +8,8 @@
 //   PUBLIC_URL     – default https://play.macsok.org (links in emails and QR codes)
 //   ADMIN_EMAILS   – comma-separated: these users administer everything
 //   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM – outgoing mail
+//   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET – "Continue with Google" (Google Cloud: OAuth client,
+//                    redirect URI <PUBLIC_URL>/api/auth/google/callback); without them it is off
 //   PORT           – default 3002 (Passenger sets its own)
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -51,6 +53,10 @@ async function main() {
     secureCookies: production && env.COOKIE_SECURE !== '0',
     cronSecret: env.CRON_SECRET && env.CRON_SECRET.length >= 16 ? env.CRON_SECRET : undefined,
     timeZone: env.TIME_ZONE,
+    google:
+      env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+        ? { clientId: env.GOOGLE_CLIENT_ID.trim(), clientSecret: env.GOOGLE_CLIENT_SECRET.trim() }
+        : undefined,
   });
 
   // The web server normally serves public/ itself; this is the fallback.

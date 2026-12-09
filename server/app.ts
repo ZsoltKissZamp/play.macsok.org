@@ -54,6 +54,7 @@ import {
 } from '../shared/types';
 import { checkPassword, hashPassword, newKey, rateLimiter, Signer } from './auth';
 import { eventMailText, mailText, type EventMailKind, type Mailer } from './mail';
+import { authUrl, identify, newFlow, type GoogleConfig, type GoogleFlow } from './google';
 import type { Storage, StoredImage } from './storage';
 
 export interface AppConfig {
@@ -69,10 +70,16 @@ export interface AppConfig {
   cronSecret?: string;
   /** Times in emails are written in this zone. */
   timeZone?: string;
+  /** "Continue with Google"; without it the button is not shown. */
+  google?: GoogleConfig;
+  /** For the tests: Google's token endpoint. */
+  fetch?: typeof fetch;
   now?: () => number;
 }
 
 const SESSION_COOKIE = 'play_s';
+/** While the user is at Google: the login's state, nonce, PKCE verifier and where to go back. */
+const GOOGLE_COOKIE = 'play_g';
 const COOKIE_DAYS = 180;
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -198,7 +205,13 @@ export function createApp(cfg: AppConfig): Hono {
       lang: user.lang,
       ...(user.avatarId ? { avatarId: user.avatarId } : {}),
     };
-    return { user: mu, activity: user ? L.activityOf(docs, user.id, t) : null, barOf: barLocations(user, docs), serverNow: t };
+    return {
+      user: mu,
+      activity: user ? L.activityOf(docs, user.id, t) : null,
+      barOf: barLocations(user, docs),
+      google: !!cfg.google,
+      serverNow: t,
+    };
   }
 
   async function sendMail(user: User, kind: 'verify' | 'reset') {
@@ -283,6 +296,80 @@ export function createApp(cfg: AppConfig): Hono {
     login(c, u);
     return c.json(await me(c, u));
   });
+
+  // ---------------------------------------------------------------- Google
+
+  const googleRedirect = `${cfg.publicUrl}/api/auth/google/callback`;
+  const googleCookie = { ...cookieOpts, path: '/api/auth/google', maxAge: 10 * 60 };
+  /** Where the app may send the user back: a path of its own (#/…), nothing else. */
+  const safeNext = (x: string | undefined) => (x && /^\/(?![/\\])[^\s]{0,300}$/.test(x) ? x : '/');
+
+  app.get('/api/auth/google/start', (c) => {
+    const g = cfg.google ?? fail('err_not_found', 404);
+    limit(authLimit(ip(c)));
+    const flow = newFlow();
+    const next = Buffer.from(safeNext(c.req.query('next'))).toString('base64url');
+    const lang = /^[a-z]{2}$/.test(c.req.query('lang') ?? '') ? c.req.query('lang')! : '-';
+    setCookie(c, GOOGLE_COOKIE, signer.sign('g', flow.state, flow.nonce, flow.verifier, next, lang, now() + 10 * MIN), googleCookie);
+    return c.redirect(authUrl(g, googleRedirect, flow), 302);
+  });
+
+  app.get('/api/auth/google/callback', async (c) => {
+    const g = cfg.google ?? fail('err_not_found', 404);
+    const p = signer.verify(getCookie(c, GOOGLE_COOKIE));
+    deleteCookie(c, GOOGLE_COOKIE, { path: '/api/auth/google' });
+    const failed = () => c.redirect('/#/login?error=err_google', 302);
+    // Cancelled at Google: simply back to the login.
+    if (c.req.query('error')) return c.redirect('/#/login', 302);
+    if (!p || p.length !== 7 || p[0] !== 'g' || Number(p[6]) < now()) return failed();
+    const [, state, nonce, verifier, next, lang] = p;
+    const code = c.req.query('code');
+    if (c.req.query('state') !== state || !isStr(code, 1, 2000)) return failed();
+    const flow: GoogleFlow = { state, nonce, verifier };
+    const id = await identify(g, googleRedirect, code, flow, now(), cfg.fetch);
+    if (!id) return failed();
+    const user = await googleUser(id, lang === '-' ? undefined : lang);
+    if (!user) return failed();
+    login(c, user);
+    return c.redirect(`/#${safeNext(Buffer.from(next, 'base64url').toString('utf8'))}`, 302);
+  });
+
+  /** The user of a Google account: found by it, or by its (verified) address, or new. */
+  async function googleUser(id: { sub: string; email: string; name: string }, lang?: string): Promise<User | null> {
+    const known = (await storage.getUserByGoogle(id.sub)) ?? (await storage.getUserByEmail(id.email));
+    if (known) {
+      // The address belongs to another Google account already.
+      if (known.googleSub && known.googleSub !== id.sub) return null;
+      if (known.googleSub) return known;
+      // Linking. Someone may have registered this address without owning it (it was never
+      // verified): their password and sessions go, the owner of the address takes it over.
+      const takeover = !known.verified;
+      const linked = await storage.updateUser(known.id, (x) => ({
+        ...x,
+        googleSub: id.sub,
+        verified: true,
+        ...(takeover ? { passwordHash: '', sessionVersion: x.sessionVersion + 1 } : {}),
+      }));
+      await log({ kind: 'google_link', userId: known.id, by: known.id, data: takeover ? { unverifiedBefore: true } : undefined });
+      return linked;
+    }
+    const user: User = {
+      id: randomUUID(),
+      email: id.email,
+      name: id.name,
+      passwordHash: '', // none: Google, or a password set later with "forgot password"
+      verified: true,
+      createdAt: now(),
+      rulesVersion: 0,
+      status: 'active',
+      sessionVersion: 1,
+      googleSub: id.sub,
+      lang,
+    };
+    if (!(await storage.createUser(user))) return storage.getUserByEmail(id.email); // created meanwhile
+    await log({ kind: 'register', userId: user.id, by: user.id, data: { google: true } });
+    return user;
+  }
 
   app.post('/api/auth/logout', async (c) => {
     deleteCookie(c, SESSION_COOKIE, { path: '/' });

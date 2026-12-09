@@ -185,6 +185,8 @@ export interface User {
   lang?: string;
   /** The profile picture (an image id); shown to logged-in users only. */
   avatarId?: Id;
+  /** The Google account ("sub") the user logs in with, once they used it. */
+  googleSub?: string;
 }
 
 // ------------------------------------------------------------------ events (gatherings)
@@ -333,7 +335,8 @@ export type EventKind =
   | 'event_invite'
   | 'event_remind'
   | 'match_result'
-  | 'photo';
+  | 'photo'
+  | 'google_link';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */
 export interface LogEvent {

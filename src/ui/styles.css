@@ -351,3 +351,9 @@ details.round > summary { cursor: pointer; padding: 6px 0; display: flex; gap: 8
 .photo-grid figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
 .self-start { align-self: flex-start; }
+
+/* "Continue with Google": white, with the G (Google's sign-in button guidelines). */
+.btn-google { background: #fff; color: #1f1f1f; border: 1px solid #747775; display: inline-flex; align-items: center; justify-content: center; gap: 12px; text-decoration: none; }
+.btn-google:hover { background: #f5f7f6; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }

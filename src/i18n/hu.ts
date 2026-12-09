@@ -688,6 +688,11 @@ export const hu = {
   photos_uploading: 'Feltöltés…',
   admin_avatar_remove: 'Profilkép törlése',
   admin_avatar_remove_confirm: 'Törlöd {name} profilképét?',
+  err_google: 'A Google-belépés nem sikerült. Próbáld újra, vagy lépj be e-mail-címmel és jelszóval.',
+  ev_google_link: 'Google-fiók összekapcsolva',
+  auth_google: 'Folytatás Google-fiókkal',
+  auth_or: 'vagy',
+  auth_google_in_app: 'Ha a Google-belépés hibát jelez, nyisd meg az oldalt a telefon saját böngészőjében (a menüben: „Megnyitás böngészőben”).',
 };
 
 export type Key = keyof typeof hu;

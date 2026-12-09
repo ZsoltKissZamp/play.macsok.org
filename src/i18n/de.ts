@@ -677,4 +677,9 @@ export const de: Record<Key, string> = {
   photos_uploading: 'Wird hochgeladen…',
   admin_avatar_remove: 'Profilbild löschen',
   admin_avatar_remove_confirm: 'Profilbild von {name} löschen?',
+  err_google: 'Die Anmeldung mit Google hat nicht geklappt. Versuche es erneut oder melde dich mit E-Mail und Passwort an.',
+  ev_google_link: 'Google-Konto verknüpft',
+  auth_google: 'Weiter mit Google',
+  auth_or: 'oder',
+  auth_google_in_app: 'Wenn die Google-Anmeldung einen Fehler zeigt, öffne die Seite im Browser deines Handys (Menü: „Im Browser öffnen“).',
 };

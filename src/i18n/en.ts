@@ -677,4 +677,9 @@ export const en: Record<Key, string> = {
   photos_uploading: 'Uploading…',
   admin_avatar_remove: 'Remove profile picture',
   admin_avatar_remove_confirm: 'Remove the profile picture of {name}?',
+  err_google: 'Signing in with Google did not work. Try again, or log in with your email and password.',
+  ev_google_link: 'Google account linked',
+  auth_google: 'Continue with Google',
+  auth_or: 'or',
+  auth_google_in_app: "If Google sign-in shows an error, open the page in your phone's own browser (menu: \"Open in browser\").",
 };

@@ -136,6 +136,8 @@ export interface MeRes {
   activity: Activity | null;
   /** Locations whose bar is given to the user (the bar role): their bar button leads there. */
   barOf: Id[];
+  /** "Continue with Google" is set up on this server. */
+  google: boolean;
   serverNow: number;
 }
 
