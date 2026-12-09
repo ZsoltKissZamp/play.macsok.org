@@ -19,6 +19,14 @@ export interface EventQuery {
   limit?: number;
 }
 
+export interface PlayEventQuery {
+  locationId?: Id;
+  startsFrom?: number;
+  startsBefore?: number;
+  newestFirst?: boolean;
+  limit?: number;
+}
+
 export interface Storage {
   /** False if the email is taken. */
   createUser(u: User): Promise<boolean>;
@@ -37,7 +45,8 @@ export interface Storage {
   locationOfQr(token: string): Promise<Id | null>;
 
   /** Gatherings (tournaments, club nights); by start time. */
-  listPlayEvents(locationId?: Id): Promise<PlayEvent[]>;
+  /** By start time: oldest first, or newest first with `newestFirst` (the archive). */
+  listPlayEvents(q?: PlayEventQuery): Promise<PlayEvent[]>;
   getPlayEvent(id: Id): Promise<PlayEvent | null>;
   createPlayEvent(ev: PlayEvent): Promise<void>;
   /** Changes one event atomically, like updateLocation. */
@@ -154,11 +163,16 @@ export function memoryStorage(file?: string): Storage {
       return null;
     },
 
-    async listPlayEvents(locationId) {
-      return [...playEvents.values()]
-        .filter((e) => !locationId || e.locationId === locationId)
-        .sort((a, b) => a.startsAt - b.startsAt)
-        .map(clone);
+    async listPlayEvents(q = {}) {
+      const list = [...playEvents.values()]
+        .filter(
+          (e) =>
+            (!q.locationId || e.locationId === q.locationId) &&
+            (q.startsFrom === undefined || e.startsAt >= q.startsFrom) &&
+            (q.startsBefore === undefined || e.startsAt < q.startsBefore),
+        )
+        .sort((a, b) => (q.newestFirst ? b.startsAt - a.startsAt : a.startsAt - b.startsAt));
+      return list.slice(0, q.limit ?? list.length).map(clone);
     },
     async getPlayEvent(id) {
       const e = playEvents.get(id);
@@ -344,10 +358,16 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       return rows.length ? (rows[0].location_id as string) : null;
     },
 
-    async listPlayEvents(locationId) {
-      const [rows] = locationId
-        ? await pool.query<Rows>('SELECT data FROM play_event_docs WHERE location_id = ? ORDER BY starts_at', [locationId])
-        : await pool.query<Rows>('SELECT data FROM play_event_docs ORDER BY starts_at');
+    async listPlayEvents(q = {}) {
+      const where: string[] = [];
+      const args: unknown[] = [];
+      if (q.locationId) where.push('location_id = ?'), args.push(q.locationId);
+      if (q.startsFrom !== undefined) where.push('starts_at >= ?'), args.push(q.startsFrom);
+      if (q.startsBefore !== undefined) where.push('starts_at < ?'), args.push(q.startsBefore);
+      let sql = `SELECT data FROM play_event_docs${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`;
+      sql += ` ORDER BY starts_at ${q.newestFirst ? 'DESC' : 'ASC'}`;
+      if (q.limit !== undefined) sql += ` LIMIT ${Math.max(0, Math.floor(q.limit))}`;
+      const [rows] = await pool.query<Rows>(sql, args);
       return rows.map(evOf);
     },
     async getPlayEvent(id) {

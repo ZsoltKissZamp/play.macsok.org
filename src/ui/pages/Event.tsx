@@ -1,9 +1,10 @@
 // Events (tournaments, club nights…): the event page its QR code opens, the poster with that
 // code, the organizer's form, and the lists on the home, location and bar pages.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { BarRes, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
+import type { BarRes, Placing, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
 import {
+  ARCHIVE_PAGE,
   EVENT_MODES,
   EVENT_TYPES,
   TEAM_FORMS,
@@ -49,13 +50,69 @@ function countLine(t: T, e: { registered: number; waitlist: number; capacity: nu
 
 // ------------------------------------------------------------------ lists
 
+/** Places 1–3 of a finished tournament, in one line. */
+export function Podium({ podium }: { podium: Placing[] }) {
+  if (!podium.length) return null;
+  return (
+    <span className="podium">
+      {podium.map((p, i) => (
+        <span key={i}>
+          <span className={`medal medal-${p.place}`}>{p.place}</span> {p.name}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const archiveLink = (locationId?: string) => `/events/past${locationId ? `?l=${encodeURIComponent(locationId)}` : ''}`;
+
+function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
+  const t = useT();
+  return (
+    <Link to={`/e/${e.id}`} className="card card-link">
+      <p className="muted small">
+        {t(evTypeKey(e.type))}
+        {showLocation && ` · ${e.locationName}`}
+      </p>
+      <h3>
+        {e.name} <StatusBadge status={e.status} />
+      </h3>
+      <p className="small">{fmtSpan(t, e.startsAt, e.endsAt)}</p>
+      {past ? (
+        e.results.map((r, i) => (
+          <p key={i} className="small">
+            {e.results.length > 1 && <span className="muted">{r.name}: </span>}
+            <Podium podium={r.podium} />
+          </p>
+        ))
+      ) : (
+        <p className="muted small">
+          {countLine(t, e)}
+          {e.my && (
+            <>
+              {' · '}
+              <b>{e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : t('ev_me_in')}</b>
+            </>
+          )}
+        </p>
+      )}
+    </Link>
+  );
+}
+
 /** Upcoming events: everywhere, or of one location (with a "new event" button for its organizers). */
 export function EventList({ locationId, manage = false }: { locationId?: string; manage?: boolean }) {
   const t = useT();
   const me = useMe();
   const q = locationId ? `?locationId=${encodeURIComponent(locationId)}` : '';
   const list = usePoll(() => api<PlayEventSummary[]>('GET', `/events${q}`), [q, me?.user?.id], 30000);
-  if (!list.data?.length && !manage) return null;
+  const archive = (
+    <p className="small">
+      <Link to={archiveLink(locationId)}>{t('ev_archive_link')}</Link>
+    </p>
+  );
+  if (!list.data) return null;
+  if (!list.data.length && !manage) return archive;
   return (
     <>
       <div className="row between">
@@ -67,31 +124,63 @@ export function EventList({ locationId, manage = false }: { locationId?: string;
         )}
       </div>
       <ErrorBox error={list.error} />
-      {list.data?.length === 0 && <p className="muted">{t('ev_none')}</p>}
+      {list.data.length === 0 && <p className="muted">{t('ev_none')}</p>}
       <div className="grid">
-        {list.data?.map((e) => (
-          <Link key={e.id} to={`/e/${e.id}`} className="card card-link">
-            <p className="muted small">
-              {t(evTypeKey(e.type))}
-              {!locationId && ` · ${e.locationName}`}
-            </p>
-            <h3>
-              {e.name} <StatusBadge status={e.status} />
-            </h3>
-            <p className="small">{fmtSpan(t, e.startsAt, e.endsAt)}</p>
-            <p className="muted small">
-              {countLine(t, e)}
-              {e.my && (
-                <>
-                  {' · '}
-                  <b>{e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : t('ev_me_in')}</b>
-                </>
-              )}
-            </p>
-          </Link>
+        {list.data.map((e) => (
+          <EventCard key={e.id} e={e} showLocation={!locationId} />
         ))}
       </div>
+      {archive}
     </>
+  );
+}
+
+/** Past events, newest first, with the podiums: everywhere, or of one location (?l=). */
+export function EventArchivePage() {
+  const t = useT();
+  const me = useMe();
+  const [params] = useSearchParams();
+  const locationId = params.get('l') ?? '';
+  const [items, setItems] = useState<PlayEventSummary[] | null>(null);
+  const [more, setMore] = useState(false);
+  const act = useAction();
+  const load = (before?: number) =>
+    act.run(async () => {
+      const q = new URLSearchParams({ past: '1' });
+      if (locationId) q.set('locationId', locationId);
+      if (before) q.set('before', String(before));
+      const r = await api<PlayEventSummary[]>('GET', `/events?${q}`);
+      setItems((x) => (before && x ? [...x, ...r] : r));
+      setMore(r.length >= ARCHIVE_PAGE);
+    });
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locationId, me?.user?.id]);
+  const back = locationId ? `/l/${encodeURIComponent(locationId)}` : '/';
+  return (
+    <div className="stack">
+      <Link to={back} className="small">
+        ← {t('back')}
+      </Link>
+      <h1>
+        {t('ev_archive')}
+        {locationId && items?.[0] && <span className="muted"> · {items[0].locationName}</span>}
+      </h1>
+      <ErrorBox error={act.error} params={act.params} />
+      {!items && !act.error && <Loading />}
+      {items?.length === 0 && <p className="muted">{t('ev_archive_none')}</p>}
+      <div className="grid">
+        {items?.map((e) => (
+          <EventCard key={e.id} e={e} showLocation={!locationId} past />
+        ))}
+      </div>
+      {more && items && (
+        <button className="btn" disabled={act.busy} onClick={() => load(items[items.length - 1].startsAt)}>
+          {t('ev_archive_more')}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -223,6 +312,11 @@ export function EventPage() {
                 <span className="muted small">
                   {modeLabel(t, x.mode)} · {x.status === 'finished' ? t('tn_finished') : t('tn_round_n', { n: x.round })}
                 </span>
+                {x.podium.length > 0 && (
+                  <span className="small full">
+                    <Podium podium={x.podium} />
+                  </span>
+                )}
               </li>
             ))}
           </ul>

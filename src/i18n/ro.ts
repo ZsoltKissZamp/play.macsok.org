@@ -649,4 +649,8 @@ export const ro: Record<Key, string> = {
   ev_my_match_vs: 'Adversar: {name}',
   ev_my_match_open: 'Pagina turneului',
   ev_match_result: 'Rezultat introdus',
+  ev_archive: 'Evenimente anterioare',
+  ev_archive_link: 'Evenimente anterioare și rezultate →',
+  ev_archive_none: 'Încă nu există evenimente anterioare.',
+  ev_archive_more: 'Mai multe',
 };

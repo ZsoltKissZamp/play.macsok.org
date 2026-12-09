@@ -212,6 +212,14 @@ export interface PlayEventSummary {
   waitlist: number;
   /** The viewer's own status, if they signed up. */
   my?: ParticipantStatus;
+  /** The podium of each finished tournament (the archive shows it). */
+  results: Array<{ name: string; podium: Placing[] }>;
+}
+
+/** A final place (shared places repeat: two third places in an elimination bracket). */
+export interface Placing {
+  place: number;
+  name: string;
 }
 
 export interface PlayEventParticipantView {
@@ -277,6 +285,8 @@ export interface TournamentSummary {
   status: 'running' | 'finished';
   round: number;
   participants: number;
+  /** Places 1–3 once finished. */
+  podium: Placing[];
 }
 
 /** A tournament of an event, with what its page needs around it. */

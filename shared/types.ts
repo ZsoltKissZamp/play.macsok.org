@@ -277,6 +277,8 @@ export interface MatchReport {
 
 /** Players check in ("I am here") from this many minutes before the start until the end. */
 export const CHECKIN_MIN = 60;
+/** Events per page of the archive (GET /api/events?past=1). */
+export const ARCHIVE_PAGE = 20;
 
 /** An event's hold on tables, as the location document keeps it. */
 export interface EventHold {

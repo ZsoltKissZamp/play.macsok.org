@@ -660,6 +660,10 @@ export const hu = {
   ev_my_match_vs: 'Ellenfél: {name}',
   ev_my_match_open: 'A verseny oldala',
   ev_match_result: 'Meccseredmény beírva',
+  ev_archive: 'Korábbi események',
+  ev_archive_link: 'Korábbi események és eredmények →',
+  ev_archive_none: 'Még nincs korábbi esemény.',
+  ev_archive_more: 'Továbbiak',
 };
 
 export type Key = keyof typeof hu;

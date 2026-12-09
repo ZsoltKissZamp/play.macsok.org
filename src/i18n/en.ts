@@ -649,4 +649,8 @@ export const en: Record<Key, string> = {
   ev_my_match_vs: 'Opponent: {name}',
   ev_my_match_open: 'Open the tournament',
   ev_match_result: 'Match result entered',
+  ev_archive: 'Past events',
+  ev_archive_link: 'Past events and results →',
+  ev_archive_none: 'No past events yet.',
+  ev_archive_more: 'More',
 };

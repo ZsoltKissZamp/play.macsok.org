@@ -24,6 +24,7 @@ import type { Tournament } from '../shared/engine/types';
 import * as E from '../shared/events';
 import * as L from '../shared/logic';
 import {
+  ARCHIVE_PAGE,
   BOOKING_MINUTES,
   DEFAULT_SETTINGS,
   INTENT_MINUTES,
@@ -70,6 +71,7 @@ export interface AppConfig {
 const SESSION_COOKIE = 'play_s';
 const COOKIE_DAYS = 180;
 const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
 
 const isStr = (x: unknown, min = 1, max = 200): x is string =>
   typeof x === 'string' && x.trim().length >= min && x.trim().length <= max;
@@ -964,16 +966,37 @@ export function createApp(cfg: AppConfig): Hono {
   const ids = (ps: Participant[]) => ps.map((p) => p.userId);
 
   // Upcoming and running events (and those of the last day), optionally of one location.
+  // Upcoming (and up to a day past) events; with ?past=1 the archive, newest first, a page at a
+  // time (?before=<startsAt of the last one shown>).
   app.get('/api/events', async (c) => {
     const t = now();
     const u = await currentUser(c);
-    const locId = c.req.query('locationId') || undefined;
+    const locationId = c.req.query('locationId') || undefined;
     const docs = new Map((await storage.listLocations()).map((d) => [d.id, d]));
     const list: PlayEventSummary[] = [];
-    for (const ev of await storage.listPlayEvents(locId)) {
+    const visible = (ev: PlayEvent) => {
       const doc = docs.get(ev.locationId);
-      if (!doc || ev.endsAt < t - 24 * 60 * MIN || !canSeeEvent(u, ev, doc)) continue;
-      list.push(E.eventSummary(ev, doc, u?.id ?? null));
+      return doc && canSeeEvent(u, ev, doc) ? doc : null;
+    };
+    if (c.req.query('past')) {
+      const before = Number(c.req.query('before'));
+      let cursor = Number.isFinite(before) && before > 0 ? before : t;
+      // Hidden events (drafts, invitation-only) are skipped, so read on until a page is full.
+      for (let reads = 0; list.length < ARCHIVE_PAGE && reads < 10; reads++) {
+        const batch = await storage.listPlayEvents({ locationId, startsBefore: cursor, newestFirst: true, limit: ARCHIVE_PAGE * 2 });
+        for (const ev of batch) {
+          const doc = ev.endsAt <= t ? visible(ev) : null;
+          if (doc && list.length < ARCHIVE_PAGE) list.push(E.eventSummary(ev, doc, u?.id ?? null));
+        }
+        if (batch.length < ARCHIVE_PAGE * 2) break;
+        cursor = batch[batch.length - 1].startsAt;
+      }
+      return c.json(list);
+    }
+    // Events last at most a day: one that started two days ago is over by more than a day.
+    for (const ev of await storage.listPlayEvents({ locationId, startsFrom: t - 2 * DAY })) {
+      const doc = ev.endsAt >= t - DAY ? visible(ev) : null;
+      if (doc) list.push(E.eventSummary(ev, doc, u?.id ?? null));
     }
     return c.json(list);
   });
@@ -1246,7 +1269,7 @@ export function createApp(cfg: AppConfig): Hono {
     if (!cfg.cronSecret || c.req.query('key') !== cfg.cronSecret) return fail('err_not_found', 404);
     const t = now();
     let reminded = 0;
-    for (const old of await storage.listPlayEvents()) {
+    for (const old of await storage.listPlayEvents({ startsFrom: t, startsBefore: t + 2 * DAY })) {
       if (!E.reminderDue(old, t)) continue;
       const r = await storage.updatePlayEvent(old.id, (ev) => {
         if (!E.reminderDue(ev, t)) return false;

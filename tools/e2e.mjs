@@ -206,5 +206,14 @@ await anna.click('text=Igen, megerősítem');
 await anna.waitForSelector('text=mindkét fél megerősítette');
 await bar.waitForSelector('text=mindkét fél megerősítette', { timeout: 10000 });
 await bar.screenshot({ path: `${SHOTS}/tournament.png`, fullPage: true });
+// The bar closes it; the event page shows the podium.
+bar.once('dialog', (d) => d.accept());
+await bar.click('button:has-text("Verseny lezárása")');
+await bar.waitForSelector('button:has-text("Újranyitás")');
+await bar.goto(evLink.replace('/?e=', '/#/e/'));
+await bar.waitForSelector('.podium');
+await bar.screenshot({ path: `${SHOTS}/event-podium.png`, fullPage: true });
+await anna.goto(`${BASE}/#/events/past`);
+await anna.waitForSelector('h1:has-text("Korábbi események")');
 console.log('ERRORS', JSON.stringify(errors));
 await browser.close();

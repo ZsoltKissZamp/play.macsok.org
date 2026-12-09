@@ -552,7 +552,26 @@ describe('API', () => {
     expect((await players[0]<{ unchanged?: boolean }>('GET', `${base}?v=${cur.version}`)).json.unchanged).toBe(true);
     expect((await bar<TournamentRes>('POST', `${base}/finish`)).json.tournament.status).toBe('finished');
     expect((await players[0]<TournamentRes>('GET', `${base}?v=${cur.version}`)).json.tournament.status).toBe('finished');
-    expect((await anonGet(s, `/api/events/${ev.id}`)).event.tournaments).toMatchObject([{ id: tn.id, status: 'finished' }]);
+    const done = (await anonGet(s, `/api/events/${ev.id}`)).event.tournaments;
+    expect(done).toMatchObject([{ id: tn.id, status: 'finished' }]);
+    expect(done[0].podium.map((p) => p.place)).toEqual([1, 2, 3]);
+
+    // The archive: past events, newest first, with the podiums; drafts stay hidden.
+    const draftBody = { locationId: id, type: 'other', name: 'Titok', startsAt: t0 + 180 * 60_000, endsAt: t0 + 240 * 60_000, teamForm: 'single', access: 'open' };
+    const draft = (await bar<PlayEventRes>('POST', '/api/events', { ...draftBody, tableIds: [] })).json.event;
+    const anon = s.client();
+    const past = async (q = '') => (await anon<PlayEventSummary[]>('GET', `/api/events?past=1${q}`)).json;
+    expect(await past()).toEqual([]); // not over yet
+    s.tick(5 * 60 * 60_000);
+    const list = await past();
+    expect(list.map((e) => e.id)).toEqual([ev.id]);
+    expect(list[0].results).toEqual([{ name: tn.name, podium: done[0].podium }]);
+    expect((await bar<PlayEventSummary[]>('GET', `/api/events?past=1&locationId=${id}`)).json.map((e) => e.id)).toEqual([draft.id, ev.id]);
+    expect(await past(`&before=${list[0].startsAt}`)).toEqual([]);
+    // Upcoming lists keep it for a day after it ended.
+    expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json.map((e) => e.id)).toEqual([ev.id]);
+    s.tick(25 * 60 * 60_000);
+    expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
   });
 });
 

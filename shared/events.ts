@@ -1,8 +1,9 @@
 // The rules of events (tournaments, club nights…): who may sign up, the waiting list, pairs,
 // and the hold an event puts on its tables. Pure functions over an event document; the server
 // runs them inside a transaction on that document.
-import type { PlayEventParticipantView, PlayEventSummary, PlayEventView, TournamentSummary } from './api';
-import { MODES } from './engine/modes';
+import type { Placing, PlayEventParticipantView, PlayEventSummary, PlayEventView, TournamentSummary } from './api';
+import { bracketPlaces, MODES, modeById } from './engine/modes';
+import { computeStandings } from './engine/standings';
 import { evaluateSets } from './engine/result';
 import { canEditMatch, clearResult, createTournament, recordResult, type NewTournamentInput } from './engine/tournament';
 import {
@@ -497,6 +498,21 @@ export function myMatch(ev: PlayEvent, loc: LocationDoc, userId: Id): PlayEventV
   return undefined;
 }
 
+/** Places 1–3 of a finished tournament; none while it runs, or when it was played in groups. */
+export function podiumOf(t: Tournament): Placing[] {
+  if (t.status !== 'finished') return [];
+  let rows: Placing[];
+  if (modeById(t.mode).bracket) {
+    const places = bracketPlaces(t);
+    rows = t.participants.filter((p) => places.has(p.id)).map((p) => ({ place: places.get(p.id)!, name: p.name }));
+  } else {
+    const st = computeStandings(t);
+    if (new Set(st.map((r) => r.group ?? 0)).size > 1) return [];
+    rows = st.map((r) => ({ place: r.rank, name: r.name }));
+  }
+  return rows.filter((r) => r.place <= 3).sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
+}
+
 const tournamentSummary = (t: Tournament): TournamentSummary => ({
   id: t.id,
   name: t.name,
@@ -505,6 +521,7 @@ const tournamentSummary = (t: Tournament): TournamentSummary => ({
   status: t.status,
   round: t.round,
   participants: t.participants.length,
+  podium: podiumOf(t),
 });
 
 // ------------------------------------------------------------------ views
@@ -550,6 +567,7 @@ export function eventSummary(ev: PlayEvent, loc: LocationDoc, viewerId: Id | nul
     capacity: ev.capacity,
     ...counts(ev),
     my: mine && (isActive(mine) || mine.status === 'invited' ? mine.status : undefined),
+    results: (ev.tournaments ?? []).filter((t) => t.status === 'finished').map((t) => ({ name: t.name, podium: podiumOf(t) })),
   };
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Fail } from './errors';
-import { recordResult } from './engine/tournament';
+import { createTournament, finishTournament, isComplete, recordResult } from './engine/tournament';
+import { DEFAULT_OPTIONS, DEFAULT_SETTINGS as TN_SETTINGS, type Player } from './engine/types';
 import * as E from './events';
 import * as L from './logic';
 import { DEFAULT_SETTINGS, RULES_VERSION, type LocationDoc, type User } from './types';
@@ -296,5 +297,42 @@ describe('the hold on the tables', () => {
     expect(L.tableState(d, d.tables[0], T0 + 361 * MIN)).toBe('free');
     L.prune(d, T0 + 361 * MIN);
     expect(d.eventHolds).toEqual([]);
+  });
+});
+
+describe('podium', () => {
+  const players: Player[] = ['A', 'B', 'C', 'D'].map((n) => ({ id: n, name: n, level: null, position: 'any', archived: false, createdAt: 0 }));
+  const play = (thirdPlace: boolean) => {
+    let t = createTournament(
+      {
+        name: 'K',
+        eventId: 'e',
+        mode: 'elimination',
+        formation: 'single',
+        players,
+        tableIds: ['t1', 't2'],
+        settings: TN_SETTINGS,
+        options: { ...DEFAULT_OPTIONS, seeding: 'order', thirdPlace },
+      },
+      () => 0.5,
+      T0,
+    );
+    for (let i = 0; i < 10 && !isComplete(t); i++) {
+      const m = t.matches.find((x) => x.status !== 'done' && x.tableId);
+      if (!m) break;
+      t = recordResult(t, m.id, [{ a: TN_SETTINGS.goalsToWin, b: 0 }]);
+    }
+    return t;
+  };
+
+  it('is empty while the tournament runs, places 1–3 once it is finished', () => {
+    const t = play(true);
+    expect(E.podiumOf(t)).toEqual([]);
+    expect(E.podiumOf(finishTournament(t, T0)).map((p) => p.place)).toEqual([1, 2, 3]);
+  });
+
+  it('shows shared third places without a third-place match', () => {
+    const podium = E.podiumOf(finishTournament(play(false), T0));
+    expect(podium.map((p) => p.place)).toEqual([1, 2, 3, 3]);
   });
 });
