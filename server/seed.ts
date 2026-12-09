@@ -46,6 +46,7 @@ const doc: LocationDoc = {
   address: 'Helyi fejlesztés',
   createdAt: now,
   settings: { ...DEFAULT_SETTINGS },
+  public: true,
   barOpen: true,
   barChangedAt: now,
   tables: ['Asztal 1', 'Asztal 2', 'Asztal 3'].map((name, i) => ({ id: `dev-t${i + 1}`, name, qrToken: newKey(9), active: true })),

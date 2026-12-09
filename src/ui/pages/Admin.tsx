@@ -5,7 +5,7 @@ import type { AdminLocationRes, AdminUserView, EventView, LocationSummary } from
 import { ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
-import { Card, ErrorBox, Loading, Qr, StateBadge, tableLink } from '../components';
+import { Card, ErrorBox, HiddenBadge, Loading, Qr, StateBadge, tableLink } from '../components';
 import { fmtDateTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -17,6 +17,7 @@ export function AdminHomePage() {
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [barEmail, setBarEmail] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
   // Who can be the new location's bar: registered users who are not admins.
   const candidates = usePoll(() => api<AdminUserView[]>('GET', '/admin/users'), [], 0);
   const act = useAction();
@@ -39,7 +40,9 @@ export function AdminHomePage() {
         <div className="grid">
           {mine.map((l) => (
             <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link">
-              <h3>{l.name}</h3>
+              <h3>
+                {l.name} <HiddenBadge isPublic={l.public} />
+              </h3>
               <p className="muted small">{l.address}</p>
             </Link>
           ))}
@@ -52,7 +55,7 @@ export function AdminHomePage() {
             onSubmit={(e) => {
               e.preventDefault();
               void act
-                .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail }))
+                .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic }))
                 .then((r) => r && nav(`/admin/l/${r.location.id}`));
             }}
           >
@@ -76,6 +79,10 @@ export function AdminHomePage() {
                     </option>
                   ))}
               </datalist>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+              {t('admin_public')}
             </label>
             <button className="btn btn-primary" disabled={act.busy}>
               {t('admin_create')}
@@ -106,7 +113,9 @@ export function AdminLocationPage() {
   return (
     <div className="stack">
       <div className="row between">
-        <h1>{loc.name}</h1>
+        <h1>
+          {loc.name} <HiddenBadge isPublic={loc.public} />
+        </h1>
         <div className="row">
           <Link className="btn btn-sm" to={`/admin/l/${id}/qr`}>
             {t('admin_qr_sheet')}
@@ -114,6 +123,15 @@ export function AdminLocationPage() {
         </div>
       </div>
       <ErrorBox error={act.error} />
+
+      <Card>
+        <h2>{t('admin_visibility')}</h2>
+        <label className="check">
+          <input type="checkbox" checked={loc.public} disabled={act.busy} onChange={(e) => change('PATCH', '', { public: e.target.checked })} />
+          {t('admin_public')}
+        </label>
+        <p className={loc.public ? 'muted small' : 'alert alert-warn'}>{loc.public ? t('admin_public_on') : t('admin_public_off')}</p>
+      </Card>
 
       <Card>
         <h2>{t('admin_details')}</h2>

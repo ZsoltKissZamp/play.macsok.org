@@ -14,6 +14,7 @@ function doc(): LocationDoc {
     address: '',
     createdAt: 0,
     settings: { ...DEFAULT_SETTINGS },
+    public: true,
     barOpen: true,
     barChangedAt: T0 - 60 * MIN,
     tables: [

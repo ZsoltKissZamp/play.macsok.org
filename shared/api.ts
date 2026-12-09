@@ -61,6 +61,7 @@ export interface LocationView {
   id: Id;
   name: string;
   address: string;
+  public: boolean;
   barOpen: boolean;
   settings: Settings;
   tables: TableView[];
@@ -71,6 +72,7 @@ export interface LocationSummary {
   id: Id;
   name: string;
   address: string;
+  public: boolean;
   barOpen: boolean;
   tables: number;
   free: number;

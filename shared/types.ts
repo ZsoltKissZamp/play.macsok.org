@@ -141,6 +141,8 @@ export interface LocationDoc {
   address: string;
   createdAt: number;
   settings: Settings;
+  /** Listed for everyone. Otherwise only admins and the location's bar users see it (and its tables). */
+  public: boolean;
   barOpen: boolean;
   barChangedAt: number;
   tables: Table[];

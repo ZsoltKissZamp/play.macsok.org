@@ -4,7 +4,7 @@ import type { LocationView } from '../../../shared/api';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../shared/types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Loading, StateBadge } from '../components';
+import { Card, ErrorBox, HiddenBadge, Loading, StateBadge } from '../components';
 import { fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -24,7 +24,9 @@ export function LocationPage() {
   return (
     <div className="stack">
       <div>
-        <h1>{loc.name}</h1>
+        <h1>
+          {loc.name} <HiddenBadge isPublic={loc.public} />
+        </h1>
         {loc.address && <p className="muted">{loc.address}</p>}
       </div>
       <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>{loc.barOpen ? t('bar_open') : t('bar_closed')}</div>

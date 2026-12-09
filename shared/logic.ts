@@ -45,6 +45,8 @@ export function upgradeDoc(doc: LocationDoc): LocationDoc {
   const s = { ...DEFAULT_SETTINGS, ...doc.settings } as LocationDoc['settings'] & { pickupMin?: number };
   delete s.pickupMin;
   doc.settings = s;
+  // Locations from before the switch were all listed.
+  if (typeof doc.public !== 'boolean') doc.public = true;
   // Gone with named bar and admin accounts: location admins and the shared bar key.
   const old = doc as LocationDoc & { admins?: unknown; barKeyHash?: unknown; barKeyVersion?: unknown };
   delete old.admins;
@@ -201,6 +203,7 @@ export function locationView(doc: LocationDoc, now: number, viewerId: Id | null,
     id: doc.id,
     name: doc.name,
     address: doc.address,
+    public: doc.public,
     barOpen: doc.barOpen,
     settings: doc.settings,
     tables: doc.tables.filter((t) => staff || t.active).map((t) => tableView(doc, t, now, viewerId, staff)),
@@ -219,6 +222,7 @@ export function locationSummary(doc: LocationDoc, now: number): LocationSummary 
     id: doc.id,
     name: doc.name,
     address: doc.address,
+    public: doc.public,
     barOpen: doc.barOpen,
     tables: tables.length,
     free: tables.filter((t) => tableState(doc, t, now) === 'free').length,

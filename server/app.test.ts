@@ -74,6 +74,7 @@ describe('API', () => {
     const loc = await boss<{ location: { id: string }; barUsers: Array<{ name: string }> }>('POST', '/api/admin/locations', {
       name: 'Klub',
       barEmail: 'pult@x.hu',
+      public: true,
     });
     const locId = loc.json.location.id;
     expect(loc.json.barUsers.map((u) => u.name)).toEqual(['pult']);
@@ -205,11 +206,47 @@ describe('API', () => {
     expect((await kati('GET', '/api/admin/users')).status).toBe(403);
   });
 
+  it('a location that is not public exists only for admins and its bar', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const bar = await s.player('pult');
+    const other = await s.player('masik');
+    type Res = { location: { id: string; public: boolean; tables: Array<{ qrToken: string }> } };
+    const created = await boss<Res>('POST', '/api/admin/locations', { name: 'Titkos', barEmail: 'pult@x.hu' });
+    const id = created.json.location.id;
+    expect(created.json.location.public).toBe(false); // new locations start hidden
+    const qr = (await boss<Res>('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' })).json.location.tables[0].qrToken;
+    const anna = await s.player('anna');
+    const anon = s.client();
+    const names = async (c: typeof anon) => (await c<LocationSummary[]>('GET', '/api/locations')).json.map((l) => l.name);
+
+    // Admin and its bar see it; players, visitors and other bar users do not, not even by its links.
+    expect(await names(boss)).toEqual(['Titkos']);
+    expect(await names(bar)).toEqual(['Titkos']);
+    for (const c of [anna, anon]) {
+      expect(await names(c)).toEqual([]);
+      expect((await c('GET', `/api/locations/${id}`)).status).toBe(404);
+      expect((await c('GET', `/api/t/${qr}`)).status).toBe(404);
+    }
+    expect((await anna('POST', `/api/t/${qr}/book`, { minutes: 30, conditionOk: true })).status).toBe(404);
+    expect((await anna('POST', `/api/locations/${id}/intents`, { at: Date.UTC(2026, 11, 7, 18, 0), minutes: 60 })).status).toBe(404);
+    await s.player('pult2');
+    await boss('POST', '/api/admin/locations', { name: 'Másik', barEmail: 'pult2@x.hu' });
+    expect(await names(other)).toEqual([]);
+    expect((await bar('GET', `/api/t/${qr}`)).status).toBe(200);
+
+    // Only an admin can publish it; then everyone sees it.
+    expect((await bar('PATCH', `/api/admin/locations/${id}`, { public: true })).status).toBe(403);
+    expect((await boss<Res>('PATCH', `/api/admin/locations/${id}`, { public: true })).json.location.public).toBe(true);
+    expect(await names(anon)).toEqual(['Titkos']);
+    expect((await anna<TableRes>('GET', `/api/t/${qr}`)).json.table.state).toBe('closed');
+  });
+
   it('visitors do not see who is coming', async () => {
     const s = setup();
     const boss = await s.player('boss');
     await s.player('pult');
-    const id = (await boss<{ location: { id: string } }>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu' })).json
+    const id = (await boss<{ location: { id: string } }>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu', public: true })).json
       .location.id;
     const anna = await s.player('anna');
     await anna('POST', `/api/locations/${id}/intents`, { at: Date.UTC(2026, 11, 7, 18, 0), minutes: 60 });
@@ -227,7 +264,7 @@ describe('API', () => {
     const mk = async (name: string) => {
       const barName = `pult${name}`;
       const bar = await s.player(barName);
-      const id = (await boss<Loc>('POST', '/api/admin/locations', { name, barEmail: `${barName}@x.hu` })).json.location.id;
+      const id = (await boss<Loc>('POST', '/api/admin/locations', { name, barEmail: `${barName}@x.hu`, public: true })).json.location.id;
       const qr = (await boss<Loc>('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' })).json.location.tables[0].qrToken;
       await bar('POST', `/api/bar/${id}/open`, { open: true });
       return { id, qr, bar };

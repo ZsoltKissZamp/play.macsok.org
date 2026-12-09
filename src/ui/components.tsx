@@ -19,6 +19,12 @@ export function StateBadge({ state }: { state: TableState }) {
   return <span className={`badge badge-${state}`}>{t(stateKey(state))}</span>;
 }
 
+/** Marks a location only admins and its bar see. */
+export function HiddenBadge({ isPublic }: { isPublic: boolean }) {
+  const t = useT();
+  return isPublic ? null : <span className="badge badge-locked">{t('loc_not_public')}</span>;
+}
+
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`card ${className}`}>{children}</section>;
 }

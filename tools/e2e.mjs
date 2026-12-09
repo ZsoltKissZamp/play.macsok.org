@@ -43,6 +43,7 @@ await boss.goto(`${BASE}/#/admin`);
 await boss.fill('form.form-row input >> nth=0', 'Csocsó Klub');
 await boss.fill('form.form-row input >> nth=1', 'Marosvásárhely');
 await boss.fill('form.form-row input >> nth=2', 'pult@x.hu');
+await boss.locator('form.form-row label.check input').check();
 await boss.click('text=Létrehozás');
 await boss.waitForSelector('text=Asztalok');
 for (const n of ['Asztal 1', 'Asztal 2']) {

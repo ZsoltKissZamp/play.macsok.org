@@ -118,6 +118,10 @@ export function createApp(cfg: AppConfig): Hono {
   }
   const login = (c: Context, u: User) => setCookie(c, SESSION_COOKIE, signer.session(u.id, u.sessionVersion), cookieOpts);
 
+  /** A location that is not public exists only for admins and its bar users. */
+  const canSee = (u: User | null, doc: LocationDoc) =>
+    doc.public || (!!u && u.status !== 'banned' && (isAdmin(u) || barLocations(u, [doc]).length > 0));
+
   /** The locations whose bar is given to this user (the bar role). */
   function barLocations(u: User | null, docs: LocationDoc[]): Id[] {
     if (!u || u.status === 'banned' || roleOf(u) !== 'bar') return [];
@@ -184,11 +188,11 @@ export function createApp(cfg: AppConfig): Hono {
     }
   }
 
-  async function tableByQr(qr: string): Promise<{ doc: LocationDoc; tableId: Id }> {
+  async function tableByQr(qr: string, viewer: User | null): Promise<{ doc: LocationDoc; tableId: Id }> {
     const locId = await storage.locationOfQr(qr);
     const doc = locId ? await storage.getLocation(locId) : null;
     const table = doc?.tables.find((t) => t.qrToken === qr && t.active);
-    if (!doc || !table) return fail('err_not_found', 404);
+    if (!doc || !table || !canSee(viewer, doc)) return fail('err_not_found', 404);
     return { doc, tableId: table.id };
   }
   function tableRes(doc: LocationDoc, tableId: Id, userId: Id | null): TableRes {
@@ -206,7 +210,7 @@ export function createApp(cfg: AppConfig): Hono {
   ) {
     const user = await needUser(c);
     limit(actionLimit(user.id));
-    const { doc, tableId } = await tableByQr(c.req.param('qr') ?? '');
+    const { doc, tableId } = await tableByQr(c.req.param('qr') ?? '', user);
     const others = (await storage.listLocations()).filter((d) => d.id !== doc.id);
     const t = now();
     const r = await update(doc.id, (d) => fn(d, tableId, user, L.activityOf([d, ...others], user.id, t), t));
@@ -330,6 +334,7 @@ export function createApp(cfg: AppConfig): Hono {
     const docs = await storage.listLocations();
     return c.json(
       docs
+        .filter((d) => canSee(u, d))
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((d) => L.locationSummary(d, t))
         .map((s) => (u ? s : { ...s, intents: 0 })),
@@ -339,6 +344,7 @@ export function createApp(cfg: AppConfig): Hono {
   app.get('/api/locations/:id', async (c) => {
     const doc = await loadDoc(c.req.param('id'));
     const u = await currentUser(c);
+    if (!canSee(u, doc)) fail('err_not_found', 404);
     const view = L.locationView(doc, now(), u?.id ?? null);
     if (!u) view.intents = [];
     return c.json({ location: view, serverNow: now() });
@@ -350,6 +356,7 @@ export function createApp(cfg: AppConfig): Hono {
     const b = await body<{ at?: number; minutes?: number }>(c);
     if (!INTENT_MINUTES.includes(b.minutes as IntentMinutes)) fail('err_bad_request');
     const id = c.req.param('id');
+    if (!canSee(u, await loadDoc(id))) fail('err_not_found', 404);
     const t = now();
     const { doc, result } = await update(id, (d) => L.addIntent(d, u, Number(b.at), b.minutes as IntentMinutes, t, randomUUID()));
     // One plan at a time: drop the user's plans elsewhere.
@@ -369,8 +376,8 @@ export function createApp(cfg: AppConfig): Hono {
   // ---------------------------------------------------------------- the table page
 
   app.get('/api/t/:qr', async (c) => {
-    const { doc, tableId } = await tableByQr(c.req.param('qr'));
     const u = await currentUser(c);
+    const { doc, tableId } = await tableByQr(c.req.param('qr'), u);
     return c.json(tableRes(doc, tableId, u?.id ?? null));
   });
 
@@ -441,7 +448,7 @@ export function createApp(cfg: AppConfig): Hono {
     limit(actionLimit(u.id));
     const b = await body<{ note?: string }>(c);
     if (!isStr(b.note, 1, 1000)) fail('err_bad_request');
-    const { doc, tableId } = await tableByQr(c.req.param('qr'));
+    const { doc, tableId } = await tableByQr(c.req.param('qr'), u);
     const running = L.runningBooking(doc, tableId, now());
     await log({ kind: 'report', locationId: doc.id, tableId, userId: u.id, by: u.id, bookingId: running?.id, data: { note: b.note!.trim() } });
     return c.json({ ok: true });
@@ -689,7 +696,7 @@ export function createApp(cfg: AppConfig): Hono {
   // A new location needs its bar: a registered user (not an admin) who gets the bar role for it.
   app.post('/api/admin/locations', async (c) => {
     const admin = await needAdmin(c);
-    const b = await body<{ name?: string; address?: string; barEmail?: string }>(c);
+    const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
     const barUser = isStr(b.barEmail) ? await storage.getUserByEmail(b.barEmail.trim()) : null;
     if (!barUser || barUser.status === 'banned' || isAdmin(barUser)) return fail('err_bar_user');
@@ -700,6 +707,8 @@ export function createApp(cfg: AppConfig): Hono {
       address: isStr(b.address, 1, 200) ? b.address.trim() : '',
       createdAt: t,
       settings: { ...DEFAULT_SETTINGS },
+      // Hidden until the admin has set it up, unless asked otherwise.
+      public: b.public === true,
       barOpen: false,
       barChangedAt: t,
       tables: [],
@@ -737,8 +746,9 @@ export function createApp(cfg: AppConfig): Hono {
   };
 
   app.patch('/api/admin/locations/:id', async (c) => {
-    const b = await body<{ name?: string; address?: string; settings?: Partial<Settings> }>(c);
+    const b = await body<{ name?: string; address?: string; public?: boolean; settings?: Partial<Settings> }>(c);
     if (b.name !== undefined && !isStr(b.name, 2, 100)) fail('err_bad_name');
+    if (b.public !== undefined && typeof b.public !== 'boolean') fail('err_bad_request');
     const settings: Partial<Settings> = {};
     for (const [k, v] of Object.entries(b.settings ?? {})) {
       const range = SETTING_RANGES[k as keyof Settings];
@@ -748,6 +758,7 @@ export function createApp(cfg: AppConfig): Hono {
     return adminChange(c, (d) => {
       if (b.name !== undefined) d.name = b.name.trim();
       if (typeof b.address === 'string') d.address = b.address.trim().slice(0, 200);
+      if (typeof b.public === 'boolean') d.public = b.public;
       d.settings = { ...d.settings, ...settings };
     });
   });

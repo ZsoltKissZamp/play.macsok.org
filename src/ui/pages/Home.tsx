@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Loading } from '../components';
+import { Card, ErrorBox, HiddenBadge, Loading } from '../components';
 import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
 
@@ -71,7 +71,9 @@ export function HomePage() {
       <div className="grid">
         {locs.data?.map((l) => (
           <Link key={l.id} to={`/l/${l.id}`} className="card card-link">
-            <h3>{l.name}</h3>
+            <h3>
+              {l.name} <HiddenBadge isPublic={l.public} />
+            </h3>
             {l.address && <p className="muted small">{l.address}</p>}
             <p>
               {l.barOpen ? (
