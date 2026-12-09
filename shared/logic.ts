@@ -13,6 +13,7 @@ import {
   RULES_VERSION,
   type Booking,
   type BookingMinutes,
+  type EventHold,
   type Id,
   type Intent,
   type IntentMinutes,
@@ -60,6 +61,27 @@ export function lockOf(table: Table, now: number): TableLock | undefined {
   return table.lock && (table.lock.until === undefined || table.lock.until > now) ? table.lock : undefined;
 }
 
+/** An event holding the table right now (from its setup time to its end). */
+export function holdOf(doc: LocationDoc, tableId: Id, now: number): EventHold | undefined {
+  return (doc.eventHolds ?? []).find((h) => h.tableIds.includes(tableId) && h.from <= now && now < h.until);
+}
+
+/** The next event that will hold the table. */
+export function nextHold(doc: LocationDoc, tableId: Id, now: number): EventHold | undefined {
+  return (doc.eventHolds ?? [])
+    .filter((h) => h.tableIds.includes(tableId) && h.from > now)
+    .sort((a, b) => a.from - b.from)[0];
+}
+
+/** How events are shown ahead on a table. */
+const EVENT_SOON = 3 * 60 * MIN;
+
+/** A booking running until `end` would run into an event. */
+function checkBeforeEvent(doc: LocationDoc, tableId: Id, end: number, now: number) {
+  const h = nextHold(doc, tableId, now);
+  if (h && end > h.from) fail('err_event_soon');
+}
+
 export function tableOf(doc: LocationDoc, tableId: Id): Table {
   return doc.tables.find((t) => t.id === tableId) ?? fail('err_not_found', 404);
 }
@@ -81,6 +103,7 @@ export function holdingBooking(doc: LocationDoc, tableId: Id, now: number): Book
 function freeSince(doc: LocationDoc, table: Table, now: number): number {
   const lockEnded = table.lock?.until !== undefined && table.lock.until <= now ? table.lock.until : 0;
   let t = Math.max(doc.barChangedAt, table.unlockedAt ?? 0, lockEnded);
+  for (const h of doc.eventHolds ?? []) if (h.tableIds.includes(table.id) && h.until <= now && h.until > t) t = h.until;
   for (const b of doc.bookings) {
     if (b.tableId !== table.id) continue;
     const e = bookingEnd(b);
@@ -109,7 +132,8 @@ export interface Offer {
  */
 export function offerState(doc: LocationDoc, table: Table, now: number): { offer?: Offer; lapsed: QueueEntry[] } {
   const lapsed: QueueEntry[] = [];
-  if (!doc.barOpen || lockOf(table, now) || !table.active || holdingBooking(doc, table.id, now)) return { lapsed };
+  if (!doc.barOpen || lockOf(table, now) || holdOf(doc, table.id, now) || !table.active || holdingBooking(doc, table.id, now))
+    return { lapsed };
   let start = freeSince(doc, table, now);
   for (const e of doc.queue.filter((q) => q.tableId === table.id).sort(byJoined)) {
     const s = Math.max(start, e.joinedAt);
@@ -127,7 +151,7 @@ export function offerState(doc: LocationDoc, table: Table, now: number): { offer
 
 export function tableState(doc: LocationDoc, table: Table, now: number): TableState {
   if (!doc.barOpen) return 'closed';
-  if (lockOf(table, now)) return 'locked';
+  if (lockOf(table, now) || holdOf(doc, table.id, now)) return 'locked';
   if (runningBooking(doc, table.id, now)) return 'busy';
   if (pendingBooking(doc, table.id, now)) return 'pending';
   return offerState(doc, table, now).offer ? 'offered' : 'free';
@@ -139,6 +163,7 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
   const state = tableState(doc, table, now);
   const b = holdingBooking(doc, table.id, now);
   const lock = lockOf(table, now);
+  const hold = holdOf(doc, table.id, now);
   const { offer, lapsed } = offerState(doc, table, now);
   const gone = new Set(lapsed.map((e) => e.id));
   const waiting = queueOf(doc, table.id, now).filter((e) => !gone.has(e.id));
@@ -147,11 +172,18 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
     v.lockReason = lock.reason;
     v.lockNote = lock.note;
     v.lockUntil = lock.until;
+  } else if (hold) {
+    v.lockReason = 'event';
+    v.lockNote = hold.name;
+    v.lockUntil = hold.until;
+    v.eventId = hold.eventId;
   }
+  const soon = nextHold(doc, table.id, now);
+  if (soon && soon.from - now <= EVENT_SOON) v.eventSoon = { eventId: soon.eventId, name: soon.name, at: soon.from };
   if (b) v.endsAt = b.endsAt;
   if (offer) v.offerUntil = offer.until;
   if (viewerId) {
-    if (b && b.userId === viewerId) v.mine = myBooking(doc, b);
+    if (b && b.userId === viewerId) v.mine = myBooking(doc, b, now);
     const pos = waiting.findIndex((e) => e.userId === viewerId);
     if (pos >= 0) v.myQueue = { position: pos + 1, offered: offer?.entry.userId === viewerId };
     if (!v.mine) {
@@ -180,7 +212,8 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
   return v;
 }
 
-function myBooking(doc: LocationDoc, b: Booking): MyBooking {
+function myBooking(doc: LocationDoc, b: Booking, now: number): MyBooking {
+  const h = nextHold(doc, b.tableId, now);
   const pending =
     statusOf(b) === 'pending'
       ? { token: b.confirmToken ?? '', code: b.confirmCode ?? '', minutes: b.minutes ?? 30, expiresAt: b.endsAt }
@@ -192,7 +225,7 @@ function myBooking(doc: LocationDoc, b: Booking): MyBooking {
     endsAt: b.endsAt,
     ball: b.ball,
     extendFrom: b.endsAt - doc.settings.extendWindowMin * MIN,
-    maxEndsAt: b.startsAt + doc.settings.maxTotalMin * MIN,
+    maxEndsAt: Math.min(b.startsAt + doc.settings.maxTotalMin * MIN, h?.from ?? Infinity),
   };
 }
 
@@ -277,7 +310,7 @@ export function checkPlayer(user: User, activity: Activity) {
 function checkTableOpen(doc: LocationDoc, table: Table, now: number) {
   if (!table.active) fail('err_not_found', 404);
   if (!doc.barOpen) fail('err_bar_closed');
-  if (lockOf(table, now)) fail('err_table_locked');
+  if (lockOf(table, now) || holdOf(doc, table.id, now)) fail('err_table_locked');
 }
 
 export interface BookRequest {
@@ -303,6 +336,7 @@ export function book(doc: LocationDoc, tableId: Id, user: User, activity: Activi
   if (activity.booking) fail('err_has_booking');
   const { offer, lapsed } = offerState(doc, table, now);
   if (offer && offer.entry.userId !== user.id) fail('err_table_offered');
+  checkBeforeEvent(doc, tableId, now + req.minutes * MIN, now);
   const codes = new Set(doc.bookings.filter((x) => isPending(x, now)).map((x) => x.confirmCode));
   let code = req.newCode();
   for (let i = 0; i < 50 && codes.has(code); i++) code = req.newCode();
@@ -338,6 +372,7 @@ export function extend(doc: LocationDoc, tableId: Id, userId: Id, minutes: Booki
   if (now < b.endsAt - doc.settings.extendWindowMin * MIN) fail('err_extend_window');
   if (queueOf(doc, tableId, now).length) fail('err_extend_queue');
   if (b.endsAt + minutes * MIN - b.startsAt > doc.settings.maxTotalMin * MIN) fail('err_extend_max');
+  checkBeforeEvent(doc, tableId, b.endsAt + minutes * MIN, now);
   b.endsAt += minutes * MIN;
   return b;
 }
@@ -434,6 +469,7 @@ export function approve(doc: LocationDoc, bookingId: Id, user: User, activity: A
   if (code !== undefined && code !== b.confirmCode) fail('err_bad_confirm');
   checkTableOpen(doc, tableOf(doc, b.tableId), now);
   checkPlayer(user, activity);
+  checkBeforeEvent(doc, b.tableId, now + (b.minutes ?? 30) * MIN, now);
   b.status = 'active';
   b.approvedAt = now;
   b.startsAt = now;
@@ -550,6 +586,7 @@ export function prune(doc: LocationDoc, now: number) {
       delete b.confirmToken; // a lapsed request's QR code no longer works
       delete b.confirmCode;
     }
+  if (doc.eventHolds) doc.eventHolds = doc.eventHolds.filter((h) => h.until > now);
   doc.queue = doc.queue.filter((e) => queueExpires(doc, e) > now);
   doc.intents = doc.intents.filter((i) => intentEnd(i) > now);
   doc.bookings = doc.bookings.filter((b) => isRunning(b, now) || b.ball === 'out' || bookingEnd(b) > now - KEEP_FINISHED);

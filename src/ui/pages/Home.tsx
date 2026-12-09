@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { Card, ErrorBox, HiddenBadge, Loading } from '../components';
 import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
+import { EventList } from './Event';
 
 export function HomePage() {
   const t = useT();
@@ -63,6 +64,8 @@ export function HomePage() {
           </div>
         </Card>
       )}
+
+      <EventList />
 
       <h2>{t('nav_locations')}</h2>
       <ErrorBox error={locs.error} />

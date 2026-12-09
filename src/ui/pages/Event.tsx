@@ -1,0 +1,636 @@
+// Events (tournaments, club nights…): the event page its QR code opens, the poster with that
+// code, the organizer's form, and the lists on the home, location and bar pages.
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { BarRes, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
+import {
+  EVENT_MODES,
+  EVENT_TYPES,
+  TEAM_FORMS,
+  type EventAccess,
+  type EventMode,
+  type EventStatus,
+  type EventType,
+  type TeamForm,
+} from '../../../shared/types';
+import { api, noteServerTime } from '../../api';
+import { useT, type Key, type T } from '../../i18n';
+import { Card, ErrorBox, Loading, Qr } from '../components';
+import { fmtDateTime, fmtTime } from '../format';
+import { useAction, useMe, useNow, usePoll } from '../hooks';
+
+/** The link in an event's QR code. */
+export const eventLink = (id: string) => `${location.origin}/?e=${encodeURIComponent(id)}`;
+
+export const evTypeKey = (x: EventType) => `ev_type_${x}` as Key;
+const teamKey = (x: TeamForm) => `ev_team_${x}` as Key;
+const modeKey = (x: EventMode) => `ev_mode_${x}` as Key;
+const statusKey = (x: EventStatus) => `ev_status_${x}` as Key;
+
+/** 12 Dec 19:00–23:00 (the end with its date when it is another day). */
+export function fmtSpan(t: T, from: number, to: number) {
+  const sameDay = new Date(from).toDateString() === new Date(to).toDateString();
+  return `${fmtDateTime(t, from)}–${sameDay ? fmtTime(t, to) : fmtDateTime(t, to)}`;
+}
+
+function StatusBadge({ status }: { status: EventStatus }) {
+  const t = useT();
+  if (status === 'published') return null;
+  const cls = status === 'cancelled' ? 'badge-locked' : status === 'draft' ? 'badge-pending' : 'badge-closed';
+  return <span className={`badge ${cls}`}>{t(statusKey(status))}</span>;
+}
+
+function countLine(t: T, e: { registered: number; waitlist: number; capacity: number | null }) {
+  const n = e.capacity === null ? t('ev_count', { n: e.registered }) : t('ev_count_of', { n: e.registered, max: e.capacity });
+  return e.waitlist ? `${n} · ${t('ev_waitlist_n', { n: e.waitlist })}` : n;
+}
+
+// ------------------------------------------------------------------ lists
+
+/** Upcoming events: everywhere, or of one location (with a "new event" button for its organizers). */
+export function EventList({ locationId, manage = false }: { locationId?: string; manage?: boolean }) {
+  const t = useT();
+  const me = useMe();
+  const q = locationId ? `?locationId=${encodeURIComponent(locationId)}` : '';
+  const list = usePoll(() => api<PlayEventSummary[]>('GET', `/events${q}`), [q, me?.user?.id], 30000);
+  if (!list.data?.length && !manage) return null;
+  return (
+    <>
+      <div className="row between">
+        <h2>{t('ev_title')}</h2>
+        {manage && locationId && (
+          <Link className="btn btn-sm btn-primary" to={`/l/${locationId}/events/new`}>
+            {t('ev_new')}
+          </Link>
+        )}
+      </div>
+      <ErrorBox error={list.error} />
+      {list.data?.length === 0 && <p className="muted">{t('ev_none')}</p>}
+      <div className="grid">
+        {list.data?.map((e) => (
+          <Link key={e.id} to={`/e/${e.id}`} className="card card-link">
+            <p className="muted small">
+              {t(evTypeKey(e.type))}
+              {!locationId && ` · ${e.locationName}`}
+            </p>
+            <h3>
+              {e.name} <StatusBadge status={e.status} />
+            </h3>
+            <p className="small">{fmtSpan(t, e.startsAt, e.endsAt)}</p>
+            <p className="muted small">
+              {countLine(t, e)}
+              {e.my && (
+                <>
+                  {' · '}
+                  <b>{e.my === 'waitlist' ? t('ev_me_waitlist') : t('ev_me_in')}</b>
+                </>
+              )}
+            </p>
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ the event page
+
+export function EventPage() {
+  const t = useT();
+  const { id = '' } = useParams();
+  const me = useMe();
+  const now = useNow(15000);
+  const res = usePoll(
+    async () => {
+      const r = await api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`);
+      noteServerTime(r.serverNow);
+      return r;
+    },
+    [id, me?.user?.id],
+    15000,
+  );
+  const act = useAction();
+  const path = `/e/${encodeURIComponent(id)}`;
+  const send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) =>
+    act.run(async () => {
+      const r = await api<PlayEventRes>(method, `/events/${encodeURIComponent(id)}${sub}`, body);
+      res.set(r);
+      return r;
+    });
+
+  if (res.error === 'err_not_found') return <div className="alert alert-danger">{t('ev_not_found')}</div>;
+  if (res.error && !res.data) return <ErrorBox error={res.error} />;
+  if (!res.data) return <Loading />;
+  const ev = res.data.event;
+  const user = me?.user;
+
+  return (
+    <div className="stack narrow">
+      <div>
+        <p className="muted small">
+          {t(evTypeKey(ev.type))} · <Link to={`/l/${ev.locationId}`}>{ev.locationName}</Link>
+        </p>
+        <h1>
+          {ev.name} <StatusBadge status={ev.status} />
+        </h1>
+        <p>
+          <b>{fmtSpan(t, ev.startsAt, ev.endsAt)}</b>
+          {ev.locationAddress && <span className="muted"> · {ev.locationAddress}</span>}
+        </p>
+      </div>
+      {ev.status === 'cancelled' && <div className="alert alert-danger">{t('ev_cancelled_text')}</div>}
+      {ev.status === 'published' && now >= ev.endsAt && <div className="alert alert-warn">{t('ev_over')}</div>}
+
+      <Card>
+        {ev.description && <p className="pre">{ev.description}</p>}
+        <dl className="facts">
+          {ev.prizes && (
+            <>
+              <dt>{t('ev_prizes')}</dt>
+              <dd className="pre">{ev.prizes}</dd>
+            </>
+          )}
+          {ev.fee && (
+            <>
+              <dt>{t('ev_fee')}</dt>
+              <dd>{ev.fee}</dd>
+            </>
+          )}
+          <dt>{t('ev_team_form')}</dt>
+          <dd>{t(teamKey(ev.teamForm))}</dd>
+          {ev.mode && (
+            <>
+              <dt>{t('ev_mode')}</dt>
+              <dd>{t(modeKey(ev.mode))}</dd>
+            </>
+          )}
+          {ev.tables.length > 0 && (
+            <>
+              <dt>{t('ev_tables')}</dt>
+              <dd>{ev.tables.map((x) => x.name).join(', ')}</dd>
+            </>
+          )}
+          <dt>{t('ev_players')}</dt>
+          <dd>{countLine(t, ev)}</dd>
+          {ev.status === 'published' && (
+            <>
+              <dt>{t('ev_reg_until')}</dt>
+              <dd>{fmtDateTime(t, ev.registrationEndsAt)}</dd>
+            </>
+          )}
+        </dl>
+      </Card>
+
+      {ev.status === 'published' && (
+        <Signup ev={ev} now={now} loginPath={path} busy={act.busy} onSend={send} loggedIn={!!user} />
+      )}
+      <ErrorBox error={act.error} />
+
+      {ev.participants && ev.participants.length > 0 && (
+        <Card>
+          <h2>{t('ev_participants')}</h2>
+          <ol className="list">
+            {ev.participants.map((p) => (
+              <li key={p.userId} className="row between">
+                <span>
+                  <b>{p.name}</b>
+                  {p.partnerName && (
+                    <span className="muted">
+                      {' '}
+                      + {p.partnerName}
+                      {!p.partnerConfirmed && ` (${t('ev_partner_unconfirmed')})`}
+                    </span>
+                  )}
+                  {p.status === 'waitlist' && <span className="badge badge-pending">{t('ev_waitlist_pos', { n: p.position ?? 0 })}</span>}
+                </span>
+                {ev.canManage && ev.status !== 'finished' && ev.status !== 'cancelled' && (
+                  <button
+                    className="btn btn-sm btn-ghost"
+                    disabled={act.busy}
+                    onClick={() => confirm(t('ev_remove_confirm', { name: p.name })) && send('DELETE', `/participants/${p.userId}`)}
+                  >
+                    {t('ev_remove')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+      {!user && ev.registered + ev.waitlist > 0 && <p className="muted small">{t('ev_names_login')}</p>}
+
+      {ev.canManage && <Manage ev={ev} busy={act.busy} onSend={send} />}
+
+      {ev.status !== 'draft' && ev.status !== 'cancelled' && (
+        <Card className="center">
+          <Qr value={eventLink(ev.id)} size={180} />
+          <p className="muted small">{t('ev_qr_text')}</p>
+          <div className="row center">
+            <Link className="btn btn-sm" to={`${path}/poster`}>
+              {t('ev_poster')}
+            </Link>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+type Send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
+
+function Signup({
+  ev,
+  now,
+  loginPath,
+  loggedIn,
+  busy,
+  onSend,
+}: {
+  ev: PlayEventView;
+  now: number;
+  loginPath: string;
+  loggedIn: boolean;
+  busy: boolean;
+  onSend: Send;
+}) {
+  const t = useT();
+  const mine = ev.me;
+  if (!loggedIn)
+    return (
+      <Card className="card-accent">
+        <p>{ev.registrationOpen ? t('ev_login_to_join') : t('ev_reg_closed')}</p>
+        {ev.registrationOpen && (
+          <Link className="btn btn-primary btn-big" to={`/login?next=${encodeURIComponent(loginPath)}`}>
+            {t('auth_login')}
+          </Link>
+        )}
+      </Card>
+    );
+  if (mine) {
+    const others = (ev.participants ?? []).filter((p) => p.userId !== mine.userId);
+    return (
+      <Card className="card-accent">
+        <h2>{mine.status === 'waitlist' ? t('ev_me_waitlist_pos', { n: mine.position ?? 0 }) : t('ev_me_in_title')}</h2>
+        {ev.teamForm === 'doubles' && (
+          <label>
+            {t('ev_partner')}
+            <select disabled={busy} value={mine.partnerId ?? ''} onChange={(e) => onSend('POST', '/partner', { partnerId: e.target.value || null })}>
+              <option value="">{t('ev_partner_none')}</option>
+              {others.map((p) => (
+                <option key={p.userId} value={p.userId}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            {mine.partnerId && (
+              <span className="muted small">{mine.partnerConfirmed ? t('ev_partner_ok') : t('ev_partner_wait', { name: mine.partnerName ?? '' })}</span>
+            )}
+          </label>
+        )}
+        {now < ev.startsAt && (
+          <button className="btn" disabled={busy} onClick={() => confirm(t('ev_leave_confirm')) && onSend('DELETE', '/register')}>
+            {t('ev_leave')}
+          </button>
+        )}
+      </Card>
+    );
+  }
+  if (!ev.registrationOpen)
+    return (
+      <Card>
+        <p className="muted">{ev.access === 'invite' ? t('ev_invite_only') : t('ev_reg_closed')}</p>
+      </Card>
+    );
+  const full = ev.capacity !== null && ev.registered >= ev.capacity;
+  return (
+    <Card className="card-accent">
+      {full && <p>{t('ev_full')}</p>}
+      <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/register')}>
+        {full ? t('ev_join_waitlist') : t('ev_join')}
+      </button>
+    </Card>
+  );
+}
+
+function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend: Send }) {
+  const t = useT();
+  const status = (s: EventStatus, ask?: Key) => () => (!ask || confirm(t(ask))) && onSend('PATCH', '', { status: s });
+  const open = ev.status === 'draft' || ev.status === 'published';
+  return (
+    <Card>
+      <h2>{t('ev_manage')}</h2>
+      {ev.status === 'draft' && <p className="muted small">{t('ev_draft_text')}</p>}
+      <div className="row">
+        {open && (
+          <Link className="btn" to={`/e/${ev.id}/edit`}>
+            {t('ev_edit')}
+          </Link>
+        )}
+        {ev.status === 'draft' && (
+          <button className="btn btn-primary" disabled={busy} onClick={status('published')}>
+            {t('ev_publish')}
+          </button>
+        )}
+        {ev.status === 'published' && ev.registered + ev.waitlist === 0 && (
+          <button className="btn" disabled={busy} onClick={status('draft')}>
+            {t('ev_unpublish')}
+          </button>
+        )}
+        {ev.status === 'published' && (
+          <button className="btn" disabled={busy} onClick={status('finished', 'ev_finish_confirm')}>
+            {t('ev_finish')}
+          </button>
+        )}
+        {open && (
+          <button className="btn btn-danger" disabled={busy} onClick={status('cancelled', 'ev_cancel_confirm')}>
+            {t('ev_cancel')}
+          </button>
+        )}
+        <Link className="btn btn-ghost" to={`/bar/${ev.locationId}`}>
+          {t('ev_to_bar')}
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ the poster
+
+export function EventPosterPage() {
+  const t = useT();
+  const { id = '' } = useParams();
+  const res = usePoll(() => api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`), [id], 0);
+  if (res.error) return <ErrorBox error={res.error} />;
+  if (!res.data) return <Loading />;
+  const ev = res.data.event;
+  return (
+    <div className="stack">
+      <div className="row no-print">
+        <Link className="btn btn-sm" to={`/e/${ev.id}`}>
+          {t('back')}
+        </Link>
+        <button className="btn btn-sm btn-primary" onClick={() => print()}>
+          {t('print')}
+        </button>
+      </div>
+      <div className="poster">
+        <div className="sticker-brand">
+          MACSOK <span>Play</span>
+        </div>
+        <p className="poster-type">{t(evTypeKey(ev.type))}</p>
+        <h1 className="poster-name">{ev.name}</h1>
+        <p className="poster-when">{fmtSpan(t, ev.startsAt, ev.endsAt)}</p>
+        <p className="poster-where">
+          {ev.locationName}
+          {ev.locationAddress && ` · ${ev.locationAddress}`}
+        </p>
+        {ev.prizes && <p className="poster-prizes pre">{ev.prizes}</p>}
+        {ev.fee && <p>{t('ev_fee')}: {ev.fee}</p>}
+        <Qr value={eventLink(ev.id)} size={320} />
+        <p className="poster-hint">{t('ev_poster_hint')}</p>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ the organizer's form
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** For <input type="datetime-local">: local time, minutes. */
+const toInput = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const fromInput = (s: string) => (s ? new Date(s).getTime() : NaN);
+
+interface Form {
+  type: EventType;
+  name: string;
+  description: string;
+  prizes: string;
+  fee: string;
+  startsAt: string;
+  endsAt: string;
+  registrationEndsAt: string;
+  tableIds: string[];
+  setupMin: number;
+  capacity: string;
+  teamForm: TeamForm;
+  mode: EventMode | '';
+  access: EventAccess;
+}
+
+function newForm(): Form {
+  const d = new Date(Date.now() + 7 * 24 * 60 * 60_000);
+  d.setHours(19, 0, 0, 0);
+  return {
+    type: 'tournament',
+    name: '',
+    description: '',
+    prizes: '',
+    fee: '',
+    startsAt: toInput(d.getTime()),
+    endsAt: toInput(d.getTime() + 4 * 60 * 60_000),
+    registrationEndsAt: '',
+    tableIds: [],
+    setupMin: 30,
+    capacity: '',
+    teamForm: 'single',
+    mode: '',
+    access: 'open',
+  };
+}
+
+function formOf(ev: PlayEventView): Form {
+  return {
+    type: ev.type,
+    name: ev.name,
+    description: ev.description,
+    prizes: ev.prizes,
+    fee: ev.fee,
+    startsAt: toInput(ev.startsAt),
+    endsAt: toInput(ev.endsAt),
+    registrationEndsAt: ev.registrationEndsAt === ev.startsAt ? '' : toInput(ev.registrationEndsAt),
+    tableIds: ev.tables.map((x) => x.id),
+    setupMin: ev.setupMin,
+    capacity: ev.capacity === null ? '' : String(ev.capacity),
+    teamForm: ev.teamForm,
+    mode: ev.mode ?? '',
+    access: ev.access,
+  };
+}
+
+/** New event (/l/:id/events/new) or editing one (/e/:id/edit). */
+export function EventFormPage() {
+  const { id, locId } = useParams();
+  const ev = usePoll(() => (id ? api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`) : Promise.resolve(null)), [id], 0);
+  const locationId = locId ?? ev.data?.event.locationId;
+  const bar = usePoll(() => (locationId ? api<BarRes>('GET', `/bar/${locationId}`) : Promise.resolve(null)), [locationId], 0);
+  if (ev.error || bar.error) return <ErrorBox error={ev.error ?? bar.error} />;
+  if ((id && !ev.data) || !bar.data) return <Loading />;
+  return <EventForm locationId={locationId!} bar={bar.data} event={ev.data?.event} />;
+}
+
+function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes; event?: PlayEventView }) {
+  const t = useT();
+  const nav = useNavigate();
+  const act = useAction();
+  const [f, setF] = useState<Form>(() => (event ? formOf(event) : newForm()));
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  const loc = bar.location;
+  const tables = loc.tables.filter((x) => x.active);
+  const save = () =>
+    act
+      .run(() => {
+        const body = {
+          locationId,
+          type: f.type,
+          name: f.name,
+          description: f.description,
+          prizes: f.prizes,
+          fee: f.fee,
+          startsAt: fromInput(f.startsAt),
+          endsAt: fromInput(f.endsAt),
+          registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt) : null,
+          tableIds: f.tableIds,
+          setupMin: f.setupMin,
+          capacity: f.capacity ? Number(f.capacity) : null,
+          teamForm: f.teamForm,
+          mode: f.mode || null,
+          access: f.access,
+        };
+        return event ? api<PlayEventRes>('PATCH', `/events/${event.id}`, body) : api<PlayEventRes>('POST', '/events', body);
+      })
+      .then((r) => r && nav(`/e/${r.event.id}`));
+
+  return (
+    <div className="stack narrow">
+      <p className="muted small">{loc.name}</p>
+      <h1>{event ? t('ev_edit') : t('ev_new')}</h1>
+      <Card>
+        <div className="form-row">
+          <label>
+            {t('ev_type')}
+            <select value={f.type} onChange={(e) => set('type', e.target.value as EventType)}>
+              {EVENT_TYPES.map((x) => (
+                <option key={x} value={x}>
+                  {t(evTypeKey(x))}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grow">
+            {t('ev_name')}
+            <input value={f.name} maxLength={100} onChange={(e) => set('name', e.target.value)} />
+          </label>
+        </div>
+        <label>
+          {t('ev_description')}
+          <textarea rows={4} maxLength={4000} value={f.description} onChange={(e) => set('description', e.target.value)} />
+        </label>
+        <label>
+          {t('ev_prizes')}
+          <textarea rows={2} maxLength={1000} value={f.prizes} onChange={(e) => set('prizes', e.target.value)} />
+        </label>
+        <label>
+          {t('ev_fee')}
+          <input value={f.fee} maxLength={200} onChange={(e) => set('fee', e.target.value)} />
+        </label>
+      </Card>
+
+      <Card>
+        <div className="form-row">
+          <label>
+            {t('ev_starts')}
+            <input type="datetime-local" value={f.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
+          </label>
+          <label>
+            {t('ev_ends')}
+            <input type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
+          </label>
+        </div>
+        <label>
+          {t('ev_reg_until')}
+          <input type="datetime-local" value={f.registrationEndsAt} onChange={(e) => set('registrationEndsAt', e.target.value)} />
+          <span className="muted small">{t('ev_reg_until_hint')}</span>
+        </label>
+      </Card>
+
+      <Card>
+        <h3>{t('ev_tables')}</h3>
+        <p className="muted small">{t('ev_tables_hint')}</p>
+        <div className="row">
+          {tables.map((x) => (
+            <label key={x.id} className="check">
+              <input
+                type="checkbox"
+                checked={f.tableIds.includes(x.id)}
+                onChange={(e) => set('tableIds', e.target.checked ? [...f.tableIds, x.id] : f.tableIds.filter((y) => y !== x.id))}
+              />
+              {x.name}
+            </label>
+          ))}
+        </div>
+        <label>
+          {t('ev_setup')}
+          <select value={f.setupMin} onChange={(e) => set('setupMin', Number(e.target.value))}>
+            {[0, 15, 30, 60, 90, 120].map((m) => (
+              <option key={m} value={m}>
+                {t('min', { n: m })}
+              </option>
+            ))}
+          </select>
+        </label>
+      </Card>
+
+      <Card>
+        <div className="form-row">
+          <label>
+            {t('ev_team_form')}
+            <select value={f.teamForm} onChange={(e) => set('teamForm', e.target.value as TeamForm)}>
+              {TEAM_FORMS.map((x) => (
+                <option key={x} value={x}>
+                  {t(teamKey(x))}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('ev_mode')}
+            <select value={f.mode} onChange={(e) => set('mode', e.target.value as EventMode | '')}>
+              <option value="">{t('ev_mode_none')}</option>
+              {EVENT_MODES.map((x) => (
+                <option key={x} value={x}>
+                  {t(modeKey(x))}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('ev_capacity')}
+            <input type="number" min={2} max={512} placeholder={t('ev_capacity_none')} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} />
+          </label>
+        </div>
+        <label>
+          {t('ev_access')}
+          <select value={loc.public ? f.access : 'invite'} disabled={!loc.public} onChange={(e) => set('access', e.target.value as EventAccess)}>
+            <option value="open">{t('ev_access_open')}</option>
+            <option value="invite">{t('ev_access_invite')}</option>
+          </select>
+          {!loc.public && <span className="muted small">{t('ev_access_hidden_loc')}</span>}
+        </label>
+      </Card>
+
+      <ErrorBox error={act.error} />
+      <div className="row">
+        <button className="btn btn-primary" disabled={act.busy || f.name.trim().length < 2} onClick={save}>
+          {event ? t('save') : t('ev_create')}
+        </button>
+        <Link className="btn btn-ghost" to={event ? `/e/${event.id}` : `/bar/${locationId}`}>
+          {t('cancel')}
+        </Link>
+      </div>
+      {!event && <p className="muted small">{t('ev_create_hint')}</p>}
+    </div>
+  );
+}

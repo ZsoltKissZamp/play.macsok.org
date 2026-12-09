@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import { Fail } from './errors';
+import * as E from './events';
+import * as L from './logic';
+import { DEFAULT_SETTINGS, RULES_VERSION, type LocationDoc, type User } from './types';
+
+const MIN = 60_000;
+const T0 = Date.UTC(2026, 11, 7, 17, 0);
+
+function doc(): LocationDoc {
+  return {
+    id: 'loc',
+    name: 'Klub',
+    address: '',
+    createdAt: 0,
+    settings: { ...DEFAULT_SETTINGS },
+    public: true,
+    barOpen: true,
+    barChangedAt: T0 - 60 * MIN,
+    tables: [
+      { id: 't1', name: 'Asztal 1', qrToken: 'q1', active: true },
+      { id: 't2', name: 'Asztal 2', qrToken: 'q2', active: true },
+    ],
+    bookings: [],
+    queue: [],
+    intents: [],
+  };
+}
+
+const user = (id: string, extra: Partial<User> = {}): User => ({
+  id,
+  email: `${id}@x.hu`,
+  name: id.toUpperCase(),
+  passwordHash: '',
+  verified: true,
+  createdAt: 0,
+  rulesVersion: RULES_VERSION,
+  status: 'active',
+  sessionVersion: 1,
+  ...extra,
+});
+
+const errKey = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof Fail) return e.key;
+    throw e;
+  }
+  return null;
+};
+
+const input = (extra: Record<string, unknown> = {}) => ({
+  type: 'tournament',
+  name: 'Kupa',
+  startsAt: T0 + 120 * MIN,
+  endsAt: T0 + 360 * MIN,
+  tableIds: ['t1'],
+  setupMin: 30,
+  capacity: 2,
+  teamForm: 'doubles',
+  access: 'open',
+  ...extra,
+});
+
+function published(d = doc(), extra: Record<string, unknown> = {}) {
+  const ev = E.createEvent(E.parseEventInput(input(extra), d), d, 'org', T0, 'ev1');
+  E.setStatus(ev, 'published', T0);
+  return ev;
+}
+
+describe('events', () => {
+  it('checks the form', () => {
+    const d = doc();
+    expect(errKey(() => E.parseEventInput(input({ name: 'x' }), d))).toBe('err_event_invalid');
+    expect(errKey(() => E.parseEventInput(input({ endsAt: T0 }), d))).toBe('err_event_invalid');
+    expect(errKey(() => E.parseEventInput(input({ tableIds: ['nope'] }), d))).toBe('err_event_invalid');
+    expect(errKey(() => E.parseEventInput(input({ capacity: 1 }), d))).toBe('err_event_invalid');
+    expect(E.parseEventInput(input(), d).registrationEndsAt).toBe(T0 + 120 * MIN);
+    // A hidden location's events are by invitation.
+    expect(E.parseEventInput(input(), { ...d, public: false }).access).toBe('invite');
+  });
+
+  it('signs up, fills up, and moves the waiting list up', () => {
+    const ev = published();
+    expect(E.register(ev, user('a'), T0).status).toBe('registered');
+    expect(errKey(() => E.register(ev, user('a'), T0))).toBe('err_event_joined');
+    E.register(ev, user('b'), T0 + 1);
+    expect(E.register(ev, user('c'), T0 + 2).status).toBe('waitlist');
+    expect(E.register(ev, user('d'), T0 + 3).status).toBe('waitlist');
+    expect(errKey(() => E.register(ev, user('e', { verified: false }), T0))).toBe('err_not_verified');
+
+    const up = E.leave(ev, 'a', T0 + 10);
+    expect(up.map((p) => p.userId)).toEqual(['c']);
+    const v = E.eventView(ev, doc(), 'd', false, T0);
+    expect(v.registered).toBe(2);
+    expect(v.me?.position).toBe(1);
+    // A visitor sees the counts, not the names.
+    expect(E.eventView(ev, doc(), null, false, T0).participants).toBeUndefined();
+
+    // Removed by the organizer: cannot come back alone; leaving is allowed back in.
+    E.removeParticipant(ev, 'b');
+    expect(errKey(() => E.register(ev, user('b'), T0 + 20))).toBe('err_forbidden');
+    expect(E.register(ev, user('a'), T0 + 20).status).toBe('waitlist');
+    // After the deadline, no more.
+    expect(errKey(() => E.register(ev, user('x'), T0 + 120 * MIN))).toBe('err_event_closed');
+    expect(errKey(() => E.leave(ev, 'c', T0 + 120 * MIN))).toBe('err_event_closed');
+  });
+
+  it('pairs are confirmed when both name each other', () => {
+    const ev = published(doc(), { capacity: null });
+    E.register(ev, user('a'), T0);
+    E.register(ev, user('b'), T0);
+    expect(errKey(() => E.setPartner(ev, 'a', 'zz'))).toBe('err_partner');
+    E.setPartner(ev, 'a', 'b');
+    expect(E.eventView(ev, doc(), 'a', false, T0).me?.partnerConfirmed).toBe(false);
+    E.setPartner(ev, 'b', 'a');
+    expect(E.eventView(ev, doc(), 'a', false, T0).me).toMatchObject({ partnerName: 'B', partnerConfirmed: true });
+    // Leaving undoes the pair.
+    E.leave(ev, 'b', T0);
+    expect(E.eventView(ev, doc(), 'a', false, T0).me?.partnerId).toBeUndefined();
+  });
+
+  it('drafts can be published, finished early, cancelled; not reopened', () => {
+    const d = doc();
+    const ev = E.createEvent(E.parseEventInput(input(), d), d, 'org', T0, 'ev1');
+    expect(E.holdOf(ev)).toBeNull();
+    E.setStatus(ev, 'published', T0);
+    expect(E.holdOf(ev)).toMatchObject({ from: T0 + 90 * MIN, until: T0 + 360 * MIN, tableIds: ['t1'] });
+    E.register(ev, user('a'), T0);
+    expect(errKey(() => E.setStatus(ev, 'draft', T0))).toBe('err_event_closed');
+    E.setStatus(ev, 'finished', T0 + 200 * MIN);
+    expect(ev.endsAt).toBe(T0 + 200 * MIN);
+    expect(E.holdOf(ev)).toBeNull();
+    expect(errKey(() => E.setStatus(ev, 'published', T0))).toBe('err_event_closed');
+  });
+
+  it('two events cannot hold the same table at once', () => {
+    const d = doc();
+    E.applyHold(d, published(d));
+    const other = published(d, { startsAt: T0 + 300 * MIN, endsAt: T0 + 400 * MIN });
+    other.id = 'ev2';
+    expect(errKey(() => E.checkHoldFree(d, E.holdOf(other)!))).toBe('err_event_invalid');
+    other.tableIds = ['t2'];
+    expect(errKey(() => E.checkHoldFree(d, E.holdOf(other)!))).toBeNull();
+  });
+});
+
+describe('the hold on the tables', () => {
+  const request = (minutes: 30 | 60) => ({ minutes, conditionOk: true, token: `tok${minutes}`, newCode: () => '1234' });
+
+  it('bookings must end before the setup; the table is locked during the event', () => {
+    const d = doc();
+    E.applyHold(d, published(d)); // t1 held from T0+90' to T0+360'
+    const a = user('a');
+    const act = () => L.activityOf([d], 'a', T0);
+    expect(errKey(() => L.book(d, 't1', a, act(), request(60), T0 + 40 * MIN, 'b1'))).toBe('err_event_soon');
+    // t2 is not held.
+    expect(errKey(() => L.book(d, 't2', a, act(), request(60), T0 + 40 * MIN, 'b0'))).toBeNull();
+    L.cancelOwn(d, 't2', 'a', T0 + 40 * MIN);
+    // Asked in time, approved too late: an hour from then runs into the event.
+    const late = L.book(d, 't1', a, act(), request(60), T0 + 25 * MIN, 'b1');
+    expect(errKey(() => L.approve(d, late.id, a, L.activityOf([d], 'a', T0 + 31 * MIN), T0 + 31 * MIN))).toBe('err_event_soon');
+    L.cancelOwn(d, 't1', 'a', T0 + 31 * MIN);
+    const b = L.book(d, 't1', a, L.activityOf([d], 'a', T0), request(60), T0, 'b3');
+    L.approve(d, b.id, a, act(), T0 + 5 * MIN);
+    expect(L.tableView(d, d.tables[0], T0 + 10 * MIN, 'a').mine?.maxEndsAt).toBe(T0 + 90 * MIN);
+    expect(errKey(() => L.extend(d, 't1', 'a', 30, T0 + 60 * MIN))).toBe('err_event_soon');
+
+    const during = L.tableView(d, d.tables[0], T0 + 100 * MIN, null);
+    expect(during).toMatchObject({ state: 'locked', lockReason: 'event', eventId: 'ev1', lockNote: 'Kupa' });
+    expect(L.tableView(d, d.tables[0], T0, null).eventSoon).toMatchObject({ eventId: 'ev1', at: T0 + 90 * MIN });
+    expect(errKey(() => L.book(d, 't1', user('c'), L.activityOf([d], 'c', T0 + 100 * MIN), request(30), T0 + 100 * MIN, 'b2'))).toBe(
+      'err_table_locked',
+    );
+    // After the event the table is free; prune drops the hold.
+    expect(L.tableState(d, d.tables[0], T0 + 361 * MIN)).toBe('free');
+    L.prune(d, T0 + 361 * MIN);
+    expect(d.eventHolds).toEqual([]);
+  });
+});

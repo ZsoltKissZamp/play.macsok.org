@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AdminUserView, BarRes, ConfirmView, LocationSummary, MeRes, TableRes } from '../shared/api';
+import type { AdminUserView, BarRes, ConfirmView, LocationSummary, MeRes, PlayEventRes, PlayEventSummary, TableRes } from '../shared/api';
 import { RULES_VERSION } from '../shared/types';
 import { createApp } from './app';
 import type { Mail } from './mail';
@@ -333,5 +333,67 @@ describe('API', () => {
     expect((await a('POST', '/api/auth/reset', { token, password: 'masik7890' })).status).toBe(400);
     expect((await other<MeRes>('GET', '/api/me')).json.user).toBeNull();
     expect((await s.client()('POST', '/api/auth/login', { email: 'anna@x.hu', password: 'ujjelszo456' })).status).toBe(200);
+  });
+  it('events: organizers, drafts, sign-up, the hold on the tables', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const bar = await s.player('pult');
+    type Res = { location: { id: string; tables: Array<{ id: string; qrToken: string }> } };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu', public: true })).json.location.id;
+    const tables = (await boss<Res>('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' })).json.location.tables;
+    await bar('POST', `/api/bar/${id}/open`, { open: true });
+    const anna = await s.player('anna');
+    const bea = await s.player('bea');
+    const anon = s.client();
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const form = {
+      locationId: id,
+      type: 'tournament',
+      name: 'Kupa',
+      startsAt: t0 + 60 * 60_000,
+      endsAt: t0 + 300 * 60_000,
+      tableIds: [tables[0].id],
+      setupMin: 30,
+      capacity: 2,
+      teamForm: 'single',
+      access: 'open',
+    };
+
+    // Only the location's organizers create; a draft is theirs only.
+    expect((await anna('POST', '/api/events', form)).status).toBe(403);
+    const ev = (await bar<PlayEventRes>('POST', '/api/events', form)).json.event;
+    expect(ev).toMatchObject({ status: 'draft', canManage: true });
+    expect((await anna('GET', `/api/events/${ev.id}`)).status).toBe(404);
+    expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
+    expect((await anna('POST', `/api/events/${ev.id}/register`)).status).toBe(404);
+
+    // Published: everyone sees it, the table is held.
+    expect((await anna('PATCH', `/api/events/${ev.id}`, { status: 'published' })).status).toBe(404);
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    expect((await anon<PlayEventSummary[]>('GET', `/api/events?locationId=${id}`)).json.map((e) => e.name)).toEqual(['Kupa']);
+    const book = await anna<{ error: string }>('POST', `/api/t/${tables[0].qrToken}/book`, { minutes: 60, conditionOk: true });
+    expect(book.json.error).toBe('err_event_soon');
+    expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table.eventSoon?.eventId).toBe(ev.id);
+
+    // Sign-up: in, waiting list, names for members only.
+    expect((await anon('POST', `/api/events/${ev.id}/register`)).status).toBe(401);
+    expect((await anna<PlayEventRes>('POST', `/api/events/${ev.id}/register`)).json.event.me?.status).toBe('registered');
+    await bea('POST', `/api/events/${ev.id}/register`);
+    const cecil = await s.player('cecil');
+    expect((await cecil<PlayEventRes>('POST', `/api/events/${ev.id}/register`)).json.event.me?.position).toBe(1);
+    expect((await anon<PlayEventRes>('GET', `/api/events/${ev.id}`)).json.event).toMatchObject({ registered: 2, waitlist: 1 });
+    expect((await anon<PlayEventRes>('GET', `/api/events/${ev.id}`)).json.event.participants).toBeUndefined();
+    await anna('DELETE', `/api/events/${ev.id}/register`);
+    expect((await cecil<PlayEventRes>('GET', `/api/events/${ev.id}`)).json.event.me?.status).toBe('registered');
+    // The organizer takes someone off.
+    const beaId = (await bea<MeRes>('GET', '/api/me')).json.user!.id;
+    expect((await anna('DELETE', `/api/events/${ev.id}/participants/${beaId}`)).status).toBe(403);
+    expect((await bar<PlayEventRes>('DELETE', `/api/events/${ev.id}/participants/${beaId}`)).json.event.registered).toBe(1);
+
+    // During the event the table is the event's; cancelled, it is free again.
+    s.tick(100 * 60_000);
+    expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table).toMatchObject({ state: 'locked', eventId: ev.id });
+    await bar('PATCH', `/api/events/${ev.id}`, { status: 'cancelled' });
+    expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table.state).toBe('free');
   });
 });

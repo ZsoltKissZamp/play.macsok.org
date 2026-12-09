@@ -7,6 +7,7 @@ import { useT } from '../../i18n';
 import { Card, ErrorBox, HiddenBadge, Loading, StateBadge } from '../components';
 import { fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
+import { EventList } from './Event';
 
 type Res = { location: LocationView; serverNow: number };
 
@@ -31,6 +32,8 @@ export function LocationPage() {
       </div>
       <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>{loc.barOpen ? t('bar_open') : t('bar_closed')}</div>
 
+      <EventList locationId={loc.id} />
+
       <h2>{t('loc_tables')}</h2>
       <div className="grid">
         {loc.tables.map((tb) => (
@@ -42,6 +45,8 @@ export function LocationPage() {
             <p className="muted small">
               {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt) })}
               {tb.state === 'locked' && tb.lockReason && t(lockKey(tb.lockReason))}
+              {tb.lockNote && tb.eventId && ` – ${tb.lockNote}`}
+              {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
               {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
             </p>
           </Card>

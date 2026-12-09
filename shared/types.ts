@@ -143,6 +143,11 @@ export interface LocationDoc {
   settings: Settings;
   /** Listed for everyone. Otherwise only admins and the location's bar users see it (and its tables). */
   public: boolean;
+  /**
+   * Tables held by published events (kept here, next to the bookings, so the booking rules see
+   * them in the same transaction). Written by the server whenever an event changes.
+   */
+  eventHolds?: EventHold[];
   barOpen: boolean;
   barChangedAt: number;
   tables: Table[];
@@ -173,6 +178,83 @@ export interface User {
   lang?: string;
 }
 
+// ------------------------------------------------------------------ events (gatherings)
+// "Event" here is a tournament, club night… at a location. Not to be mixed up with the log
+// (LogEvent / EventKind), which is older and keeps its name.
+
+export const EVENT_TYPES = ['tournament', 'club_night', 'league', 'private', 'other'] as const;
+export type EventType = (typeof EVENT_TYPES)[number];
+
+/** How players make teams: alone, in pairs they choose, or drawn pairs (DYP). */
+export const TEAM_FORMS = ['single', 'doubles', 'dyp'] as const;
+export type TeamForm = (typeof TEAM_FORMS)[number];
+
+/** The tournament systems of the Sevent engine (a suggestion for the day; optional). */
+export const EVENT_MODES = [
+  'swiss',
+  'round_robin',
+  'rounds',
+  'elimination',
+  'double_elimination',
+  'monster_dyp',
+  'last_one_standing',
+  'whist',
+] as const;
+export type EventMode = (typeof EVENT_MODES)[number];
+
+/** draft: only staff see it. published: open (holds its tables). finished / cancelled: over. */
+export type EventStatus = 'draft' | 'published' | 'finished' | 'cancelled';
+/** open: any registered user may sign up. invite: only the invited (always on a hidden location). */
+export type EventAccess = 'open' | 'invite';
+export type ParticipantStatus = 'registered' | 'waitlist' | 'left' | 'removed';
+
+export interface Participant {
+  userId: Id;
+  name: string;
+  status: ParticipantStatus;
+  /** When they signed up: the waiting list goes in this order. */
+  at: number;
+  /** The partner they named (doubles); confirmed when the partner names them too. */
+  partnerId?: Id;
+  checkedInAt?: number;
+}
+
+export interface PlayEvent {
+  id: Id;
+  locationId: Id;
+  type: EventType;
+  name: string;
+  description: string;
+  prizes: string;
+  fee: string;
+  startsAt: number;
+  endsAt: number;
+  /** Signing up (and leaving) closes at this time. */
+  registrationEndsAt: number;
+  tableIds: Id[];
+  /** The tables are held from this many minutes before the start. */
+  setupMin: number;
+  /** Players beyond this wait in line; null: no limit. */
+  capacity: number | null;
+  teamForm: TeamForm;
+  mode?: EventMode;
+  access: EventAccess;
+  status: EventStatus;
+  organizerId: Id;
+  createdAt: number;
+  updatedAt: number;
+  participants: Participant[];
+}
+
+/** An event's hold on tables, as the location document keeps it. */
+export interface EventHold {
+  eventId: Id;
+  name: string;
+  tableIds: Id[];
+  from: number;
+  until: number;
+}
+
 export type EventKind =
   | 'register'
   | 'rules_accept'
@@ -196,7 +278,10 @@ export type EventKind =
   | 'bar_close'
   | 'ban'
   | 'unban'
-  | 'role';
+  | 'role'
+  | 'event_change'
+  | 'event_join'
+  | 'event_leave';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */
 export interface LogEvent {

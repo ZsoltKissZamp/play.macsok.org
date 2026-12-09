@@ -36,6 +36,11 @@ export const ERR_KEYS = [
   'err_wrong_location',
   'err_role_locked',
   'err_bar_user',
+  'err_event_soon',
+  'err_event_closed',
+  'err_event_invalid',
+  'err_event_joined',
+  'err_partner',
 ] as const;
 
 export type ErrKey = (typeof ERR_KEYS)[number];

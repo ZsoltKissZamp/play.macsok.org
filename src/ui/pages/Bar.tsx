@@ -10,6 +10,7 @@ import { Card, ErrorBox, Loading, StateBadge, tokenOfScan } from '../components'
 import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { Scanner } from '../Scanner';
+import { EventList } from './Event';
 
 /** A bar user who works several bars picks one. */
 export function BarListPage() {
@@ -255,9 +256,16 @@ function BarView({
                 {tb.lockUntil && <span className="muted"> · {t('bar_locked_until', { time: fmtTime(t, tb.lockUntil) })}</span>}
               </p>
             )}
+            {tb.state !== 'locked' && tb.eventSoon && (
+              <p className="muted small">{t('t_event_soon', { time: fmtTime(t, tb.eventSoon.at), name: tb.eventSoon.name })}</p>
+            )}
             {tb.waiting && tb.waiting.length > 0 && <p className="muted small">{t('bar_waiting', { names: tb.waiting.join(', ') })}</p>}
             <div className="row">
-              {tb.state === 'locked' ? (
+              {tb.eventId ? (
+                <Link className="btn btn-sm" to={`/e/${tb.eventId}`}>
+                  {t('t_event_open')}
+                </Link>
+              ) : tb.state === 'locked' ? (
                 <button className="btn btn-sm" disabled={act.busy} onClick={() => post(`/tables/${tb.id}/unlock`)}>
                   {t('bar_unlock')}
                 </button>
@@ -309,6 +317,8 @@ function BarView({
           onLock={(reason, note, minutes) => post(`/tables/${locking.id}/lock`, { reason, note, minutes }).then((ok) => ok && setLocking(null))}
         />
       )}
+
+      <EventList locationId={id} manage />
 
       <div className="two-col">
         <Card>

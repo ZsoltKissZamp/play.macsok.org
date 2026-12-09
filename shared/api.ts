@@ -1,5 +1,21 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
-import type { BallState, BookingMinutes, Id, IntentMinutes, LockReason, LogEvent, RejectReason, Role, Settings } from './types';
+import type {
+  BallState,
+  BookingMinutes,
+  EventAccess,
+  EventMode,
+  EventStatus,
+  EventType,
+  Id,
+  IntentMinutes,
+  LockReason,
+  LogEvent,
+  ParticipantStatus,
+  RejectReason,
+  Role,
+  Settings,
+  TeamForm,
+} from './types';
 
 export type TableState = 'free' | 'pending' | 'busy' | 'offered' | 'locked' | 'closed';
 
@@ -24,6 +40,10 @@ export interface TableView {
   lockNote?: string;
   /** A timed lock lifts at this time. */
   lockUntil?: number;
+  /** Held by this event (lockReason is then 'event', lockNote its name). */
+  eventId?: Id;
+  /** An event takes the table soon: bookings must end before `at`. */
+  eventSoon?: { eventId: Id; name: string; at: number };
   /** When the running booking ends (while pending: when the request lapses). */
   endsAt?: number;
   /** Players waiting in the queue (offered one included). */
@@ -171,4 +191,72 @@ export interface AdminUserView {
   barOf: Id[];
   /** An admin from the server's ADMIN_EMAILS: the role cannot be changed here. */
   fixedAdmin: boolean;
+}
+
+// ------------------------------------------------------------------ events (gatherings)
+
+export interface PlayEventSummary {
+  id: Id;
+  locationId: Id;
+  locationName: string;
+  type: EventType;
+  name: string;
+  startsAt: number;
+  endsAt: number;
+  status: EventStatus;
+  access: EventAccess;
+  capacity: number | null;
+  registered: number;
+  waitlist: number;
+  /** The viewer's own status, if they signed up. */
+  my?: ParticipantStatus;
+}
+
+export interface PlayEventParticipantView {
+  userId: Id;
+  name: string;
+  status: ParticipantStatus;
+  partnerId?: Id;
+  partnerName?: string;
+  /** Both named each other. */
+  partnerConfirmed: boolean;
+  /** On the waiting list: their place (1 = next). */
+  position?: number;
+  checkedIn: boolean;
+}
+
+export interface PlayEventView {
+  id: Id;
+  locationId: Id;
+  locationName: string;
+  locationAddress: string;
+  type: EventType;
+  name: string;
+  description: string;
+  prizes: string;
+  fee: string;
+  startsAt: number;
+  endsAt: number;
+  registrationEndsAt: number;
+  tables: Array<{ id: Id; name: string }>;
+  setupMin: number;
+  capacity: number | null;
+  teamForm: TeamForm;
+  mode?: EventMode;
+  access: EventAccess;
+  status: EventStatus;
+  registered: number;
+  waitlist: number;
+  /** Signing up is possible now (published, before the deadline, open to the viewer). */
+  registrationOpen: boolean;
+  /** Names are shown to logged-in viewers only. */
+  participants?: PlayEventParticipantView[];
+  me?: PlayEventParticipantView;
+  /** Admins and the location's bar users: edit, publish, remove participants. */
+  canManage: boolean;
+}
+
+export interface PlayEventRes {
+  event: PlayEventView;
+  serverNow: number;
 }

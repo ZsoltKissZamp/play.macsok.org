@@ -135,5 +135,34 @@ await boss.goto(`${BASE}/#/admin/l/${locId}`);
 await boss.waitForSelector('table.log tr');
 await boss.screenshot({ path: `${SHOTS}/admin-log.png`, fullPage: true });
 
+// An event: the bar user creates a draft, publishes it; Béla opens its QR link and signs up.
+await bar.goto(`${BASE}/#/bar/${locId}`);
+await bar.click('text=Új esemény');
+await bar.fill('label:has-text("Név") input', 'Téli Kupa');
+await bar.fill('label:has-text("Leírás") textarea', 'Egyéni verseny, svájci rendszer.');
+await bar.fill('label:has-text("Díjazás") textarea', '1. hely: 100 lej');
+await bar.locator('label.check:has-text("Asztal 2") input').check();
+await bar.fill('label:has-text("Létszámkorlát") input', '8');
+await bar.screenshot({ path: `${SHOTS}/event-form.png`, fullPage: true });
+await bar.click('text=Létrehozás (piszkozat)');
+await bar.waitForSelector('text=Piszkozat: csak a szervezők');
+await bar.click('button:text("Közzététel")');
+await bar.waitForSelector('.qr');
+await bar.screenshot({ path: `${SHOTS}/event-bar.png`, fullPage: true });
+const evLink = await bar.getAttribute('.card .qr', 'aria-label');
+console.log('event', evLink);
+await bar.click('text=Plakát nyomtatása');
+await bar.waitForSelector('.poster');
+await bar.screenshot({ path: `${SHOTS}/event-poster.png`, fullPage: true });
+
+await bela.goto(evLink);
+await bela.waitForSelector('text=Jelentkezem');
+await bela.click('text=Jelentkezem');
+await bela.waitForSelector('text=Jelentkeztél – várunk!');
+await bela.screenshot({ path: `${SHOTS}/event-player.png`, fullPage: true });
+await bela.goto(`${BASE}/#/`);
+await bela.waitForSelector('text=Téli Kupa');
+await bela.screenshot({ path: `${SHOTS}/home-events.png`, fullPage: true });
+
 console.log('ERRORS', JSON.stringify(errors));
 await browser.close();

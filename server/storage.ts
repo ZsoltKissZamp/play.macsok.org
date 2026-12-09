@@ -6,7 +6,7 @@
 // append-only.
 import { readFileSync, writeFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
-import type { EventKind, Id, LocationDoc, LogEvent, User } from '../shared/types';
+import type { EventKind, Id, LocationDoc, LogEvent, PlayEvent, User } from '../shared/types';
 import { upgradeDoc } from '../shared/logic';
 
 export interface EventQuery {
@@ -36,6 +36,13 @@ export interface Storage {
   /** The location a table QR token belongs to. */
   locationOfQr(token: string): Promise<Id | null>;
 
+  /** Gatherings (tournaments, club nights); by start time. */
+  listPlayEvents(locationId?: Id): Promise<PlayEvent[]>;
+  getPlayEvent(id: Id): Promise<PlayEvent | null>;
+  createPlayEvent(ev: PlayEvent): Promise<void>;
+  /** Changes one event atomically, like updateLocation. */
+  updatePlayEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R } | null>;
+
   log(e: LogEvent): Promise<void>;
   /** Newest first. */
   events(q: EventQuery): Promise<LogEvent[]>;
@@ -49,18 +56,34 @@ export function memoryStorage(file?: string): Storage {
   let users = new Map<Id, User>();
   let locations = new Map<Id, LocationDoc>();
   let events: LogEvent[] = [];
+  let playEvents = new Map<Id, PlayEvent>();
   if (file) {
     try {
-      const d = JSON.parse(readFileSync(file, 'utf8')) as { users: User[]; locations: LocationDoc[]; events: LogEvent[] };
+      const d = JSON.parse(readFileSync(file, 'utf8')) as {
+        users: User[];
+        locations: LocationDoc[];
+        events: LogEvent[];
+        playEvents?: PlayEvent[];
+      };
       users = new Map(d.users.map((u) => [u.id, u]));
       locations = new Map(d.locations.map((l) => [l.id, upgradeDoc(l)]));
       events = d.events;
+      playEvents = new Map((d.playEvents ?? []).map((e) => [e.id, e]));
     } catch {
       /* new file */
     }
   }
   const save = () =>
-    file && writeFileSync(file, JSON.stringify({ users: [...users.values()], locations: [...locations.values()], events }));
+    file &&
+    writeFileSync(
+      file,
+      JSON.stringify({
+        users: [...users.values()],
+        locations: [...locations.values()],
+        events,
+        playEvents: [...playEvents.values()],
+      }),
+    );
   const clone = <T>(x: T): T => structuredClone(x);
   // One change at a time, like the row lock in MySQL.
   let chain: Promise<unknown> = Promise.resolve();
@@ -131,6 +154,32 @@ export function memoryStorage(file?: string): Storage {
       return null;
     },
 
+    async listPlayEvents(locationId) {
+      return [...playEvents.values()]
+        .filter((e) => !locationId || e.locationId === locationId)
+        .sort((a, b) => a.startsAt - b.startsAt)
+        .map(clone);
+    },
+    async getPlayEvent(id) {
+      const e = playEvents.get(id);
+      return e ? clone(e) : null;
+    },
+    createPlayEvent: (ev) =>
+      serial(() => {
+        playEvents.set(ev.id, clone(ev));
+        save();
+      }),
+    updatePlayEvent: (id, fn) =>
+      serial(() => {
+        const e = playEvents.get(id);
+        if (!e) return null;
+        const ev = clone(e);
+        const result = fn(ev);
+        playEvents.set(id, clone(ev));
+        save();
+        return { ev: clone(ev), result };
+      }),
+
     log: (e) =>
       serial(() => {
         events.push(clone(e));
@@ -188,7 +237,19 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     INDEX (user_id, at)
   ) DEFAULT CHARSET=utf8mb4`);
 
+  // `play_events` is the log; the gatherings are documents like the locations.
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_event_docs (
+    id VARCHAR(64) NOT NULL PRIMARY KEY,
+    location_id VARCHAR(64) NOT NULL,
+    starts_at BIGINT NOT NULL,
+    data LONGTEXT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    INDEX (location_id, starts_at),
+    INDEX (starts_at)
+  ) DEFAULT CHARSET=utf8mb4`);
+
   type Rows = mysql.RowDataPacket[];
+  const evOf = (r: mysql.RowDataPacket) => JSON.parse(r.data as string) as PlayEvent;
   const userOf = (r: mysql.RowDataPacket) => JSON.parse(r.data as string) as User;
   const inTransaction = async <R>(fn: (conn: mysql.PoolConnection) => Promise<R>): Promise<R> => {
     const conn = await pool.getConnection();
@@ -282,6 +343,40 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       const [rows] = await pool.query<Rows>('SELECT location_id FROM play_qr WHERE token = ?', [token]);
       return rows.length ? (rows[0].location_id as string) : null;
     },
+
+    async listPlayEvents(locationId) {
+      const [rows] = locationId
+        ? await pool.query<Rows>('SELECT data FROM play_event_docs WHERE location_id = ? ORDER BY starts_at', [locationId])
+        : await pool.query<Rows>('SELECT data FROM play_event_docs ORDER BY starts_at');
+      return rows.map(evOf);
+    },
+    async getPlayEvent(id) {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_event_docs WHERE id = ?', [id]);
+      return rows.length ? evOf(rows[0]) : null;
+    },
+    async createPlayEvent(ev) {
+      await pool.query('INSERT INTO play_event_docs (id, location_id, starts_at, data, updated_at) VALUES (?, ?, ?, ?, ?)', [
+        ev.id,
+        ev.locationId,
+        ev.startsAt,
+        JSON.stringify(ev),
+        Date.now(),
+      ]);
+    },
+    updatePlayEvent: (id, fn) =>
+      inTransaction(async (conn) => {
+        const [rows] = await conn.query<Rows>('SELECT data FROM play_event_docs WHERE id = ? FOR UPDATE', [id]);
+        if (!rows.length) return null;
+        const ev = evOf(rows[0]);
+        const result = fn(ev);
+        await conn.query('UPDATE play_event_docs SET starts_at = ?, data = ?, updated_at = ? WHERE id = ?', [
+          ev.startsAt,
+          JSON.stringify(ev),
+          Date.now(),
+          id,
+        ]);
+        return { ev, result };
+      }),
 
     async log(e) {
       const { at, kind, locationId, tableId, userId, ...rest } = e;

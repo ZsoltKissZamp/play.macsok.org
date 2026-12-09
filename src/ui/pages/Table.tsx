@@ -59,6 +59,13 @@ export function TablePage() {
         </div>
       )}
 
+      {table.eventSoon && table.state !== 'locked' && (
+        <div className="alert alert-warn">
+          {t('t_event_soon', { time: fmtTime(t, table.eventSoon.at), name: table.eventSoon.name })}{' '}
+          <Link to={`/e/${table.eventSoon.eventId}`}>{t('t_event_open')}</Link>
+        </div>
+      )}
+
       {table.mine?.pending ? (
         <PendingTicket res={res.data} busy={act.busy} onAction={doAction} />
       ) : table.mine ? (
@@ -75,6 +82,11 @@ export function TablePage() {
             <b>{table.lockReason && t(lockKey(table.lockReason))}</b>
             {table.lockNote && ` – ${table.lockNote}`}
           </p>
+          {table.eventId && (
+            <Link className="btn btn-primary" to={`/e/${table.eventId}`}>
+              {t('t_event_open')}
+            </Link>
+          )}
         </Card>
       ) : !user ? (
         <Card>
@@ -90,7 +102,7 @@ export function TablePage() {
           ) : (
             <h2>{t('t_free_title')}</h2>
           )}
-          <BookFlow busy={act.busy} onBook={(minutes, conditionOk, note) => doAction('POST', 'book', { minutes, conditionOk, note })} />
+          <BookFlow busy={act.busy} until={table.eventSoon?.at} onBook={(minutes, conditionOk, note) => doAction('POST', 'book', { minutes, conditionOk, note })} />
         </Card>
       ) : (
         <Card>
@@ -156,8 +168,18 @@ function QueueBox({ res, busy, onAction }: { res: TableRes; busy: boolean; onAct
   );
 }
 
-function BookFlow({ busy, onBook }: { busy: boolean; onBook: (m: BookingMinutes, ok: boolean, note?: string) => void }) {
+function BookFlow({
+  busy,
+  until,
+  onBook,
+}: {
+  busy: boolean;
+  /** An event takes the table then: longer bookings cannot be asked for. */
+  until?: number;
+  onBook: (m: BookingMinutes, ok: boolean, note?: string) => void;
+}) {
   const t = useT();
+  const now = useNow(15000);
   const [condition, setCondition] = useState<'ask' | 'ok' | 'bad'>('ask');
   const [note, setNote] = useState('');
   if (condition === 'ask')
@@ -189,7 +211,7 @@ function BookFlow({ busy, onBook }: { busy: boolean; onBook: (m: BookingMinutes,
           <button
             key={m}
             className="btn btn-primary btn-big"
-            disabled={busy || (condition === 'bad' && !note.trim())}
+            disabled={busy || (condition === 'bad' && !note.trim()) || (until !== undefined && now + m * 60_000 > until)}
             onClick={() => onBook(m, condition === 'ok', condition === 'bad' ? note.trim() : undefined)}
           >
             {t('t_book', { length: fmtLength(t, m) })}

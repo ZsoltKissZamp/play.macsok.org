@@ -294,3 +294,30 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 5. **Új helyszín csak pultossal**: létrehozáskor kötelező megadni egy regisztrált, nem admin felhasználót (e-mail), aki pultos szerepkört kap a helyszínhez. Az admin helyszín-oldalán látszik, kik a pultosai.
 6. **A „Pult” gomb csak a pultosé**: az ő pultjához visz (több helyszín esetén választó oldalra). Az adminnak nincs pult gombja; a szerver továbbra is engedi, hogy szükség esetén belépjen a pultba.
 7. **Publikus / nem publikus helyszín** (admin állítja, a helyszín oldalán). Nem publikus helyszín csak az adminoknak és a hozzárendelt pultosoknak létezik: listában, helyszín-oldalon, asztal-QR-linken és foglalásnál is; mindenki másnak „nem található”. Új helyszín alapból nem publikus (előbb beállítható, kinyomtathatók a matricák), a korábbi helyszínek publikusak maradnak.
+
+## 11. Események és versenyek (terv, 2026-12-09)
+
+**Alapelv.** Az esemény a Playben él, a versenyei (sorsolás, meccsek, eredmények) az esemény dokumentumán belül. Belépni csak Play-fiókkal lehet; a jogosultság a Play szerepköreiből jön (admin, a helyszín pultosa, résztvevő, néző). A Sevent versenymotorja (`src/engine`) változatlanul átkerül `shared/engine/` alá; a `feature/qr_code_support` ágból a szinkron (műveletek, a szerver ugyanazzal a motorral alkalmazza, offline sor) és az élő nézet jön át, kulcsok helyett Play-jogosultsággal. A sevent.macsok.org marad a helyi, offline eszköz (`main` ág).
+
+**Esemény.** Típus (verseny / klubest-edzés / bajnoki forduló / zártkörű / egyéb), név, leírás, díjazás, nevezési díj (szöveg), kezdés–vége, jelentkezési határidő, asztalok, előkészítés (alapból 30 perc), létszám (felette várólista), formátum (egyéni / páros / DYP, Sevent-rendszer), hozzáférés (nyílt / meghívásos; nem publikus helyszínen mindig meghívásos), szervező, állapot (piszkozat → közzétéve → lezárva / lemondva), résztvevők (jelentkezett / várólista / meghívott / lemondta / törölve; pár; megjelent-e), később a versenyek és a végeredmény.
+
+**Szabályok.**
+- Szervezhet: admin bárhol, pultos a saját helyszínén.
+- Nyílt jelentkezés azonnali, létszám felett várólista; lemondáskor a várólista első tagja automatikusan bekerül. Pár opcionálisan jelölhető, kölcsönös megerősítéssel; pár nélkül a verseny sorsol.
+- Meghívás csak regisztrált felhasználóknak (kereső, e-mail, meghívólink és meghívó-QR).
+- Az esemény asztalai az előkészítés kezdetétől a végéig „Zárolt – Rendezvény”; foglalás csak akkor jöhet létre (és hosszabbítás csak addig), ha előtte véget ér. Számolt állapot, cron nélkül.
+- Nem publikus helyszín rejtve marad; a meghívottak csak az eseményt látják.
+
+**Az esemény QR-kódja** (`/?e=<esemény>`, nyomtatható plakát): előtte az esemény oldala és jelentkezés; a versenynapon a bejelentkezési ablakban (alapból 60 perccel a kezdés előtt) „Itt vagyok”, mint az asztal-QR-nál; a verseny alatt élő nézet (saját meccs és asztal, tabella, saját eredmény beírása); utána végeredmény. Meghívásos eseménynél csak a jogosultaknak nyílik meg; külön meghívó-QR veszi fel a meghívottak közé.
+
+**Versenynap.** Jelenlét QR-ral vagy a pultnál pipálva → a szervező vagy a pult a bejelentkezettekkel indítja a versenyt (Sevent-varázsló, az esemény asztalaival) → élő szinkron. Eredményt a szervező és a pult bármelyik meccshez, a játékos a saját meccséhez írhat; eltérő beírásnál vitatott, a szervező dönt; minden név szerint naplózva.
+
+**E-mailek.** Meghívó, visszaigazolás, várólistáról bekerülés, módosítás/lemondás, emlékeztető 24 órával előtte (Plesk ütemezett feladat hívja a titkos `/api/cron`-t).
+
+**Fázisok.**
+1. Esemény-alap: adatmodell, szerkesztés, közzététel, nyílt jelentkezés várólistával és párokkal, asztalzárolás és foglalási korlát, esemény oldala, esemény-QR és nyomtatható plakát. **Kész (2026-12-09):** `shared/events.ts` (szabályok, tiszta függvények), `play_event_docs` tábla / `playEvents` a JSON-fájlban, `/api/events…` végpontok, az esemény foglalása a helyszín dokumentumában (`eventHolds`: az asztal „Zárolt – Rendezvény”, a foglalás és a hosszabbítás csak az előkészítés előtt érhet véget), esemény oldala (`/e/:id`, `/?e=`), plakát, űrlap (a Pult-nézetből és az esemény oldaláról), listák a Főoldalon, a Helyszínen és a Pultnál.
+2. Meghívás és e-mail: meghívás regisztráltaknak, meghívólink és meghívó-QR, levelek, emlékeztető.
+3. Versenynap I.: bejelentkezés QR-ral, jelenléti lista a pultnál, a motor átköltöztetése, versenyvarázsló.
+4. Versenynap II.: szinkron, élő nézet, eredménybeírás jogosultsággal, vitatott eredmény, ágrajz és tabella.
+5. Archívum és rendrakás (a Sevent `main` ágáról az árva `dist-server/app.js` törlése; a `feature/qr_code_support` ág archívumként marad).
+

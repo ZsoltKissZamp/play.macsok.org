@@ -12,10 +12,13 @@ import type {
   EventView,
   MeRes,
   MeUser,
+  PlayEventRes,
+  PlayEventSummary,
   ReportView,
   TableRes,
 } from '../shared/api';
 import { Fail, fail } from '../shared/errors';
+import * as E from '../shared/events';
 import * as L from '../shared/logic';
 import {
   BOOKING_MINUTES,
@@ -34,6 +37,7 @@ import {
   type LocationDoc,
   type LockReason,
   type LogEvent,
+  type PlayEvent,
   type RejectReason,
   type Role,
   type Settings,
@@ -870,6 +874,134 @@ export function createApp(cfg: AppConfig): Hono {
     if (!u) return fail('err_not_found', 404);
     await log({ kind: b.banned ? 'ban' : 'unban', userId: u.id, by: admin.id, data: note ? { note } : undefined });
     return c.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------------- events (gatherings)
+
+  /** Admins and the location's bar users organize its events. */
+  const canManage = (u: User | null, doc: LocationDoc) =>
+    !!u && u.status !== 'banned' && (isAdmin(u) || barLocations(u, [doc]).length > 0);
+
+  /**
+   * Organizers see every event of their location. Others: not drafts; an open event at a
+   * public location is for everyone, any other only for those on its list.
+   */
+  function canSeeEvent(u: User | null, ev: PlayEvent, doc: LocationDoc): boolean {
+    if (canManage(u, doc)) return true;
+    if (ev.status === 'draft') return false;
+    if (ev.access === 'open' && doc.public) return true;
+    return !!u && u.status !== 'banned' && ev.participants.some((p) => p.userId === u.id && E.isActive(p));
+  }
+
+  async function loadEvent(c: Context): Promise<{ ev: PlayEvent; doc: LocationDoc; u: User | null }> {
+    const ev = (await storage.getPlayEvent(c.req.param('id') ?? '')) ?? fail('err_not_found', 404);
+    const doc = await loadDoc(ev.locationId);
+    const u = await currentUser(c);
+    if (!canSeeEvent(u, ev, doc)) fail('err_not_found', 404);
+    return { ev, doc, u };
+  }
+
+  async function changeEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R }> {
+    return (await storage.updatePlayEvent(id, fn)) ?? fail('err_not_found', 404);
+  }
+
+  /** Puts the event's hold on its tables (or takes it off) in the location's document. */
+  const syncHold = (ev: PlayEvent) => update(ev.locationId, (doc) => E.applyHold(doc, ev));
+
+  async function eventRes(id: Id, u: User | null): Promise<PlayEventRes> {
+    const ev = (await storage.getPlayEvent(id)) ?? fail('err_not_found', 404);
+    const doc = await loadDoc(ev.locationId);
+    return { event: E.eventView(ev, doc, u?.id ?? null, canManage(u, doc), now()), serverNow: now() };
+  }
+
+  const logEvent = (kind: EventKind, ev: PlayEvent, by: Id, data?: Record<string, unknown>, userId?: Id) =>
+    log({ kind, locationId: ev.locationId, userId, by, data: { eventId: ev.id, name: ev.name, ...data } });
+
+  // Upcoming and running events (and those of the last day), optionally of one location.
+  app.get('/api/events', async (c) => {
+    const t = now();
+    const u = await currentUser(c);
+    const locId = c.req.query('locationId') || undefined;
+    const docs = new Map((await storage.listLocations()).map((d) => [d.id, d]));
+    const list: PlayEventSummary[] = [];
+    for (const ev of await storage.listPlayEvents(locId)) {
+      const doc = docs.get(ev.locationId);
+      if (!doc || ev.endsAt < t - 24 * 60 * MIN || !canSeeEvent(u, ev, doc)) continue;
+      list.push(E.eventSummary(ev, doc, u?.id ?? null));
+    }
+    return c.json(list);
+  });
+
+  app.get('/api/events/:id', async (c) => {
+    const { ev, u } = await loadEvent(c);
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  app.post('/api/events', async (c) => {
+    const u = await needUser(c);
+    const b = await body<{ locationId?: string }>(c);
+    const doc = await loadDoc(isStr(b.locationId, 1, 64) ? b.locationId : '');
+    if (!canManage(u, doc)) fail('err_forbidden', 403);
+    const ev = E.createEvent(E.parseEventInput(b, doc), doc, u.id, now(), randomUUID());
+    await storage.createPlayEvent(ev);
+    await logEvent('event_change', ev, u.id, { change: 'create' });
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  /** The organizer's changes: the fields (the whole form) and/or the status. */
+  app.patch('/api/events/:id', async (c) => {
+    const { ev: old, doc, u } = await loadEvent(c);
+    if (!u || !canManage(u, doc)) return fail('err_forbidden', 403);
+    const b = await body<Record<string, unknown> & { status?: string }>(c);
+    const input = b.name !== undefined ? E.parseEventInput(b, doc) : undefined;
+    const status = b.status as PlayEvent['status'] | undefined;
+    if (status !== undefined && !['draft', 'published', 'finished', 'cancelled'].includes(status)) fail('err_bad_request');
+    const t = now();
+    const { ev, result: up } = await changeEvent(old.id, (ev) => {
+      const up = input ? E.updateEvent(ev, input, t) : [];
+      if (status && status !== ev.status) E.setStatus(ev, status, t);
+      const h = E.holdOf(ev);
+      if (h) E.checkHoldFree(doc, h);
+      return up;
+    });
+    await syncHold(ev);
+    await logEvent('event_change', ev, u.id, { change: status ?? 'edit', promoted: up.map((p) => p.userId) });
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  app.post('/api/events/:id/register', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    limit(actionLimit(u.id));
+    const { ev, result: p } = await changeEvent(old.id, (ev) => E.register(ev, u, now()));
+    await logEvent('event_join', ev, u.id, { status: p.status }, u.id);
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  app.delete('/api/events/:id/register', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    const { ev, result: up } = await changeEvent(old.id, (ev) => E.leave(ev, u.id, now()));
+    await logEvent('event_leave', ev, u.id, { promoted: up.map((p) => p.userId) }, u.id);
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  app.post('/api/events/:id/partner', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    const b = await body<{ partnerId?: string | null }>(c);
+    const partnerId = b.partnerId === null ? null : isStr(b.partnerId, 1, 64) ? b.partnerId : fail('err_bad_request');
+    await changeEvent(old.id, (ev) => E.setPartner(ev, u.id, partnerId));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  app.delete('/api/events/:id/participants/:uid', async (c) => {
+    const { ev: old, doc, u } = await loadEvent(c);
+    if (!u || !canManage(u, doc)) return fail('err_forbidden', 403);
+    const uid = c.req.param('uid');
+    const { ev, result: up } = await changeEvent(old.id, (ev) => E.removeParticipant(ev, uid));
+    await logEvent('event_leave', ev, u.id, { removed: true, promoted: up.map((p) => p.userId) }, uid);
+    return c.json(await eventRes(ev.id, u));
   });
 
   return app;

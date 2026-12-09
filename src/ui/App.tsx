@@ -7,6 +7,7 @@ import { useAction, useMe } from './hooks';
 import { AdminHomePage, AdminLocationPage, AdminUsersPage, QrSheetPage } from './pages/Admin';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
 import { BarListPage, BarPage, ConfirmLinkPage } from './pages/Bar';
+import { EventFormPage, EventPage, EventPosterPage } from './pages/Event';
 import { HomePage } from './pages/Home';
 import { LocationPage } from './pages/Location';
 import { ProfilePage } from './pages/Profile';
@@ -66,6 +67,10 @@ function Gate() {
         <Route path="/" element={<HomePage />} />
         <Route path="/l/:id" element={<LocationPage />} />
         <Route path="/t/:qr" element={<TablePage />} />
+        <Route path="/e/:id" element={<EventPage />} />
+        <Route path="/e/:id/poster" element={<EventPosterPage />} />
+        <Route path="/e/:id/edit" element={<EventFormPage />} />
+        <Route path="/l/:locId/events/new" element={<EventFormPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot" element={<ForgotPage />} />
