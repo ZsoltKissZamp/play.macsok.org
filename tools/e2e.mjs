@@ -17,6 +17,16 @@ async function ctx(phone) {
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
   p.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.request().method()} ${r.url()}`));
+  // Every screenshotted page is also checked for form fields the browser cannot autofill
+  // (Chrome's "A form field element should have an id or name attribute").
+  const shot = p.screenshot.bind(p);
+  p.screenshot = async (o) => {
+    const bad = await p.$$eval('input, select, textarea', (els) =>
+      els.filter((e) => !e.id && !e.name).map((e) => e.outerHTML.slice(0, 80)),
+    );
+    if (bad.length) errors.push(`unnamed fields on ${p.url()}: ${bad.join(' | ')}`);
+    return shot(o);
+  };
   return p;
 }
 async function register(p, name, email) {
@@ -55,13 +65,14 @@ async function photo(p, color, w = 1200, h = 900) {
 
 const boss = await ctx(false);
 await register(boss, 'Boss', 'boss@x.hu');
-// The bar user registers first: a new location needs its bar.
+// The bar user registers first, to be given the new location's bar.
 const bar = await ctx(false);
 await register(bar, 'Peti', 'pult@x.hu');
 await boss.goto(`${BASE}/#/admin`);
-await boss.fill('form.form-row input >> nth=0', 'Csocsó Klub');
-await boss.fill('form.form-row input >> nth=1', 'Marosvásárhely');
-await boss.fill('form.form-row input >> nth=2', 'pult@x.hu');
+await boss.fill('input[name=name]', 'Csocsó Klub');
+await boss.fill('input[name=address]', 'Marosvásárhely');
+await boss.fill('input[name=barEmail]', 'pult@x.hu');
+await boss.fill('input[name=tables]', '0'); // named by hand below
 await boss.locator('form.form-row label.check input').check();
 await boss.click('text=Létrehozás');
 await boss.waitForSelector('text=Asztalok');

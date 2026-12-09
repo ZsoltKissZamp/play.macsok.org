@@ -132,18 +132,18 @@ function IntentForm({ busy, onSend }: { busy: boolean; onSend: (at: number, minu
       <div className="form-row">
         <label>
           {t('loc_intent_day')}
-          <select value={day} onChange={(e) => setDay(Number(e.target.value) as 0 | 1)}>
+          <select name="day" value={day} onChange={(e) => setDay(Number(e.target.value) as 0 | 1)}>
             <option value={0}>{t('loc_intent_today')}</option>
             <option value={1}>{t('loc_intent_tomorrow')}</option>
           </select>
         </label>
         <label>
           {t('loc_intent_time')}
-          <input type="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} />
+          <input name="time" type="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} />
         </label>
         <label>
           {t('loc_intent_length')}
-          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value) as IntentMinutes)}>
+          <select name="minutes" value={minutes} onChange={(e) => setMinutes(Number(e.target.value) as IntentMinutes)}>
             {INTENT_MINUTES.map((m) => (
               <option key={m} value={m}>
                 {fmtLength(t, m)}

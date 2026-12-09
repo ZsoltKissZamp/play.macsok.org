@@ -67,15 +67,23 @@ describe('API', () => {
     const me = await boss<MeRes>('GET', '/api/me');
     expect(me.json.user?.role).toBe('admin');
 
-    // A new location needs its bar: a registered user who is not an admin.
+    // A new location's bar: a registered user who is not blocked, an admin (no role needed), or nobody.
     const bar = await s.player('pult');
-    expect((await boss<{ error: string }>('POST', '/api/admin/locations', { name: 'Klub' })).json.error).toBe('err_bar_user');
     expect((await boss<{ error: string }>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'nincs@x.hu' })).json.error).toBe(
       'err_bar_user',
     );
-    expect((await boss<{ error: string }>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'boss@x.hu' })).json.error).toBe(
-      'err_bar_user',
-    );
+    expect((await boss('POST', '/api/admin/locations', { name: 'Klub', tables: 31 })).status).toBe(400);
+    expect((await boss('POST', '/api/admin/locations', { name: 'Klub', tables: 1.5 })).status).toBe(400);
+    type Made = { location: { tables: Array<{ name: string; qrToken: string }> }; barUsers: unknown[] };
+    const empty = await boss<Made>('POST', '/api/admin/locations', { name: 'Üres hely' });
+    expect(empty.status).toBe(200);
+    expect(empty.json.location.tables).toEqual([]);
+    expect(empty.json.barUsers).toEqual([]);
+    const byAdmin = await boss<Made>('POST', '/api/admin/locations', { name: 'Admin pultja', barEmail: 'boss@x.hu', tables: 3 });
+    expect(byAdmin.json.location.tables.map((x) => x.name)).toEqual(['#1', '#2', '#3']);
+    expect(new Set(byAdmin.json.location.tables.map((x) => x.qrToken)).size).toBe(3);
+    expect(byAdmin.json.barUsers).toEqual([]);
+    expect((await boss<MeRes>('GET', '/api/me')).json.user?.role).toBe('admin'); // still an admin
     const loc = await boss<{ location: { id: string }; barUsers: Array<{ name: string }> }>('POST', '/api/admin/locations', {
       name: 'Klub',
       barEmail: 'pult@x.hu',
@@ -197,7 +205,7 @@ describe('API', () => {
     expect((await s.setRole(boss, 'kati', 'admin')).json.role).toBe('admin');
     // Kati is an admin now: she can promote, and create locations.
     expect((await s.setRole(kati, 'zoli', 'admin')).json.role).toBe('admin');
-    expect((await kati('POST', '/api/admin/locations', { name: 'Új hely', barEmail: 'zoli@x.hu' })).status).toBe(400); // an admin now
+    expect((await kati('POST', '/api/admin/locations', { name: 'Új hely', barEmail: 'zoli@x.hu' })).status).toBe(200); // an admin: no role change
     await s.player('pista');
     expect((await kati('POST', '/api/admin/locations', { name: 'Új hely', barEmail: 'pista@x.hu' })).status).toBe(200);
     // ...but not demote or ban the ADMIN_EMAILS admin, nor change herself.

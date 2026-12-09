@@ -463,7 +463,7 @@ function CodeDialog({
         >
           <label>
             {t('bar_code')}
-            <input
+            <input name="code"
               className="code-input"
               value={code}
               inputMode="numeric"
@@ -506,7 +506,7 @@ function RejectDialog({
         <h2>{t('bar_reject_title', { name })}</h2>
         <label>
           {t('bar_lock_reason')}
-          <select value={reason} onChange={(e) => setReason(e.target.value as RejectReason)}>
+          <select name="reason" value={reason} onChange={(e) => setReason(e.target.value as RejectReason)}>
             {REJECT_REASONS.map((r) => (
               <option key={r} value={r}>
                 {t(`reject_${r}`)}
@@ -516,7 +516,7 @@ function RejectDialog({
         </label>
         <label>
           {t('bar_reject_note')}
-          <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          <input name="note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
         </label>
         <div className="row">
           <button className="btn btn-danger" disabled={busy} onClick={() => onReject(reason, note.trim())}>
@@ -552,7 +552,7 @@ function LockDialog({
         <h2>{t('bar_lock_title', { name: table.name })}</h2>
         <label>
           {t('bar_lock_reason')}
-          <select value={reason} onChange={(e) => setReason(e.target.value as LockReason)}>
+          <select name="reason" value={reason} onChange={(e) => setReason(e.target.value as LockReason)}>
             {LOCK_REASONS.map((r) => (
               <option key={r} value={r}>
                 {t(lockKey(r))}
@@ -562,7 +562,7 @@ function LockDialog({
         </label>
         <label>
           {t('bar_lock_until')}
-          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+          <select name="minutes" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
             <option value={0}>{t('bar_lock_forever')}</option>
             {LOCK_MINUTES.map((m) => (
               <option key={m} value={m}>
@@ -573,7 +573,7 @@ function LockDialog({
         </label>
         <label>
           {t('bar_lock_note')}
-          <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          <input name="note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
         </label>
         <div className="row">
           <button className="btn btn-danger" disabled={busy} onClick={() => onLock(reason, note.trim(), minutes || undefined)}>

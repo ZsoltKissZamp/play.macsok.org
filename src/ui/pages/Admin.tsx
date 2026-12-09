@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { AdminLocationRes, AdminLocationSummary, AdminUserView, EventView, LocationSummary } from '../../../shared/api';
-import { ROLES, type Role, type Settings } from '../../../shared/types';
+import { MAX_NEW_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
 import { Avatar, Card, ErrorBox, HiddenBadge, Loading, Qr, StateBadge, tableLink } from '../components';
@@ -18,7 +18,8 @@ export function AdminHomePage() {
   const [address, setAddress] = useState('');
   const [barEmail, setBarEmail] = useState('');
   const [isPublic, setIsPublic] = useState(false);
-  // Who can be the new location's bar: registered users who are not admins.
+  const [tableCount, setTableCount] = useState(1);
+  // Who can be the new location's bar: registered users who are not blocked (an admin too).
   const candidates = usePoll(() => api<AdminUserView[]>('GET', '/admin/users'), [], 0);
   const act = useAction();
   const user = me?.user;
@@ -71,24 +72,24 @@ export function AdminHomePage() {
             onSubmit={(e) => {
               e.preventDefault();
               void act
-                .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic }))
+                .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, tables: tableCount }))
                 .then((r) => r && nav(`/admin/l/${r.location.id}`));
             }}
           >
             <label>
               {t('admin_name')}
-              <input value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
+              <input name="name" value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
             </label>
             <label>
               {t('admin_address')}
-              <input value={address} onChange={(e) => setAddress(e.target.value)} />
+              <input name="address" value={address} onChange={(e) => setAddress(e.target.value)} />
             </label>
             <label>
               {t('admin_bar_email')}
-              <input type="email" list="bar-candidates" value={barEmail} required onChange={(e) => setBarEmail(e.target.value)} />
+              <input name="barEmail" type="email" list="bar-candidates" value={barEmail} onChange={(e) => setBarEmail(e.target.value)} />
               <datalist id="bar-candidates">
                 {candidates.data
-                  ?.filter((u) => u.role !== 'admin' && !u.banned)
+                  ?.filter((u) => !u.banned)
                   .map((u) => (
                     <option key={u.id} value={u.email}>
                       {u.name}
@@ -96,14 +97,26 @@ export function AdminHomePage() {
                   ))}
               </datalist>
             </label>
+            <label>
+              {t('admin_table_count')}
+              <input
+                name="tables"
+                type="number"
+                min={0}
+                max={MAX_NEW_TABLES}
+                value={tableCount}
+                onChange={(e) => setTableCount(Math.max(0, Math.min(MAX_NEW_TABLES, Math.floor(Number(e.target.value) || 0))))}
+              />
+            </label>
             <label className="check">
-              <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+              <input name="isPublic" type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
               {t('admin_public')}
             </label>
             <button className="btn btn-primary" disabled={act.busy}>
               {t('admin_create')}
             </button>
           </form>
+          <p className="muted small">{t('admin_new_location_hint')}</p>
           <ErrorBox error={act.error} />
         </Card>
     </div>
@@ -171,7 +184,7 @@ export function AdminLocationPage() {
       <Card>
         <h2>{t('admin_visibility')}</h2>
         <label className="check">
-          <input type="checkbox" checked={loc.public} disabled={act.busy} onChange={(e) => change('PATCH', '', { public: e.target.checked })} />
+          <input name="public" type="checkbox" checked={loc.public} disabled={act.busy} onChange={(e) => change('PATCH', '', { public: e.target.checked })} />
           {t('admin_public')}
         </label>
         <p className={loc.public ? 'muted small' : 'alert alert-warn'}>{loc.public ? t('admin_public_on') : t('admin_public_off')}</p>
@@ -229,7 +242,7 @@ export function AdminLocationPage() {
         >
           <label>
             {t('admin_table_name')}
-            <input value={newTable} required onChange={(e) => setNewTable(e.target.value)} placeholder={`#${loc.tables.length + 1}`} />
+            <input name="newTable" value={newTable} required onChange={(e) => setNewTable(e.target.value)} placeholder={`#${loc.tables.length + 1}`} />
           </label>
           <button className="btn btn-primary" disabled={act.busy}>
             {t('admin_add_table')}
@@ -291,11 +304,11 @@ function DetailsForm({ name: n0, address: a0, busy, onSave }: { name: string; ad
     >
       <label>
         {t('admin_name')}
-        <input value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
+        <input name="name" value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
       </label>
       <label>
         {t('admin_address')}
-        <input value={address} onChange={(e) => setAddress(e.target.value)} />
+        <input name="address" value={address} onChange={(e) => setAddress(e.target.value)} />
       </label>
       <button className="btn" disabled={busy}>
         {t('save')}
@@ -319,7 +332,7 @@ function SettingsForm({ settings, busy, onSave }: { settings: Settings; busy: bo
         {SETTING_KEYS.map((k) => (
           <label key={k}>
             {t(`set_${k}` as Key)}
-            <input
+            <input name={k}
               type="number"
               min={SETTING_LIMITS[k]?.[0] ?? 0}
               max={SETTING_LIMITS[k]?.[1]}
@@ -355,7 +368,7 @@ function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name
       <div className="form-row">
         <label>
           {t('admin_log_table')}
-          <select value={tableId} onChange={(e) => setTableId(e.target.value)}>
+          <select name="tableId" value={tableId} onChange={(e) => setTableId(e.target.value)}>
             <option value="">{t('admin_log_all')}</option>
             {tables.map((x) => (
               <option key={x.id} value={x.id}>
@@ -366,11 +379,11 @@ function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name
         </label>
         <label>
           {t('admin_log_from')}
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input name="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label>
           {t('admin_log_to')}
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <input name="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
         <button className="btn btn-sm" onClick={() => log.reload()}>
           {t('refresh')}
@@ -452,7 +465,7 @@ export function AdminUsersPage() {
     <div className="stack">
       <h1>{t('admin_users')}</h1>
       <p className="muted small">{t('admin_roles_text')}</p>
-      <input placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <ErrorBox error={users.error ?? act.error} />
       <table className="log users">
         <tbody>
@@ -560,7 +573,7 @@ function RoleEditor({
   const changed = role !== user.role || (role === 'bar' && barOf.slice().sort().join() !== user.barOf.slice().sort().join());
   return (
     <div className="stack role-editor">
-      <select aria-label={t('admin_role')} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+      <select name="role" aria-label={t('admin_role')} value={role} onChange={(e) => setRole(e.target.value as Role)}>
         {ROLES.map((r) => (
           <option key={r} value={r}>
             {t(`role_${r}`)}
@@ -573,6 +586,7 @@ function RoleEditor({
           {locations.map((l) => (
             <label key={l.id} className="check">
               <input
+                name="barOf"
                 type="checkbox"
                 checked={barOf.includes(l.id)}
                 onChange={(e) => setBarOf(e.target.checked ? [...barOf, l.id] : barOf.filter((x) => x !== l.id))}

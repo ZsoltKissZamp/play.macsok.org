@@ -279,7 +279,7 @@ export const hu = {
   admin_public: 'Publikus helyszín',
   admin_public_on: 'Mindenki látja a listában, és bárki foglalhat az asztalainál.',
   admin_public_off: 'Nem publikus: csak az adminok és a helyszín pultosai látják. A játékosoknak a QR-kódok sem működnek, amíg nem teszed publikussá.',
-  admin_bar_email: 'Pultos (regisztrált felhasználó e-mail-címe)',
+  admin_bar_email: 'Pultos e-mail (nem kötelező)',
   admin_bar_users: 'Pultosok',
   admin_no_bar_users: 'Ennek a helyszínnek nincs pultosa. A Felhasználók oldalon rendelhetsz hozzá.',
   admin_roles_text: 'Felhasználó: játszik. Pultos: a kijelölt helyszínek pultját is kezeli. Admin: mindent kezel, és szerepkört ad. A szerver beállításában megadott adminok és a saját fiókod itt nem módosítható.',
@@ -351,7 +351,7 @@ export const hu = {
   err_table_pending: 'Az asztalra épp valaki jóváhagyásra vár a pultnál.',
   err_wrong_location: 'Ez a kérés egy másik helyszínhez tartozik.',
   err_role_locked: 'Ennek a fióknak a szerepköre itt nem módosítható (a saját fiókod, vagy a szerver beállításában megadott admin).',
-  err_bar_user: 'A pultos egy regisztrált, nem tiltott és nem admin felhasználó legyen (e-mail-cím).',
+  err_bar_user: 'A pultos egy regisztrált, nem tiltott felhasználó legyen (e-mail-cím), vagy hagyd üresen.',
   err_event_soon: 'Erre az időre az asztalt egy esemény foglalja – válassz rövidebb időt.',
   err_event_closed: 'Ez az esemény ezt most nem engedi (lezárult, elkezdődött vagy lemondták).',
   err_event_invalid: 'Hibás eseményadatok (név, időpontok, asztalok), vagy az asztalt ugyanekkor egy másik esemény foglalja.',
@@ -705,6 +705,8 @@ export const hu = {
   admin_delete: 'Helyszín törlése',
   admin_delete_confirm: 'Biztosan törlöd: {name}? Később visszaállítható.',
   ev_past_login: 'Ez az esemény már véget ért. A korábbi eseményeket és az eredményeket belépés után látod.',
+  admin_table_count: 'Asztalok száma',
+  admin_new_location_hint: 'Pultos lehet regisztrált felhasználó vagy admin is, vagy később is megadhatod. Az asztalok neve #1, #2…; a helyszín oldalán átnevezheted őket.',
 };
 
 export type Key = keyof typeof hu;

@@ -367,7 +367,7 @@ export function EventPage() {
                 </span>
                 {ev.canManage && ev.status === 'published' && p.status !== 'invited' && (
                   <label className="check">
-                    <input
+                    <input name="checkedIn"
                       type="checkbox"
                       checked={p.checkedIn}
                       disabled={act.busy}
@@ -479,7 +479,7 @@ function Signup({
         {ev.teamForm === 'doubles' && (
           <label>
             {t('ev_partner')}
-            <select disabled={busy} value={mine.partnerId ?? ''} onChange={(e) => onSend('POST', '/partner', { partnerId: e.target.value || null })}>
+            <select name="partnerId" disabled={busy} value={mine.partnerId ?? ''} onChange={(e) => onSend('POST', '/partner', { partnerId: e.target.value || null })}>
               <option value="">{t('ev_partner_none')}</option>
               {others.map((p) => (
                 <option key={p.userId} value={p.userId}>
@@ -577,7 +577,7 @@ function WalkInBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEven
     <Card>
       <h2>{t('ev_walkin')}</h2>
       <p className="muted small">{t('ev_walkin_hint')}</p>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
+      <input name="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
       {found.data && found.data.length > 0 && (
         <ul className="list">
           {found.data.map((u) => (
@@ -635,7 +635,7 @@ function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEven
       <h2>{t('ev_invite')}</h2>
       <label>
         {t('ev_invite_search')}
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
+        <input name="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
       </label>
       {found.data && found.data.length > 0 && (
         <ul className="list">
@@ -651,7 +651,7 @@ function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEven
       )}
       <label>
         {t('ev_invite_emails')}
-        <textarea rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="anna@example.com, bela@example.com" />
+        <textarea name="emails" rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="anna@example.com, bela@example.com" />
       </label>
       <button
         className="btn"
@@ -673,7 +673,7 @@ function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEven
       {link && (
         <div className="stack center">
           <Qr value={link} size={160} />
-          <input readOnly value={link} onFocus={(e) => e.target.select()} />
+          <input name="link" readOnly value={link} onFocus={(e) => e.target.select()} />
         </div>
       )}
       <div className="row">
@@ -858,7 +858,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
         <div className="form-row">
           <label>
             {t('ev_type')}
-            <select value={f.type} onChange={(e) => set('type', e.target.value as EventType)}>
+            <select name="type" value={f.type} onChange={(e) => set('type', e.target.value as EventType)}>
               {EVENT_TYPES.map((x) => (
                 <option key={x} value={x}>
                   {t(evTypeKey(x))}
@@ -868,20 +868,20 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
           </label>
           <label className="grow">
             {t('ev_name')}
-            <input value={f.name} maxLength={100} onChange={(e) => set('name', e.target.value)} />
+            <input name="name" value={f.name} maxLength={100} onChange={(e) => set('name', e.target.value)} />
           </label>
         </div>
         <label>
           {t('ev_description')}
-          <textarea rows={4} maxLength={4000} value={f.description} onChange={(e) => set('description', e.target.value)} />
+          <textarea name="description" rows={4} maxLength={4000} value={f.description} onChange={(e) => set('description', e.target.value)} />
         </label>
         <label>
           {t('ev_prizes')}
-          <textarea rows={2} maxLength={1000} value={f.prizes} onChange={(e) => set('prizes', e.target.value)} />
+          <textarea name="prizes" rows={2} maxLength={1000} value={f.prizes} onChange={(e) => set('prizes', e.target.value)} />
         </label>
         <label>
           {t('ev_fee')}
-          <input value={f.fee} maxLength={200} onChange={(e) => set('fee', e.target.value)} />
+          <input name="fee" value={f.fee} maxLength={200} onChange={(e) => set('fee', e.target.value)} />
         </label>
       </Card>
 
@@ -889,16 +889,16 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
         <div className="form-row">
           <label>
             {t('ev_starts')}
-            <input type="datetime-local" value={f.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
+            <input name="startsAt" type="datetime-local" value={f.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
           </label>
           <label>
             {t('ev_ends')}
-            <input type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
+            <input name="endsAt" type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
           </label>
         </div>
         <label>
           {t('ev_reg_until')}
-          <input type="datetime-local" value={f.registrationEndsAt} onChange={(e) => set('registrationEndsAt', e.target.value)} />
+          <input name="registrationEndsAt" type="datetime-local" value={f.registrationEndsAt} onChange={(e) => set('registrationEndsAt', e.target.value)} />
           <span className="muted small">{t('ev_reg_until_hint')}</span>
         </label>
       </Card>
@@ -909,7 +909,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
         <div className="row">
           {tables.map((x) => (
             <label key={x.id} className="check">
-              <input
+              <input name="tableIds"
                 type="checkbox"
                 checked={f.tableIds.includes(x.id)}
                 onChange={(e) => set('tableIds', e.target.checked ? [...f.tableIds, x.id] : f.tableIds.filter((y) => y !== x.id))}
@@ -920,7 +920,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
         </div>
         <label>
           {t('ev_setup')}
-          <select value={f.setupMin} onChange={(e) => set('setupMin', Number(e.target.value))}>
+          <select name="setupMin" value={f.setupMin} onChange={(e) => set('setupMin', Number(e.target.value))}>
             {[0, 15, 30, 60, 90, 120].map((m) => (
               <option key={m} value={m}>
                 {t('min', { n: m })}
@@ -934,7 +934,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
         <div className="form-row">
           <label>
             {t('ev_team_form')}
-            <select value={f.teamForm} onChange={(e) => set('teamForm', e.target.value as TeamForm)}>
+            <select name="teamForm" value={f.teamForm} onChange={(e) => set('teamForm', e.target.value as TeamForm)}>
               {TEAM_FORMS.map((x) => (
                 <option key={x} value={x}>
                   {t(teamKey(x))}
@@ -944,7 +944,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
           </label>
           <label>
             {t('ev_mode')}
-            <select value={f.mode} onChange={(e) => set('mode', e.target.value as EventMode | '')}>
+            <select name="mode" value={f.mode} onChange={(e) => set('mode', e.target.value as EventMode | '')}>
               <option value="">{t('ev_mode_none')}</option>
               {EVENT_MODES.map((x) => (
                 <option key={x} value={x}>
@@ -955,12 +955,12 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
           </label>
           <label>
             {t('ev_capacity')}
-            <input type="number" min={2} max={512} placeholder={t('ev_capacity_none')} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} />
+            <input name="capacity" type="number" min={2} max={512} placeholder={t('ev_capacity_none')} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} />
           </label>
         </div>
         <label>
           {t('ev_access')}
-          <select value={loc.public ? f.access : 'invite'} disabled={!loc.public} onChange={(e) => set('access', e.target.value as EventAccess)}>
+          <select name="access" value={loc.public ? f.access : 'invite'} disabled={!loc.public} onChange={(e) => set('access', e.target.value as EventAccess)}>
             <option value="open">{t('ev_access_open')}</option>
             <option value="invite">{t('ev_access_invite')}</option>
           </select>

@@ -488,7 +488,7 @@ export function SettingsForm({
   const t = useT();
   const set = <K extends keyof MatchSettings>(k: K, v: MatchSettings[K]) => onChange({ ...value, [k]: v });
   const select = (k: 'goalsToWin' | 'winningSets' | 'pointsWin' | 'pointsDraw', from: number, to: number) => (
-    <select value={value[k]} onChange={(e) => set(k, Number(e.target.value))}>
+    <select name={k} value={value[k]} onChange={(e) => set(k, Number(e.target.value))}>
       {nums(from, to).map((n) => (
         <option key={n} value={n}>
           {n}
@@ -521,7 +521,7 @@ export function SettingsForm({
       </div>
       {allowsDraw && value.winningSets === 1 && (
         <label className="check">
-          <input type="checkbox" checked={value.allowDraw} onChange={(e) => set('allowDraw', e.target.checked)} />
+          <input name="allowDraw" type="checkbox" checked={value.allowDraw} onChange={(e) => set('allowDraw', e.target.checked)} />
           {t('tn_set_allow_draw')}
         </label>
       )}
@@ -538,7 +538,7 @@ export function SettingsForm({
             </div>
           )}
           <label className="check">
-            <input type="checkbox" checked={value.rateByes} onChange={(e) => set('rateByes', e.target.checked)} />
+            <input name="rateByes" type="checkbox" checked={value.rateByes} onChange={(e) => set('rateByes', e.target.checked)} />
             {t('tn_set_rate_byes')}
           </label>
         </>

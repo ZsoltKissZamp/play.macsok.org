@@ -60,11 +60,11 @@ export function LoginPage() {
       <form className="stack" onSubmit={submit}>
         <label>
           {t('auth_email')}
-          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label>
           {t('auth_password')}
-          <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <ErrorBox error={act.error} />
         <button className="btn btn-primary btn-big" disabled={act.busy}>
@@ -102,16 +102,16 @@ export function RegisterPage() {
       <form className="stack" onSubmit={submit}>
         <label>
           {t('auth_name')}
-          <input autoComplete="name" required minLength={2} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          <input name="name" autoComplete="name" required minLength={2} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
           <span className="hint">{t('auth_name_hint')}</span>
         </label>
         <label>
           {t('auth_email')}
-          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label>
           {t('auth_password')}
-          <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input name="password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
           <span className="hint">{t('auth_password_hint')}</span>
         </label>
         <ErrorBox error={act.error} />
@@ -147,7 +147,7 @@ export function ForgotPage() {
           <p className="muted">{t('auth_forgot_text')}</p>
           <label>
             {t('auth_email')}
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <ErrorBox error={act.error} />
           <button className="btn btn-primary" disabled={act.busy}>
@@ -177,7 +177,7 @@ export function ResetPage() {
       >
         <label>
           {t('auth_new_password')}
-          <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input name="password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
           <span className="hint">{t('auth_password_hint')}</span>
         </label>
         <ErrorBox error={act.error} />

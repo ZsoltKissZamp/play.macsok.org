@@ -203,7 +203,7 @@ function BookFlow({
       {condition === 'bad' && (
         <label>
           {t('t_condition_note')}
-          <textarea value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} />
+          <textarea name="note" value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} />
         </label>
       )}
       <h3>{t('t_choose_length')}</h3>
@@ -325,7 +325,7 @@ function ReportBox({ path }: { path: string }) {
   return (
     <Card>
       <h3>{t('t_report_title')}</h3>
-      <textarea value={note} rows={3} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+      <textarea name="note" value={note} rows={3} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
       <div className="row">
         <button
           className="btn btn-primary"

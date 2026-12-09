@@ -599,7 +599,7 @@ function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
             <>
               <div className="row between">
                 <span>{t('tn_groups_count')}</span>
-                <select value={options.groups} onChange={(e) => setOptions({ ...options, groups: Number(e.target.value) })}>
+                <select name="groups" value={options.groups} onChange={(e) => setOptions({ ...options, groups: Number(e.target.value) })}>
                   {[1, 2, 3, 4].map((g) => (
                     <option key={g} value={g}>
                       {g}
@@ -608,21 +608,21 @@ function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
                 </select>
               </div>
               <label className="check">
-                <input type="checkbox" checked={options.doubleRound} onChange={(e) => setOptions({ ...options, doubleRound: e.target.checked })} />
+                <input name="doubleRound" type="checkbox" checked={options.doubleRound} onChange={(e) => setOptions({ ...options, doubleRound: e.target.checked })} />
                 {t('tn_double_round')}
               </label>
             </>
           )}
           {mode === 'elimination' && (
             <label className="check">
-              <input type="checkbox" checked={options.thirdPlace} onChange={(e) => setOptions({ ...options, thirdPlace: e.target.checked })} />
+              <input name="thirdPlace" type="checkbox" checked={options.thirdPlace} onChange={(e) => setOptions({ ...options, thirdPlace: e.target.checked })} />
               {t('tn_third_place')}
             </label>
           )}
           {mode === 'last_one_standing' && (
             <div className="row between">
               <span>{t('tn_lives_count')}</span>
-              <select value={options.lives} onChange={(e) => setOptions({ ...options, lives: Number(e.target.value) })}>
+              <select name="lives" value={options.lives} onChange={(e) => setOptions({ ...options, lives: Number(e.target.value) })}>
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((l) => (
                   <option key={l} value={l}>
                     {l}
@@ -670,7 +670,7 @@ function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
       <Card>
         <label>
           {t('tn_wiz_name')}
-          <input placeholder={finalName} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+          <input name="name" placeholder={finalName} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
         </label>
         <p className="muted small">
           {modeLabel(t, mode)} · {formationLabel(t, fm)} · {settingsSummary(t, settings)} · {n}

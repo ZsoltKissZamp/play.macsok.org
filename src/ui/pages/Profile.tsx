@@ -58,7 +58,7 @@ export function ProfilePage() {
         >
           <label>
             {t('auth_name')}
-            <input value={name} minLength={2} maxLength={60} onChange={(e) => (setName(e.target.value), setSaved(false))} />
+            <input name="name" value={name} minLength={2} maxLength={60} onChange={(e) => (setName(e.target.value), setSaved(false))} />
           </label>
           <ErrorBox error={act.error} />
           <div className="row">
@@ -72,7 +72,7 @@ export function ProfilePage() {
       <Card>
         <label>
           {t('profile_lang')}
-          <select value={t.lang} onChange={(e) => changeLang(e.target.value as Lang)}>
+          <select name="lang" value={t.lang} onChange={(e) => changeLang(e.target.value as Lang)}>
             {LANGS.map((l) => (
               <option key={l.code} value={l.code}>
                 {l.label}

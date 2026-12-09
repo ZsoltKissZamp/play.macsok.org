@@ -293,6 +293,8 @@ export const CHECKIN_MIN = 60;
 /** Photos a location, and a table, may have. */
 export const MAX_LOCATION_PHOTOS = 8;
 export const MAX_TABLE_PHOTOS = 4;
+/** At most this many tables can be made together with a new location. */
+export const MAX_NEW_TABLES = 30;
 /** The largest image the server takes (the app makes them smaller before sending). */
 export const MAX_IMAGE_BYTES = 1024 * 1024;
 

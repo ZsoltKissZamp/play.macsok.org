@@ -167,6 +167,7 @@ export function PhotoButton({ label, busy, onFile, className = 'btn btn-sm' }: {
         {label}
       </button>
       <input
+        name="photo"
         ref={input}
         type="file"
         accept="image/*"

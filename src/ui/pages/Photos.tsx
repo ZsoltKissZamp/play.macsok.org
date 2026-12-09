@@ -66,7 +66,7 @@ export function PhotosPage() {
 
       <Card>
         <label className="check">
-          <input
+          <input name="photosPublic"
             type="checkbox"
             checked={loc.photosPublic}
             disabled={act.busy || !loc.public}

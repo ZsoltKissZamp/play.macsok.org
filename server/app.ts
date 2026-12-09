@@ -30,6 +30,7 @@ import {
   BOOKING_MINUTES,
   MAX_IMAGE_BYTES,
   MAX_LOCATION_PHOTOS,
+  MAX_NEW_TABLES,
   MAX_TABLE_PHOTOS,
   DEFAULT_SETTINGS,
   INTENT_MINUTES,
@@ -1002,13 +1003,18 @@ export function createApp(cfg: AppConfig): Hono {
     return c.json(await adminRes(doc));
   });
 
-  // A new location needs its bar: a registered user (not an admin) who gets the bar role for it.
+  // A new location. Its bar may be given right away to a registered user, who gets the bar
+  // role for it; an admin needs no role (admins can open every bar), and it may be left empty.
+  // Its first tables can be made at once: "#1", "#2"… (renamed later on the location page).
   app.post('/api/admin/locations', async (c) => {
     const admin = await needAdmin(c);
-    const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean }>(c);
+    const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tables?: number }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
-    const barUser = isStr(b.barEmail) ? await storage.getUserByEmail(b.barEmail.trim()) : null;
-    if (!barUser || barUser.status === 'banned' || isAdmin(barUser)) return fail('err_bar_user');
+    const tableCount = b.tables ?? 0;
+    if (!Number.isInteger(tableCount) || tableCount < 0 || tableCount > MAX_NEW_TABLES) fail('err_bad_request');
+    const barEmail = typeof b.barEmail === 'string' ? b.barEmail.trim() : '';
+    const barUser = barEmail ? await storage.getUserByEmail(barEmail) : null;
+    if (barEmail && (!barUser || barUser.status === 'banned')) fail('err_bar_user');
     const t = now();
     const doc: LocationDoc = {
       id: randomUUID(),
@@ -1020,14 +1026,16 @@ export function createApp(cfg: AppConfig): Hono {
       public: b.public === true,
       barOpen: false,
       barChangedAt: t,
-      tables: [],
+      tables: Array.from({ length: tableCount }, (_, i) => ({ id: randomUUID(), name: `#${i + 1}`, qrToken: newKey(9), active: true })),
       bookings: [],
       queue: [],
       intents: [],
     };
     await storage.createLocation(doc);
-    const u = await storage.updateUser(barUser.id, (x) => ({ ...x, role: 'bar', barOf: [...new Set([...(x.barOf ?? []), doc.id])] }));
-    await log({ kind: 'role', userId: barUser.id, by: admin.id, locationId: doc.id, data: { role: 'bar', barOf: u?.barOf } });
+    if (barUser && !isAdmin(barUser)) {
+      const u = await storage.updateUser(barUser.id, (x) => ({ ...x, role: 'bar', barOf: [...new Set([...(x.barOf ?? []), doc.id])] }));
+      await log({ kind: 'role', userId: barUser.id, by: admin.id, locationId: doc.id, data: { role: 'bar', barOf: u?.barOf } });
+    }
     return c.json(await adminRes(doc));
   });
 

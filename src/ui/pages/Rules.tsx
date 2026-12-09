@@ -25,7 +25,7 @@ export function RulesPage() {
         {RULES.map((k, i) => (
           <li key={k}>
             <label className="rule">
-              <input
+              <input name={k}
                 type="checkbox"
                 checked={checked[i]}
                 disabled={accepted}

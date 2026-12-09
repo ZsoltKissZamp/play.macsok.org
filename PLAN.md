@@ -291,7 +291,7 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 2. **Egy, globális admin** szerepkör; a helyszínenkénti admin megszűnt. Az `ADMIN_EMAILS` adminjai mindig adminok, a felületről nem fokozhatók le és nem tilthatók; saját szerepkörét senki nem módosíthatja (nem zárhatja ki magát).
 3. **Csak név szerinti pultos fiókok**: a közös pult-kulcs megszűnt. A napló név szerint rögzíti, ki hagyta jóvá a kérést, ki vette vissza a labdát.
 4. Átállás: a régi helyszín-adminok és pult-kulcsok a deploy után nem működnek; az adminnak a Felhasználók oldalon kell kiosztania a pultos és admin szerepköröket.
-5. **Új helyszín csak pultossal**: létrehozáskor kötelező megadni egy regisztrált, nem admin felhasználót (e-mail), aki pultos szerepkört kap a helyszínhez. Az admin helyszín-oldalán látszik, kik a pultosai.
+5. **Új helyszín pultossal vagy anélkül**: létrehozáskor megadható egy regisztrált felhasználó (e-mail), aki pultos szerepkört kap a helyszínhez; admin is megadható (szerepkört nem kap, minden pultot kezel), és üresen is hagyható. Az asztalok darabszáma is megadható (#1, #2…, legfeljebb 30). Az admin helyszín-oldalán látszik, kik a pultosai.
 6. **A „Pult” gomb csak a pultosé**: az ő pultjához visz (több helyszín esetén választó oldalra). Az adminnak nincs pult gombja; a szerver továbbra is engedi, hogy szükség esetén belépjen a pultba.
 7. **Publikus / nem publikus helyszín** (admin állítja, a helyszín oldalán). Nem publikus helyszín csak az adminoknak és a hozzárendelt pultosoknak létezik: listában, helyszín-oldalon, asztal-QR-linken és foglalásnál is; mindenki másnak „nem található”. Új helyszín alapból nem publikus (előbb beállítható, kinyomtathatók a matricák), a korábbi helyszínek publikusak maradnak.
 
