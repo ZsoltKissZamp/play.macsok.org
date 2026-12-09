@@ -205,6 +205,7 @@ export interface AdminUserView {
   barOf: Id[];
   /** An admin from the server's ADMIN_EMAILS: the role cannot be changed here. */
   fixedAdmin: boolean;
+  avatarId?: Id;
 }
 
 // ------------------------------------------------------------------ events (gatherings)

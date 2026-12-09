@@ -112,6 +112,8 @@ export function createApp(cfg: AppConfig): Hono {
     if (c.req.method !== 'GET' && !(c.req.header('content-type') ?? '').includes('application/json'))
       return c.json({ error: 'err_bad_request' }, 415);
     c.header('Cache-Control', 'no-store');
+    // Answers are what their Content-Type says: browsers must not guess (an upload posing as HTML).
+    c.header('X-Content-Type-Options', 'nosniff');
     await next();
   });
   app.onError((err, c) => {
@@ -425,6 +427,8 @@ export function createApp(cfg: AppConfig): Hono {
     c.header('Cache-Control', 'private, max-age=86400');
     c.header('Content-Type', 'image/jpeg');
     c.header('Content-Disposition', 'inline');
+    // Opened on its own, an uploaded file runs nothing, whatever it hides (an <img> is not affected).
+    c.header('Content-Security-Policy', "default-src 'none'; sandbox");
     return c.body(new Uint8Array(img.data));
   });
 
@@ -973,6 +977,7 @@ export function createApp(cfg: AppConfig): Hono {
     role: roleOf(u),
     barOf: u.barOf ?? [],
     fixedAdmin: isFixedAdmin(u),
+    ...(u.avatarId ? { avatarId: u.avatarId } : {}),
   });
 
   /** An admin changing another user: never themselves, never an ADMIN_EMAILS admin. */
@@ -1022,6 +1027,21 @@ export function createApp(cfg: AppConfig): Hono {
     if (!u) return fail('err_not_found', 404);
     await log({ kind: b.banned ? 'ban' : 'unban', userId: u.id, by: admin.id, data: note ? { note } : undefined });
     return c.json({ ok: true });
+  });
+
+  // An unfitting profile picture: an admin takes it down (anyone's, their own and fixed admins' too).
+  app.delete('/api/admin/users/:uid/avatar', async (c) => {
+    const admin = await needAdmin(c);
+    const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
+    if (!target.avatarId) return c.json(userView(target));
+    const u = await storage.updateUser(target.id, (x) => {
+      const y = { ...x };
+      delete y.avatarId;
+      return y;
+    });
+    await storage.deleteImage(target.avatarId);
+    await log({ kind: 'photo', userId: target.id, by: admin.id, data: { action: 'avatar_remove', imageId: target.avatarId } });
+    return c.json(userView(u ?? target));
   });
 
   // ---------------------------------------------------------------- events (gatherings)

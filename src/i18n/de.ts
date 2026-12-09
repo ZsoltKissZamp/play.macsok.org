@@ -675,4 +675,6 @@ export const de: Record<Key, string> = {
   photos_remove: 'Löschen',
   photos_remove_confirm: 'Dieses Bild wirklich löschen?',
   photos_uploading: 'Wird hochgeladen…',
+  admin_avatar_remove: 'Profilbild löschen',
+  admin_avatar_remove_confirm: 'Profilbild von {name} löschen?',
 };

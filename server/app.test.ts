@@ -24,7 +24,7 @@ function setup() {
   /** A browser: keeps its cookies. */
   function client() {
     const jar = new Map<string, string>();
-    return async function req<T = unknown>(method: string, path: string, body?: unknown): Promise<{ status: number; json: T }> {
+    return async function req<T = unknown>(method: string, path: string, body?: unknown): Promise<{ status: number; json: T; headers: Headers }> {
       const headers: Record<string, string> = { 'content-type': 'application/json' };
       if (jar.size) headers.cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
       const res = await app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -35,7 +35,7 @@ function setup() {
         else jar.set(k, v.join('='));
       }
       const json = (res.headers.get('content-type') ?? '').includes('json') ? await res.json() : new Uint8Array(await res.arrayBuffer());
-      return { status: res.status, json: json as T };
+      return { status: res.status, json: json as T, headers: res.headers };
     };
   }
 
@@ -594,12 +594,25 @@ describe('API', () => {
     const img = await bar<Uint8Array>('GET', `/api/img/${avatarId}`);
     expect(img.status).toBe(200);
     expect(Buffer.from(img.json).toString('latin1')).not.toContain('GPS');
+    // Never taken for a page, whatever the bytes hide.
+    expect(img.headers.get('content-type')).toBe('image/jpeg');
+    expect(img.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(img.headers.get('content-security-policy')).toContain('sandbox');
+    expect((await anna('GET', '/api/me')).headers.get('x-content-type-options')).toBe('nosniff');
     expect((await anon('GET', `/api/img/${avatarId}`)).status).toBe(404);
     // A new one replaces it; the old one is gone.
     const second = (await anna<MeRes>('POST', '/api/me/avatar', { data: jpeg })).json.user!.avatarId!;
     expect((await bar('GET', `/api/img/${avatarId}`)).status).toBe(404);
     expect((await anna<MeRes>('DELETE', '/api/me/avatar')).json.user!.avatarId).toBeUndefined();
     expect((await bar('GET', `/api/img/${second}`)).status).toBe(404);
+    // An admin takes down an unfitting one; others may not.
+    const third = (await anna<MeRes>('POST', '/api/me/avatar', { data: jpeg })).json.user!.avatarId!;
+    const annaId = (await anna<MeRes>('GET', '/api/me')).json.user!.id;
+    expect((await bar('DELETE', `/api/admin/users/${annaId}/avatar`)).status).toBe(403);
+    expect((await boss<AdminUserView[]>('GET', '/api/admin/users?q=anna')).json[0].avatarId).toBe(third);
+    expect((await boss<AdminUserView>('DELETE', `/api/admin/users/${annaId}/avatar`)).json.avatarId).toBeUndefined();
+    expect((await anna<MeRes>('GET', '/api/me')).json.user!.avatarId).toBeUndefined();
+    expect((await bar('GET', `/api/img/${third}`)).status).toBe(404);
 
     // Photos: the bar and the admins add them, players do not.
     expect((await anna('POST', `/api/locations/${id}/photos`, { data: jpeg })).status).toBe(403);

@@ -5,7 +5,7 @@ import type { AdminLocationRes, AdminUserView, EventView, LocationSummary } from
 import { ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
-import { Card, ErrorBox, HiddenBadge, Loading, Qr, StateBadge, tableLink } from '../components';
+import { Avatar, Card, ErrorBox, HiddenBadge, Loading, Qr, StateBadge, tableLink } from '../components';
 import { fmtDateTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -412,12 +412,29 @@ export function AdminUsersPage() {
             return (
               <tr key={u.id}>
                 <td>
-                  <b>{u.name}</b>
-                  <div className="muted small">{u.email}</div>
-                  <div className="muted small">
-                    {fmtDateTime(t, u.createdAt)}
-                    {!u.verified && ` · ${t('admin_unverified')}`}
+                  <div className="row">
+                    <Avatar id={u.avatarId} name={u.name} size={40} />
+                    <div>
+                      <b>{u.name}</b>
+                      <div className="muted small">{u.email}</div>
+                      <div className="muted small">
+                        {fmtDateTime(t, u.createdAt)}
+                        {!u.verified && ` · ${t('admin_unverified')}`}
+                      </div>
+                    </div>
                   </div>
+                  {u.avatarId && (
+                    <button
+                      className="btn btn-sm btn-ghost"
+                      disabled={act.busy}
+                      onClick={() =>
+                        confirm(t('admin_avatar_remove_confirm', { name: u.name })) &&
+                        void act.run(() => api('DELETE', `/admin/users/${u.id}/avatar`)).then((r) => r && users.reload())
+                      }
+                    >
+                      {t('admin_avatar_remove')}
+                    </button>
+                  )}
                 </td>
                 <td>
                   {locked ? (

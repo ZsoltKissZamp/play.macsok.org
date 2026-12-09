@@ -675,4 +675,6 @@ export const en: Record<Key, string> = {
   photos_remove: 'Remove',
   photos_remove_confirm: 'Remove this picture?',
   photos_uploading: 'Uploading…',
+  admin_avatar_remove: 'Remove profile picture',
+  admin_avatar_remove_confirm: 'Remove the profile picture of {name}?',
 };

@@ -686,6 +686,8 @@ export const hu = {
   photos_remove: 'Törlés',
   photos_remove_confirm: 'Biztosan törlöd ezt a képet?',
   photos_uploading: 'Feltöltés…',
+  admin_avatar_remove: 'Profilkép törlése',
+  admin_avatar_remove_confirm: 'Törlöd {name} profilképét?',
 };
 
 export type Key = keyof typeof hu;

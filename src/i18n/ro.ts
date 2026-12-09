@@ -675,4 +675,6 @@ export const ro: Record<Key, string> = {
   photos_remove: 'Șterge',
   photos_remove_confirm: 'Sigur ștergi această imagine?',
   photos_uploading: 'Se încarcă…',
+  admin_avatar_remove: 'Șterge poza de profil',
+  admin_avatar_remove_confirm: 'Ștergi poza de profil a lui {name}?',
 };
