@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes } from '../shared/api';
+import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes } from '../shared/api';
 import { RULES_VERSION } from '../shared/types';
 import { createHash } from 'node:crypto';
 import { createApp } from './app';
@@ -738,6 +738,62 @@ describe('API', () => {
     const plain = setup();
     expect((await plain.client()<MeRes>('GET', '/api/me')).json.google).toBe(false);
     expect((await plain.client()('GET', '/api/auth/google/start')).status).toBe(404);
+  });
+
+  it('soft-deleting a location: gone for everyone but the admins, and back again', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const bar = await s.player('pult');
+    const anna = await s.player('anna');
+    const id = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu', public: true })).json.location.id;
+    const qr = (await boss<AdminLocationRes>('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' })).json.location.tables[0].qrToken!;
+    await bar('POST', `/api/bar/${id}/open`, { open: true });
+    await anna('POST', `/api/locations/${id}/intents`, { at: Date.UTC(2026, 11, 7, 18, 0), minutes: 60 });
+    // Not with an event ahead.
+    const ev = (
+      await bar<PlayEventRes>('POST', '/api/events', {
+        locationId: id,
+        type: 'other',
+        name: 'Est',
+        startsAt: Date.UTC(2026, 11, 8, 17, 0),
+        endsAt: Date.UTC(2026, 11, 8, 20, 0),
+        teamForm: 'single',
+        access: 'open',
+        tableIds: [],
+      })
+    ).json.event;
+    await bar('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    expect((await bar('POST', `/api/admin/locations/${id}/delete`)).status).toBe(403);
+    expect((await boss<{ error: string }>('POST', `/api/admin/locations/${id}/delete`)).json.error).toBe('err_location_events');
+    await bar('PATCH', `/api/events/${ev.id}`, { status: 'cancelled' });
+    const del = (await boss<AdminLocationRes>('POST', `/api/admin/locations/${id}/delete`)).json;
+    expect(del.deletedAt).toBeTruthy();
+    expect(del.location.barOpen).toBe(false);
+    expect(del.location.intents).toEqual([]);
+
+    // Gone: lists, the page, the QR code, the bar, the bar button, the events.
+    const anon = s.client();
+    for (const c of [anon, anna, bar]) {
+      expect((await c<LocationSummary[]>('GET', '/api/locations')).json).toEqual([]);
+      expect((await c('GET', `/api/locations/${id}`)).status).toBe(404);
+      expect((await c('GET', `/api/t/${qr}`)).status).toBe(404);
+      expect((await c('GET', `/api/events/${ev.id}`)).status).toBe(404);
+    }
+    expect((await bar('GET', `/api/bar/${id}`)).status).toBe(404);
+    expect((await bar<MeRes>('GET', '/api/me')).json.barOf).toEqual([]);
+    expect((await boss('GET', `/api/bar/${id}`)).status).toBe(404);
+    // The admins still have it, marked.
+    expect((await boss<AdminLocationSummary[]>('GET', '/api/admin/locations')).json).toMatchObject([{ id, deletedAt: del.deletedAt }]);
+    expect((await boss<AdminLocationRes>('GET', `/api/admin/locations/${id}`)).json.deletedAt).toBe(del.deletedAt);
+    expect((await anna('GET', '/api/admin/locations')).status).toBe(403);
+
+    // Restored: everything is back (the bar stays closed until it opens).
+    const back = (await boss<AdminLocationRes>('POST', `/api/admin/locations/${id}/restore`)).json;
+    expect(back.deletedAt).toBeUndefined();
+    expect((await anon<LocationSummary[]>('GET', '/api/locations')).json.map((l) => l.id)).toEqual([id]);
+    expect((await anna('GET', `/api/t/${qr}`)).status).toBe(200);
+    expect((await bar<MeRes>('GET', '/api/me')).json.barOf).toEqual([id]);
+    expect((await bar<BarRes>('GET', `/api/bar/${id}`)).json.location.barOpen).toBe(false);
   });
 });
 

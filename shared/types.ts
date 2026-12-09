@@ -150,6 +150,9 @@ export interface LocationDoc {
   photos?: Id[];
   /** The photos (the location's and its tables') are shown to visitors who are not logged in, too. Only for public locations. */
   photosPublic?: boolean;
+  /** Soft-deleted: gone for everyone but the admins (its QR codes, bar, events and photos too); an admin can restore it. */
+  deletedAt?: number;
+  deletedBy?: Id;
   /**
    * Tables held by published events (kept here, next to the bookings, so the booking rules see
    * them in the same transaction). Written by the server whenever an event changes.
@@ -336,7 +339,9 @@ export type EventKind =
   | 'event_remind'
   | 'match_result'
   | 'photo'
-  | 'google_link';
+  | 'google_link'
+  | 'location_delete'
+  | 'location_restore';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */
 export interface LogEvent {

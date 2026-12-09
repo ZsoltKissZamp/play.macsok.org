@@ -1,7 +1,7 @@
 // Setup and oversight (admins only): locations, tables and their QR stickers, users and their roles, the log.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { AdminLocationRes, AdminUserView, EventView, LocationSummary } from '../../../shared/api';
+import type { AdminLocationRes, AdminLocationSummary, AdminUserView, EventView, LocationSummary } from '../../../shared/api';
 import { ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
@@ -13,7 +13,7 @@ export function AdminHomePage() {
   const t = useT();
   const me = useMe();
   const nav = useNavigate();
-  const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
+  const locs = usePoll(() => api<AdminLocationSummary[]>('GET', '/admin/locations'), [], 0);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [barEmail, setBarEmail] = useState('');
@@ -24,7 +24,8 @@ export function AdminHomePage() {
   const user = me?.user;
   if (!user) return <Navigate to="/login?next=/admin" replace />;
   if (user.role !== 'admin') return <ErrorBox error="err_forbidden" />;
-  const mine = locs.data;
+  const mine = locs.data?.filter((l) => !l.deletedAt);
+  const deleted = locs.data?.filter((l) => l.deletedAt) ?? [];
   return (
     <div className="stack">
       <div className="row between">
@@ -47,6 +48,21 @@ export function AdminHomePage() {
             </Link>
           ))}
         </div>
+      )}
+      {deleted.length > 0 && (
+        <details>
+          <summary className="muted">{t('admin_deleted_n', { n: deleted.length })}</summary>
+          <div className="grid">
+            {deleted.map((l) => (
+              <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link deleted">
+                <h3>
+                  {l.name} <span className="badge badge-locked">{t('admin_deleted')}</span>
+                </h3>
+                <p className="muted small">{l.address}</p>
+              </Link>
+            ))}
+          </div>
+        </details>
       )}
       <Card>
           <h3>{t('admin_new_location')}</h3>
@@ -109,6 +125,27 @@ export function AdminLocationPage() {
   const { location: loc, barUsers } = res.data;
   const change = (method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
     act.run(() => api<AdminLocationRes>(method, `/admin/locations/${id}${path}`, body)).then((r) => r && res.set(r));
+
+  // Soft-deleted: only the restore, and the log.
+  if (res.data.deletedAt)
+    return (
+      <div className="stack">
+        <h1>
+          {loc.name} <span className="badge badge-locked">{t('admin_deleted')}</span>
+        </h1>
+        <div className="alert alert-warn">{t('admin_deleted_text', { time: fmtDateTime(t, res.data.deletedAt) })}</div>
+        <ErrorBox error={act.error} />
+        <div className="row">
+          <button className="btn btn-primary" disabled={act.busy} onClick={() => change('POST', '/restore')}>
+            {t('admin_restore')}
+          </button>
+          <Link className="btn btn-ghost" to="/admin">
+            ← {t('back')}
+          </Link>
+        </div>
+        <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
+      </div>
+    );
 
   return (
     <div className="stack">
@@ -224,6 +261,18 @@ export function AdminLocationPage() {
       </Card>
 
       <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
+
+      <Card>
+        <h2>{t('admin_delete_title')}</h2>
+        <p className="muted small">{t('admin_delete_text')}</p>
+        <button
+          className="btn btn-danger self-start"
+          disabled={act.busy}
+          onClick={() => confirm(t('admin_delete_confirm', { name: loc.name })) && change('POST', '/delete')}
+        >
+          {t('admin_delete')}
+        </button>
+      </Card>
     </div>
   );
 }

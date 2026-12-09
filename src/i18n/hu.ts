@@ -693,6 +693,17 @@ export const hu = {
   auth_google: 'Folytatás Google-fiókkal',
   auth_or: 'vagy',
   auth_google_in_app: 'Ha a Google-belépés hibát jelez, nyisd meg az oldalt a telefon saját böngészőjében (a menüben: „Megnyitás böngészőben”).',
+  err_location_events: 'A helyszínnek közelgő eseménye van: előbb mondd le vagy zárd le.',
+  ev_location_delete: 'Helyszín törölve',
+  ev_location_restore: 'Helyszín visszaállítva',
+  admin_deleted: 'Törölve',
+  admin_deleted_n: 'Törölt helyszínek ({n})',
+  admin_deleted_text: 'Ezt a helyszínt {time}-kor törölték. Csak az adminok látják; az asztalok QR-kódjai, a pult, az események és a képek nem érhetők el. Visszaállítva minden adata visszakerül (a pult zárva marad).',
+  admin_restore: 'Visszaállítás',
+  admin_delete_title: 'Helyszín törlése',
+  admin_delete_text: 'A helyszín eltűnik a játékosok és a pult elől: a QR-kódok, a pult, az események és a képek nem érhetők el, a futó foglalások véget érnek. Az adatai (napló, asztalok, képek) megmaradnak, és itt bármikor visszaállítható. Közelgő eseménnyel nem törölhető.',
+  admin_delete: 'Helyszín törlése',
+  admin_delete_confirm: 'Biztosan törlöd: {name}? Később visszaállítható.',
 };
 
 export type Key = keyof typeof hu;

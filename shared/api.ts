@@ -110,6 +110,11 @@ export interface LocationSummary {
   cover?: Id;
 }
 
+/** The admins' list: deleted locations too. */
+export interface AdminLocationSummary extends LocationSummary {
+  deletedAt?: number;
+}
+
 export interface Activity {
   /** The running booking, or the request waiting for the bar (pending). */
   booking?: { locationId: Id; locationName: string; tableName: string; qrToken: string; endsAt: number; ball: BallState; pending: boolean };
@@ -184,6 +189,8 @@ export interface ConfirmView {
 
 export interface AdminLocationRes {
   location: LocationView;
+  /** Soft-deleted (only admins see it, and may restore it). */
+  deletedAt?: number;
   /** The users who work this location's bar. */
   barUsers: Array<{ id: Id; name: string; email: string }>;
   serverNow: number;

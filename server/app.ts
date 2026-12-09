@@ -6,6 +6,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type {
   AdminLocationRes,
+  AdminLocationSummary,
   AdminUserView,
   BarRes,
   ConfirmView,
@@ -153,16 +154,20 @@ export function createApp(cfg: AppConfig): Hono {
 
   /** A location that is not public exists only for admins and its bar users. */
   const canSee = (u: User | null, doc: LocationDoc) =>
-    doc.public || (!!u && u.status !== 'banned' && (isAdmin(u) || barLocations(u, [doc]).length > 0));
+    (!doc.deletedAt && doc.public) || (!!u && u.status !== 'banned' && (isAdmin(u) || barLocations(u, [doc]).length > 0));
 
   /** The locations whose bar is given to this user (the bar role). */
   function barLocations(u: User | null, docs: LocationDoc[]): Id[] {
     if (!u || u.status === 'banned' || roleOf(u) !== 'bar') return [];
-    return docs.filter((d) => u.barOf?.includes(d.id)).map((d) => d.id);
+    return docs.filter((d) => !d.deletedAt && u.barOf?.includes(d.id)).map((d) => d.id);
   }
 
-  async function loadDoc(id: Id): Promise<LocationDoc> {
-    return (await storage.getLocation(id)) ?? fail('err_not_found', 404);
+  /** The locations in use: the soft-deleted ones are left out. */
+  const liveLocations = async () => (await storage.listLocations()).filter((d) => !d.deletedAt);
+  /** A location; a soft-deleted one only when asked for (admin pages). */
+  async function loadDoc(id: Id, withDeleted = false): Promise<LocationDoc> {
+    const doc = await storage.getLocation(id);
+    return doc && (withDeleted || !doc.deletedAt) ? doc : fail('err_not_found', 404);
   }
   async function update<R>(id: Id, fn: (doc: LocationDoc) => R): Promise<{ doc: LocationDoc; result: R }> {
     const t = now();
@@ -192,7 +197,7 @@ export function createApp(cfg: AppConfig): Hono {
   }
 
   async function me(_c: Context, user: User | null): Promise<MeRes> {
-    const docs = await storage.listLocations();
+    const docs = await liveLocations();
     const t = now();
     const mu: MeUser | null = user && {
       id: user.id,
@@ -232,7 +237,7 @@ export function createApp(cfg: AppConfig): Hono {
     const locId = await storage.locationOfQr(qr);
     const doc = locId ? await storage.getLocation(locId) : null;
     const table = doc?.tables.find((t) => t.qrToken === qr && t.active);
-    if (!doc || !table || !canSee(viewer, doc)) return fail('err_not_found', 404);
+    if (!doc || doc.deletedAt || !table || !canSee(viewer, doc)) return fail('err_not_found', 404);
     return { doc, tableId: table.id };
   }
   function tableRes(doc: LocationDoc, tableId: Id, userId: Id | null): TableRes {
@@ -251,7 +256,7 @@ export function createApp(cfg: AppConfig): Hono {
     const user = await needUser(c);
     limit(actionLimit(user.id));
     const { doc, tableId } = await tableByQr(c.req.param('qr') ?? '', user);
-    const others = (await storage.listLocations()).filter((d) => d.id !== doc.id);
+    const others = (await liveLocations()).filter((d) => d.id !== doc.id);
     const t = now();
     const r = await update(doc.id, (d) => fn(d, tableId, user, L.activityOf([d, ...others], user.id, t), t));
     return { user, tableId, ...r };
@@ -445,7 +450,7 @@ export function createApp(cfg: AppConfig): Hono {
   app.get('/api/locations', async (c) => {
     const t = now();
     const u = await currentUser(c);
-    const docs = await storage.listLocations();
+    const docs = await liveLocations();
     return c.json(
       docs
         .filter((d) => canSee(u, d))
@@ -474,7 +479,7 @@ export function createApp(cfg: AppConfig): Hono {
     const t = now();
     const { doc, result } = await update(id, (d) => L.addIntent(d, u, Number(b.at), b.minutes as IntentMinutes, t, randomUUID()));
     // One plan at a time: drop the user's plans elsewhere.
-    for (const other of await storage.listLocations())
+    for (const other of await liveLocations())
       if (other.id !== id && other.intents.some((i) => i.userId === u.id))
         await update(other.id, (d) => void (d.intents = d.intents.filter((i) => i.userId !== u.id)));
     await log({ kind: 'intent', locationId: id, userId: u.id, by: u.id, data: { at: result.at, minutes: result.minutes } });
@@ -501,7 +506,7 @@ export function createApp(cfg: AppConfig): Hono {
   async function mayView(u: User | null, img: StoredImage): Promise<boolean> {
     if (img.kind === 'avatar') return !!u && u.status !== 'banned';
     const doc = await storage.getLocation(img.ownerId);
-    if (!doc || !canSee(u, doc)) return false;
+    if (!doc || doc.deletedAt || !canSee(u, doc)) return false;
     const held = doc.photos?.includes(img.id) || doc.tables.some((t) => t.photos?.includes(img.id));
     return !!held && L.photosShown(doc, !!u);
   }
@@ -826,7 +831,7 @@ export function createApp(cfg: AppConfig): Hono {
   async function requestOfToken(doc: LocationDoc, token: string): Promise<Booking> {
     const b = token ? doc.bookings.find((x) => x.confirmToken === token) : undefined;
     if (b) return b;
-    if (token && (await storage.listLocations()).some((d) => d.bookings.some((x) => x.confirmToken === token)))
+    if (token && (await liveLocations()).some((d) => d.bookings.some((x) => x.confirmToken === token)))
       return fail('err_wrong_location', 403);
     return fail('err_bad_confirm');
   }
@@ -840,7 +845,7 @@ export function createApp(cfg: AppConfig): Hono {
     limit(actionLimit(`bar:${doc0.id}`));
     const b0 = await find(doc0);
     const user = (await storage.getUser(b0.userId)) ?? fail('err_not_found', 404);
-    const others = (await storage.listLocations()).filter((d) => d.id !== doc0.id);
+    const others = (await liveLocations()).filter((d) => d.id !== doc0.id);
     const t = now();
     const { doc, result } = await update(doc0.id, (d) =>
       decision.approve
@@ -888,7 +893,7 @@ export function createApp(cfg: AppConfig): Hono {
       expiresAt: b.endsAt,
       conditionOk: b.conditionOk,
       conditionNote: b.conditionNote,
-      overdueBalls: L.activityOf(await storage.listLocations(), b.userId, t).overdueBalls,
+      overdueBalls: L.activityOf(await liveLocations(), b.userId, t).overdueBalls,
       banned: user?.status === 'banned',
       ...(user?.avatarId ? { avatarId: user.avatarId } : {}),
     };
@@ -919,7 +924,7 @@ export function createApp(cfg: AppConfig): Hono {
   // to the bar's approval screen, for anyone else it only says that the bar scans it.
   app.get('/api/confirm/:token', async (c) => {
     const token = c.req.param('token');
-    for (const doc of await storage.listLocations()) {
+    for (const doc of await liveLocations()) {
       if (!doc.bookings.some((b) => b.confirmToken === token)) continue;
       await needStaff(c, doc);
       return c.json({ locationId: doc.id });
@@ -933,8 +938,69 @@ export function createApp(cfg: AppConfig): Hono {
     const barUsers = (await storage.listUsers(undefined, 10_000))
       .filter((u) => roleOf(u) === 'bar' && u.barOf?.includes(doc.id))
       .map((u) => ({ id: u.id, name: u.name, email: u.email }));
-    return { location: L.locationView(doc, now(), null, true), barUsers, serverNow: now() };
+    return {
+      location: L.locationView(doc, now(), null, true),
+      barUsers,
+      ...(doc.deletedAt ? { deletedAt: doc.deletedAt } : {}),
+      serverNow: now(),
+    };
   }
+
+  // Every location, the soft-deleted ones too (marked).
+  app.get('/api/admin/locations', async (c) => {
+    await needAdmin(c);
+    const t = now();
+    const docs = await storage.listLocations();
+    return c.json(
+      docs
+        .sort((a, b) => Number(!!a.deletedAt) - Number(!!b.deletedAt) || a.name.localeCompare(b.name))
+        .map((d): AdminLocationSummary => ({ ...L.locationSummary(d, t, true), ...(d.deletedAt ? { deletedAt: d.deletedAt } : {}) })),
+    );
+  });
+
+  // Soft delete: the bar closes (running bookings end), the queue and the plans go, and the
+  // location disappears for everyone but the admins. Not while it has events ahead.
+  app.post('/api/admin/locations/:id/delete', async (c) => {
+    const admin = await needAdmin(c);
+    const doc0 = await loadDoc(c.req.param('id'));
+    const t = now();
+    const ahead = (await storage.listPlayEvents({ locationId: doc0.id, startsFrom: t - DAY })).filter(
+      (ev) => ev.status === 'published' && ev.endsAt > t,
+    );
+    if (ahead.length) fail('err_location_events');
+    const { doc, result: ended } = await update(doc0.id, (d) => {
+      const ended = L.setBarOpen(d, false, t);
+      d.queue = [];
+      d.intents = [];
+      d.deletedAt = t;
+      d.deletedBy = admin.id;
+      return ended;
+    });
+    for (const x of ended)
+      await log({
+        kind: x.status === 'cancelled' ? 'request_cancel' : 'end',
+        locationId: doc.id,
+        tableId: x.tableId,
+        userId: x.userId,
+        bookingId: x.id,
+        by: admin.id,
+        data: { reason: 'close' },
+      });
+    await log({ kind: 'location_delete', locationId: doc.id, by: admin.id, data: { name: doc.name } });
+    return c.json(await adminRes(doc));
+  });
+
+  app.post('/api/admin/locations/:id/restore', async (c) => {
+    const admin = await needAdmin(c);
+    const doc0 = await loadDoc(c.req.param('id'), true);
+    if (!doc0.deletedAt) return c.json(await adminRes(doc0));
+    const { doc } = await update(doc0.id, (d) => {
+      delete d.deletedAt;
+      delete d.deletedBy;
+    });
+    await log({ kind: 'location_restore', locationId: doc.id, by: admin.id, data: { name: doc.name } });
+    return c.json(await adminRes(doc));
+  });
 
   // A new location needs its bar: a registered user (not an admin) who gets the bar role for it.
   app.post('/api/admin/locations', async (c) => {
@@ -966,7 +1032,7 @@ export function createApp(cfg: AppConfig): Hono {
   });
 
   app.get('/api/admin/locations/:id', async (c) => {
-    const doc = await loadDoc(c.req.param('id'));
+    const doc = await loadDoc(c.req.param('id'), true);
     await needAdmin(c);
     return c.json(await adminRes(doc));
   });
@@ -1032,7 +1098,7 @@ export function createApp(cfg: AppConfig): Hono {
   );
 
   app.get('/api/admin/locations/:id/events', async (c) => {
-    const doc = await loadDoc(c.req.param('id'));
+    const doc = await loadDoc(c.req.param('id'), true);
     await needAdmin(c);
     const q = c.req.query();
     const num = (s?: string) => (s && Number.isFinite(Number(s)) ? Number(s) : undefined);
@@ -1088,7 +1154,7 @@ export function createApp(cfg: AppConfig): Hono {
     const role = b.role as Role;
     let barOf: Id[] = [];
     if (role === 'bar') {
-      const ids = new Set((await storage.listLocations()).map((d) => d.id));
+      const ids = new Set((await liveLocations()).map((d) => d.id));
       if (!Array.isArray(b.barOf) || !b.barOf.length || !b.barOf.every((x) => typeof x === 'string' && ids.has(x))) fail('err_bad_request');
       barOf = [...new Set(b.barOf as Id[])];
     }
@@ -1216,7 +1282,7 @@ export function createApp(cfg: AppConfig): Hono {
     const t = now();
     const u = await currentUser(c);
     const locationId = c.req.query('locationId') || undefined;
-    const docs = new Map((await storage.listLocations()).map((d) => [d.id, d]));
+    const docs = new Map((await liveLocations()).map((d) => [d.id, d]));
     const list: PlayEventSummary[] = [];
     const visible = (ev: PlayEvent) => {
       const doc = docs.get(ev.locationId);
