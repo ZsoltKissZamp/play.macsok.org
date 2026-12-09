@@ -53,6 +53,11 @@ for (const n of ['Asztal 1', 'Asztal 2']) {
 }
 await boss.screenshot({ path: `${SHOTS}/admin.png`, fullPage: true });
 const locId = boss.url().split('/admin/l/')[1];
+// The admin may step into the bar from the location's admin page.
+await boss.click('.btn:text-is("Pult")');
+await boss.waitForURL(`**/#/bar/${locId}`);
+await boss.waitForSelector('text=Asztal 1');
+await boss.screenshot({ path: `${SHOTS}/admin-bar.png`, fullPage: true });
 await boss.goto(`${BASE}/#/admin/l/${locId}/qr`);
 await boss.waitForSelector('.sticker');
 await boss.screenshot({ path: `${SHOTS}/stickers.png` });

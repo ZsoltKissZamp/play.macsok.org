@@ -120,6 +120,10 @@ export function AdminLocationPage() {
           <Link className="btn btn-sm" to={`/admin/l/${id}/qr`}>
             {t('admin_qr_sheet')}
           </Link>
+          {/* Admins have no bar button in the menu, but may work any bar. */}
+          <Link className="btn btn-sm" to={`/bar/${id}`}>
+            {t('nav_bar')}
+          </Link>
         </div>
       </div>
       <ErrorBox error={act.error} />
