@@ -155,15 +155,21 @@ function BarView({
     <div className="stack bar">
       <div className="row between">
         <h1>{t('bar_title', { name: loc.name })}</h1>
-        {loc.barOpen ? (
-          <button className="btn btn-danger" disabled={act.busy} onClick={() => confirm(t('bar_close_confirm')) && post('/open', { open: false })}>
-            {t('bar_close_btn')}
-          </button>
-        ) : (
-          <button className="btn btn-primary btn-big" disabled={act.busy} onClick={() => post('/open', { open: true })}>
-            {t('bar_open_btn')}
-          </button>
-        )}
+        <span className="row">
+          {/* The bar can show or reprint the table stickers (e.g. a torn one) itself. */}
+          <Link className="btn" to={`/bar/${id}/qr`}>
+            {t('admin_qr_sheet')}
+          </Link>
+          {loc.barOpen ? (
+            <button className="btn btn-danger" disabled={act.busy} onClick={() => confirm(t('bar_close_confirm')) && post('/open', { open: false })}>
+              {t('bar_close_btn')}
+            </button>
+          ) : (
+            <button className="btn btn-primary btn-big" disabled={act.busy} onClick={() => post('/open', { open: true })}>
+              {t('bar_open_btn')}
+            </button>
+          )}
+        </span>
       </div>
       <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>{loc.barOpen ? t('bar_open') : t('bar_closed')}</div>
       {loc.barOpen && (

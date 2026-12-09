@@ -180,6 +180,8 @@ describe('API', () => {
     const events = (await boss<Array<{ kind: string }>>('GET', `/api/admin/locations/${locId}/events`)).json.map((e) => e.kind);
     expect(events).toEqual(expect.arrayContaining(['request', 'approve', 'ball_back', 'queue_join', 'report', 'bar_open']));
     barView = (await bar<BarRes>('GET', `/api/bar/${locId}`)).json;
+    // The bar sees its tables' QR codes (to show or reprint the stickers).
+    expect(barView.location.tables.every((x) => !!x.qrToken)).toBe(true);
     expect(barView.reports[0].note).toBe('laza rúd');
 
     // Others cannot reach the bar or admin.

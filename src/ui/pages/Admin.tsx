@@ -1,7 +1,7 @@
 // Setup and oversight (admins only): locations, tables and their QR stickers, users and their roles, the log.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { AdminLocationRes, AdminLocationSummary, AdminUserView, EventView, LocationSummary } from '../../../shared/api';
+import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary } from '../../../shared/api';
 import { MAX_NEW_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
@@ -414,11 +414,16 @@ function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name
   );
 }
 
-/** One sticker per table, ready to print. */
-export function QrSheetPage() {
+/** One sticker per table, ready to print: for the admins, and for the location's bar. */
+export function QrSheetPage({ bar = false }: { bar?: boolean }) {
   const t = useT();
   const { id = '' } = useParams();
-  const res = usePoll(() => api<AdminLocationRes>('GET', `/admin/locations/${id}`), [id], 0);
+  const res = usePoll(
+    (): Promise<{ location: AdminLocationRes['location'] | BarRes['location'] }> =>
+      bar ? api<BarRes>('GET', `/bar/${id}`) : api<AdminLocationRes>('GET', `/admin/locations/${id}`),
+    [id, bar],
+    0,
+  );
   if (res.error) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
   const loc = res.data.location;
@@ -427,7 +432,7 @@ export function QrSheetPage() {
     <div className="stack">
       {tables.length === 0 && <div className="alert alert-warn">{t('admin_qr_none')}</div>}
       <div className="row no-print">
-        <Link className="btn btn-sm" to={`/admin/l/${id}`}>
+        <Link className="btn btn-sm" to={bar ? `/bar/${id}` : `/admin/l/${id}`}>
           {t('back')}
         </Link>
         <button className="btn btn-sm btn-primary" onClick={() => print()}>

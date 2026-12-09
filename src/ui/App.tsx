@@ -92,6 +92,7 @@ function Gate() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/bar" element={<BarListPage />} />
         <Route path="/bar/:id" element={<BarPage />} />
+        <Route path="/bar/:id/qr" element={<QrSheetPage bar />} />
         <Route path="/c/:token" element={<ConfirmLinkPage />} />
         <Route path="/admin" element={<AdminHomePage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />

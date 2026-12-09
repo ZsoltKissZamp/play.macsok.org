@@ -115,6 +115,12 @@ await bar.click('header >> text=Pult');
 await bar.waitForSelector('text=Pult nyitása');
 await bar.goto(`${BASE}/#/bar/${locId}`);
 await bar.waitForSelector('text=Pult nyitása');
+// The bar shows (or reprints) the table stickers itself.
+await bar.click('.btn:text-is("QR-matricák nyomtatása")');
+await bar.waitForURL(`**/#/bar/${locId}/qr`);
+await bar.waitForSelector('.sticker >> nth=1');
+await bar.screenshot({ path: `${SHOTS}/bar-qr.png`, fullPage: true });
+await bar.click('text=Vissza');
 await bar.click('text=Pult nyitása');
 await bar.waitForSelector('text=A pult nyitva van');
 
