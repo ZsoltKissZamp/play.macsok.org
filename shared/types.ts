@@ -71,6 +71,8 @@ export interface Table {
   lock?: TableLock;
   /** When the lock was last lifted: the queue's offers count from then. */
   unlockedAt?: number;
+  /** Image ids (GET /api/img/:id), the first one shown first. */
+  photos?: Id[];
 }
 
 export type BallState = 'none' | 'out' | 'back' | 'lost';
@@ -144,6 +146,10 @@ export interface LocationDoc {
   settings: Settings;
   /** Listed for everyone. Otherwise only admins and the location's bar users see it (and its tables). */
   public: boolean;
+  /** Image ids of the place; the first is its cover. */
+  photos?: Id[];
+  /** The photos (the location's and its tables') are shown to visitors who are not logged in, too. Only for public locations. */
+  photosPublic?: boolean;
   /**
    * Tables held by published events (kept here, next to the bookings, so the booking rules see
    * them in the same transaction). Written by the server whenever an event changes.
@@ -177,6 +183,8 @@ export interface User {
   /** Bumped to log the user out everywhere (password change, ban). */
   sessionVersion: number;
   lang?: string;
+  /** The profile picture (an image id); shown to logged-in users only. */
+  avatarId?: Id;
 }
 
 // ------------------------------------------------------------------ events (gatherings)
@@ -277,6 +285,12 @@ export interface MatchReport {
 
 /** Players check in ("I am here") from this many minutes before the start until the end. */
 export const CHECKIN_MIN = 60;
+/** Photos a location, and a table, may have. */
+export const MAX_LOCATION_PHOTOS = 8;
+export const MAX_TABLE_PHOTOS = 4;
+/** The largest image the server takes (the app makes them smaller before sending). */
+export const MAX_IMAGE_BYTES = 1024 * 1024;
+
 /** Events per page of the archive (GET /api/events?past=1). */
 export const ARCHIVE_PAGE = 20;
 
@@ -318,7 +332,8 @@ export type EventKind =
   | 'event_leave'
   | 'event_invite'
   | 'event_remind'
-  | 'match_result';
+  | 'match_result'
+  | 'photo';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */
 export interface LogEvent {

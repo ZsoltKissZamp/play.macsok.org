@@ -1,0 +1,104 @@
+// Photos of a location and its tables: the bar and the admins add, order and remove them, and
+// decide whether visitors who are not logged in may see them.
+import { useNavigate, useParams } from 'react-router-dom';
+import type { LocationView } from '../../../shared/api';
+import { MAX_LOCATION_PHOTOS, MAX_TABLE_PHOTOS } from '../../../shared/types';
+import { ApiError, api } from '../../api';
+import { useT } from '../../i18n';
+import { Card, ErrorBox, Loading, PhotoButton } from '../components';
+import { useAction, usePoll } from '../hooks';
+import { imgUrl, toJpeg } from '../images';
+
+type Res = { location: LocationView; serverNow: number };
+
+export function PhotosPage() {
+  const t = useT();
+  const nav = useNavigate();
+  const { id = '' } = useParams();
+  const res = usePoll(() => api<Res>('GET', `/locations/${encodeURIComponent(id)}/photos`), [id], 60000);
+  const act = useAction();
+  const base = `/locations/${encodeURIComponent(id)}/photos`;
+  const run = (fn: () => Promise<Res>) => act.run(fn).then((r) => r && res.set(r));
+  const upload = (f: File, tableId?: string) =>
+    run(async () => {
+      const data = await toJpeg(f, 1600).catch(() => {
+        throw new ApiError('err_bad_image', 400);
+      });
+      return api<Res>('POST', base, { data, tableId });
+    });
+  const remove = (img: string) => confirm(t('photos_remove_confirm')) && run(() => api<Res>('DELETE', `${base}/${encodeURIComponent(img)}`));
+  const first = (img: string) => run(() => api<Res>('PATCH', base, { cover: img }));
+
+  if (res.error && !res.data) return <ErrorBox error={res.error} />;
+  if (!res.data) return <Loading />;
+  const loc = res.data.location;
+  const grid = (ids: string[], name: string) => (
+    <div className="photo-grid">
+      {ids.map((img, i) => (
+        <figure key={img}>
+          <a href={imgUrl(img)} target="_blank" rel="noreferrer">
+            <img src={imgUrl(img)} alt={name} loading="lazy" />
+          </a>
+          <figcaption className="row">
+            {i === 0 ? (
+              <span className="badge badge-ok">{t('photos_cover')}</span>
+            ) : (
+              <button className="btn btn-sm" disabled={act.busy} onClick={() => first(img)}>
+                {t('photos_make_first')}
+              </button>
+            )}
+            <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => remove(img)}>
+              {t('photos_remove')}
+            </button>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="stack">
+      <button className="btn btn-ghost btn-sm self-start" onClick={() => nav(-1)}>
+        ← {t('back')}
+      </button>
+      <h1>{t('photos_title', { name: loc.name })}</h1>
+      <ErrorBox error={act.error} params={act.params} />
+
+      <Card>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={loc.photosPublic}
+            disabled={act.busy || !loc.public}
+            onChange={(e) => run(() => api<Res>('PATCH', base, { photosPublic: e.target.checked }))}
+          />
+          {t('photos_public')}
+        </label>
+        <p className="muted small">{loc.public ? t('photos_public_hint') : t('photos_public_hidden')}</p>
+      </Card>
+
+      <Card>
+        <div className="row between">
+          <h2>{t('photos_place')}</h2>
+          {loc.photos.length < MAX_LOCATION_PHOTOS && <PhotoButton label={t('photos_add')} busy={act.busy} onFile={(f) => void upload(f)} />}
+        </div>
+        {loc.photos.length === 0 ? <p className="muted small">{t('photos_none')}</p> : grid(loc.photos, loc.name)}
+        <p className="muted small">{t('photos_limit', { n: MAX_LOCATION_PHOTOS })}</p>
+      </Card>
+
+      {loc.tables.map((tb) => {
+        const ids = tb.photos ?? [];
+        return (
+          <Card key={tb.id}>
+            <div className="row between">
+              <h2>{tb.name}</h2>
+              {ids.length < MAX_TABLE_PHOTOS && <PhotoButton label={t('photos_add')} busy={act.busy} onFile={(f) => void upload(f, tb.id)} />}
+            </div>
+            {ids.length === 0 ? <p className="muted small">{t('photos_none')}</p> : grid(ids, tb.name)}
+          </Card>
+        );
+      })}
+      {act.busy && <p className="muted">{t('photos_uploading')}</p>}
+    </div>
+  );
+}

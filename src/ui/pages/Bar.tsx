@@ -6,7 +6,7 @@ import type { BarRes, ConfirmView, LocationSummary, TableView } from '../../../s
 import { LOCK_MINUTES, LOCK_REASONS, REJECT_REASONS, type LockReason, type RejectReason } from '../../../shared/types';
 import { ApiError, api, noteServerTime } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Loading, StateBadge, tokenOfScan } from '../components';
+import { Avatar, Card, ErrorBox, Loading, StateBadge, tokenOfScan } from '../components';
 import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { Scanner } from '../Scanner';
@@ -319,6 +319,11 @@ function BarView({
       )}
 
       <EventList locationId={id} manage />
+      <p>
+        <Link className="btn btn-sm" to={`/l/${id}/photos`}>
+          {t('photos_manage')}
+        </Link>
+      </p>
 
       <div className="two-col">
         <Card>
@@ -397,6 +402,11 @@ function ConfirmDialog({ id, token, busy, post, onClose }: { id: string; token: 
         {!view && !error && <Loading />}
         {view && (
           <div className="stack">
+            {view.avatarId && (
+              <div className="center">
+                <Avatar id={view.avatarId} name={view.player} size={140} />
+              </div>
+            )}
             <p className="ticket-name">{view.player}</p>
             <p className="big-text">
               <b>{view.tableName}</b>

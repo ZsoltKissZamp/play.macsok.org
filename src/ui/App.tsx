@@ -3,6 +3,7 @@ import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 
 import { RULES_VERSION } from '../../shared/types';
 import { api, refreshMe } from '../api';
 import { LANGS, setLang, useT, type Lang } from '../i18n';
+import { Avatar } from './components';
 import { useAction, useMe } from './hooks';
 import { AdminHomePage, AdminLocationPage, AdminUsersPage, QrSheetPage } from './pages/Admin';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
@@ -11,6 +12,7 @@ import { EventArchivePage, EventFormPage, EventPage, EventPosterPage } from './p
 import { TournamentPage, TournamentWizardPage } from './pages/Tournament';
 import { HomePage } from './pages/Home';
 import { LocationPage } from './pages/Location';
+import { PhotosPage } from './pages/Photos';
 import { ProfilePage } from './pages/Profile';
 import { RulesPage } from './pages/Rules';
 import { TablePage } from './pages/Table';
@@ -48,7 +50,12 @@ function Header() {
         {/* Only for bar users: straight to their bar, or a choice when they work several. */}
         {bars.length > 0 && <NavLink to={bars.length === 1 ? `/bar/${bars[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
         {user?.role === 'admin' && <NavLink to="/admin">{t('nav_admin')}</NavLink>}
-        {user ? <NavLink to="/profile">{user.name}</NavLink> : <NavLink to="/login">{t('nav_login')}</NavLink>}
+        {user ? (
+          <NavLink to="/profile" className="nav-me">
+            {user.avatarId && <Avatar id={user.avatarId} name={user.name} size={24} />}
+            {user.name}
+          </NavLink>
+        ) : <NavLink to="/login">{t('nav_login')}</NavLink>}
       </nav>
     </header>
   );
@@ -67,6 +74,7 @@ function Gate() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/l/:id" element={<LocationPage />} />
+        <Route path="/l/:id/photos" element={<PhotosPage />} />
         <Route path="/t/:qr" element={<TablePage />} />
         <Route path="/events/past" element={<EventArchivePage />} />
         <Route path="/e/:id" element={<EventPage />} />

@@ -45,6 +45,8 @@ export const ERR_KEYS = [
   'err_not_your_match',
   'err_result_confirmed',
   'err_disputed',
+  'err_bad_image',
+  'err_too_many_photos',
   // The tournament engine (shared/engine):
   'err_all_paired',
   'err_bad_score',

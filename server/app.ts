@@ -22,10 +22,14 @@ import { Fail, fail } from '../shared/errors';
 import * as T from '../shared/engine/tournament';
 import type { Tournament } from '../shared/engine/types';
 import * as E from '../shared/events';
+import { cleanJpeg } from '../shared/images';
 import * as L from '../shared/logic';
 import {
   ARCHIVE_PAGE,
   BOOKING_MINUTES,
+  MAX_IMAGE_BYTES,
+  MAX_LOCATION_PHOTOS,
+  MAX_TABLE_PHOTOS,
   DEFAULT_SETTINGS,
   INTENT_MINUTES,
   LOCK_MINUTES,
@@ -50,7 +54,7 @@ import {
 } from '../shared/types';
 import { checkPassword, hashPassword, newKey, rateLimiter, Signer } from './auth';
 import { eventMailText, mailText, type EventMailKind, type Mailer } from './mail';
-import type { Storage } from './storage';
+import type { Storage, StoredImage } from './storage';
 
 export interface AppConfig {
   storage: Storage;
@@ -94,9 +98,14 @@ export function createApp(cfg: AppConfig): Hono {
   const authLimit = rateLimiter(20, 10 * MIN);
   const mailLimit = rateLimiter(5, 60 * MIN);
   const actionLimit = rateLimiter(120, MIN);
+  const uploadLimit = rateLimiter(40, 60 * MIN);
 
   const app = new Hono();
-  app.use('/api/*', bodyLimit({ maxSize: 64 * 1024 }));
+  // Pictures come as base64 in JSON (a third bigger than the bytes); everything else is small.
+  const smallBody = bodyLimit({ maxSize: 64 * 1024 });
+  const imageBody = bodyLimit({ maxSize: Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4096 });
+  const UPLOADS = /^\/api\/(me\/avatar|locations\/[^/]+\/photos)$/;
+  app.use('/api/*', (c, next) => (c.req.method === 'POST' && UPLOADS.test(c.req.path) ? imageBody : smallBody)(c, next));
   // Cookies are SameSite=Lax, and every change needs a JSON body, which a form on another
   // site cannot send: together that keeps other sites from acting for the user.
   app.use('/api/*', async (c, next) => {
@@ -185,6 +194,7 @@ export function createApp(cfg: AppConfig): Hono {
       banned: user.status === 'banned',
       role: roleOf(user),
       lang: user.lang,
+      ...(user.avatarId ? { avatarId: user.avatarId } : {}),
     };
     return { user: mu, activity: user ? L.activityOf(docs, user.id, t) : null, barOf: barLocations(user, docs), serverNow: t };
   }
@@ -351,7 +361,7 @@ export function createApp(cfg: AppConfig): Hono {
       docs
         .filter((d) => canSee(u, d))
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((d) => L.locationSummary(d, t))
+        .map((d) => L.locationSummary(d, t, !!u))
         .map((s) => (u ? s : { ...s, intents: 0 })),
     );
   });
@@ -386,6 +396,132 @@ export function createApp(cfg: AppConfig): Hono {
     const u = await needUser(c);
     const { doc } = await update(c.req.param('id'), (d) => L.removeIntent(d, u.id, c.req.param('intentId')));
     return c.json({ location: L.locationView(doc, now(), u.id), serverNow: now() });
+  });
+
+  // ---------------------------------------------------------------- pictures
+
+  /** The JPEG in an upload's body ({ data: base64 }), checked and without its metadata. */
+  function uploadedImage(b: { data?: unknown }): Uint8Array {
+    if (typeof b.data !== 'string') return fail('err_bad_image');
+    const raw = Buffer.from(b.data.replace(/^data:image\/jpeg;base64,/, ''), 'base64');
+    if (!raw.length || raw.length > MAX_IMAGE_BYTES) return fail('err_bad_image');
+    return cleanJpeg(new Uint8Array(raw)).data;
+  }
+
+  /** Profile pictures are for logged-in users; photos follow their location (L.photosShown). */
+  async function mayView(u: User | null, img: StoredImage): Promise<boolean> {
+    if (img.kind === 'avatar') return !!u && u.status !== 'banned';
+    const doc = await storage.getLocation(img.ownerId);
+    if (!doc || !canSee(u, doc)) return false;
+    const held = doc.photos?.includes(img.id) || doc.tables.some((t) => t.photos?.includes(img.id));
+    return !!held && L.photosShown(doc, !!u);
+  }
+
+  app.get('/api/img/:id', async (c) => {
+    const img = await storage.getImage(c.req.param('id'));
+    const u = await currentUser(c);
+    if (!img || !(await mayView(u, img))) return fail('err_not_found', 404);
+    // A picture never changes (a new one gets a new id); "private": it may depend on the login.
+    c.header('Cache-Control', 'private, max-age=86400');
+    c.header('Content-Type', 'image/jpeg');
+    c.header('Content-Disposition', 'inline');
+    return c.body(new Uint8Array(img.data));
+  });
+
+  app.post('/api/me/avatar', async (c) => {
+    const u = await needUser(c);
+    limit(uploadLimit(u.id));
+    const data = uploadedImage(await body<{ data?: unknown }>(c));
+    const id = randomUUID();
+    await storage.putImage({ id, kind: 'avatar', ownerId: u.id, data, createdAt: now() });
+    const next = await storage.updateUser(u.id, (x) => ({ ...x, avatarId: id }));
+    if (u.avatarId) await storage.deleteImage(u.avatarId);
+    return c.json(await me(c, next));
+  });
+
+  app.delete('/api/me/avatar', async (c) => {
+    const u = await needUser(c);
+    const next = await storage.updateUser(u.id, (x) => {
+      const y = { ...x };
+      delete y.avatarId;
+      return y;
+    });
+    if (u.avatarId) await storage.deleteImage(u.avatarId);
+    return c.json(await me(c, next));
+  });
+
+  // Photos of a location and its tables: added and removed by its bar and the admins.
+  async function photosRes(doc: LocationDoc, u: Id) {
+    return { location: L.locationView(doc, now(), u, true), serverNow: now() };
+  }
+
+  app.get('/api/locations/:id/photos', async (c) => {
+    const doc = await loadDoc(c.req.param('id'));
+    const staff = await needStaff(c, doc);
+    return c.json(await photosRes(doc, staff.by));
+  });
+
+  app.post('/api/locations/:id/photos', async (c) => {
+    const doc0 = await loadDoc(c.req.param('id'));
+    const staff = await needStaff(c, doc0);
+    limit(uploadLimit(staff.by));
+    const b = await body<{ data?: unknown; tableId?: string }>(c);
+    const tableId = isStr(b.tableId, 1, 64) ? b.tableId : undefined;
+    const data = uploadedImage(b);
+    const id = randomUUID();
+    await storage.putImage({ id, kind: tableId ? 'table' : 'location', ownerId: doc0.id, data, createdAt: now() });
+    try {
+      const { doc } = await update(doc0.id, (d) => {
+        const list = tableId ? (L.tableOf(d, tableId).photos ??= []) : (d.photos ??= []);
+        if (list.length >= (tableId ? MAX_TABLE_PHOTOS : MAX_LOCATION_PHOTOS)) fail('err_too_many_photos');
+        list.push(id);
+      });
+      await log({ kind: 'photo', locationId: doc.id, tableId, by: staff.by, data: { action: 'add', imageId: id } });
+      return c.json(await photosRes(doc, staff.by));
+    } catch (e) {
+      await storage.deleteImage(id);
+      throw e;
+    }
+  });
+
+  // { photosPublic } or { cover: <image id> } (moves it first in its list).
+  app.patch('/api/locations/:id/photos', async (c) => {
+    const doc0 = await loadDoc(c.req.param('id'));
+    const staff = await needStaff(c, doc0);
+    const b = await body<{ photosPublic?: unknown; cover?: unknown }>(c);
+    if (b.photosPublic !== undefined && typeof b.photosPublic !== 'boolean') fail('err_bad_request');
+    const cover = isStr(b.cover, 1, 64) ? b.cover : undefined;
+    const { doc } = await update(doc0.id, (d) => {
+      if (typeof b.photosPublic === 'boolean') d.photosPublic = b.photosPublic;
+      if (cover) {
+        const list = [d.photos ?? [], ...d.tables.map((t) => t.photos ?? [])].find((l) => l.includes(cover));
+        if (!list) fail('err_not_found', 404);
+        list!.splice(list!.indexOf(cover), 1);
+        list!.unshift(cover);
+      }
+    });
+    if (typeof b.photosPublic === 'boolean')
+      await log({ kind: 'photo', locationId: doc.id, by: staff.by, data: { action: b.photosPublic ? 'public' : 'members' } });
+    return c.json(await photosRes(doc, staff.by));
+  });
+
+  app.delete('/api/locations/:id/photos/:img', async (c) => {
+    const doc0 = await loadDoc(c.req.param('id'));
+    const staff = await needStaff(c, doc0);
+    const id = c.req.param('img');
+    const { doc, result: tableId } = await update(doc0.id, (d) => {
+      if (d.photos?.includes(id)) {
+        d.photos = d.photos.filter((x) => x !== id);
+        return undefined;
+      }
+      const t = d.tables.find((x) => x.photos?.includes(id));
+      if (!t) return fail('err_not_found', 404);
+      t.photos = t.photos!.filter((x) => x !== id);
+      return t.id;
+    });
+    await storage.deleteImage(id);
+    await log({ kind: 'photo', locationId: doc.id, tableId, by: staff.by, data: { action: 'remove', imageId: id } });
+    return c.json(await photosRes(doc, staff.by));
   });
 
   // ---------------------------------------------------------------- the table page
@@ -663,6 +799,7 @@ export function createApp(cfg: AppConfig): Hono {
       conditionNote: b.conditionNote,
       overdueBalls: L.activityOf(await storage.listLocations(), b.userId, t).overdueBalls,
       banned: user?.status === 'banned',
+      ...(user?.avatarId ? { avatarId: user.avatarId } : {}),
     };
     return c.json(view);
   });

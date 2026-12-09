@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { api } from '../../api';
+import { api, ApiError } from '../../api';
 import { LANGS, setLang, useT, type Lang } from '../../i18n';
-import { Card, ErrorBox } from '../components';
+import { Avatar, Card, ErrorBox, PhotoButton } from '../components';
+import { toJpeg } from '../images';
 import { useAction, useMe } from '../hooks';
 
 export function ProfilePage() {
@@ -13,6 +14,7 @@ export function ProfilePage() {
   const [name, setName] = useState(user?.name ?? '');
   const [saved, setSaved] = useState(false);
   const act = useAction();
+  const pic = useAction();
   if (!user) return <Navigate to="/login?next=/profile" replace />;
   const changeLang = (l: Lang) => {
     setLang(l);
@@ -23,6 +25,30 @@ export function ProfilePage() {
       <Card>
         <h1>{t('profile_title')}</h1>
         <p className="muted">{user.email}</p>
+        <div className="row">
+          <Avatar id={user.avatarId} name={user.name} size={96} />
+          <div className="stack">
+            <PhotoButton
+              label={user.avatarId ? t('profile_photo_change') : t('profile_photo_add')}
+              busy={pic.busy}
+              onFile={(f) =>
+                void pic.run(async () => {
+                  const data = await toJpeg(f, 512, true).catch(() => {
+                    throw new ApiError('err_bad_image', 400);
+                  });
+                  return api('POST', '/me/avatar', { data });
+                })
+              }
+            />
+            {user.avatarId && (
+              <button type="button" className="btn btn-sm btn-ghost" disabled={pic.busy} onClick={() => void pic.run(() => api('DELETE', '/me/avatar'))}>
+                {t('profile_photo_remove')}
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="muted small">{t('profile_photo_hint')}</p>
+        <ErrorBox error={pic.error} />
         <form
           className="stack"
           onSubmit={(e) => {

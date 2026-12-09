@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { AdminUserView, BarRes, ConfirmView, LocationSummary, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes } from '../shared/api';
+import type { AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes } from '../shared/api';
 import { RULES_VERSION } from '../shared/types';
 import { createApp } from './app';
 import type { Mail } from './mail';
 import { memoryStorage } from './storage';
+import { makeJpeg, toBase64 } from '../shared/test/jpeg';
 
 function setup() {
   let clock = Date.UTC(2026, 11, 7, 17, 0);
@@ -33,7 +34,8 @@ function setup() {
         if (/Max-Age=0/.test(sc)) jar.delete(k);
         else jar.set(k, v.join('='));
       }
-      return { status: res.status, json: (await res.json()) as T };
+      const json = (res.headers.get('content-type') ?? '').includes('json') ? await res.json() : new Uint8Array(await res.arrayBuffer());
+      return { status: res.status, json: json as T };
     };
   }
 
@@ -572,6 +574,69 @@ describe('API', () => {
     expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json.map((e) => e.id)).toEqual([ev.id]);
     s.tick(25 * 60 * 60_000);
     expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
+  });
+
+  it('pictures: profile pictures, photos of a location and its tables', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const bar = await s.player('pult');
+    const anna = await s.player('anna');
+    const anon = s.client();
+    type Res = { location: LocationView & { tables: Array<{ id: string; photos?: string[] }> } };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu', public: true })).json.location.id;
+    const tableId = (await boss<Res>('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' })).json.location.tables[0].id;
+    const jpeg = toBase64(makeJpeg());
+
+    // A profile picture: for logged-in users only, without the camera's metadata.
+    expect((await anna<{ error: string }>('POST', '/api/me/avatar', { data: 'bm90IGEganBlZw==' })).json.error).toBe('err_bad_image');
+    const avatarId = (await anna<MeRes>('POST', '/api/me/avatar', { data: jpeg })).json.user!.avatarId!;
+    expect(avatarId).toBeTruthy();
+    const img = await bar<Uint8Array>('GET', `/api/img/${avatarId}`);
+    expect(img.status).toBe(200);
+    expect(Buffer.from(img.json).toString('latin1')).not.toContain('GPS');
+    expect((await anon('GET', `/api/img/${avatarId}`)).status).toBe(404);
+    // A new one replaces it; the old one is gone.
+    const second = (await anna<MeRes>('POST', '/api/me/avatar', { data: jpeg })).json.user!.avatarId!;
+    expect((await bar('GET', `/api/img/${avatarId}`)).status).toBe(404);
+    expect((await anna<MeRes>('DELETE', '/api/me/avatar')).json.user!.avatarId).toBeUndefined();
+    expect((await bar('GET', `/api/img/${second}`)).status).toBe(404);
+
+    // Photos: the bar and the admins add them, players do not.
+    expect((await anna('POST', `/api/locations/${id}/photos`, { data: jpeg })).status).toBe(403);
+    await bar('POST', `/api/locations/${id}/photos`, { data: jpeg });
+    const added = (await boss<Res>('POST', `/api/locations/${id}/photos`, { data: jpeg, tableId })).json.location;
+    const [photo] = added.photos;
+    const tablePhoto = added.tables[0].photos![0];
+    // Logged-in users see them; visitors only learn that there are some.
+    const seen = (await anna<Res>('GET', `/api/locations/${id}`)).json.location;
+    expect(seen).toMatchObject({ photos: [photo], photosHidden: false, tables: [{ photos: [tablePhoto] }] });
+    expect((await anna<LocationSummary[]>('GET', '/api/locations')).json[0].cover).toBe(photo);
+    const hidden = (await anon<Res>('GET', `/api/locations/${id}`)).json.location;
+    expect(hidden).toMatchObject({ photos: [], photosHidden: true });
+    expect(hidden.tables[0].photos).toBeUndefined();
+    expect((await anon('GET', `/api/img/${tablePhoto}`)).status).toBe(404);
+    // Shown to everyone when the location allows it.
+    expect((await anna('PATCH', `/api/locations/${id}/photos`, { photosPublic: true })).status).toBe(403);
+    await bar('PATCH', `/api/locations/${id}/photos`, { photosPublic: true });
+    expect((await anon<Res>('GET', `/api/locations/${id}`)).json.location.photos).toEqual([photo]);
+    expect((await anon('GET', `/api/img/${tablePhoto}`)).status).toBe(200);
+    // …but not once the location is hidden.
+    await boss('PATCH', `/api/admin/locations/${id}`, { public: false });
+    expect((await anon('GET', `/api/img/${photo}`)).status).toBe(404);
+    expect((await anna('GET', `/api/img/${photo}`)).status).toBe(404);
+    expect((await bar('GET', `/api/img/${photo}`)).status).toBe(200);
+    await boss('PATCH', `/api/admin/locations/${id}`, { public: true });
+
+    // A cover first; at most MAX_TABLE_PHOTOS per table; removing deletes the picture.
+    const more = (await bar<Res>('POST', `/api/locations/${id}/photos`, { data: jpeg })).json.location.photos;
+    expect((await bar<Res>('PATCH', `/api/locations/${id}/photos`, { cover: more[1] })).json.location.photos).toEqual([more[1], more[0]]);
+    for (let i = 1; i < 4; i++) await bar('POST', `/api/locations/${id}/photos`, { data: jpeg, tableId });
+    expect((await bar<{ error: string }>('POST', `/api/locations/${id}/photos`, { data: jpeg, tableId })).json.error).toBe(
+      'err_too_many_photos',
+    );
+    const after = (await bar<Res>('DELETE', `/api/locations/${id}/photos/${tablePhoto}`)).json.location;
+    expect(after.tables[0].photos).toHaveLength(3);
+    expect((await anna('GET', `/api/img/${tablePhoto}`)).status).toBe(404);
   });
 });
 

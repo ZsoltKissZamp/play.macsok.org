@@ -33,6 +33,25 @@ async function register(p, name, email) {
   await p.goto(`${BASE}/?verify=${lastLink('verify')}`);
   await p.waitForSelector('text=megerősítve');
 }
+/** A picture as a phone would give it: a PNG drawn in the page. */
+async function photo(p, color, w = 1200, h = 900) {
+  const url = await p.evaluate(
+    ([color, w, h]) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const x = c.getContext('2d');
+      x.fillStyle = color;
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = '#fff';
+      x.font = `${Math.round(h / 6)}px sans-serif`;
+      x.fillText('MACSOK', w / 10, h / 2);
+      return c.toDataURL('image/png');
+    },
+    [color, w, h],
+  );
+  return { name: 'kep.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64') };
+}
 
 const boss = await ctx(false);
 await register(boss, 'Boss', 'boss@x.hu');
@@ -64,6 +83,17 @@ await boss.screenshot({ path: `${SHOTS}/stickers.png` });
 const qrLink = await boss.getAttribute('.sticker svg', 'aria-label');
 console.log('qr', qrLink);
 
+// Photos of the place and a table.
+await boss.goto(`${BASE}/#/l/${locId}/photos`);
+await boss.waitForSelector('text=A képek belépés nélkül is láthatók');
+await boss.setInputFiles('input[type=file] >> nth=0', await photo(boss, '#1f7a4d', 3000, 2000));
+await boss.waitForSelector('.photo-grid img');
+await boss.setInputFiles('input[type=file] >> nth=1', await photo(boss, '#7a3b1f'));
+await boss.waitForFunction(() => document.querySelectorAll('.photo-grid img').length === 2);
+await boss.setInputFiles('input[type=file] >> nth=0', await photo(boss, '#1f4d7a'));
+await boss.waitForFunction(() => document.querySelectorAll('.photo-grid img').length === 3);
+await boss.screenshot({ path: `${SHOTS}/photos.png`, fullPage: true });
+
 // The bar user's own Bar button leads to this bar.
 await boss.goto(`${BASE}/#/admin/users`);
 await boss.waitForSelector('tr:has-text("pult@x.hu")');
@@ -79,6 +109,24 @@ await bar.waitForSelector('text=A pult nyitva van');
 
 const anna = await ctx(true);
 await register(anna, 'Anna', 'anna@x.hu');
+// A profile picture: the bar sees it when approving.
+await anna.goto(`${BASE}/#/profile`);
+await anna.setInputFiles('input[type=file]', await photo(anna, '#b03a6f', 800, 1000));
+await anna.waitForSelector('.card img.avatar');
+await anna.waitForSelector('text=Profilkép cseréje');
+await anna.screenshot({ path: `${SHOTS}/profile.png`, fullPage: true });
+// The location: anna sees the photos, a visitor only that there are some.
+await anna.goto(`${BASE}/#/l/${locId}`);
+await anna.waitForSelector('.gallery-item img');
+await anna.click('.gallery-item >> nth=0');
+await anna.waitForSelector('.lightbox img');
+await anna.screenshot({ path: `${SHOTS}/lightbox.png` });
+await anna.click('.lightbox-close');
+await anna.screenshot({ path: `${SHOTS}/location-photos.png`, fullPage: true });
+const visitor = await ctx(true);
+await visitor.goto(`${BASE}/#/l/${locId}`);
+await visitor.waitForSelector('text=Képek is vannak');
+if (await visitor.locator('.gallery-item').count()) throw new Error('a visitor sees the photos');
 await anna.goto(qrLink);
 await anna.waitForSelector('text=Rendben van az asztal?');
 await anna.screenshot({ path: `${SHOTS}/table-free.png`, fullPage: true });
@@ -93,6 +141,7 @@ await bar.waitForSelector('text=Jóváhagyásra vár', { timeout: 10000 });
 await bar.screenshot({ path: `${SHOTS}/bar-pending.png`, fullPage: true });
 await bar.goto(confirmUrl);
 await bar.waitForSelector('text=Jóváhagyom – labda kiadva');
+await bar.waitForSelector('.modal img.avatar');
 await bar.screenshot({ path: `${SHOTS}/bar-confirm.png` });
 await bar.click('text=Jóváhagyom – labda kiadva');
 await bar.waitForSelector('.list li >> text=Anna');

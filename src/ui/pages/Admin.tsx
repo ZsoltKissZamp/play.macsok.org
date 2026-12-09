@@ -124,6 +124,9 @@ export function AdminLocationPage() {
           <Link className="btn btn-sm" to={`/bar/${id}`}>
             {t('nav_bar')}
           </Link>
+          <Link className="btn btn-sm" to={`/l/${id}/photos`}>
+            {t('photos_manage')}
+          </Link>
         </div>
       </div>
       <ErrorBox error={act.error} />

@@ -69,6 +69,8 @@ export interface TableView {
   conditionNote?: string;
   waiting?: string[];
   active?: boolean;
+  /** Image ids (GET /api/img/:id); missing when the viewer may not see them (or there are none). */
+  photos?: Id[];
 }
 
 export interface IntentView {
@@ -88,6 +90,11 @@ export interface LocationView {
   settings: Settings;
   tables: TableView[];
   intents: IntentView[];
+  /** Image ids; empty when there are none or the viewer may not see them. */
+  photos: Id[];
+  photosPublic: boolean;
+  /** There are photos, but only for logged-in users. */
+  photosHidden: boolean;
 }
 
 export interface LocationSummary {
@@ -99,6 +106,8 @@ export interface LocationSummary {
   tables: number;
   free: number;
   intents: number;
+  /** The first photo, when the viewer may see it. */
+  cover?: Id;
 }
 
 export interface Activity {
@@ -119,6 +128,7 @@ export interface MeUser {
   banned: boolean;
   role: Role;
   lang?: string;
+  avatarId?: Id;
 }
 
 export interface MeRes {
@@ -166,6 +176,8 @@ export interface ConfirmView {
   /** Balls the player still owes (past the grace time): approving is refused. */
   overdueBalls: number;
   banned: boolean;
+  /** The player's profile picture: the bar sees who it is. */
+  avatarId?: Id;
 }
 
 export interface AdminLocationRes {

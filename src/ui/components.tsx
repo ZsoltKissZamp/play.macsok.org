@@ -1,8 +1,9 @@
 import qrcode from 'qrcode-generator';
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { TableState } from '../../shared/api';
 import { useT } from '../i18n';
 import { stateKey } from './format';
+import { imgUrl } from './images';
 
 export function ErrorBox({ error, params }: { error: string | null | undefined; params?: Record<string, string | number> }) {
   const t = useT();
@@ -68,4 +69,114 @@ export function tokenOfScan(text: string): string | null {
     /* not a link */
   }
   return /^[A-Za-z0-9_-]{16,64}$/.test(text.trim()) ? text.trim() : null;
+}
+
+// ------------------------------------------------------------------ pictures
+
+/** A profile picture, or the initials in a circle. */
+export function Avatar({ id, name, size = 40 }: { id?: string; name: string; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  const style = { width: size, height: size, fontSize: Math.round(size * 0.4) };
+  if (id && !broken)
+    return <img className="avatar" src={imgUrl(id)} alt={name} style={style} loading="lazy" onError={() => setBroken(true)} />;
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+  return (
+    <span className="avatar avatar-none" style={style} aria-hidden>
+      {initials || '?'}
+    </span>
+  );
+}
+
+/** Thumbnails; a tap shows the picture large (arrows and swipes step through them). */
+export function Gallery({ ids, alt, small = false }: { ids: string[]; alt: string; small?: boolean }) {
+  const [open, setOpen] = useState<number | null>(null);
+  if (!ids.length) return null;
+  return (
+    <>
+      <div className={`gallery ${small ? 'gallery-small' : ''}`}>
+        {ids.map((id, i) => (
+          <button key={id} type="button" className="gallery-item" onClick={() => setOpen(i)}>
+            <img src={imgUrl(id)} alt={alt} loading="lazy" />
+          </button>
+        ))}
+      </div>
+      {open !== null && <Lightbox ids={ids} at={open} alt={alt} onMove={setOpen} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+function Lightbox(p: { ids: string[]; at: number; alt: string; onMove: (i: number) => void; onClose: () => void }) {
+  const t = useT();
+  const n = p.ids.length;
+  const step = (d: number) => p.onMove((p.at + d + n) % n);
+  const touch = useRef<number | null>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') p.onClose();
+      if (e.key === 'ArrowRight') step(1);
+      if (e.key === 'ArrowLeft') step(-1);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+  return (
+    <div
+      className="lightbox"
+      role="dialog"
+      aria-modal
+      onClick={p.onClose}
+      onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX);
+        if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
+        touch.current = null;
+      }}
+    >
+      <img src={imgUrl(p.ids[p.at])} alt={p.alt} onClick={(e) => (e.stopPropagation(), n > 1 && step(1))} />
+      {n > 1 && (
+        <>
+          <button type="button" className="lightbox-prev" aria-label="‹" onClick={(e) => (e.stopPropagation(), step(-1))}>
+            ‹
+          </button>
+          <button type="button" className="lightbox-next" aria-label="›" onClick={(e) => (e.stopPropagation(), step(1))}>
+            ›
+          </button>
+          <span className="lightbox-count">
+            {p.at + 1}/{n}
+          </span>
+        </>
+      )}
+      <button type="button" className="lightbox-close" onClick={p.onClose}>
+        {t('close')}
+      </button>
+    </div>
+  );
+}
+
+/** A button that picks a picture (on phones: the camera or the gallery). */
+export function PhotoButton({ label, busy, onFile, className = 'btn btn-sm' }: { label: string; busy?: boolean; onFile: (f: File) => void; className?: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button type="button" className={className} disabled={busy} onClick={() => input.current?.click()}>
+        {label}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) onFile(f);
+        }}
+      />
+    </>
+  );
 }

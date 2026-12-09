@@ -27,6 +27,17 @@ export interface PlayEventQuery {
   limit?: number;
 }
 
+/** An uploaded picture: a profile picture, or a photo of a location or one of its tables. */
+export interface StoredImage {
+  id: Id;
+  kind: 'avatar' | 'location' | 'table';
+  /** The user (avatar) or the location (location and table photos). */
+  ownerId: Id;
+  /** JPEG bytes. */
+  data: Uint8Array;
+  createdAt: number;
+}
+
 export interface Storage {
   /** False if the email is taken. */
   createUser(u: User): Promise<boolean>;
@@ -55,6 +66,10 @@ export interface Storage {
   log(e: LogEvent): Promise<void>;
   /** Newest first. */
   events(q: EventQuery): Promise<LogEvent[]>;
+
+  putImage(img: StoredImage): Promise<void>;
+  getImage(id: Id): Promise<StoredImage | null>;
+  deleteImage(id: Id): Promise<void>;
 }
 
 const norm = (email: string) => email.trim().toLowerCase();
@@ -66,6 +81,20 @@ export function memoryStorage(file?: string): Storage {
   let locations = new Map<Id, LocationDoc>();
   let events: LogEvent[] = [];
   let playEvents = new Map<Id, PlayEvent>();
+  // Pictures go to a file of their own, written only when they change.
+  const imageFile = file && `${file.replace(/\.json$/, '')}-images.json`;
+  let images = new Map<Id, StoredImage>();
+  if (imageFile) {
+    try {
+      const list = JSON.parse(readFileSync(imageFile, 'utf8')) as Array<Omit<StoredImage, 'data'> & { data: string }>;
+      images = new Map(list.map((x) => [x.id, { ...x, data: new Uint8Array(Buffer.from(x.data, 'base64')) }]));
+    } catch {
+      /* new file */
+    }
+  }
+  const saveImages = () =>
+    imageFile &&
+    writeFileSync(imageFile, JSON.stringify([...images.values()].map((x) => ({ ...x, data: Buffer.from(x.data).toString('base64') }))));
   if (file) {
     try {
       const d = JSON.parse(readFileSync(file, 'utf8')) as {
@@ -214,6 +243,17 @@ export function memoryStorage(file?: string): Storage {
         .slice(0, q.limit ?? 500)
         .map(clone);
     },
+    async putImage(img) {
+      images.set(img.id, { ...img, data: new Uint8Array(img.data) });
+      saveImages();
+    },
+    async getImage(id) {
+      const x = images.get(id);
+      return x ? { ...x, data: new Uint8Array(x.data) } : null;
+    },
+    async deleteImage(id) {
+      if (images.delete(id)) saveImages();
+    },
   };
 }
 
@@ -260,6 +300,16 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     updated_at BIGINT NOT NULL,
     INDEX (location_id, starts_at),
     INDEX (starts_at)
+  ) DEFAULT CHARSET=utf8mb4`);
+
+  // Pictures (JPEG, at most MAX_IMAGE_BYTES): in the database, so a deploy or a backup keeps them.
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_images (
+    id VARCHAR(64) NOT NULL PRIMARY KEY,
+    kind VARCHAR(16) NOT NULL,
+    owner_id VARCHAR(64) NOT NULL,
+    data MEDIUMBLOB NOT NULL,
+    created_at BIGINT NOT NULL,
+    INDEX (owner_id)
   ) DEFAULT CHARSET=utf8mb4`);
 
   type Rows = mysql.RowDataPacket[];
@@ -430,6 +480,31 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         tableId: (r.table_id as string | null) ?? undefined,
         userId: (r.user_id as string | null) ?? undefined,
       }));
+    },
+
+    async putImage(img) {
+      await pool.query('INSERT INTO play_images (id, kind, owner_id, data, created_at) VALUES (?, ?, ?, ?, ?)', [
+        img.id,
+        img.kind,
+        img.ownerId,
+        Buffer.from(img.data),
+        img.createdAt,
+      ]);
+    },
+    async getImage(id) {
+      const [rows] = await pool.query<Rows>('SELECT * FROM play_images WHERE id = ?', [id]);
+      if (!rows.length) return null;
+      const r = rows[0];
+      return {
+        id: r.id as string,
+        kind: r.kind as StoredImage['kind'],
+        ownerId: r.owner_id as string,
+        data: new Uint8Array(r.data as Buffer),
+        createdAt: Number(r.created_at),
+      };
+    },
+    async deleteImage(id) {
+      await pool.query('DELETE FROM play_images WHERE id = ?', [id]);
     },
   };
 }

@@ -3,6 +3,7 @@ import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
 import { useT } from '../../i18n';
 import { Card, ErrorBox, HiddenBadge, Loading } from '../components';
+import { imgUrl } from '../images';
 import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
 import { EventList } from './Event';
@@ -10,7 +11,7 @@ import { EventList } from './Event';
 export function HomePage() {
   const t = useT();
   const me = useMe();
-  const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 15000);
+  const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [me?.user?.id], 15000);
   const act = me?.activity;
   return (
     <div className="stack">
@@ -73,7 +74,8 @@ export function HomePage() {
       {locs.data?.length === 0 && <p className="muted">{t('home_no_locations')}</p>}
       <div className="grid">
         {locs.data?.map((l) => (
-          <Link key={l.id} to={`/l/${l.id}`} className="card card-link">
+          <Link key={l.id} to={`/l/${l.id}`} className={`card card-link ${l.cover ? 'has-cover' : ''}`}>
+            {l.cover && <img className="cover" src={imgUrl(l.cover)} alt="" loading="lazy" />}
             <h3>
               {l.name} <HiddenBadge isPublic={l.public} />
             </h3>

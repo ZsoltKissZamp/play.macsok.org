@@ -4,7 +4,7 @@ import type { LocationView } from '../../../shared/api';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../shared/types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, HiddenBadge, Loading, StateBadge } from '../components';
+import { Card, ErrorBox, Gallery, HiddenBadge, Loading, StateBadge } from '../components';
 import { fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 import { EventList } from './Event';
@@ -15,7 +15,7 @@ export function LocationPage() {
   const t = useT();
   const { id = '' } = useParams();
   const me = useMe();
-  const res = usePoll(() => api<Res>('GET', `/locations/${id}`), [id], 15000);
+  const res = usePoll(() => api<Res>('GET', `/locations/${id}`), [id, me?.user?.id], 15000);
   const act = useAction();
   const loc = res.data?.location;
   if (res.error) return <ErrorBox error={res.error} />;
@@ -30,6 +30,12 @@ export function LocationPage() {
         </h1>
         {loc.address && <p className="muted">{loc.address}</p>}
       </div>
+      <Gallery ids={loc.photos} alt={loc.name} />
+      {loc.photosHidden && !me?.user && (
+        <p className="muted small">
+          {t('photos_login')} <Link to={`/login?next=/l/${id}`}>{t('auth_login')}</Link>
+        </p>
+      )}
       <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>{loc.barOpen ? t('bar_open') : t('bar_closed')}</div>
 
       <EventList locationId={loc.id} />
@@ -49,6 +55,7 @@ export function LocationPage() {
               {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
               {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
             </p>
+            {tb.photos && <Gallery ids={tb.photos} alt={tb.name} small />}
           </Card>
         ))}
       </div>

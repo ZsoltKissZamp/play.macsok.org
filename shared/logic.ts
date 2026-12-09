@@ -159,6 +159,9 @@ export function tableState(doc: LocationDoc, table: Table, now: number): TableSt
 
 // ------------------------------------------------------------------ views
 
+/** Photos are for logged-in users; for everyone when the public location allows it. */
+export const photosShown = (doc: LocationDoc, loggedIn: boolean) => loggedIn || (doc.public && !!doc.photosPublic);
+
 export function tableView(doc: LocationDoc, table: Table, now: number, viewerId: Id | null, staff = false): TableView {
   const state = tableState(doc, table, now);
   const b = holdingBooking(doc, table.id, now);
@@ -168,6 +171,7 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
   const gone = new Set(lapsed.map((e) => e.id));
   const waiting = queueOf(doc, table.id, now).filter((e) => !gone.has(e.id));
   const v: TableView = { id: table.id, name: table.name, state, queue: waiting.length };
+  if (table.photos?.length && photosShown(doc, staff || !!viewerId)) v.photos = [...table.photos];
   if (lock) {
     v.lockReason = lock.reason;
     v.lockNote = lock.note;
@@ -232,6 +236,8 @@ function myBooking(doc: LocationDoc, b: Booking, now: number): MyBooking {
 const intentEnd = (i: Intent) => i.at + i.minutes * MIN;
 
 export function locationView(doc: LocationDoc, now: number, viewerId: Id | null, staff = false): LocationView {
+  const shown = photosShown(doc, staff || !!viewerId);
+  const any = !!doc.photos?.length || doc.tables.some((t) => t.active && t.photos?.length);
   return {
     id: doc.id,
     name: doc.name,
@@ -246,11 +252,15 @@ export function locationView(doc: LocationDoc, now: number, viewerId: Id | null,
       .map(
         (i): IntentView => ({ id: i.id, userName: i.userName, at: i.at, minutes: i.minutes, mine: i.userId === viewerId }),
       ),
+    photos: shown ? [...(doc.photos ?? [])] : [],
+    photosPublic: !!doc.photosPublic,
+    photosHidden: !shown && any,
   };
 }
 
-export function locationSummary(doc: LocationDoc, now: number): LocationSummary {
+export function locationSummary(doc: LocationDoc, now: number, loggedIn = false): LocationSummary {
   const tables = doc.tables.filter((t) => t.active);
+  const cover = photosShown(doc, loggedIn) ? doc.photos?.[0] : undefined;
   return {
     id: doc.id,
     name: doc.name,
@@ -260,6 +270,7 @@ export function locationSummary(doc: LocationDoc, now: number): LocationSummary 
     tables: tables.length,
     free: tables.filter((t) => tableState(doc, t, now) === 'free').length,
     intents: doc.intents.filter((i) => intentEnd(i) > now).length,
+    ...(cover ? { cover } : {}),
   };
 }
 
