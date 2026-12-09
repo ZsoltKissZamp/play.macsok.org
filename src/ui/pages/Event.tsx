@@ -18,6 +18,7 @@ import { useT, type Key, type T } from '../../i18n';
 import { Card, ErrorBox, Loading, Qr } from '../components';
 import { fmtDateTime, fmtTime } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
+import { modeLabel } from '../tournament';
 
 /** The link in an event's QR code; with the invitation's secret, its invitation link. */
 export const eventLink = (id: string, invite?: string) =>
@@ -189,9 +190,40 @@ export function EventPage() {
       )}
       <ErrorBox error={act.error} />
 
+      {(ev.tournaments.length > 0 || (ev.canManage && (ev.status === 'published' || ev.status === 'finished'))) && (
+        <Card>
+          <div className="row between">
+            <h2>{t('ev_tournaments')}</h2>
+            {ev.canManage && (ev.status === 'published' || ev.status === 'finished') && (
+              <Link className="btn btn-sm btn-primary" to={`/e/${ev.id}/tournament/new`}>
+                {t('ev_tournament_new')}
+              </Link>
+            )}
+          </div>
+          {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}
+          <ul className="list">
+            {ev.tournaments.map((x) => (
+              <li key={x.id} className="row between">
+                <Link to={`/e/${ev.id}/t/${x.id}`}>
+                  <b>{x.name}</b>
+                </Link>
+                <span className="muted small">
+                  {modeLabel(t, x.mode)} · {x.status === 'finished' ? t('tn_finished') : t('tn_round_n', { n: x.round })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {ev.participants && ev.participants.length > 0 && (
         <Card>
-          <h2>{t('ev_participants')}</h2>
+          <div className="row between">
+            <h2>{t('ev_participants')}</h2>
+            {(ev.checkInOpen || ev.checkedIn > 0) && (
+              <span className="badge badge-ok">{t('ev_here_n', { n: ev.checkedIn, total: ev.registered + ev.waitlist })}</span>
+            )}
+          </div>
           <ol className="list">
             {ev.participants.map((p) => (
               <li key={p.userId} className="row between">
@@ -206,7 +238,19 @@ export function EventPage() {
                   )}
                   {p.status === 'waitlist' && <span className="badge badge-pending">{t('ev_waitlist_pos', { n: p.position ?? 0 })}</span>}
                   {p.status === 'invited' && <span className="badge badge-closed">{t('ev_status_invited')}</span>}
+                  {p.checkedIn && !ev.canManage && <span className="badge badge-ok">{t('ev_here')}</span>}
                 </span>
+                {ev.canManage && ev.status === 'published' && p.status !== 'invited' && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={p.checkedIn}
+                      disabled={act.busy}
+                      onChange={(e) => send('POST', `/participants/${p.userId}/checkin`, { checkedIn: e.target.checked })}
+                    />
+                    {t('ev_here')}
+                  </label>
+                )}
                 {ev.canManage && ev.status !== 'finished' && ev.status !== 'cancelled' && (
                   <button
                     className="btn btn-sm btn-ghost"
@@ -224,6 +268,7 @@ export function EventPage() {
       {!user && ev.registered + ev.waitlist > 0 && <p className="muted small">{t('ev_names_login')}</p>}
 
       {ev.canManage && <Manage ev={ev} busy={act.busy} onSend={send} />}
+      {ev.canManage && ev.status === 'published' && <WalkInBox ev={ev} onChange={(r) => res.set(r)} />}
       {ev.canManage && ev.status === 'published' && <InviteBox ev={ev} onChange={(r) => res.set(r)} />}
 
       {ev.access === 'open' && ev.status !== 'draft' && ev.status !== 'cancelled' && (
@@ -297,6 +342,15 @@ function Signup({
     return (
       <Card className="card-accent">
         <h2>{mine.status === 'waitlist' ? t('ev_me_waitlist_pos', { n: mine.position ?? 0 }) : t('ev_me_in_title')}</h2>
+        {mine.checkedIn ? (
+          <div className="alert alert-ok">{t('ev_checked_in')}</div>
+        ) : (
+          ev.checkInOpen && (
+            <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/checkin')}>
+              {t('ev_checkin')}
+            </button>
+          )
+        )}
         {ev.teamForm === 'doubles' && (
           <label>
             {t('ev_partner')}
@@ -377,6 +431,51 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
           {t('ev_to_bar')}
         </Link>
       </div>
+    </Card>
+  );
+}
+
+/** Someone is here without having signed up: the organizer finds them and puts them in. */
+function WalkInBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEventRes) => void }) {
+  const t = useT();
+  const act = useAction();
+  const [q, setQ] = useState('');
+  const found = usePoll(
+    () =>
+      q.trim().length >= 2
+        ? api<Array<{ id: string; name: string }>>('GET', `/events/${ev.id}/candidates?q=${encodeURIComponent(q.trim())}`)
+        : Promise.resolve([]),
+    [q, ev.participants?.length],
+    0,
+  );
+  return (
+    <Card>
+      <h2>{t('ev_walkin')}</h2>
+      <p className="muted small">{t('ev_walkin_hint')}</p>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
+      {found.data && found.data.length > 0 && (
+        <ul className="list">
+          {found.data.map((u) => (
+            <li key={u.id} className="row between">
+              <b>{u.name}</b>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={act.busy}
+                onClick={() =>
+                  act.run(() => api<PlayEventRes>('POST', `/events/${ev.id}/participants`, { userId: u.id })).then((r) => {
+                    if (!r) return;
+                    onChange(r);
+                    setQ('');
+                  })
+                }
+              >
+                {t('ev_walkin_btn')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ErrorBox error={act.error} />
     </Card>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Fail } from './errors';
+import { recordResult } from './engine/tournament';
 import * as E from './events';
 import * as L from './logic';
 import { DEFAULT_SETTINGS, RULES_VERSION, type LocationDoc, type User } from './types';
@@ -167,6 +168,45 @@ describe('events', () => {
     expect(E.reminderDue(ev, T0 - 24 * 60 * MIN)).toBe(false);
     ev.remindedAt = T0;
     expect(E.reminderDue(ev, T0)).toBe(false);
+  });
+
+  it('check-in: players in the window, staff any time; walk-ins go in over the limit', () => {
+    const ev = published(); // starts T0+120', capacity 2
+    E.register(ev, user('a'), T0);
+    E.register(ev, user('b'), T0);
+    E.register(ev, user('c'), T0); // waiting
+    expect(errKey(() => E.checkIn(ev, 'a', T0, false))).toBe('err_event_closed'); // too early
+    expect(E.checkIn(ev, 'a', T0 + 60 * MIN, false).checkedInAt).toBe(T0 + 60 * MIN);
+    E.checkIn(ev, 'b', T0, true);
+    E.checkIn(ev, 'b', T0, true, false);
+    expect(ev.participants.find((p) => p.userId === 'b')!.checkedInAt).toBeUndefined();
+    expect(errKey(() => E.checkIn(ev, 'zz', T0 + 60 * MIN, false))).toBe('err_not_found');
+    E.addWalkIn(ev, user('c'), T0 + 70 * MIN);
+    E.addWalkIn(ev, user('d'), T0 + 70 * MIN);
+    const v = E.eventView(ev, doc(), 'org', true, T0 + 70 * MIN);
+    expect(v).toMatchObject({ registered: 4, waitlist: 0, checkedIn: 3, checkInOpen: true });
+  });
+
+  it('runs a tournament on the event: players from its list, tables from the location', () => {
+    const d = doc();
+    const ev = published(d, { capacity: null });
+    for (const x of ['a', 'b', 'c', 'd']) E.register(ev, user(x), T0);
+    const raw = { mode: 'round_robin', formation: 'single', playerIds: ['a', 'b', 'c', 'd'], tableIds: ['t1', 't2'], settings: { goalsToWin: 5 } };
+    expect(errKey(() => E.parseTournamentInput({ ...raw, playerIds: ['a', 'x'] }, ev, d))).toBe('err_bad_request');
+    expect(errKey(() => E.parseTournamentInput({ ...raw, tableIds: ['nope'] }, ev, d))).toBe('err_bad_request');
+    const input = E.parseTournamentInput(raw, ev, d);
+    expect(input).toMatchObject({ name: 'Kupa', settings: { goalsToWin: 5, scoring: 'goals' } });
+    const tn = E.addTournament(ev, input, T0);
+    expect(tn.matches.length).toBe(6); // everyone against everyone
+    expect(tn.participants.flatMap((p) => p.playerIds).sort()).toEqual(['a', 'b', 'c', 'd']);
+    const m = tn.matches.find((x) => x.tableId)!;
+    const after = E.changeTournament(ev, tn.id, (x) => recordResult(x, m.id, [{ a: 5, b: 3 }]), T0);
+    expect(after.matches.find((x) => x.id === m.id)!.status).toBe('done');
+    expect(E.eventView(ev, d, null, false, T0).tournaments).toMatchObject([{ id: tn.id, mode: 'round_robin', status: 'running' }]);
+    // Too few for the engine.
+    expect(errKey(() => E.addTournament(ev, E.parseTournamentInput({ ...raw, playerIds: ['a'] }, ev, d), T0))).toBe('err_min_players');
+    E.removeTournament(ev, tn.id);
+    expect(errKey(() => E.tournamentOf(ev, tn.id))).toBe('err_no_tournament');
   });
 
   it('two events cannot hold the same table at once', () => {

@@ -16,8 +16,11 @@ import type {
   PlayEventSummary,
   ReportView,
   TableRes,
+  TournamentRes,
 } from '../shared/api';
 import { Fail, fail } from '../shared/errors';
+import * as T from '../shared/engine/tournament';
+import type { Tournament } from '../shared/engine/types';
 import * as E from '../shared/events';
 import * as L from '../shared/logic';
 import {
@@ -101,7 +104,7 @@ export function createApp(cfg: AppConfig): Hono {
     await next();
   });
   app.onError((err, c) => {
-    if (err instanceof Fail) return c.json({ error: err.key }, err.status as 400);
+    if (err instanceof Fail) return c.json({ error: err.key, ...(err.params ? { params: err.params } : {}) }, err.status as 400);
     console.error(err);
     return c.json({ error: 'err_server' }, 500);
   });
@@ -1095,6 +1098,109 @@ export function createApp(cfg: AppConfig): Hono {
     const { ev: old, u } = await needManager(c);
     await changeEvent(old.id, (ev) => void (ev.inviteToken = newKey(16)));
     return c.json(await eventRes(old.id, u));
+  });
+
+  // ---------------------------------------------------------------- the day: check-in, tournaments
+
+  /** "I am here": the player, from the event's QR code, in the check-in window. */
+  app.post('/api/events/:id/checkin', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    await changeEvent(old.id, (ev) => E.checkIn(ev, u.id, now(), false));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  /** The organizer ticks someone as here (or not). */
+  app.post('/api/events/:id/participants/:uid/checkin', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const b = await body<{ checkedIn?: boolean }>(c);
+    if (typeof b.checkedIn !== 'boolean') fail('err_bad_request');
+    await changeEvent(old.id, (ev) => E.checkIn(ev, c.req.param('uid'), now(), true, b.checkedIn));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  /** The organizer puts in a registered user who turned up. */
+  app.post('/api/events/:id/participants', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const b = await body<{ userId?: string }>(c);
+    const who = (isStr(b.userId, 1, 64) && (await storage.getUser(b.userId))) || fail('err_not_found', 404);
+    const { ev } = await changeEvent(old.id, (ev) => E.addWalkIn(ev, who, now()));
+    await logEvent('event_join', ev, u.id, { walkIn: true }, who.id);
+    return c.json(await eventRes(old.id, u));
+  });
+
+  async function tournamentRes(eventId: Id, tid: Id, u: User | null): Promise<TournamentRes> {
+    const ev = (await storage.getPlayEvent(eventId)) ?? fail('err_not_found', 404);
+    const doc = await loadDoc(ev.locationId);
+    return {
+      tournament: E.tournamentOf(ev, tid),
+      event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status },
+      tables: doc.tables.map((t) => ({ id: t.id, name: t.name, active: t.active })),
+      canManage: canManage(u, doc),
+      serverNow: now(),
+    };
+  }
+
+  /** The wizard: a new tournament from the players here. */
+  app.post('/api/events/:id/tournaments', async (c) => {
+    const { ev: old, doc, u } = await needManager(c);
+    const b = await body<unknown>(c);
+    const { ev, result: t } = await changeEvent(old.id, (ev) => E.addTournament(ev, E.parseTournamentInput(b, ev, doc), now()));
+    await logEvent('event_change', ev, u.id, { change: 'tournament', tournament: t.name });
+    return c.json(await tournamentRes(ev.id, t.id, u));
+  });
+
+  // Who sees the event sees its tournaments (live view for players comes next).
+  app.get('/api/events/:id/tournaments/:tid', async (c) => {
+    const { ev, u } = await loadEvent(c);
+    return c.json(await tournamentRes(ev.id, c.req.param('tid'), u));
+  });
+
+  /** The organizer's steps; each runs the engine on the stored tournament. */
+  app.post('/api/events/:id/tournaments/:tid/:action', async (c) => {
+    const { ev: old, doc, u } = await needManager(c);
+    const tid = c.req.param('tid');
+    const action = c.req.param('action');
+    const b = ((await c.req.json().catch(() => null)) ?? {}) as { matchId?: unknown; sets?: unknown; tableIds?: unknown };
+    const t = now();
+    const step = (x: Tournament): Tournament => {
+      switch (action) {
+        case 'result': {
+          const sets = Array.isArray(b.sets) ? b.sets : fail('err_bad_request');
+          const clean = sets.map((s: unknown) => {
+            const o = (s ?? {}) as { a?: unknown; b?: unknown };
+            const ok = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 99;
+            return ok(o.a) && ok(o.b) ? { a: o.a as number, b: o.b as number } : fail('err_bad_request');
+          });
+          return T.recordResult(x, isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request'), clean);
+        }
+        case 'clear':
+          return T.clearResult(x, isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request'));
+        case 'next':
+          return T.startNextRound(x);
+        case 'finish':
+          return T.finishTournament(x, t);
+        case 'reopen':
+          return T.reopenTournament(x);
+        case 'tables': {
+          const active = new Set(doc.tables.filter((d) => d.active).map((d) => d.id));
+          const ids = Array.isArray(b.tableIds) && b.tableIds.every((y) => typeof y === 'string' && active.has(y)) ? (b.tableIds as string[]) : [];
+          if (!ids.length) fail('err_no_table');
+          return T.setTables(x, ids);
+        }
+        default:
+          return fail('err_not_found', 404);
+      }
+    };
+    await changeEvent(old.id, (ev) => E.changeTournament(ev, tid, step, t));
+    return c.json(await tournamentRes(old.id, tid, u));
+  });
+
+  app.delete('/api/events/:id/tournaments/:tid', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const { ev } = await changeEvent(old.id, (ev) => E.removeTournament(ev, c.req.param('tid')));
+    await logEvent('event_change', ev, u.id, { change: 'tournament_delete' });
+    return c.json(await eventRes(ev.id, u));
   });
 
   // Called by a scheduled task (Plesk: "Fetch a URL") with the CRON_SECRET: reminders a day

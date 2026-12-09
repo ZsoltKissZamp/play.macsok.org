@@ -1,9 +1,22 @@
 // The rules of events (tournaments, club nights…): who may sign up, the waiting list, pairs,
 // and the hold an event puts on its tables. Pure functions over an event document; the server
 // runs them inside a transaction on that document.
-import type { PlayEventParticipantView, PlayEventSummary, PlayEventView } from './api';
+import type { PlayEventParticipantView, PlayEventSummary, PlayEventView, TournamentSummary } from './api';
+import { MODES } from './engine/modes';
+import { createTournament, type NewTournamentInput } from './engine/tournament';
+import {
+  DEFAULT_OPTIONS,
+  DEFAULT_SETTINGS,
+  type Formation,
+  type MatchSettings,
+  type ModeId,
+  type ModeOptions,
+  type Tournament,
+} from './engine/types';
+import type { Rng } from './engine/util';
 import { fail } from './errors';
 import {
+  CHECKIN_MIN,
   EVENT_MODES,
   EVENT_TYPES,
   RULES_VERSION,
@@ -235,6 +248,144 @@ export function setPartner(ev: PlayEvent, userId: Id, partnerId: Id | null) {
   me.partnerId = partnerId;
 }
 
+// ------------------------------------------------------------------ the day: check-in
+
+/** Players say "I am here" from CHECKIN_MIN minutes before the start until the end. */
+export const checkInOpen = (ev: PlayEvent, now: number) =>
+  ev.status === 'published' && now >= ev.startsAt - CHECKIN_MIN * MIN && now < ev.endsAt;
+
+/** Checks a player in (or, for the organizer, out). Players only in the window; staff any time. */
+export function checkIn(ev: PlayEvent, userId: Id, now: number, staff: boolean, on = true): Participant {
+  if (ev.status !== 'published' || (!staff && !checkInOpen(ev, now))) fail('err_event_closed');
+  const p = ev.participants.find((x) => x.userId === userId && isActive(x));
+  if (!p) return fail('err_not_found', 404);
+  if (on) p.checkedInAt ??= now;
+  else delete p.checkedInAt;
+  return p;
+}
+
+/**
+ * Someone turned up without signing up (a registered user): the organizer puts them in and
+ * checks them in, even over the limit and from the waiting list.
+ */
+export function addWalkIn(ev: PlayEvent, user: User, now: number): Participant {
+  if (ev.status !== 'published' || now >= ev.endsAt) fail('err_event_closed');
+  if (user.status === 'banned') fail('err_banned', 403);
+  const old = ev.participants.find((p) => p.userId === user.id);
+  if (old && isActive(old)) {
+    old.status = 'registered';
+    old.checkedInAt ??= now;
+    return old;
+  }
+  const p: Participant = { userId: user.id, name: user.name, status: 'registered', at: now, checkedInAt: now };
+  if (old?.invitedAt) Object.assign(p, { invitedAt: old.invitedAt, invitedBy: old.invitedBy });
+  ev.participants = [...ev.participants.filter((x) => x.userId !== user.id), p];
+  return p;
+}
+
+// ------------------------------------------------------------------ the day: tournaments
+
+const FORMATIONS: Formation[] = ['single', 'fixed_pairs', 'draw_pairs', 'rotating'];
+const between = (x: unknown, lo: number, hi: number, def: number) =>
+  typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi ? x : def;
+
+function parseSettings(raw: unknown): MatchSettings {
+  const b = (raw ?? {}) as Partial<Record<keyof MatchSettings, unknown>>;
+  const d = DEFAULT_SETTINGS;
+  return {
+    scoring: b.scoring === 'quick' ? 'quick' : 'goals',
+    goalsToWin: between(b.goalsToWin, 1, 21, d.goalsToWin),
+    winningSets: between(b.winningSets, 1, 5, d.winningSets),
+    allowDraw: b.allowDraw === true,
+    pointsWin: between(b.pointsWin, 1, 5, d.pointsWin),
+    pointsDraw: between(b.pointsDraw, 0, 3, d.pointsDraw),
+    rateByes: b.rateByes === true,
+  };
+}
+
+function parseOptions(raw: unknown): ModeOptions {
+  const b = (raw ?? {}) as Partial<Record<keyof ModeOptions, unknown>>;
+  const d = DEFAULT_OPTIONS;
+  return {
+    seeding: b.seeding === 'order' ? 'order' : 'random',
+    groups: between(b.groups, 1, 4, d.groups),
+    doubleRound: b.doubleRound === true,
+    thirdPlace: b.thirdPlace !== false,
+    lives: between(b.lives, 1, 10, d.lives),
+  };
+}
+
+/**
+ * The organizer's wizard: players from the event's list (in starting order), tables from the
+ * location. The engine checks the rest (sizes, pairs, …).
+ */
+export function parseTournamentInput(raw: unknown, ev: PlayEvent, loc: LocationDoc): NewTournamentInput {
+  const b = (raw ?? {}) as Record<string, unknown>;
+  const bad = (): never => fail('err_bad_request');
+  if (!MODES.some((m) => m.id === b.mode)) bad();
+  if (!FORMATIONS.includes(b.formation as Formation)) bad();
+  const people = new Map(ev.participants.filter(isActive).map((p) => [p.userId, p]));
+  if (!Array.isArray(b.playerIds) || !b.playerIds.every((x) => typeof x === 'string' && people.has(x))) bad();
+  const playerIds = [...new Set(b.playerIds as string[])];
+  const pairs = b.pairs === undefined || b.pairs === null ? undefined : b.pairs;
+  if (
+    pairs !== undefined &&
+    !(Array.isArray(pairs) && pairs.every((x) => Array.isArray(x) && x.length === 2 && x.every((y) => playerIds.includes(y))))
+  )
+    bad();
+  const active = new Set(loc.tables.filter((t) => t.active).map((t) => t.id));
+  if (!Array.isArray(b.tableIds) || !b.tableIds.every((x) => typeof x === 'string' && active.has(x))) bad();
+  const name = text(b.name, 100) || ev.name;
+  return {
+    name,
+    eventId: ev.id,
+    mode: b.mode as ModeId,
+    formation: b.formation as Formation,
+    players: playerIds.map((id) => ({ id, name: people.get(id)!.name, level: null, position: 'any', archived: false, createdAt: 0 })),
+    pairs: pairs as Array<[Id, Id]> | undefined,
+    tableIds: [...new Set(b.tableIds as string[])],
+    settings: parseSettings(b.settings),
+    options: parseOptions(b.options),
+  };
+}
+
+const openForPlay = (ev: PlayEvent) => ev.status === 'published' || ev.status === 'finished' || fail('err_event_closed');
+
+export function addTournament(ev: PlayEvent, input: NewTournamentInput, now: number, rng: Rng = Math.random): Tournament {
+  openForPlay(ev);
+  const t = createTournament(input, rng, now);
+  ev.tournaments = [...(ev.tournaments ?? []), t];
+  ev.updatedAt = now;
+  return t;
+}
+
+export const tournamentOf = (ev: PlayEvent, id: Id): Tournament =>
+  ev.tournaments?.find((t) => t.id === id) ?? fail('err_no_tournament', 404);
+
+/** Runs an engine step (result, next round, finish…) on one tournament of the event. */
+export function changeTournament(ev: PlayEvent, id: Id, fn: (t: Tournament) => Tournament, now: number): Tournament {
+  openForPlay(ev);
+  const next = fn(tournamentOf(ev, id));
+  ev.tournaments = ev.tournaments!.map((t) => (t.id === id ? next : t));
+  ev.updatedAt = now;
+  return next;
+}
+
+export function removeTournament(ev: PlayEvent, id: Id) {
+  tournamentOf(ev, id);
+  ev.tournaments = ev.tournaments!.filter((t) => t.id !== id);
+}
+
+const tournamentSummary = (t: Tournament): TournamentSummary => ({
+  id: t.id,
+  name: t.name,
+  mode: t.mode,
+  formation: t.formation,
+  status: t.status,
+  round: t.round,
+  participants: t.participants.length,
+});
+
 // ------------------------------------------------------------------ views
 
 function participantViews(ev: PlayEvent, withInvited: boolean): PlayEventParticipantView[] {
@@ -315,6 +466,9 @@ export function eventView(
     status: ev.status,
     ...counts(ev),
     registrationOpen: registrationOpen(ev, now) && (ev.access === 'open' || invitedMe) && mine?.status !== 'removed',
+    checkInOpen: checkInOpen(ev, now),
+    checkedIn: ev.participants.filter((p) => isActive(p) && p.checkedInAt).length,
+    tournaments: (ev.tournaments ?? []).map(tournamentSummary),
     invited: invitedMe,
     // Who is coming is for registered players only, as with intents.
     participants: viewerId ? list : undefined,

@@ -1,4 +1,5 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
+import type { Formation, ModeId, Tournament } from './engine/types';
 import type {
   BallState,
   BookingMinutes,
@@ -254,10 +255,35 @@ export interface PlayEventView {
   me?: PlayEventParticipantView;
   /** Admins and the location's bar users: edit, publish, remove participants. */
   canManage: boolean;
+  /** Players may say "I am here" now. */
+  checkInOpen: boolean;
+  /** How many on the list are here. */
+  checkedIn: number;
+  tournaments: TournamentSummary[];
   /** The viewer was invited (or came with the invitation link): may sign up to an invitation-only event. */
   invited: boolean;
   /** For organizers: the secret of the invitation link (/?e=<id>&i=<token>). */
   inviteToken?: string;
+}
+
+export interface TournamentSummary {
+  id: Id;
+  name: string;
+  mode: ModeId;
+  formation: Formation;
+  status: 'running' | 'finished';
+  round: number;
+  participants: number;
+}
+
+/** A tournament of an event, with what its page needs around it. */
+export interface TournamentRes {
+  tournament: Tournament;
+  event: { id: Id; name: string; locationId: Id; status: EventStatus };
+  /** Names of the location's tables (the matches name them). */
+  tables: Array<{ id: Id; name: string; active: boolean }>;
+  canManage: boolean;
+  serverNow: number;
 }
 
 export interface PlayEventRes {

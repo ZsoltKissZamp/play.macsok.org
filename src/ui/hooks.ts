@@ -51,6 +51,7 @@ export function usePoll<T>(load: () => Promise<T>, deps: unknown[], everyMs = 80
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [params, setParams] = useState<Record<string, string | number> | undefined>();
   const run = useCallback(async <R,>(fn: () => Promise<R>): Promise<R | undefined> => {
     setBusy(true);
     setError(null);
@@ -58,10 +59,11 @@ export function useAction() {
       return await fn();
     } catch (e) {
       setError(e instanceof ApiError ? e.key : 'err_server');
+      setParams(e instanceof ApiError ? e.params : undefined);
       return undefined;
     } finally {
       setBusy(false);
     }
   }, []);
-  return { busy, error, setError, run };
+  return { busy, error, params, setError, run };
 }

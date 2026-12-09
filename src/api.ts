@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     public readonly key: string,
     public readonly status: number,
+    /** Filled into the text (engine messages: {n}…). */
+    public readonly params?: Record<string, string | number>,
   ) {
     super(key);
   }
@@ -28,7 +30,10 @@ export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: 
   } catch {
     /* not JSON */
   }
-  if (!res.ok) throw new ApiError((json as { error?: string } | null)?.error ?? 'err_server', res.status);
+  if (!res.ok) {
+    const e = json as { error?: string; params?: Record<string, string | number> } | null;
+    throw new ApiError(e?.error ?? 'err_server', res.status, e?.params);
+  }
   // Every successful answer about the user refreshes the shared state.
   if (json && typeof json === 'object' && 'barOf' in json && 'serverNow' in json) setMe(json as MeRes);
   return json as T;

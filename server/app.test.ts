@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AdminUserView, BarRes, ConfirmView, LocationSummary, MeRes, PlayEventRes, PlayEventSummary, TableRes } from '../shared/api';
+import type { AdminUserView, BarRes, ConfirmView, LocationSummary, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes } from '../shared/api';
 import { RULES_VERSION } from '../shared/types';
 import { createApp } from './app';
 import type { Mail } from './mail';
@@ -466,4 +466,74 @@ describe('API', () => {
     await boss('PATCH', `/api/events/${ev.id}`, { status: 'cancelled' });
     expect(s.mails.slice(-2).map((x) => x.subject)).toEqual(['Elmarad: Zárt kupa – MACSOK Play', 'Elmarad: Zárt kupa – MACSOK Play']);
   });
+  it('the day: check-in, walk-in, a tournament run by the organizer', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const bar = await s.player('pult');
+    type Res = { location: { id: string; tables: Array<{ id: string }> } };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu', public: true })).json.location.id;
+    await boss('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' });
+    const tables = (await boss<Res>('POST', `/api/admin/locations/${id}/tables`, { name: 'A2' })).json.location.tables;
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const ev = (
+      await bar<PlayEventRes>('POST', '/api/events', {
+        locationId: id,
+        type: 'tournament',
+        name: 'Kupa',
+        startsAt: t0 + 120 * 60_000,
+        endsAt: t0 + 360 * 60_000,
+        tableIds: tables.map((x) => x.id),
+        teamForm: 'single',
+        access: 'open',
+      })
+    ).json.event;
+    await bar('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    const names = ['anna', 'bea', 'cili'];
+    const players = [];
+    for (const n of names) {
+      const p = await s.player(n);
+      await p('POST', `/api/events/${ev.id}/register`);
+      players.push(p);
+    }
+    // Too early to say "I am here"; an hour before it works.
+    expect((await players[0]<{ error: string }>('POST', `/api/events/${ev.id}/checkin`)).json.error).toBe('err_event_closed');
+    s.tick(60 * 60_000);
+    expect((await players[0]<PlayEventRes>('POST', `/api/events/${ev.id}/checkin`)).json.event.me?.checkedIn).toBe(true);
+    // The bar ticks Bea; Dani turns up without signing up.
+    const beaId = (await players[1]<MeRes>('GET', '/api/me')).json.user!.id;
+    expect((await players[0]('POST', `/api/events/${ev.id}/participants/${beaId}/checkin`, { checkedIn: true })).status).toBe(403);
+    await bar('POST', `/api/events/${ev.id}/participants/${beaId}/checkin`, { checkedIn: true });
+    const dani = await s.player('dani');
+    const daniId = (await dani<MeRes>('GET', '/api/me')).json.user!.id;
+    const after = await bar<PlayEventRes>('POST', `/api/events/${ev.id}/participants`, { userId: daniId });
+    expect(after.json.event).toMatchObject({ registered: 4, checkedIn: 3 });
+    const here = after.json.event.participants!.filter((p) => p.checkedIn).map((p) => p.userId);
+
+    // The wizard: round robin of those here.
+    const body = { mode: 'round_robin', formation: 'single', playerIds: here, tableIds: tables.map((x) => x.id), settings: { goalsToWin: 5 } };
+    expect((await players[0]('POST', `/api/events/${ev.id}/tournaments`, body)).status).toBe(403);
+    const created = await bar<TournamentRes & { error?: string; params?: { n: number } }>('POST', `/api/events/${ev.id}/tournaments`, {
+      ...body,
+      playerIds: here.slice(0, 1),
+    });
+    expect(created.json).toMatchObject({ error: 'err_min_players', params: { n: 2 } });
+    const tn = (await bar<TournamentRes>('POST', `/api/events/${ev.id}/tournaments`, body)).json.tournament;
+    expect(tn.matches.length).toBe(3);
+    const base = `/api/events/${ev.id}/tournaments/${tn.id}`;
+    // Players follow it; only the organizer enters results (for now).
+    expect((await players[0]<TournamentRes>('GET', base)).json).toMatchObject({ canManage: false, tournament: { id: tn.id } });
+    const m = tn.matches.find((x) => x.tableId)!;
+    expect((await players[0]('POST', `${base}/result`, { matchId: m.id, sets: [{ a: 5, b: 2 }] })).status).toBe(403);
+    expect((await bar<{ error: string }>('POST', `${base}/result`, { matchId: m.id, sets: [{ a: 3, b: 3 }] })).json.error).toBe('err_no_draw');
+    const r = await bar<TournamentRes>('POST', `${base}/result`, { matchId: m.id, sets: [{ a: 5, b: 2 }] });
+    expect(r.json.tournament.matches.find((x) => x.id === m.id)?.status).toBe('done');
+    for (const x of r.json.tournament.matches.filter((y) => y.status === 'pending'))
+      await bar('POST', `${base}/result`, { matchId: x.id, sets: [{ a: 2, b: 5 }] });
+    expect((await bar<TournamentRes>('POST', `${base}/finish`)).json.tournament.status).toBe('finished');
+    expect((await anonGet(s, `/api/events/${ev.id}`)).event.tournaments).toMatchObject([{ id: tn.id, status: 'finished' }]);
+  });
 });
+
+async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {
+  return (await s.client()('GET', path)).json as PlayEventRes;
+}

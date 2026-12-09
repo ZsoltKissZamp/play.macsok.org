@@ -41,6 +41,22 @@ export const ERR_KEYS = [
   'err_event_invalid',
   'err_event_joined',
   'err_partner',
+  'err_no_tournament',
+  // The tournament engine (shared/engine):
+  'err_all_paired',
+  'err_bad_score',
+  'err_even_pairs',
+  'err_formation',
+  'err_locked',
+  'err_min_pairs',
+  'err_min_players',
+  'err_need_sets',
+  'err_next_round',
+  'err_no_draw',
+  'err_no_match',
+  'err_no_result',
+  'err_no_table',
+  'err_whist_size',
 ] as const;
 
 export type ErrKey = (typeof ERR_KEYS)[number];
@@ -49,6 +65,8 @@ export class Fail extends Error {
   constructor(
     public readonly key: ErrKey,
     public readonly status = 400,
+    /** Filled into the text, e.g. {n}. */
+    public readonly params?: Record<string, string | number>,
   ) {
     super(key);
   }

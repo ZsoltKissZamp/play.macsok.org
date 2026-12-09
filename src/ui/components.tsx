@@ -4,12 +4,12 @@ import type { TableState } from '../../shared/api';
 import { useT } from '../i18n';
 import { stateKey } from './format';
 
-export function ErrorBox({ error }: { error: string | null | undefined }) {
+export function ErrorBox({ error, params }: { error: string | null | undefined; params?: Record<string, string | number> }) {
   const t = useT();
   if (!error) return null;
   return (
     <div className="alert alert-danger" role="alert">
-      {t(error as never)}
+      {t(error as never, params)}
     </div>
   );
 }

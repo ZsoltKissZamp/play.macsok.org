@@ -1,4 +1,5 @@
 // Data shared by the server and the app. Times are epoch milliseconds (UTC).
+import type { Tournament } from './engine/types';
 
 export type Id = string;
 
@@ -252,7 +253,12 @@ export interface PlayEvent {
   inviteToken?: string;
   /** When the reminder emails went out (one day before). */
   remindedAt?: number;
+  /** The competitions played at the event (the engine from Sevent: shared/engine). */
+  tournaments?: Tournament[];
 }
+
+/** Players check in ("I am here") from this many minutes before the start until the end. */
+export const CHECKIN_MIN = 60;
 
 /** An event's hold on tables, as the location document keeps it. */
 export interface EventHold {

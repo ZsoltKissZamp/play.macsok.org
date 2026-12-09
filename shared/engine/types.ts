@@ -1,0 +1,147 @@
+// The tournament model (moved from Sevent). A tournament lives inside a Play event: its
+// participants come from the event's players, its tables from the event's tables.
+//
+// Every mode shares the same Match/Side/result model, so the engine and the UI only differ
+// in how the next matches are generated.
+
+export type Id = string;
+
+/** Optional skill tier used to balance drawn doubles (A with B). */
+export type Level = 'A' | 'B' | null;
+export type Position = 'attack' | 'defense' | 'any';
+
+/** A player as the engine sees one: in Play, an event participant (id = user id). */
+export interface Player {
+  id: Id;
+  name: string;
+  level: Level;
+  position: Position;
+  archived: boolean;
+  createdAt: number;
+}
+
+export interface MatchSettings {
+  /** 'goals': enter the score of each set; 'quick': only pick the winner. */
+  scoring: 'goals' | 'quick';
+  goalsToWin: number;
+  winningSets: number;
+  allowDraw: boolean;
+  pointsWin: number;
+  pointsDraw: number;
+  /** A bye counts as a won match (points and win). */
+  rateByes: boolean;
+}
+
+export type ModeId =
+  | 'swiss'
+  | 'round_robin'
+  | 'rounds'
+  | 'elimination'
+  | 'double_elimination'
+  | 'monster_dyp'
+  | 'last_one_standing'
+  | 'whist';
+
+/**
+ * How players become the units that play each other.
+ *  single      – everyone plays alone (1 vs 1)
+ *  fixed_pairs – doubles picked by hand, fixed for the tournament
+ *  draw_pairs  – doubles drawn at the start (A+B balanced), fixed for the tournament
+ *  rotating    – new partner every round (MonsterDYP, Last One Standing)
+ */
+export type Formation = 'single' | 'fixed_pairs' | 'draw_pairs' | 'rotating';
+
+/** The unit that collects points: a single player or a fixed team. */
+export interface Participant {
+  id: Id;
+  name: string;
+  playerIds: Id[];
+  /** 1 = strongest / first in the starting order. */
+  seed: number;
+  /** Single-player participants keep the player's tier (used by DYP pairing). */
+  level?: Level;
+}
+
+/** One side of a match. Team modes: one participant. Rotating modes: two players. */
+export interface Side {
+  participantIds: Id[];
+}
+
+export interface SetScore {
+  a: number;
+  b: number;
+}
+
+export type Winner = 0 | 1 | 'draw';
+
+export type BracketStage = 'main' | 'third' | 'winners' | 'losers' | 'final' | 'reset';
+
+export interface Match {
+  id: Id;
+  round: number;
+  /** Round-robin group (0-based), when the tournament is split into groups. */
+  group?: number;
+  /**
+   * Bracket position. Single elimination: 'main' / 'third' (round = Match.round).
+   * Double elimination: 'winners' / 'losers' with their own round number,
+   * then 'final' and 'reset' (the second final, only if the lower-bracket winner wins the first).
+   */
+  bracket?: { stage: BracketStage; slot: number; round?: number };
+  sides: [Side, Side];
+  /** One side is empty and the other advances / gets the bye. */
+  bye: boolean;
+  tableId: Id | null;
+  sets: SetScore[];
+  winner: Winner | null;
+  status: 'pending' | 'done';
+}
+
+export interface ModeOptions {
+  /** Starting order of participants for round 1 / seeding. */
+  seeding: 'order' | 'random';
+  /** round_robin: number of groups. */
+  groups: number;
+  /** round_robin: play everyone twice. */
+  doubleRound: boolean;
+  /** elimination: play a match for third place. */
+  thirdPlace: boolean;
+  /** last_one_standing: lives per player. */
+  lives: number;
+}
+
+export interface Tournament {
+  id: Id;
+  name: string;
+  /** The Play event it belongs to. */
+  eventId: Id;
+  mode: ModeId;
+  formation: Formation;
+  participants: Participant[];
+  tableIds: Id[];
+  settings: MatchSettings;
+  options: ModeOptions;
+  matches: Match[];
+  /** Highest round generated so far. */
+  round: number;
+  status: 'running' | 'finished';
+  createdAt: number;
+  finishedAt?: number;
+}
+
+export const DEFAULT_SETTINGS: MatchSettings = {
+  scoring: 'goals',
+  goalsToWin: 7,
+  winningSets: 1,
+  allowDraw: false,
+  pointsWin: 2,
+  pointsDraw: 1,
+  rateByes: false,
+};
+
+export const DEFAULT_OPTIONS: ModeOptions = {
+  seeding: 'random',
+  groups: 1,
+  doubleRound: false,
+  thirdPlace: true,
+  lives: 3,
+};

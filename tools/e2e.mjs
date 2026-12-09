@@ -178,5 +178,27 @@ await anna.screenshot({ path: `${SHOTS}/event-invited.png`, fullPage: true });
 await anna.click('text=Elfogadom, jövök');
 await anna.waitForSelector('text=Jelentkeztél – várunk!');
 
+// The day: the bar ticks who is here, starts a tournament, enters a result.
+await bar.goto(evLink.replace('/?e=', '/#/e/'));
+for (const n of ['Béla', 'Anna']) {
+  await bar.click(`.list li:has-text("${n}") label.check input`);
+  await bar.waitForSelector(`.list li:has-text("${n}") label.check input:checked`);
+}
+await bar.waitForSelector('text=Itt van: 2/2');
+await bar.click('text=Verseny indítása');
+await bar.waitForSelector('.mode-grid');
+await bar.screenshot({ path: `${SHOTS}/wizard.png`, fullPage: true });
+await bar.click('.mode:has-text("Svájci")');
+await bar.click('button.btn-big:has-text("Verseny indítása")');
+await bar.waitForSelector('.match.clickable');
+await bar.click('.match.clickable');
+await bar.click('.score-btns >> nth=0 >> button:text-is("3")');
+await bar.click('.editor >> text=Mentés');
+await bar.waitForSelector('.match .score:has-text("3")');
+await bar.screenshot({ path: `${SHOTS}/tournament.png`, fullPage: true });
+await bela.goto(bar.url());
+await bela.waitForSelector('text=Az eredményeket a szervező írja be.');
+await bela.screenshot({ path: `${SHOTS}/tournament-player.png`, fullPage: true });
+
 console.log('ERRORS', JSON.stringify(errors));
 await browser.close();

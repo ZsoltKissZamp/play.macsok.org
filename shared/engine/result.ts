@@ -1,0 +1,59 @@
+import type { Match, MatchSettings, SetScore, Winner } from './types';
+import { msg, type Msg } from './msg';
+
+export interface ResultCheck {
+  ok: boolean;
+  winner: Winner | null;
+  error?: Msg;
+}
+
+/**
+ * Decides the winner of a match from its set scores.
+ * In 'quick' scoring a set is just 1:0, 0:1 or (if allowed) 0:0 for a draw.
+ */
+export function evaluateSets(sets: SetScore[], settings: MatchSettings): ResultCheck {
+  if (sets.length === 0) return { ok: false, winner: null, error: msg('err_no_result') };
+  let wonA = 0;
+  let wonB = 0;
+  let drawnSets = 0;
+  for (const s of sets) {
+    if (s.a < 0 || s.b < 0 || !Number.isInteger(s.a) || !Number.isInteger(s.b)) {
+      return { ok: false, winner: null, error: msg('err_bad_score') };
+    }
+    if (s.a > s.b) wonA++;
+    else if (s.b > s.a) wonB++;
+    else drawnSets++;
+  }
+  const need = settings.winningSets;
+  if (wonA >= need && wonA > wonB) return { ok: true, winner: 0 };
+  if (wonB >= need && wonB > wonA) return { ok: true, winner: 1 };
+  if (settings.allowDraw && need === 1 && sets.length === 1 && drawnSets === 1) {
+    return { ok: true, winner: 'draw' };
+  }
+  if (drawnSets > 0 && !settings.allowDraw) {
+    return { ok: false, winner: null, error: msg('err_no_draw') };
+  }
+  return { ok: false, winner: null, error: msg('err_need_sets', { n: need }) };
+}
+
+/** Goals scored by each side over all sets (0 in quick scoring). */
+export function goals(match: Match, settings: MatchSettings): [number, number] {
+  if (settings.scoring === 'quick') return [0, 0];
+  let a = 0;
+  let b = 0;
+  for (const s of match.sets) {
+    a += s.a;
+    b += s.b;
+  }
+  return [a, b];
+}
+
+/** The score as text; `words` gives the (translated) words for a bye and a draw. */
+export function formatScore(match: Match, settings: MatchSettings, words: { bye: string; draw: string }): string {
+  if (match.bye) return words.bye;
+  if (match.status !== 'done') return '–';
+  if (settings.scoring === 'quick') {
+    return match.winner === 'draw' ? words.draw : match.winner === 0 ? '1 : 0' : '0 : 1';
+  }
+  return match.sets.map((s) => `${s.a}:${s.b}`).join(', ');
+}
