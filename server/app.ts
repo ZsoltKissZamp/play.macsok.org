@@ -116,9 +116,11 @@ export function createApp(cfg: AppConfig): Hono {
   const UPLOADS = /^\/api\/(me\/avatar|locations\/[^/]+\/photos)$/;
   app.use('/api/*', (c, next) => (c.req.method === 'POST' && UPLOADS.test(c.req.path) ? imageBody : smallBody)(c, next));
   // Cookies are SameSite=Lax, and every change needs a JSON body, which a form on another
-  // site cannot send: together that keeps other sites from acting for the user.
+  // site cannot send: together that keeps other sites from acting for the user. The one form
+  // taken is Google's answer, which only passes code and state on (see the Google section).
   app.use('/api/*', async (c, next) => {
-    if (c.req.method !== 'GET' && !(c.req.header('content-type') ?? '').includes('application/json'))
+    const googleForm = c.req.method === 'POST' && c.req.path === '/api/auth/google/callback';
+    if (c.req.method !== 'GET' && !googleForm && !(c.req.header('content-type') ?? '').includes('application/json'))
       return c.json({ error: 'err_bad_request' }, 415);
     c.header('Cache-Control', 'no-store');
     // Answers are what their Content-Type says: browsers must not guess (an upload posing as HTML).
@@ -318,6 +320,19 @@ export function createApp(cfg: AppConfig): Hono {
     const lang = /^[a-z]{2}$/.test(c.req.query('lang') ?? '') ? c.req.query('lang')! : '-';
     setCookie(c, GOOGLE_COOKIE, signer.sign('g', flow.state, flow.nonce, flow.verifier, next, lang, now() + 10 * MIN), googleCookie);
     return c.redirect(authUrl(g, googleRedirect, flow), 302);
+  });
+
+  // Google posts its answer here (response_mode=form_post). The flow cookie is SameSite=Lax, so
+  // a post from Google's site does not bring it: the answer goes on to the GET below as a plain
+  // top-level navigation, which does. Only code, state and error go on; nothing is done here.
+  app.post('/api/auth/google/callback', async (c) => {
+    const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+    const q = new URLSearchParams();
+    for (const k of ['state', 'code', 'error'] as const) {
+      const v = form[k];
+      if (typeof v === 'string' && v.length <= 2000) q.set(k, v);
+    }
+    return c.redirect(`/api/auth/google/callback?${q}`, 303);
   });
 
   app.get('/api/auth/google/callback', async (c) => {

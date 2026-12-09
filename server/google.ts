@@ -30,6 +30,9 @@ export function authUrl(cfg: GoogleConfig, redirectUri: string, flow: GoogleFlow
     client_id: cfg.clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
+    // Google posts the answer back instead of putting it in the address: there its "scope"
+    // (several https://… addresses) trips web application firewalls (403 before the app).
+    response_mode: 'form_post',
     scope: 'openid email profile',
     state: flow.state,
     nonce: flow.nonce,

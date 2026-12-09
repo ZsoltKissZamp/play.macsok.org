@@ -691,6 +691,7 @@ describe('API', () => {
       expect(to.origin + to.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
       expect(to.searchParams.get('client_id')).toBe(google.clientId);
       expect(to.searchParams.get('redirect_uri')).toBe('https://play.test/api/auth/google/callback');
+      expect(to.searchParams.get('response_mode')).toBe('form_post');
       claims = {
         iss: 'https://accounts.google.com',
         aud: google.clientId,
@@ -700,7 +701,24 @@ describe('API', () => {
         ...who,
       };
       sent = new URLSearchParams();
-      const back = await c('GET', tamper(`/api/auth/google/callback?code=c0de&state=${to.searchParams.get('state')}`));
+      // Google posts its answer (from its own site: no cookies of ours); it goes on as a GET
+      // with only code and state (the "scope" of https://… addresses trips firewalls).
+      const posted = await s.app.request('/api/auth/google/callback', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          state: to.searchParams.get('state')!,
+          iss: 'https://accounts.google.com',
+          code: 'c0de',
+          scope: 'email profile https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email openid',
+          authuser: '0',
+          prompt: 'consent',
+        }).toString(),
+      });
+      expect(posted.status).toBe(303);
+      const relay = posted.headers.get('location')!;
+      expect(relay).toBe(`/api/auth/google/callback?state=${to.searchParams.get('state')}&code=c0de`);
+      const back = await c('GET', tamper(relay));
       if (sent.get('code_verifier'))
         expect(createHash('sha256').update(sent.get('code_verifier')!).digest('base64url')).toBe(to.searchParams.get('code_challenge'));
       return back.headers.get('location');
