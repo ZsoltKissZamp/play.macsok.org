@@ -1,4 +1,5 @@
-// Setup and oversight (admins only): locations, tables and their QR stickers, users and their roles, the log.
+// Setup and oversight: locations, tables and their QR stickers, users and their roles, the log. Admins
+// see everything; a location's local admin sees its own page, without the admins' parts.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary } from '../../../shared/api';
@@ -8,6 +9,34 @@ import { useT, type Key } from '../../i18n';
 import { Avatar, Card, ErrorBox, HiddenBadge, Loading, Qr, StateBadge, tableLink } from '../components';
 import { fmtDateTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
+
+/** A local admin's "Manage" button: straight to their location, or a choice of them. */
+export function ManagePage() {
+  const t = useT();
+  const me = useMe();
+  const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
+  const mine = (locs.data ?? []).filter((l) => me?.manageOf.includes(l.id));
+  if (mine.length === 1) return <Navigate to={`/admin/l/${mine[0].id}`} replace />;
+  return (
+    <div className="stack narrow">
+      <h1>{t('manage_choose')}</h1>
+      {!locs.data ? (
+        <Loading />
+      ) : mine.length === 0 ? (
+        <Card>
+          <p>{t('manage_none')}</p>
+        </Card>
+      ) : (
+        mine.map((l) => (
+          <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link">
+            <h3>{l.name}</h3>
+            <p className="muted small">{l.address}</p>
+          </Link>
+        ))
+      )}
+    </div>
+  );
+}
 
 export function AdminHomePage() {
   const t = useT();
@@ -133,11 +162,18 @@ export function AdminLocationPage() {
   const res = usePoll(() => api<AdminLocationRes>('GET', `/admin/locations/${id}`), [id], 0);
   const act = useAction();
   const [newTable, setNewTable] = useState('');
+  const me = useMe();
+  // A local admin sees the same page, without the parts that are the admins' only.
+  const admin = me?.user?.role === 'admin';
   if (res.error) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
-  const { location: loc, barUsers } = res.data;
+  const { location: loc, barUsers, managers } = res.data;
+  const managerIds = new Set(managers.map((u) => u.id));
   const change = (method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
-    act.run(() => api<AdminLocationRes>(method, `/admin/locations/${id}${path}`, body)).then((r) => r && res.set(r));
+    act.run(() => api<AdminLocationRes>(method, `/admin/locations/${id}${path}`, body)).then((r) => {
+      if (r) res.set(r);
+      return r;
+    });
 
   // Soft-deleted: only the restore, and the log.
   if (res.data.deletedAt)
@@ -257,16 +293,58 @@ export function AdminLocationPage() {
         ) : (
           <ul className="list">
             {barUsers.map((u) => (
-              <li key={u.id}>
-                <b>{u.name}</b> <span className="muted small">{u.email}</span>
+              <li key={u.id} className="row between">
+                <span>
+                  <b>{u.name}</b> <span className="muted small">{u.email}</span>
+                </span>
+                {(admin || (u.id !== me?.user?.id && !managerIds.has(u.id))) && (
+                  <button
+                    className="btn btn-sm btn-ghost"
+                    disabled={act.busy}
+                    onClick={() => confirm(t('admin_bar_remove_confirm', { name: u.name })) && change('DELETE', `/bar-users/${u.id}`)}
+                  >
+                    {t('admin_remove')}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         )}
-        <Link className="btn btn-sm" to="/admin/users">
-          {t('admin_users')}
-        </Link>
+        <EmailAdd name="barEmail" label={t('admin_bar_add')} busy={act.busy} onAdd={(email) => change('POST', '/bar-users', { email })} />
+        {admin && (
+          <Link className="btn btn-sm self-start" to="/admin/users">
+            {t('admin_users')}
+          </Link>
+        )}
       </Card>
+
+      {admin && (
+        <Card>
+          <h2>{t('admin_managers')}</h2>
+          <p className="muted small">{t('admin_managers_text')}</p>
+          {managers.length === 0 ? (
+            <p className="muted">{t('admin_no_managers')}</p>
+          ) : (
+            <ul className="list">
+              {managers.map((u) => (
+                <li key={u.id} className="row between">
+                  <span>
+                    <b>{u.name}</b> <span className="muted small">{u.email}</span>
+                  </span>
+                  <button
+                    className="btn btn-sm btn-ghost"
+                    disabled={act.busy}
+                    onClick={() => confirm(t('admin_manager_remove_confirm', { name: u.name })) && change('DELETE', `/managers/${u.id}`)}
+                  >
+                    {t('admin_remove')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <EmailAdd name="managerEmail" label={t('admin_manager_add')} busy={act.busy} onAdd={(email) => change('POST', '/managers', { email })} />
+        </Card>
+      )}
 
       <Card>
         <h2>{t('admin_settings')}</h2>
@@ -275,18 +353,43 @@ export function AdminLocationPage() {
 
       <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
 
-      <Card>
-        <h2>{t('admin_delete_title')}</h2>
-        <p className="muted small">{t('admin_delete_text')}</p>
-        <button
-          className="btn btn-danger self-start"
-          disabled={act.busy}
-          onClick={() => confirm(t('admin_delete_confirm', { name: loc.name })) && change('POST', '/delete')}
-        >
-          {t('admin_delete')}
-        </button>
-      </Card>
+      {admin && (
+        <Card>
+          <h2>{t('admin_delete_title')}</h2>
+          <p className="muted small">{t('admin_delete_text')}</p>
+          <button
+            className="btn btn-danger self-start"
+            disabled={act.busy}
+            onClick={() => confirm(t('admin_delete_confirm', { name: loc.name })) && change('POST', '/delete')}
+          >
+            {t('admin_delete')}
+          </button>
+        </Card>
+      )}
     </div>
+  );
+}
+
+/** A registered user's e-mail, to give them something here. */
+function EmailAdd({ name, label, busy, onAdd }: { name: string; label: string; busy: boolean; onAdd: (email: string) => Promise<unknown> }) {
+  const t = useT();
+  const [email, setEmail] = useState('');
+  return (
+    <form
+      className="form-row"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void onAdd(email.trim()).then((r) => r && setEmail(''));
+      }}
+    >
+      <label>
+        {label}
+        <input name={name} type="email" value={email} required onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <button className="btn btn-primary" disabled={busy}>
+        {t('admin_add')}
+      </button>
+    </form>
   );
 }
 
@@ -504,6 +607,12 @@ export function AdminUsersPage() {
                   )}
                 </td>
                 <td>
+                  {u.managerOf.length > 0 && (
+                    <div className="small">
+                      {t('role_manager')}:{' '}
+                      {u.managerOf.map((x) => locs.data?.find((l) => l.id === x)?.name ?? '…').join(', ')}
+                    </div>
+                  )}
                   {locked ? (
                     <span className="badge">
                       {t(`role_${u.role}`)}

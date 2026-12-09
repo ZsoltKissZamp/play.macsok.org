@@ -286,5 +286,25 @@ await bar.waitForSelector('.podium');
 await bar.screenshot({ path: `${SHOTS}/event-podium.png`, fullPage: true });
 await anna.goto(`${BASE}/#/events/past`);
 await anna.waitForSelector('h1:has-text("Korábbi események")');
+
+// A local admin: the admin gives Anna this location; she runs it from her Manage button.
+await boss.goto(`${BASE}/#/admin/l/${locId}`);
+await boss.fill('input[name=managerEmail]', 'anna@x.hu');
+await boss.click('form:has(input[name=managerEmail]) >> text=Hozzáadás');
+await boss.waitForSelector('li:has-text("anna@x.hu")');
+await boss.screenshot({ path: `${SHOTS}/admin-managers.png`, fullPage: true });
+await anna.goto(`${BASE}/#/`);
+await anna.reload();
+await anna.click('header >> text=Kezelés');
+await anna.waitForURL(`**/#/admin/l/${locId}`);
+await anna.waitForSelector('text=Asztalok');
+if (await anna.locator('text=Helyszín törlése').count()) errors.push('local admin sees the delete card');
+if (await anna.locator('text=Helyszín-adminok').count()) errors.push('local admin sees the managers card');
+await anna.fill('input[name=barEmail]', 'bela@x.hu');
+await anna.click('form:has(input[name=barEmail]) >> text=Hozzáadás');
+await anna.waitForSelector('li:has-text("bela@x.hu")');
+await anna.screenshot({ path: `${SHOTS}/manager.png`, fullPage: true });
+await anna.click('li:has-text("bela@x.hu") >> text=Eltávolítás');
+await anna.waitForSelector('li:has-text("bela@x.hu")', { state: 'detached' });
 console.log('ERRORS', JSON.stringify(errors));
 await browser.close();

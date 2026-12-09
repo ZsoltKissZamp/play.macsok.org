@@ -832,6 +832,94 @@ describe('API', () => {
     expect((await bar<MeRes>('GET', '/api/me')).json.barOf).toEqual([id]);
     expect((await bar<BarRes>('GET', `/api/bar/${id}`)).json.location.barOpen).toBe(false);
   });
+
+  it('local admins: given by an admin, they run their own location and its bar staff only', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const helga = await s.player('helga');
+    const pult = await s.player('pult');
+    await s.player('anna');
+    const masik = await s.player('masik');
+    const id = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', tables: 1 })).json.location.id;
+    const other = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Másik', barEmail: 'masik@x.hu' })).json.location.id;
+
+    // Only an admin gives it: to a registered, unbanned user who is not an admin.
+    expect((await helga('POST', `/api/admin/locations/${id}/managers`, { email: 'helga@x.hu' })).status).toBe(403);
+    expect((await boss<{ error: string }>('POST', `/api/admin/locations/${id}/managers`, { email: 'nincs@x.hu' })).json.error).toBe('err_manager_user');
+    expect((await boss<{ error: string }>('POST', `/api/admin/locations/${id}/managers`, { email: 'boss@x.hu' })).json.error).toBe('err_manager_user');
+    const given = await boss<AdminLocationRes>('POST', `/api/admin/locations/${id}/managers`, { email: 'helga@x.hu' });
+    expect(given.json.managers.map((u) => u.name)).toEqual(['helga']);
+    const hid = given.json.managers[0].id;
+    const me = (await helga<MeRes>('GET', '/api/me')).json;
+    expect(me.manageOf).toEqual([id]);
+    expect(me.barOf).toEqual([id]); // they work its bar too
+    expect(me.user?.role).toBe('user');
+
+    // Their location (hidden as it is): its page, setup, tables, log, bar and events.
+    expect((await helga<LocationSummary[]>('GET', '/api/locations')).json.map((l) => l.id)).toEqual([id]);
+    expect((await helga('GET', `/api/admin/locations/${id}`)).status).toBe(200);
+    expect((await helga<AdminLocationRes>('PATCH', `/api/admin/locations/${id}`, { public: true })).json.location.public).toBe(true);
+    expect((await helga<AdminLocationRes>('POST', `/api/admin/locations/${id}/tables`, { name: 'B' })).json.location.tables).toHaveLength(2);
+    expect((await helga('GET', `/api/admin/locations/${id}/events`)).status).toBe(200);
+    expect((await helga('POST', `/api/bar/${id}/open`, { open: true })).status).toBe(200);
+    const ev = await helga<PlayEventRes>('POST', '/api/events', {
+      locationId: id,
+      type: 'other',
+      name: 'Est',
+      startsAt: Date.UTC(2026, 11, 8, 17, 0),
+      endsAt: Date.UTC(2026, 11, 8, 20, 0),
+      teamForm: 'single',
+      access: 'open',
+      tableIds: [],
+    });
+    expect(ev.status).toBe(200);
+    // Not someone else's location, not the admins' pages, no deleting.
+    expect((await helga('GET', `/api/admin/locations/${other}`)).status).toBe(403);
+    expect((await helga('PATCH', `/api/admin/locations/${other}`, { name: 'Enyém' })).status).toBe(403);
+    expect((await helga('POST', `/api/admin/locations/${other}/bar-users`, { email: 'anna@x.hu' })).status).toBe(403);
+    expect((await helga('GET', `/api/bar/${other}`)).status).toBe(403);
+    expect((await helga('GET', '/api/admin/locations')).status).toBe(403);
+    expect((await helga('GET', '/api/admin/users')).status).toBe(403);
+    expect((await helga('POST', `/api/admin/locations/${id}/delete`)).status).toBe(403);
+    expect((await helga('POST', `/api/admin/locations/${id}/managers`, { email: 'anna@x.hu' })).status).toBe(403);
+
+    // Bar staff by e-mail: a bar user keeps their other bars; the last one taken makes a plain user.
+    expect((await helga<{ error: string }>('POST', `/api/admin/locations/${id}/bar-users`, { email: 'boss@x.hu' })).json.error).toBe('err_bar_user');
+    expect((await helga<{ error: string }>('POST', `/api/admin/locations/${id}/bar-users`, { email: 'helga@x.hu' })).status).toBe(403);
+    let r = await helga<AdminLocationRes>('POST', `/api/admin/locations/${id}/bar-users`, { email: 'pult@x.hu' });
+    r = await helga<AdminLocationRes>('POST', `/api/admin/locations/${id}/bar-users`, { email: 'masik@x.hu' });
+    expect(r.json.barUsers.map((u) => u.name).sort()).toEqual(['masik', 'pult']);
+    expect((await masik<MeRes>('GET', '/api/me')).json.barOf.sort()).toEqual([id, other].sort());
+    expect((await pult<MeRes>('GET', '/api/me')).json.user?.role).toBe('bar');
+    const pid = r.json.barUsers.find((u) => u.name === 'pult')!.id;
+    const mid = r.json.barUsers.find((u) => u.name === 'masik')!.id;
+    await helga('DELETE', `/api/admin/locations/${id}/bar-users/${pid}`);
+    await helga('DELETE', `/api/admin/locations/${id}/bar-users/${mid}`);
+    expect((await pult<MeRes>('GET', '/api/me')).json).toMatchObject({ barOf: [], user: { role: 'user' } });
+    expect((await masik<MeRes>('GET', '/api/me')).json).toMatchObject({ barOf: [other], user: { role: 'bar' } });
+    // Another local admin of the location is out of reach (an admin may still change them).
+    await boss('POST', `/api/admin/locations/${id}/managers`, { email: 'anna@x.hu' });
+    await boss('POST', `/api/admin/locations/${id}/bar-users`, { email: 'anna@x.hu' });
+    const aid = (await boss<AdminLocationRes>('GET', `/api/admin/locations/${id}`)).json.barUsers[0].id;
+    expect((await helga('DELETE', `/api/admin/locations/${id}/bar-users/${aid}`)).status).toBe(403);
+    expect((await boss<AdminLocationRes>('DELETE', `/api/admin/locations/${id}/bar-users/${aid}`)).json.barUsers).toEqual([]);
+    await boss('DELETE', `/api/admin/locations/${id}/managers/${aid}`);
+
+    // A deleted location pauses it; taken back, it is gone.
+    const uid = (await boss<AdminUserView[]>('GET', '/api/admin/users?q=helga')).json[0];
+    expect(uid.managerOf).toEqual([id]);
+    await boss('PATCH', `/api/events/${ev.json.event.id}`, { status: 'cancelled' });
+    await boss('POST', `/api/admin/locations/${id}/delete`);
+    expect((await helga<MeRes>('GET', '/api/me')).json.manageOf).toEqual([]);
+    expect((await helga('GET', `/api/admin/locations/${id}`)).status).toBe(403);
+    await boss('POST', `/api/admin/locations/${id}/restore`);
+    expect((await helga<MeRes>('GET', '/api/me')).json.manageOf).toEqual([id]);
+    await boss('DELETE', `/api/admin/locations/${id}/managers/${hid}`);
+    expect((await helga<MeRes>('GET', '/api/me')).json).toMatchObject({ manageOf: [], barOf: [] });
+    expect((await helga('GET', `/api/admin/locations/${id}`)).status).toBe(403);
+    const log = (await boss<Array<{ kind: string; data?: { action?: string } }>>('GET', `/api/admin/locations/${id}/events`)).json;
+    expect(log.filter((e) => e.kind === 'manager').map((e) => e.data?.action)).toEqual(expect.arrayContaining(['add', 'remove']));
+  });
 });
 
 async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {

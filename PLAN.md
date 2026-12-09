@@ -321,3 +321,23 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 4. Versenynap II.: szinkron, élő nézet, eredménybeírás jogosultsággal, vitatott eredmény, ágrajz és tabella. **Kész (2026-12-09):** a játékos a saját, futó meccse eredményét beírhatja (`POST …/tournaments/:tid/report`); amíg az ellenfél nem válaszol, javíthatja. Ha az ellenfél ugyanazt írja be, az eredmény megerősített; ha mást, vitatott: az első beírás marad, a szervezőnél „Vitatott eredmények” kártya jelenik meg (bármelyik fél változatát elfogadhatja, vagy maga ír be másikat), és amíg van vitatott meccs, nem indul a következő kör. A szervező vagy a pult beírása mindig végleges. A beírásokat `PlayEvent.matchReports` tárolja; a meccssorok alatt jelzés: ki rögzítette, megerősítve, vitatott, megerősítésre vár. „A meccsed” kártya a versenyoldalon és az esemény oldalán (asztal, ellenfél, megerősítés). Szinkron: az esemény verziója (`updatedAt`) minden módosításkor szigorúan nő; a nézet 4 másodpercenként `?v=<verzió>` kéréssel kérdez, és változatlan állapotnál csak `{unchanged:true}` jön vissza. A Sevent feature-ágának offline műveletsorát nem vettük át: itt a szerver az egyetlen igazságforrás, a pult és a játékosok online vannak.
 5. Archívum és rendrakás (a Sevent `main` ágáról az árva `dist-server/app.js` törlése; a `feature/qr_code_support` ág archívumként marad). **Kész (2026-12-09):** a lezárt versenyek dobogója (`podiumOf`: 1–3. hely; kieséses ágrajznál a közös 3. hely is, csoportos lebonyolításnál nincs) az esemény oldalán és a listákban. Archívum: `/events/past` (helyszínre szűrve `?l=<helyszín>`), a véget ért események a legújabbal kezdve, 20-asával lapozva (`GET /api/events?past=1&before=<kezdés>`), a versenyek dobogójával; link a Főoldal, a Helyszín és a Pult eseménylistája alatt. A közelgő lista és az emlékeztető-cron már csak a kezdési időablakot olvassa (`listPlayEvents` szűrővel, MySQL-ben a `starts_at` indexen), nem az összes eseményt. Sevent: az árva `dist-server/app.js` törölve, `dist-server/` a `.gitignore`-ban; a README a Playre mutat. A motor két példányban él (Sevent `src/engine`, Play `shared/engine`); javítást mindkettőbe át kell vinni.
 
+
+## 12. Helyszín-admin (döntések, 2026-12-09) – kész
+
+A 10/2. pontban megszüntetett helyszínenkénti admin visszatér, de név szerinti fiókkal, és csak a globális admin jelölheti ki.
+
+| Típus | Mit tehet |
+| --- | --- |
+| **Admin** (globális) | Mint eddig; ő jelöli ki és veszi el a helyszín-admint (a helyszín admin-oldalán, e-mail-címmel). |
+| **Helyszín-admin** | Csak a saját helyszínén: események; pultosok ki-/visszavonása e-mail-címmel; név, cím, publikus-e, szabályok; asztalok (új, átnevezés, ki/be, új QR, matricák); képek; napló; belép a pultba. |
+| **Pultos**, **felhasználó** | Változatlan. |
+
+Csak a globális admin: helyszín létrehozása, törlése, visszaállítása; helyszín-admin kijelölése; admin szerepkör; tiltás; más profilképének törlése; a teljes felhasználólista.
+
+1. **Adat**: `User.managerOf: Id[]` (mint a `barOf`); a szerepkör (user/bar/admin) független tőle, így valaki az egyik helyszínen helyszín-admin, a másikon pultos lehet. Admin nem lehet helyszín-admin (neki minden jár).
+2. **A pultosok továbbra is szervezhetnek eseményt** a saját helyszínükön.
+3. **Pultos jog kiadása**: a helyszín-admin pontos e-mail-címmel ad hozzá pultost (felhasználólistát nem lát). Ha az illető másutt már pultos, csak ez a helyszín kerül a listájához; ha elveszti az utolsót, visszakerül felhasználónak.
+4. **Egy helyszínnek több helyszín-adminja** is lehet.
+5. **A publikus/nem publikus kapcsolót** a helyszín-admin is állíthatja.
+6. **Határok**: helyszín-admin nem nyúlhat adminhoz és (a saját helyszínén) helyszín-adminhoz, magát sem; tiltott felhasználó semmit nem kaphat; törölt helyszínen a helyszín-admin jogai szünetelnek. Minden változás naplózva.
+7. **Felület**: a helyszín-admin a fejlécben „Kezelés” gombot kap (több helyszínnél választó), amely a meglévő admin helyszín-oldalra visz; a globális részek (törlés, helyszín-adminok) csak az adminnak látszanak. A helyszín-admin a pultba is beléphet (a „Pult” gomb neki is megjelenik).

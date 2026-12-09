@@ -159,10 +159,19 @@ export function createApp(cfg: AppConfig): Hono {
   const canSee = (u: User | null, doc: LocationDoc) =>
     (!doc.deletedAt && doc.public) || (!!u && u.status !== 'banned' && (isAdmin(u) || barLocations(u, [doc]).length > 0));
 
-  /** The locations whose bar is given to this user (the bar role). */
+  /**
+   * The locations whose bar this user works: those given to them with the bar role, and those
+   * they are the local admin of.
+   */
   function barLocations(u: User | null, docs: LocationDoc[]): Id[] {
-    if (!u || u.status === 'banned' || roleOf(u) !== 'bar') return [];
-    return docs.filter((d) => !d.deletedAt && u.barOf?.includes(d.id)).map((d) => d.id);
+    if (!u || u.status === 'banned') return [];
+    const bar = roleOf(u) === 'bar';
+    return docs.filter((d) => !d.deletedAt && ((bar && u.barOf?.includes(d.id)) || u.managerOf?.includes(d.id))).map((d) => d.id);
+  }
+  /** The locations this user is the local admin of (a deleted one pauses it). */
+  function managedLocations(u: User | null, docs: LocationDoc[]): Id[] {
+    if (!u || u.status === 'banned' || isAdmin(u)) return [];
+    return docs.filter((d) => !d.deletedAt && u.managerOf?.includes(d.id)).map((d) => d.id);
   }
 
   /** The locations in use: the soft-deleted ones are left out. */
@@ -198,6 +207,13 @@ export function createApp(cfg: AppConfig): Hono {
     if (u.status === 'banned' || !isAdmin(u)) fail('err_forbidden', 403);
     return u;
   }
+  /** An admin, or this location's local admin (who sees the deleted one no more). */
+  async function needLocalAdmin(c: Context, doc: LocationDoc): Promise<User> {
+    const u = await needUser(c);
+    if (u.status === 'banned') fail('err_forbidden', 403);
+    if (!isAdmin(u) && !managedLocations(u, [doc]).length) fail('err_forbidden', 403);
+    return u;
+  }
 
   async function me(_c: Context, user: User | null): Promise<MeRes> {
     const docs = await liveLocations();
@@ -217,6 +233,7 @@ export function createApp(cfg: AppConfig): Hono {
       user: mu,
       activity: user ? L.activityOf(docs, user.id, t) : null,
       barOf: barLocations(user, docs),
+      manageOf: managedLocations(user, docs),
       google: !!cfg.google,
       serverNow: t,
     };
@@ -951,12 +968,12 @@ export function createApp(cfg: AppConfig): Hono {
   // ---------------------------------------------------------------- admin
 
   async function adminRes(doc: LocationDoc): Promise<AdminLocationRes> {
-    const barUsers = (await storage.listUsers(undefined, 10_000))
-      .filter((u) => roleOf(u) === 'bar' && u.barOf?.includes(doc.id))
-      .map((u) => ({ id: u.id, name: u.name, email: u.email }));
+    const users = await storage.listUsers(undefined, 10_000);
+    const brief = (u: User) => ({ id: u.id, name: u.name, email: u.email });
     return {
       location: L.locationView(doc, now(), null, true),
-      barUsers,
+      barUsers: users.filter((u) => roleOf(u) === 'bar' && u.barOf?.includes(doc.id)).map(brief),
+      managers: users.filter((u) => !isAdmin(u) && u.managerOf?.includes(doc.id)).map(brief),
       ...(doc.deletedAt ? { deletedAt: doc.deletedAt } : {}),
       serverNow: now(),
     };
@@ -1056,17 +1073,84 @@ export function createApp(cfg: AppConfig): Hono {
 
   app.get('/api/admin/locations/:id', async (c) => {
     const doc = await loadDoc(c.req.param('id'), true);
-    await needAdmin(c);
+    await needLocalAdmin(c, doc);
     return c.json(await adminRes(doc));
   });
 
-  /** An admin change to a location's setup. */
+  /** A change to a location's setup, by an admin or its local admin. */
   async function adminChange(c: Context, fn: (doc: LocationDoc) => void) {
-    await needAdmin(c);
     const doc0 = await loadDoc(c.req.param('id') ?? '');
+    await needLocalAdmin(c, doc0);
     const { doc } = await update(doc0.id, fn);
     return c.json(await adminRes(doc));
   }
+
+  /** A registered user by e-mail, to be given something at a location: no admins, no banned ones. */
+  async function grantee(email: unknown, err: 'err_bar_user' | 'err_manager_user'): Promise<User> {
+    const u = typeof email === 'string' && email.trim() ? await storage.getUserByEmail(email.trim()) : null;
+    if (!u || u.status === 'banned' || isAdmin(u)) return fail(err);
+    return u;
+  }
+  /**
+   * The bar users of a location are given and taken by an admin or its local admin. A local admin
+   * cannot change themselves or another local admin of the location (they work its bar anyway).
+   */
+  function barTarget(doc: LocationDoc, by: User, u: User): void {
+    if (isAdmin(by)) return;
+    if (u.id === by.id || u.managerOf?.includes(doc.id)) fail('err_role_locked', 403);
+  }
+
+  app.post('/api/admin/locations/:id/bar-users', async (c) => {
+    const doc = await loadDoc(c.req.param('id'));
+    const by = await needLocalAdmin(c, doc);
+    const target = await grantee((await body<{ email?: string }>(c)).email, 'err_bar_user');
+    barTarget(doc, by, target);
+    const u = await storage.updateUser(target.id, (x) => ({
+      ...x,
+      role: 'bar',
+      barOf: [...new Set([...(roleOf(x) === 'bar' ? (x.barOf ?? []) : []), doc.id])],
+    }));
+    await log({ kind: 'role', userId: target.id, by: by.id, locationId: doc.id, data: { role: 'bar', barOf: u?.barOf } });
+    return c.json(await adminRes(doc));
+  });
+
+  // Taking the bar of the last location makes a plain user again.
+  app.delete('/api/admin/locations/:id/bar-users/:uid', async (c) => {
+    const doc = await loadDoc(c.req.param('id'));
+    const by = await needLocalAdmin(c, doc);
+    const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
+    if (roleOf(target) !== 'bar' || !target.barOf?.includes(doc.id)) return c.json(await adminRes(doc));
+    barTarget(doc, by, target);
+    const barOf = target.barOf.filter((x) => x !== doc.id);
+    const role = barOf.length ? 'bar' : 'user';
+    await storage.updateUser(target.id, (x) => ({ ...x, role, barOf: barOf.length ? barOf : undefined }));
+    await log({ kind: 'role', userId: target.id, by: by.id, locationId: doc.id, data: { role, barOf: barOf.length ? barOf : undefined } });
+    return c.json(await adminRes(doc));
+  });
+
+  // Local admins: only an admin gives and takes them.
+  app.post('/api/admin/locations/:id/managers', async (c) => {
+    const admin = await needAdmin(c);
+    const doc = await loadDoc(c.req.param('id'), true);
+    const target = await grantee((await body<{ email?: string }>(c)).email, 'err_manager_user');
+    if (!target.managerOf?.includes(doc.id)) {
+      await storage.updateUser(target.id, (x) => ({ ...x, managerOf: [...new Set([...(x.managerOf ?? []), doc.id])] }));
+      await log({ kind: 'manager', userId: target.id, by: admin.id, locationId: doc.id, data: { action: 'add' } });
+    }
+    return c.json(await adminRes(doc));
+  });
+
+  app.delete('/api/admin/locations/:id/managers/:uid', async (c) => {
+    const admin = await needAdmin(c);
+    const doc = await loadDoc(c.req.param('id'), true);
+    const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
+    if (target.managerOf?.includes(doc.id)) {
+      const managerOf = target.managerOf.filter((x) => x !== doc.id);
+      await storage.updateUser(target.id, (x) => ({ ...x, managerOf: managerOf.length ? managerOf : undefined }));
+      await log({ kind: 'manager', userId: target.id, by: admin.id, locationId: doc.id, data: { action: 'remove' } });
+    }
+    return c.json(await adminRes(doc));
+  });
 
   const SETTING_RANGES: Record<keyof Settings, [number, number]> = {
     extendWindowMin: [1, 60],
@@ -1122,7 +1206,7 @@ export function createApp(cfg: AppConfig): Hono {
 
   app.get('/api/admin/locations/:id/events', async (c) => {
     const doc = await loadDoc(c.req.param('id'), true);
-    await needAdmin(c);
+    await needLocalAdmin(c, doc);
     const q = c.req.query();
     const num = (s?: string) => (s && Number.isFinite(Number(s)) ? Number(s) : undefined);
     const events = await storage.events({
@@ -1152,6 +1236,7 @@ export function createApp(cfg: AppConfig): Hono {
     banNote: u.banNote,
     role: roleOf(u),
     barOf: u.barOf ?? [],
+    managerOf: u.managerOf ?? [],
     fixedAdmin: isFixedAdmin(u),
     ...(u.avatarId ? { avatarId: u.avatarId } : {}),
   });
@@ -1222,7 +1307,7 @@ export function createApp(cfg: AppConfig): Hono {
 
   // ---------------------------------------------------------------- events (gatherings)
 
-  /** Admins and the location's bar users organize its events. */
+  /** Admins, the location's local admins and its bar users organize its events. */
   const canManage = (u: User | null, doc: LocationDoc) =>
     !!u && u.status !== 'banned' && (isAdmin(u) || barLocations(u, [doc]).length > 0);
 

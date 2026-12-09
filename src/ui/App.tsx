@@ -5,7 +5,7 @@ import { api, refreshMe } from '../api';
 import { LANGS, setLang, useT, type Lang } from '../i18n';
 import { Avatar } from './components';
 import { useAction, useMe } from './hooks';
-import { AdminHomePage, AdminLocationPage, AdminUsersPage, QrSheetPage } from './pages/Admin';
+import { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, QrSheetPage } from './pages/Admin';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
 import { BarListPage, BarPage, ConfirmLinkPage } from './pages/Bar';
 import { EventArchivePage, EventFormPage, EventPage, EventPosterPage } from './pages/Event';
@@ -49,6 +49,9 @@ function Header() {
         </NavLink>
         {/* Only for bar users: straight to their bar, or a choice when they work several. */}
         {bars.length > 0 && <NavLink to={bars.length === 1 ? `/bar/${bars[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
+        {user?.role !== 'admin' && (me?.manageOf.length ?? 0) > 0 && (
+          <NavLink to={me!.manageOf.length === 1 ? `/admin/l/${me!.manageOf[0]}` : '/manage'}>{t('nav_manage')}</NavLink>
+        )}
         {user?.role === 'admin' && <NavLink to="/admin">{t('nav_admin')}</NavLink>}
         {user ? (
           <NavLink to="/profile" className="nav-me">
@@ -94,6 +97,7 @@ function Gate() {
         <Route path="/bar/:id" element={<BarPage />} />
         <Route path="/bar/:id/qr" element={<QrSheetPage bar />} />
         <Route path="/c/:token" element={<ConfirmLinkPage />} />
+        <Route path="/manage" element={<ManagePage />} />
         <Route path="/admin" element={<AdminHomePage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
         <Route path="/admin/l/:id" element={<AdminLocationPage />} />

@@ -182,6 +182,11 @@ export interface User {
   role?: Role;
   /** For the bar role: the locations whose bar this user works. */
   barOf?: Id[];
+  /**
+   * The locations this user is the local admin of (whatever the role): their events, bar users,
+   * details, tables and pictures, and their bar. Only an admin gives it.
+   */
+  managerOf?: Id[];
   banNote?: string;
   /** Bumped to log the user out everywhere (password change, ban). */
   sessionVersion: number;
@@ -343,7 +348,8 @@ export type EventKind =
   | 'photo'
   | 'google_link'
   | 'location_delete'
-  | 'location_restore';
+  | 'location_restore'
+  | 'manager';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */
 export interface LogEvent {

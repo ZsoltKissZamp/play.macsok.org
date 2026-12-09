@@ -112,11 +112,10 @@ export function LocationPage() {
 
 function IntentForm({ busy, onSend }: { busy: boolean; onSend: (at: number, minutes: IntentMinutes) => void }) {
   const t = useT();
-  const [day, setDay] = useState<0 | 1>(0);
-  const [time, setTime] = useState(() => {
-    const d = new Date(Date.now() + 60 * 60_000);
-    return `${String(d.getHours()).padStart(2, '0')}:00`;
-  });
+  // An hour from now, on the hour; late in the evening that is already tomorrow.
+  const [start] = useState(() => new Date(Date.now() + 60 * 60_000));
+  const [day, setDay] = useState<0 | 1>(start.getDate() === new Date().getDate() ? 0 : 1);
+  const [time, setTime] = useState(`${String(start.getHours()).padStart(2, '0')}:00`);
   const [minutes, setMinutes] = useState<IntentMinutes>(60);
   const submit = () => {
     const [h, m] = time.split(':').map(Number);

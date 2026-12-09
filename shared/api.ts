@@ -139,8 +139,10 @@ export interface MeUser {
 export interface MeRes {
   user: MeUser | null;
   activity: Activity | null;
-  /** Locations whose bar is given to the user (the bar role): their bar button leads there. */
+  /** Locations whose bar the user works (bar role, or local admin): their bar button leads there. */
   barOf: Id[];
+  /** Locations the user is the local admin of: their "Manage" button leads there. */
+  manageOf: Id[];
   /** "Continue with Google" is set up on this server. */
   google: boolean;
   serverNow: number;
@@ -193,6 +195,8 @@ export interface AdminLocationRes {
   deletedAt?: number;
   /** The users who work this location's bar. */
   barUsers: Array<{ id: Id; name: string; email: string }>;
+  /** Its local admins. */
+  managers: Array<{ id: Id; name: string; email: string }>;
   serverNow: number;
 }
 
@@ -212,6 +216,8 @@ export interface AdminUserView {
   banNote?: string;
   role: Role;
   barOf: Id[];
+  /** The locations this user is the local admin of. */
+  managerOf: Id[];
   /** An admin from the server's ADMIN_EMAILS: the role cannot be changed here. */
   fixedAdmin: boolean;
   avatarId?: Id;
