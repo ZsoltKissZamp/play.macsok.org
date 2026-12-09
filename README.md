@@ -8,11 +8,13 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 
 - Regisztráció, e-mail-megerősítés, belépés, elfelejtett jelszó (scrypt-tel hash-elt jelszó, aláírt sütik).
 - Szabályzat-kapu: pontonként kipipálandó, verziózott (`RULES_VERSION` a [shared/types.ts](shared/types.ts)-ben, a szöveg az `src/i18n/*` `rules_*` kulcsaiban).
-- Asztal-oldal (`/?t=<token>`): státusz (szabad, foglalt, felajánlva, zárolt, zárva), állapot-ellenőrzés hibajelzéssel, foglalás 30/60 percre, hosszabbítás, befejezés. A pultnál felmutatandó kártyán élő óra fut, így képernyőképpel nem lehet csalni.
+- Asztal-oldal (`/?t=<token>`): státusz (szabad, jóváhagyásra vár, foglalt, felajánlva, zárolt, zárva), állapot-ellenőrzés hibajelzéssel, foglalási kérés 30/60 percre, hosszabbítás, befejezés.
+- Pult-jóváhagyás: a kérés után a játékos telefonján QR-kód (`/?c=<token>`) és 4 jegyű kód jelenik meg, élő órával. A pult beolvassa és jóváhagyja: ekkor indul az óra, és ezzel a labda is kiadva. Vagy indokkal elutasítja. A kérés a helyszín beállításában megadott ideig (`confirmMin`, alapból 10 perc) él.
 - Sor: csak QR-ról lehet beállni. Felszabaduláskor a sorban álló sorra kap néhány percet a foglalásra, és amíg valaki sorban áll, nem lehet hosszabbítani.
-- Szándék („Jövök”): helyszín, kezdési idő és tervezett időtartam. Semmit nem foglal le.
-- Pult-nézet (közös pult-eszköz kulccsal): pult nyitása és zárása, labda kiadva / visszaadva / elveszett, lejárt labdák, foglalás lezárása, asztal zárolása, hibajelzések. Vissza nem adott labdával a játékos nem foglalhat újat.
-- Admin: helyszínek, asztalok (átnevezés, ki- és bekapcsolás, új QR-kód), nyomtatható QR-matricák, pult-kulcs, helyszín-adminok, beállítások, napló (ki, mikor, melyik asztalnál). A superadmin felhasználókat tilthat.
+- Szándék („Jövök”): helyszín, kezdési idő és tervezett időtartam. Semmit nem foglal le. A „ki jön” listát (és a darabszámot) csak belépett felhasználó látja.
+- Pult-nézet (közös pult-eszköz kulccsal): QR-olvasó (kamera), jóváhagyásra váró kérések, asztalok állapota, pult nyitása és zárása, labda visszaadva / elveszett, lejárt labdák, foglalás lezárása, asztal zárolása (feloldásig vagy időre), hibajelzések. Vissza nem adott labdával a játékos nem foglalhat újat.
+- Szerepkörök: **nem regisztrált** (asztalok állapota), **felhasználó** (játszik), **pultos** (a kijelölt helyszínek pult-nézetét is kezeli), **admin** (mindent kezel, szerepkört ad). Új helyszín csak pultossal hozható létre (egy regisztrált, nem admin felhasználó e-mail-címe; ő megkapja a pultos szerepkört). Az admin a Felhasználók oldalon tesz meg valakit pultossá (helyszínekkel) vagy adminná. A „Pult” gomb csak a pultosnak jelenik meg, és az ő pultjához visz (több helyszínnél választó oldalra). Az `ADMIN_EMAILS` adminjait és saját magát senki nem fokozhatja le, és nem tilthatja ki.
+- Admin: helyszínek, asztalok (átnevezés, ki- és bekapcsolás, új QR-kód), nyomtatható QR-matricák, beállítások, napló (ki, mikor, melyik asztalnál, név szerint), felhasználók: szerepkör és tiltás.
 - Nyelvek: hu (forrás), ro, en, de.
 
 A 2. fázis tervei a [PLAN.md](PLAN.md)-ben vannak: fotós hibajelzés, web push, statisztika.
@@ -26,6 +28,8 @@ npm run dev             # app: http://localhost:5174
 npm test                # szabályok és API (vitest)
 npm run typecheck
 ```
+
+Helyi tesztadatok (admin, pultos, játékos, egy helyszín három asztallal): `npm run seed`, utána indítsd újra a `dev:server`-t. A belépések: `admin@example.com`, `pult@example.com`, `jatekos@example.com`, a jelszó mindhárom fióknál `jelszo123`.
 
 SMTP nélkül a leveleket (megerősítés, jelszó) a szerver a konzolra írja: onnan lehet kimásolni a linket.
 
@@ -49,10 +53,10 @@ Környezeti változók:
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | MySQL/MariaDB. A táblákat (`play_*`) a szerver maga hozza létre. |
 | `SESSION_SECRET` | hosszú véletlen szöveg (pl. `openssl rand -hex 32`). Ha megváltozik, mindenki kilép. |
-| `ADMIN_EMAILS` | vesszővel elválasztva; ezek a regisztrált felhasználók superadminok |
+| `ADMIN_EMAILS` | vesszővel elválasztva; ezek a regisztrált felhasználók mindig adminok (a felületről nem fokozhatók le) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | kimenő levelek (a Plesk postafiókja is jó, pl. `play@macsok.org`) |
 | `PUBLIC_URL` | alapértelmezés: `https://play.macsok.org` |
 
 Ezután: **Node.js aktivieren**, és minden deploy után **App neu starten**. Ellenőrzés: `https://play.macsok.org/api/health` → `{"ok":true}`.
 
-Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Admin oldalon hozd létre a helyszínt és az asztalokat. Nyomtasd ki a QR-matricákat, és a pult eszközén nyisd meg az „Új pult-kulcs” linkjét.
+Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Admin oldalon hozd létre a helyszínt és az asztalokat. Nyomtasd ki a QR-matricákat. A pultos előbb regisztráljon: a helyszín létrehozásakor az ő e-mail-címét kell megadni. További pultosokat az Admin → Felhasználók oldalon lehet hozzárendelni; a pult eszközén mindenki a saját fiókjával lép be.

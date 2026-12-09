@@ -1,13 +1,16 @@
 // The rules of the place: who may take, extend, queue for a table. Pure functions over a
 // location document; the server runs them inside a transaction on that document.
 //
-// Nothing here is scheduled: a table's state (free / busy / offered to someone in the queue)
-// is worked out from the bookings and the queue every time it is read.
+// Nothing here is scheduled: a table's state (free / waiting for the bar / busy / offered to
+// someone in the queue) is worked out from the bookings and the queue every time it is read.
+//
+// A booking starts as a request (pending): the player shows a QR code at the bar, and the
+// clock starts only when the bar approves it, handing over the ball at the same time.
 import type { Activity, IntentView, LocationSummary, LocationView, MyBooking, TableState, TableView } from './api';
 import { fail } from './errors';
 import {
+  DEFAULT_SETTINGS,
   RULES_VERSION,
-  type BallState,
   type Booking,
   type BookingMinutes,
   type Id,
@@ -16,7 +19,9 @@ import {
   type LocationDoc,
   type LockReason,
   type QueueEntry,
+  type RejectReason,
   type Table,
+  type TableLock,
   type User,
 } from './types';
 
@@ -24,8 +29,34 @@ export const MIN = 60_000;
 /** Finished bookings stay in the document this long (the log keeps them for good). */
 const KEEP_FINISHED = 12 * 60 * MIN;
 
+/** How long a rejected request is shown to the player. */
+const SHOW_REJECTED = 10 * MIN;
+
+export const statusOf = (b: Booking) => b.status ?? 'active';
 export const bookingEnd = (b: Booking) => b.endedAt ?? b.endsAt;
-export const isRunning = (b: Booking, now: number) => b.endedAt === undefined && b.endsAt > now;
+const isOpen = (b: Booking, now: number) => b.endedAt === undefined && b.endsAt > now;
+/** Approved and not over: the clock runs. */
+export const isRunning = (b: Booking, now: number) => statusOf(b) === 'active' && isOpen(b, now);
+/** Asked for, waiting for the bar, not lapsed. */
+export const isPending = (b: Booking, now: number) => statusOf(b) === 'pending' && isOpen(b, now);
+
+/** Fills in what documents written by older versions lack. */
+export function upgradeDoc(doc: LocationDoc): LocationDoc {
+  const s = { ...DEFAULT_SETTINGS, ...doc.settings } as LocationDoc['settings'] & { pickupMin?: number };
+  delete s.pickupMin;
+  doc.settings = s;
+  // Gone with named bar and admin accounts: location admins and the shared bar key.
+  const old = doc as LocationDoc & { admins?: unknown; barKeyHash?: unknown; barKeyVersion?: unknown };
+  delete old.admins;
+  delete old.barKeyHash;
+  delete old.barKeyVersion;
+  return doc;
+}
+
+/** The table's lock, unless it has run out. */
+export function lockOf(table: Table, now: number): TableLock | undefined {
+  return table.lock && (table.lock.until === undefined || table.lock.until > now) ? table.lock : undefined;
+}
 
 export function tableOf(doc: LocationDoc, tableId: Id): Table {
   return doc.tables.find((t) => t.id === tableId) ?? fail('err_not_found', 404);
@@ -35,9 +66,19 @@ export function runningBooking(doc: LocationDoc, tableId: Id, now: number): Book
   return doc.bookings.find((b) => b.tableId === tableId && isRunning(b, now));
 }
 
+export function pendingBooking(doc: LocationDoc, tableId: Id, now: number): Booking | undefined {
+  return doc.bookings.find((b) => b.tableId === tableId && isPending(b, now));
+}
+
+/** The booking holding the table: the running one, or a request waiting for the bar. */
+export function holdingBooking(doc: LocationDoc, tableId: Id, now: number): Booking | undefined {
+  return doc.bookings.find((b) => b.tableId === tableId && (isRunning(b, now) || isPending(b, now)));
+}
+
 /** Since when the table has been free (only meaningful when it is). */
 function freeSince(doc: LocationDoc, table: Table, now: number): number {
-  let t = Math.max(doc.barChangedAt, table.unlockedAt ?? 0);
+  const lockEnded = table.lock?.until !== undefined && table.lock.until <= now ? table.lock.until : 0;
+  let t = Math.max(doc.barChangedAt, table.unlockedAt ?? 0, lockEnded);
   for (const b of doc.bookings) {
     if (b.tableId !== table.id) continue;
     const e = bookingEnd(b);
@@ -66,7 +107,7 @@ export interface Offer {
  */
 export function offerState(doc: LocationDoc, table: Table, now: number): { offer?: Offer; lapsed: QueueEntry[] } {
   const lapsed: QueueEntry[] = [];
-  if (!doc.barOpen || table.lock || !table.active || runningBooking(doc, table.id, now)) return { lapsed };
+  if (!doc.barOpen || lockOf(table, now) || !table.active || holdingBooking(doc, table.id, now)) return { lapsed };
   let start = freeSince(doc, table, now);
   for (const e of doc.queue.filter((q) => q.tableId === table.id).sort(byJoined)) {
     const s = Math.max(start, e.joinedAt);
@@ -84,8 +125,9 @@ export function offerState(doc: LocationDoc, table: Table, now: number): { offer
 
 export function tableState(doc: LocationDoc, table: Table, now: number): TableState {
   if (!doc.barOpen) return 'closed';
-  if (table.lock) return 'locked';
+  if (lockOf(table, now)) return 'locked';
   if (runningBooking(doc, table.id, now)) return 'busy';
+  if (pendingBooking(doc, table.id, now)) return 'pending';
   return offerState(doc, table, now).offer ? 'offered' : 'free';
 }
 
@@ -93,14 +135,16 @@ export function tableState(doc: LocationDoc, table: Table, now: number): TableSt
 
 export function tableView(doc: LocationDoc, table: Table, now: number, viewerId: Id | null, staff = false): TableView {
   const state = tableState(doc, table, now);
-  const b = runningBooking(doc, table.id, now);
+  const b = holdingBooking(doc, table.id, now);
+  const lock = lockOf(table, now);
   const { offer, lapsed } = offerState(doc, table, now);
   const gone = new Set(lapsed.map((e) => e.id));
   const waiting = queueOf(doc, table.id, now).filter((e) => !gone.has(e.id));
   const v: TableView = { id: table.id, name: table.name, state, queue: waiting.length };
-  if (table.lock) {
-    v.lockReason = table.lock.reason;
-    v.lockNote = table.lock.note;
+  if (lock) {
+    v.lockReason = lock.reason;
+    v.lockNote = lock.note;
+    v.lockUntil = lock.until;
   }
   if (b) v.endsAt = b.endsAt;
   if (offer) v.offerUntil = offer.until;
@@ -108,6 +152,12 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
     if (b && b.userId === viewerId) v.mine = myBooking(doc, b);
     const pos = waiting.findIndex((e) => e.userId === viewerId);
     if (pos >= 0) v.myQueue = { position: pos + 1, offered: offer?.entry.userId === viewerId };
+    if (!v.mine) {
+      const r = doc.bookings
+        .filter((x) => x.tableId === table.id && x.userId === viewerId && statusOf(x) === 'rejected' && bookingEnd(x) > now - SHOW_REJECTED)
+        .sort((x, y) => bookingEnd(y) - bookingEnd(x))[0];
+      if (r) v.myRejected = { at: bookingEnd(r), reason: r.rejectReason ?? 'other', note: r.rejectNote };
+    }
   }
   if (staff) {
     v.qrToken = table.qrToken;
@@ -118,14 +168,23 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
       v.bookingId = b.id;
       v.startsAt = b.startsAt;
       v.ball = b.ball;
-      v.pickupLate = b.ball === 'none' && now > b.startsAt + doc.settings.pickupMin * MIN;
+      if (statusOf(b) === 'pending') {
+        v.minutes = b.minutes;
+        v.conditionOk = b.conditionOk;
+        v.conditionNote = b.conditionNote;
+      }
     }
   }
   return v;
 }
 
 function myBooking(doc: LocationDoc, b: Booking): MyBooking {
+  const pending =
+    statusOf(b) === 'pending'
+      ? { token: b.confirmToken ?? '', code: b.confirmCode ?? '', minutes: b.minutes ?? 30, expiresAt: b.endsAt }
+      : undefined;
   return {
+    pending,
     bookingId: b.id,
     startsAt: b.startsAt,
     endsAt: b.endsAt,
@@ -177,9 +236,17 @@ export function activityOf(docs: LocationDoc[], userId: Id, now: number): Activi
     for (const b of doc.bookings) {
       if (b.userId !== userId) continue;
       if (ballOverdue(doc, b, now)) a.overdueBalls++;
-      if (isRunning(b, now)) {
+      if (isRunning(b, now) || isPending(b, now)) {
         const t = tableOf(doc, b.tableId);
-        a.booking = { locationId: doc.id, locationName: doc.name, tableName: t.name, qrToken: t.qrToken, endsAt: b.endsAt, ball: b.ball };
+        a.booking = {
+          locationId: doc.id,
+          locationName: doc.name,
+          tableName: t.name,
+          qrToken: t.qrToken,
+          endsAt: b.endsAt,
+          ball: b.ball,
+          pending: isPending(b, now),
+        };
       }
     }
     for (const t of doc.tables) {
@@ -203,38 +270,52 @@ export function checkPlayer(user: User, activity: Activity) {
   if (activity.overdueBalls > 0) fail('err_ball_overdue', 403);
 }
 
-function checkTableOpen(doc: LocationDoc, table: Table) {
+function checkTableOpen(doc: LocationDoc, table: Table, now: number) {
   if (!table.active) fail('err_not_found', 404);
   if (!doc.barOpen) fail('err_bar_closed');
-  if (table.lock) fail('err_table_locked');
+  if (lockOf(table, now)) fail('err_table_locked');
 }
 
-export function book(
-  doc: LocationDoc,
-  tableId: Id,
-  user: User,
-  activity: Activity,
-  minutes: BookingMinutes,
-  conditionOk: boolean,
-  now: number,
-  id: Id,
-): Booking {
+export interface BookRequest {
+  minutes: BookingMinutes;
+  conditionOk: boolean;
+  conditionNote?: string;
+  /** The QR code's secret (random, from the server). */
+  token: string;
+  /** Makes a random four-digit code; asked again until it differs from the other requests'. */
+  newCode: () => string;
+}
+
+/**
+ * The player asks for a free table. The request holds it for confirmMin minutes; the clock
+ * starts when the bar approves it (approve).
+ */
+export function book(doc: LocationDoc, tableId: Id, user: User, activity: Activity, req: BookRequest, now: number, id: Id): Booking {
   const table = tableOf(doc, tableId);
-  checkTableOpen(doc, table);
+  checkTableOpen(doc, table, now);
   checkPlayer(user, activity);
-  const running = runningBooking(doc, tableId, now);
-  if (running) fail(running.userId === user.id ? 'err_has_booking' : 'err_table_busy');
+  const held = holdingBooking(doc, tableId, now);
+  if (held) fail(held.userId === user.id ? 'err_has_booking' : isPending(held, now) ? 'err_table_pending' : 'err_table_busy');
   if (activity.booking) fail('err_has_booking');
   const { offer, lapsed } = offerState(doc, table, now);
   if (offer && offer.entry.userId !== user.id) fail('err_table_offered');
+  const codes = new Set(doc.bookings.filter((x) => isPending(x, now)).map((x) => x.confirmCode));
+  let code = req.newCode();
+  for (let i = 0; i < 50 && codes.has(code); i++) code = req.newCode();
   const b: Booking = {
     id,
     tableId,
     userId: user.id,
     userName: user.name,
+    status: 'pending',
     startsAt: now,
-    endsAt: now + minutes * MIN,
-    conditionOk,
+    endsAt: now + doc.settings.confirmMin * MIN,
+    minutes: req.minutes,
+    requestedAt: now,
+    confirmToken: req.token,
+    confirmCode: code,
+    conditionOk: req.conditionOk,
+    conditionNote: req.conditionNote,
     ball: 'none',
   };
   doc.bookings.push(b);
@@ -257,6 +338,17 @@ export function extend(doc: LocationDoc, tableId: Id, userId: Id, minutes: Booki
   return b;
 }
 
+/** The player withdraws their request before the bar approves it. */
+export function cancelOwn(doc: LocationDoc, tableId: Id, userId: Id, now: number): Booking {
+  const b = pendingBooking(doc, tableId, now);
+  if (!b || b.userId !== userId) return fail('err_not_yours');
+  b.status = 'cancelled';
+  b.endedAt = now;
+  b.endedBy = 'user';
+  delete b.confirmToken;
+  return b;
+}
+
 /** The player ends their own booking early. */
 export function endOwn(doc: LocationDoc, tableId: Id, userId: Id, now: number): Booking {
   const b = runningBooking(doc, tableId, now);
@@ -268,7 +360,7 @@ export function endOwn(doc: LocationDoc, tableId: Id, userId: Id, now: number): 
 
 export function joinQueue(doc: LocationDoc, tableId: Id, user: User, activity: Activity, now: number, id: Id): QueueEntry {
   const table = tableOf(doc, tableId);
-  checkTableOpen(doc, table);
+  checkTableOpen(doc, table, now);
   checkPlayer(user, activity);
   if (activity.booking) fail('err_has_booking');
   // Places whose turn has passed are gone: whoever comes back joins at the end.
@@ -280,8 +372,7 @@ export function joinQueue(doc: LocationDoc, tableId: Id, user: User, activity: A
     return mine;
   }
   if (activity.queue && activity.queue.locationId !== doc.id) fail('err_in_queue');
-  const running = runningBooking(doc, tableId, now);
-  if (!running && !offerState(doc, table, now).offer) fail('err_queue_free');
+  if (!holdingBooking(doc, tableId, now) && !offerState(doc, table, now).offer) fail('err_queue_free');
   doc.queue = doc.queue.filter((e) => e.userId !== user.id);
   const e: QueueEntry = { id, tableId, userId: user.id, userName: user.name, joinedAt: now, refreshedAt: now };
   doc.queue.push(e);
@@ -317,15 +408,75 @@ export function bookingOf(doc: LocationDoc, bookingId: Id): Booking {
   return doc.bookings.find((b) => b.id === bookingId) ?? fail('err_not_found', 404);
 }
 
-export function setBall(doc: LocationDoc, bookingId: Id, ball: Exclude<BallState, 'none'>, now: number): Booking {
+/** The request a scanned QR code stands for. */
+export function bookingOfToken(doc: LocationDoc, token: string): Booking {
+  return (token && doc.bookings.find((b) => b.confirmToken === token)) || fail('err_bad_confirm');
+}
+
+/** A request the bar can still decide on. */
+function openRequest(doc: LocationDoc, bookingId: Id, now: number): Booking {
   const b = bookingOf(doc, bookingId);
-  if (ball === 'out') {
-    if (b.ball === 'out' || !isRunning(b, now)) fail('err_ball_state');
-    b.ballOutAt = now;
-  } else {
-    if (b.ball !== 'out') fail('err_ball_state');
-    b.ballBackAt = now;
+  if (statusOf(b) !== 'pending' || b.endedAt !== undefined) fail('err_bad_confirm');
+  if (!isPending(b, now)) fail('err_request_expired');
+  return b;
+}
+
+/**
+ * The bar approves a request (from its QR code, or with its four-digit code): the clock starts
+ * now and the ball is out. The player is checked again (ban, balls not brought back).
+ */
+export function approve(doc: LocationDoc, bookingId: Id, user: User, activity: Activity, now: number, code?: string): Booking {
+  const b = openRequest(doc, bookingId, now);
+  if (code !== undefined && code !== b.confirmCode) fail('err_bad_confirm');
+  checkTableOpen(doc, tableOf(doc, b.tableId), now);
+  checkPlayer(user, activity);
+  b.status = 'active';
+  b.approvedAt = now;
+  b.startsAt = now;
+  b.endsAt = now + (b.minutes ?? 30) * MIN;
+  b.ball = 'out';
+  b.ballOutAt = now;
+  delete b.confirmToken;
+  delete b.confirmCode;
+  return b;
+}
+
+/** The bar turns a request down: the table is free again (or offered to the queue). */
+export function reject(
+  doc: LocationDoc,
+  bookingId: Id,
+  reason: RejectReason,
+  note: string | undefined,
+  by: 'bar' | 'admin',
+  now: number,
+): Booking {
+  const b = openRequest(doc, bookingId, now);
+  b.status = 'rejected';
+  b.rejectReason = reason;
+  b.rejectNote = note || undefined;
+  b.endedAt = now;
+  b.endedBy = by;
+  delete b.confirmToken;
+  delete b.confirmCode;
+  return b;
+}
+
+/** Ends what holds a table: the running booking ends, a waiting request is withdrawn. */
+function release(b: Booking, by: 'lock' | 'close', now: number) {
+  b.endedAt = now;
+  b.endedBy = by;
+  if (statusOf(b) === 'pending') {
+    b.status = 'cancelled';
+    delete b.confirmToken;
+    delete b.confirmCode;
   }
+}
+
+/** Only the way back: the ball leaves the bar when the request is approved. */
+export function setBall(doc: LocationDoc, bookingId: Id, ball: 'back' | 'lost', now: number): Booking {
+  const b = bookingOf(doc, bookingId);
+  if (b.ball !== 'out') fail('err_ball_state');
+  if (ball === 'back') b.ballBackAt = now;
   b.ball = ball;
   return b;
 }
@@ -339,7 +490,10 @@ export function staffEnd(doc: LocationDoc, bookingId: Id, by: 'bar' | 'admin', n
   return b;
 }
 
-/** Locks a table: its running booking ends and its queue empties. Returns the ended booking. */
+/**
+ * Locks a table, until unlocked or for `minutes`: its running booking ends, a waiting request
+ * is withdrawn and its queue empties. Returns the ended booking or request.
+ */
 export function lockTable(
   doc: LocationDoc,
   tableId: Id,
@@ -347,15 +501,13 @@ export function lockTable(
   note: string | undefined,
   by: string,
   now: number,
+  minutes?: number,
 ): Booking | undefined {
   const t = tableOf(doc, tableId);
-  const b = runningBooking(doc, tableId, now);
-  if (b) {
-    b.endedAt = now;
-    b.endedBy = 'lock';
-  }
+  const b = holdingBooking(doc, tableId, now);
+  if (b) release(b, 'lock', now);
   doc.queue = doc.queue.filter((e) => e.tableId !== tableId);
-  t.lock = { reason, note: note || undefined, at: now, by };
+  t.lock = { reason, note: note || undefined, at: now, by, until: minutes ? now + minutes * MIN : undefined };
   return b;
 }
 
@@ -365,15 +517,14 @@ export function unlockTable(doc: LocationDoc, tableId: Id, now: number) {
   t.unlockedAt = now;
 }
 
-/** Opens or closes the bar. Closing ends every running booking and empties the queues. */
+/** Opens or closes the bar. Closing ends every running booking and request, and empties the queues. */
 export function setBarOpen(doc: LocationDoc, open: boolean, now: number): Booking[] {
   if (doc.barOpen === open) return [];
   const ended: Booking[] = [];
   if (!open) {
     for (const b of doc.bookings)
-      if (isRunning(b, now)) {
-        b.endedAt = now;
-        b.endedBy = 'close';
+      if (isRunning(b, now) || isPending(b, now)) {
+        release(b, 'close', now);
         ended.push(b);
       }
     doc.queue = [];
@@ -383,8 +534,18 @@ export function setBarOpen(doc: LocationDoc, open: boolean, now: number): Bookin
   return ended;
 }
 
-/** Drops what no longer matters: lapsed queue places, past plans, old finished bookings. */
+/** Drops what no longer matters: lapsed queue places, past plans, old finished bookings, run-out locks. */
 export function prune(doc: LocationDoc, now: number) {
+  for (const t of doc.tables)
+    if (t.lock && !lockOf(t, now)) {
+      t.unlockedAt = t.lock.until;
+      delete t.lock;
+    }
+  for (const b of doc.bookings)
+    if (statusOf(b) === 'pending' && b.confirmToken && !isPending(b, now)) {
+      delete b.confirmToken; // a lapsed request's QR code no longer works
+      delete b.confirmCode;
+    }
   doc.queue = doc.queue.filter((e) => queueExpires(doc, e) > now);
   doc.intents = doc.intents.filter((i) => intentEnd(i) > now);
   doc.bookings = doc.bookings.filter((b) => isRunning(b, now) || b.ball === 'out' || bookingEnd(b) > now - KEEP_FINISHED);

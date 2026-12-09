@@ -15,7 +15,8 @@ async function ctx(phone) {
   );
   const p = await c.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
-  p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  p.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+  p.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.request().method()} ${r.url()}`));
   return p;
 }
 async function register(p, name, email) {
@@ -35,9 +36,13 @@ async function register(p, name, email) {
 
 const boss = await ctx(false);
 await register(boss, 'Boss', 'boss@x.hu');
+// The bar user registers first: a new location needs its bar.
+const bar = await ctx(false);
+await register(bar, 'Peti', 'pult@x.hu');
 await boss.goto(`${BASE}/#/admin`);
 await boss.fill('form.form-row input >> nth=0', 'Csocsó Klub');
 await boss.fill('form.form-row input >> nth=1', 'Marosvásárhely');
+await boss.fill('form.form-row input >> nth=2', 'pult@x.hu');
 await boss.click('text=Létrehozás');
 await boss.waitForSelector('text=Asztalok');
 for (const n of ['Asztal 1', 'Asztal 2']) {
@@ -45,18 +50,23 @@ for (const n of ['Asztal 1', 'Asztal 2']) {
   await boss.click('text=Asztal hozzáadása');
   await boss.waitForSelector(`b:text("${n}")`);
 }
-await boss.click('text=Új pult-kulcs');
-const barLink = await boss.textContent('code.break');
 await boss.screenshot({ path: `${SHOTS}/admin.png`, fullPage: true });
 const locId = boss.url().split('/admin/l/')[1];
 await boss.goto(`${BASE}/#/admin/l/${locId}/qr`);
 await boss.waitForSelector('.sticker');
 await boss.screenshot({ path: `${SHOTS}/stickers.png` });
 const qrLink = await boss.getAttribute('.sticker svg', 'aria-label');
-console.log('bar link', barLink, 'qr', qrLink);
+console.log('qr', qrLink);
 
-const bar = await ctx(false);
-await bar.goto(barLink);
+// The bar user's own Bar button leads to this bar.
+await boss.goto(`${BASE}/#/admin/users`);
+await boss.waitForSelector('tr:has-text("pult@x.hu")');
+await boss.screenshot({ path: `${SHOTS}/admin-users.png`, fullPage: true });
+await bar.goto(`${BASE}/#/`);
+await bar.reload(); // a fresh load picks up the new role
+await bar.click('header >> text=Pult');
+await bar.waitForSelector('text=Pult nyitása');
+await bar.goto(`${BASE}/#/bar/${locId}`);
 await bar.waitForSelector('text=Pult nyitása');
 await bar.click('text=Pult nyitása');
 await bar.waitForSelector('text=A pult nyitva van');
@@ -68,13 +78,24 @@ await anna.waitForSelector('text=Rendben van az asztal?');
 await anna.screenshot({ path: `${SHOTS}/table-free.png`, fullPage: true });
 await anna.click('text=Igen, rendben van');
 await anna.click('text=Foglalás: 30 perc');
-await anna.waitForSelector('.ticket');
-await anna.screenshot({ path: `${SHOTS}/ticket.png`, fullPage: true });
+await anna.waitForSelector('.ticket-pending');
+await anna.screenshot({ path: `${SHOTS}/ticket-pending.png`, fullPage: true });
+const confirmUrl = await anna.getAttribute('.ticket-qr svg', 'aria-label');
 
-await bar.waitForSelector('text=Labda kiadva', { timeout: 10000 });
-await bar.click('text=Labda kiadva');
+// The bar sees the request, then "scans" it: the bar device opens the QR code's link.
+await bar.waitForSelector('text=Jóváhagyásra vár', { timeout: 10000 });
+await bar.screenshot({ path: `${SHOTS}/bar-pending.png`, fullPage: true });
+await bar.goto(confirmUrl);
+await bar.waitForSelector('text=Jóváhagyom – labda kiadva');
+await bar.screenshot({ path: `${SHOTS}/bar-confirm.png` });
+await bar.click('text=Jóváhagyom – labda kiadva');
 await bar.waitForSelector('.list li >> text=Anna');
 await bar.screenshot({ path: `${SHOTS}/bar.png`, fullPage: true });
+
+// The same link on a player's phone only says that the bar scans it.
+const nosy = await ctx(true);
+await nosy.goto(confirmUrl);
+await nosy.waitForSelector('text=Ezt a kódot a pultos olvassa be');
 
 const bela = await ctx(true);
 await register(bela, 'Béla', 'bela@x.hu');
@@ -91,6 +112,18 @@ await anna.waitForSelector('text=Az asztal a sorban állónak van felajánlva');
 await bela.reload();
 await bela.waitForSelector('text=Te jössz!');
 await bela.screenshot({ path: `${SHOTS}/offered.png`, fullPage: true });
+
+// Béla asks; the bar approves from its list with the four digits on his screen.
+await bela.click('text=Igen, rendben van');
+await bela.click('text=Foglalás: 1 óra');
+await bela.waitForSelector('.ticket-code');
+const code = (await bela.textContent('.ticket-code')).match(/\d{4}/)[0];
+await bar.waitForSelector('text=Jóváhagyás kóddal', { timeout: 10000 });
+await bar.click('text=Jóváhagyás kóddal');
+await bar.fill('.code-input', code);
+await bar.screenshot({ path: `${SHOTS}/bar-code.png` });
+await bar.click('.modal >> text=Jóváhagyom – labda kiadva');
+await bela.waitForSelector('text=Labda nálad', { timeout: 10000 });
 
 await anna.goto(`${BASE}/#/l/${locId}`);
 await anna.click('text=Jelzem');

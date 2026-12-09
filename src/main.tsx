@@ -9,7 +9,9 @@ import './ui/styles.css';
 const q = new URLSearchParams(location.search);
 const route = q.get('t')
   ? `/t/${encodeURIComponent(q.get('t')!)}`
-  : q.get('verify')
+  : q.get('c')
+    ? `/c/${encodeURIComponent(q.get('c')!)}`
+    : q.get('verify')
     ? `/verify?token=${encodeURIComponent(q.get('verify')!)}`
     : q.get('reset')
       ? `/reset?token=${encodeURIComponent(q.get('reset')!)}`

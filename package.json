@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "dev:server": "DATA_FILE=server-data.json ADMIN_EMAILS=${ADMIN_EMAILS:-admin@example.com} tsx watch server/main.ts",
+    "seed": "DATA_FILE=server-data.json tsx server/seed.ts",
     "build": "tsc -b && vite build",
     "build:server": "esbuild server/main.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist-server/app.js --log-level=warning",
     "preview": "vite preview",
@@ -16,6 +17,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "hono": "^4.13.23",
+    "jsqr": "^1.4.0",
     "mysql2": "^3.26.1",
     "nodemailer": "^10.6.4",
     "qrcode-generator": "^2.0.4",

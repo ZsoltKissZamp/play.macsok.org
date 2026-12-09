@@ -1,5 +1,5 @@
 // Passwords, sessions and email tokens. Sessions are signed cookies (HMAC), not rows:
-// bumping a user's sessionVersion logs them out everywhere; a new bar key logs bar devices out.
+// bumping a user's sessionVersion logs them out everywhere.
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { Id } from '../shared/types';
 
@@ -54,15 +54,6 @@ export class Signer {
   readSession(token: string | undefined): { userId: Id; version: number } | null {
     const p = this.verify(token);
     return p && p[0] === 'u' && p.length === 3 ? { userId: p[1], version: Number(p[2]) } : null;
-  }
-
-  // Bar device cookie: one entry per location, b.<locationId>.<barKeyVersion>
-  bar(locationId: Id, version: number) {
-    return this.sign('b', locationId, version);
-  }
-  readBar(token: string): { locationId: Id; version: number } | null {
-    const p = this.verify(token);
-    return p && p[0] === 'b' && p.length === 3 ? { locationId: p[1], version: Number(p[2]) } : null;
   }
 
   // Email tokens: <kind>.<userId>.<expires>[.<bound>]. A reset token is bound to the current

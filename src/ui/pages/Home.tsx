@@ -17,7 +17,8 @@ export function HomePage() {
         <Card className="card-accent">
           <h2>{t('home_my_booking')}</h2>
           <p>
-            {act.booking.locationName} · <b>{act.booking.tableName}</b> · {t('until', { time: fmtTime(t, act.booking.endsAt) })}
+            {act.booking.locationName} · <b>{act.booking.tableName}</b> ·{' '}
+            {act.booking.pending ? t('home_pending') : t('until', { time: fmtTime(t, act.booking.endsAt) })}
           </p>
           <Link className="btn btn-primary" to={`/t/${act.booking.qrToken}`}>
             {t('home_open_table')}

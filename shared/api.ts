@@ -1,10 +1,12 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
-import type { BallState, Id, IntentMinutes, LockReason, LogEvent, Settings } from './types';
+import type { BallState, BookingMinutes, Id, IntentMinutes, LockReason, LogEvent, RejectReason, Role, Settings } from './types';
 
-export type TableState = 'free' | 'busy' | 'offered' | 'locked' | 'closed';
+export type TableState = 'free' | 'pending' | 'busy' | 'offered' | 'locked' | 'closed';
 
 export interface MyBooking {
   bookingId: Id;
+  /** Set while the request waits for the bar: what the player shows there. */
+  pending?: { token: string; code: string; minutes: BookingMinutes; expiresAt: number };
   startsAt: number;
   endsAt: number;
   ball: BallState;
@@ -20,7 +22,9 @@ export interface TableView {
   state: TableState;
   lockReason?: LockReason;
   lockNote?: string;
-  /** When the running booking ends. */
+  /** A timed lock lifts at this time. */
+  lockUntil?: number;
+  /** When the running booking ends (while pending: when the request lapses). */
   endsAt?: number;
   /** Players waiting in the queue (offered one included). */
   queue: number;
@@ -29,14 +33,18 @@ export interface TableView {
   mine?: MyBooking;
   /** The viewer's place in this table's queue (1 = next), and whether it is offered to them. */
   myQueue?: { position: number; offered: boolean };
+  /** The bar recently turned down the viewer's request for this table. */
+  myRejected?: { at: number; reason: RejectReason; note?: string };
   // Staff (bar, admin) only:
   qrToken?: string;
   player?: string;
   bookingId?: Id;
   startsAt?: number;
   ball?: BallState;
-  /** The ball was not picked up within the pickup time. */
-  pickupLate?: boolean;
+  /** While pending: the length asked for, and whether the player found a fault. */
+  minutes?: BookingMinutes;
+  conditionOk?: boolean;
+  conditionNote?: string;
   waiting?: string[];
   active?: boolean;
 }
@@ -70,7 +78,8 @@ export interface LocationSummary {
 }
 
 export interface Activity {
-  booking?: { locationId: Id; locationName: string; tableName: string; qrToken: string; endsAt: number; ball: BallState };
+  /** The running booking, or the request waiting for the bar (pending). */
+  booking?: { locationId: Id; locationName: string; tableName: string; qrToken: string; endsAt: number; ball: BallState; pending: boolean };
   queue?: { locationId: Id; locationName: string; tableName: string; qrToken: string; position: number; offered: boolean };
   intent?: { locationId: Id; locationName: string; id: Id; at: number; minutes: IntentMinutes };
   /** Balls the user has not brought back, past the grace time: no new booking until settled. */
@@ -84,16 +93,14 @@ export interface MeUser {
   verified: boolean;
   rulesVersion: number;
   banned: boolean;
-  superadmin: boolean;
-  /** Locations the user administers. */
-  adminOf: Id[];
+  role: Role;
   lang?: string;
 }
 
 export interface MeRes {
   user: MeUser | null;
   activity: Activity | null;
-  /** Locations whose bar this device is logged in to. */
+  /** Locations whose bar is given to the user (the bar role): their bar button leads there. */
   barOf: Id[];
   serverNow: number;
 }
@@ -121,10 +128,26 @@ export interface BarRes {
   serverNow: number;
 }
 
+/** What the bar sees after scanning a player's QR code. */
+export interface ConfirmView {
+  bookingId: Id;
+  tableId: Id;
+  tableName: string;
+  player: string;
+  minutes: BookingMinutes;
+  requestedAt: number;
+  expiresAt: number;
+  conditionOk: boolean;
+  conditionNote?: string;
+  /** Balls the player still owes (past the grace time): approving is refused. */
+  overdueBalls: number;
+  banned: boolean;
+}
+
 export interface AdminLocationRes {
   location: LocationView;
-  admins: Array<{ id: Id; name: string; email: string }>;
-  hasBarKey: boolean;
+  /** The users who work this location's bar. */
+  barUsers: Array<{ id: Id; name: string; email: string }>;
   serverNow: number;
 }
 
@@ -142,4 +165,8 @@ export interface AdminUserView {
   createdAt: number;
   banned: boolean;
   banNote?: string;
+  role: Role;
+  barOf: Id[];
+  /** An admin from the server's ADMIN_EMAILS: the role cannot be changed here. */
+  fixedAdmin: boolean;
 }

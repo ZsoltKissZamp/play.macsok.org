@@ -63,11 +63,14 @@ A státuszt **nem tároljuk**, hanem lekéréskor számoljuk a foglalásokból, 
 
 ### 4.3 QR-szkennelés → foglalás
 1. A telefon kamerája megnyitja a `/t/<qrToken>` oldalt (nem kell app).
-2. Bejelentkezés nélkül is látszik: helyszín, asztal, **státusz**, mikor szabadul, hányan várnak, jelzett szándékok.
+2. Bejelentkezés nélkül is látszik: helyszín, asztal, **státusz**, mikor szabadul, hányan várnak. A jelzett szándékok („ki jön”) csak belépve (ld. 10.).
 3. **Szabad** asztal, bejelentkezve (és nincs előtte senki a sorban):
    - „Rendben van az asztal?” → *Igen* / *Hibát jelzek* (fotó).
-   - **30 perc** / **60 perc** → foglalás.
-4. Foglalás után a **„Mutasd a pultnál”** képernyő: nagy, jól látható kártya (név, asztal, lejárat, élő óra, hogy ne lehessen képernyőképpel csalni). A pultos ennek alapján adja a labdát, és a pult-nézetben rányom: **Labda kiadva**.
+   - **30 perc** / **60 perc** → **foglalási kérés**. A kérés lefoglalja az asztalt, amíg a pult dönt róla, de legfeljebb `confirmMin` percig (alapból 10; az admin 2–30 perc között állíthatja). Utána magától lejár.
+4. Kérés után a **„Mutasd ezt a pultnál”** képernyő: név, asztal, időtartam, **QR-kód** (`https://play.macsok.org/?c=<token>`), 4 jegyű tartalék kód, élő óra, hogy ne lehessen képernyőképpel csalni. A pultos a pult-nézetben beolvassa a kódot, és:
+   - **Jóváhagyja** → ekkor indul az óra, és egyben a labda is kiadva. Jóváhagyáskor újra ellenőrizzük a tiltást és a labdatartozást.
+   - **Elutasítja** indokkal (nincs itt / labdatartozás / asztal nem használható / egyéb) → az asztal szabad, vagy a sorban következőé; a játékos látja az indokot.
+   - A játékos maga is visszavonhatja a kérést. A QR-kód egyszer használható, és csak az adott helyszín pultján érvényes.
 5. **Foglalt**, és az övé: visszaszámláló, **Hosszabbítás**, **Befejezés most**, **Hibát jelzek**.
 6. **Foglalt**, és nem az övé: **„Beállok a sorba”** → látja a helyét a sorban és a várható időt.
 7. **Zárolt**: indok, várható feloldás.
@@ -93,10 +96,12 @@ A státuszt **nem tároljuk**, hanem lekéréskor számoljuk a foglalásokból, 
 
 ### 4.7 Pult-nézet (pultos szerepkör)
 Tableten vagy a pultos telefonján, egyetlen képernyő a helyszín összes asztalával:
-- Asztalonként: ki foglalja, meddig, labda kint van-e, hányan várnak.
-- Gombok: **Labda kiadva** / **Labda visszaadva**.
+- **QR beolvasása**: a pult eszközének kamerájával (BarcodeDetector, ahol nincs: jsQR). A beolvasott kérésnél látszik a név, az asztal, az időtartam, az állapot-ellenőrzés és az esetleges tartozás → **Jóváhagyom – labda kiadva** / **Elutasítom**. Ha a pult eszköze sima kameraalkalmazással nyitja meg a linket, ugyanide jut.
+- **Jóváhagyásra vár** lista: kamera nélkül a játékos 4 jegyű kódjával lehet jóváhagyni, vagy elutasítani.
+- Asztalonként: állapot (szabad / jóváhagyásra vár / foglalt / felajánlva / zárolt / zárva), ki foglalja, meddig, labda kint van-e, hányan várnak.
+- Gomb: **Labda visszaadva** (a kiadás a jóváhagyással történik).
 - Lista: lejárt, de vissza nem adott labdák.
-- Gyors akciók: foglalás lezárása (pl. elment a játékos), asztal zárolása („kiömlött rá valami”) + hibajelentés.
+- Gyors akciók: foglalás lezárása (pl. elment a játékos), asztal zárolása („kiömlött rá valami”) feloldásig vagy 15 / 30 / 60 / 120 percre. Zárolás a függő kérést is visszavonja.
 - A pultos belépése: saját fiók `bar` szerepkörrel az adott helyszínhez, vagy egy helyszínhez kötött, hosszan élő „pult eszköz” belépés (nyitott kérdés).
 
 ### 4.8 Admin / helyszínfelelős
@@ -137,7 +142,7 @@ Hono szerver váz, `Storage` absztrakció (memória + MySQL), vitest-es API-tesz
 ### 6.3 Ami más, mint a Seventben
 - **Kell bejelentkezés** (személyhez kell kötni az asztalt és a labdát). E-mail + jelszó (argon2id) és/vagy e-mailes belépőlink; `httpOnly` + `Secure` + `SameSite=Lax` cookie, szerveroldali `sessions` tábla. E-mail a Plesk SMTP-n (nodemailer).
 - Nincs offline / IndexedDB: a szerver az egyetlen igazság.
-- Szerepkörök: `player`, helyszínenként `bar` és `location_admin`, valamint `superadmin`.
+- Szerepkörök: nem regisztrált, `user`, `bar` (helyszínekhez rendelve), `admin` (ld. 10.).
 - Élő frissítés: a táblázatos nézetek (pult, asztal-oldal) 5–10 mp-enként lekérdeznek; SSE később, ha kell.
 
 ### 6.4 Adatbázis (vázlat)
@@ -252,7 +257,7 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 ## 8. Döntések (2026-12-07, 3. kör)
 
 1. **Asztalhasználat csak nyitott pultnál.** A pult-nézetben van „Pult nyitva / zárva” kapcsoló. Zárt pultnál minden asztal „Zárva”, foglalni és sorba állni nem lehet; zárásnál a futó foglalások véget érnek, a sor kiürül, a kint lévő labdák tartozásként megmaradnak.
-2. **Közös pult-fiók helyszínenként.** Az admin létrehoz egy pult-kulcsot (link + QR), a pult eszköze ezzel lép be; új kulcs generálásával a régi eszközök kijelentkeznek. A napló „pult” néven rögzíti a műveleteket.
+2. ~~**Közös pult-fiók helyszínenként.**~~ Felváltotta a név szerinti pultos fiók (10.).
 3. **Szándék csak helyszínre:** kezdési idő + tervezett időtartam (30 perc / 1 óra / másfél / 2 óra).
 4. **A pultos is zárolhat** asztalt (indoklással).
 5. Geolokáció nem kell; a jelenlétet a pultnál felvett labda bizonyítja.
@@ -262,3 +267,29 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 - Több játékos megadása egy foglalásban (2v2).
 - Napló megőrzési ideje (javaslat: 12 hónap).
 - Szabályzat szerkesztése adminfelületről (az MVP-ben a szabályzat a kódban van, verziószámmal).
+
+## 9. Döntések (2026-12-09): pult-jóváhagyás QR-kóddal
+
+1. A foglalás kéréssel indul; **a pult jóváhagyása egyben a labda kiadása**, és az óra is ekkor indul (nem a kéréskor).
+2. **Hosszabbításhoz nem kell** pult-jóváhagyás (a labda már kint van); a sor-szabály marad.
+3. A kérés **lefoglalja az asztalt**, érvényessége helyszínenként állítható (`confirmMin`, 2–30 perc, alapból 10). A régi `pickupMin` („nem vette fel a labdát”) megszűnt.
+4. Ha a sorból felajánlott asztalra tett kérést a pult elutasítja, a játékos **elveszíti a helyét**: az asztal a következőé.
+5. Kamera nélkül a listából is jóvá lehet hagyni, **de csak a játékos 4 jegyű kódjával**.
+6. A zárolásnak lehet **időzített feloldása** (15 / 30 / 60 / 120 perc), vagy marad feloldásig.
+7. ~~A „pult account” a pult-kulcsos eszköz.~~ Felváltotta a név szerinti pultos fiók (10.).
+
+## 10. Döntések (2026-12-09): négy felhasználótípus
+
+| Típus | Mit lát / tehet |
+| --- | --- |
+| **Nem regisztrált** | Helyszínek, asztalok állapota. A „ki jön” lista és darabszám **nem** látszik. |
+| **Felhasználó** (`user`) | Foglal, sorba áll, jelzi, hogy jön, látja, ki jön. |
+| **Pultos** (`bar`) | Mint a felhasználó, plusz a hozzárendelt helyszínek pult-nézete: QR-jóváhagyás, labdák, zárolás, pult nyitása/zárása. |
+| **Admin** (`admin`) | Mindent kezel: helyszínek, asztalok, beállítások, napló, felhasználók; szerepkört ad (pultos helyszínekkel, admin). |
+
+1. A szerepköröket az admin felület **Felhasználók** oldalán kezeljük – nincs külön aldomain (egy app, egy belépés; a jogosultságot úgyis a szerver ellenőrzi).
+2. **Egy, globális admin** szerepkör; a helyszínenkénti admin megszűnt. Az `ADMIN_EMAILS` adminjai mindig adminok, a felületről nem fokozhatók le és nem tilthatók; saját szerepkörét senki nem módosíthatja (nem zárhatja ki magát).
+3. **Csak név szerinti pultos fiókok**: a közös pult-kulcs megszűnt. A napló név szerint rögzíti, ki hagyta jóvá a kérést, ki vette vissza a labdát.
+4. Átállás: a régi helyszín-adminok és pult-kulcsok a deploy után nem működnek; az adminnak a Felhasználók oldalon kell kiosztania a pultos és admin szerepköröket.
+5. **Új helyszín csak pultossal**: létrehozáskor kötelező megadni egy regisztrált, nem admin felhasználót (e-mail), aki pultos szerepkört kap a helyszínhez. Az admin helyszín-oldalán látszik, kik a pultosai.
+6. **A „Pult” gomb csak a pultosé**: az ő pultjához visz (több helyszín esetén választó oldalra). Az adminnak nincs pult gombja; a szerver továbbra is engedi, hogy szükség esetén belépjen a pultba.

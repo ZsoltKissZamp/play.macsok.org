@@ -49,3 +49,17 @@ export function Qr({ value, size = 200 }: { value: string; size?: number }) {
 
 /** The QR link of a table. */
 export const tableLink = (qrToken: string) => `${location.origin}/?t=${encodeURIComponent(qrToken)}`;
+
+/** The link in a player's booking-request QR code: the bar scans it. */
+export const confirmLink = (token: string) => `${location.origin}/?c=${encodeURIComponent(token)}`;
+
+/** The request token from a scanned QR code: a confirm link, or the bare token. */
+export function tokenOfScan(text: string): string | null {
+  try {
+    const c = new URL(text).searchParams.get('c');
+    if (c) return c;
+  } catch {
+    /* not a link */
+  }
+  return /^[A-Za-z0-9_-]{16,64}$/.test(text.trim()) ? text.trim() : null;
+}

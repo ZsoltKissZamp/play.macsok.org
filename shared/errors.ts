@@ -28,9 +28,14 @@ export const ERR_KEYS = [
   'err_queue_free',
   'err_bad_token',
   'err_rate_limit',
-  'err_bad_bar_key',
   'err_intent_time',
   'err_ball_state',
+  'err_request_expired',
+  'err_bad_confirm',
+  'err_table_pending',
+  'err_wrong_location',
+  'err_role_locked',
+  'err_bar_user',
 ] as const;
 
 export type ErrKey = (typeof ERR_KEYS)[number];

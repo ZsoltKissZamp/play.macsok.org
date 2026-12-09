@@ -6,7 +6,7 @@ import { LANGS, setLang, useT, type Lang } from '../i18n';
 import { useAction, useMe } from './hooks';
 import { AdminHomePage, AdminLocationPage, AdminUsersPage, QrSheetPage } from './pages/Admin';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
-import { BarPage } from './pages/Bar';
+import { BarListPage, BarPage, ConfirmLinkPage } from './pages/Bar';
 import { HomePage } from './pages/Home';
 import { LocationPage } from './pages/Location';
 import { ProfilePage } from './pages/Profile';
@@ -43,8 +43,9 @@ function Header() {
         <NavLink to="/" end>
           {t('nav_locations')}
         </NavLink>
-        {bars.length > 0 && <NavLink to={`/bar/${bars[0]}`}>{t('nav_bar')}</NavLink>}
-        {user && (user.superadmin || user.adminOf.length > 0) && <NavLink to="/admin">{t('nav_admin')}</NavLink>}
+        {/* Only for bar users: straight to their bar, or a choice when they work several. */}
+        {bars.length > 0 && <NavLink to={bars.length === 1 ? `/bar/${bars[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
+        {user?.role === 'admin' && <NavLink to="/admin">{t('nav_admin')}</NavLink>}
         {user ? <NavLink to="/profile">{user.name}</NavLink> : <NavLink to="/login">{t('nav_login')}</NavLink>}
       </nav>
     </header>
@@ -56,7 +57,7 @@ function Gate() {
   const me = useMe();
   const { pathname } = useLocation();
   const user = me?.user;
-  const free = /^\/(profile|verify|reset|bar|login|register|forgot)/.test(pathname);
+  const free = /^\/(profile|verify|reset|bar|c\/|login|register|forgot)/.test(pathname);
   if (user && user.rulesVersion < RULES_VERSION && !free) return <RulesPage />;
   return (
     <>
@@ -72,7 +73,9 @@ function Gate() {
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/rules" element={<RulesPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/bar" element={<BarListPage />} />
         <Route path="/bar/:id" element={<BarPage />} />
+        <Route path="/c/:token" element={<ConfirmLinkPage />} />
         <Route path="/admin" element={<AdminHomePage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
         <Route path="/admin/l/:id" element={<AdminLocationPage />} />

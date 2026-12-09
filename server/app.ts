@@ -1,6 +1,6 @@
 // The API. Every change to a location runs the rules in shared/logic.ts inside
 // storage.updateLocation, so two people can never take the same table.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -8,6 +8,7 @@ import type {
   AdminLocationRes,
   AdminUserView,
   BarRes,
+  ConfirmView,
   EventView,
   MeRes,
   MeUser,
@@ -20,8 +21,12 @@ import {
   BOOKING_MINUTES,
   DEFAULT_SETTINGS,
   INTENT_MINUTES,
+  LOCK_MINUTES,
   LOCK_REASONS,
+  REJECT_REASONS,
+  ROLES,
   RULES_VERSION,
+  type Booking,
   type BookingMinutes,
   type EventKind,
   type Id,
@@ -29,10 +34,12 @@ import {
   type LocationDoc,
   type LockReason,
   type LogEvent,
+  type RejectReason,
+  type Role,
   type Settings,
   type User,
 } from '../shared/types';
-import { checkPassword, hashPassword, newKey, rateLimiter, sha256, Signer } from './auth';
+import { checkPassword, hashPassword, newKey, rateLimiter, Signer } from './auth';
 import { mailText, type Mailer } from './mail';
 import type { Storage } from './storage';
 
@@ -49,7 +56,6 @@ export interface AppConfig {
 }
 
 const SESSION_COOKIE = 'play_s';
-const BAR_COOKIE = 'play_b_';
 const COOKIE_DAYS = 180;
 const MIN = 60_000;
 
@@ -95,7 +101,10 @@ export function createApp(cfg: AppConfig): Hono {
   const ip = (c: Context) => c.req.header('x-forwarded-for')?.split(',')[0].trim() ?? c.req.header('x-real-ip') ?? 'local';
   const limit = (ok: boolean) => ok || fail('err_rate_limit', 429);
   const cookieOpts = { httpOnly: true, secure: cfg.secureCookies, sameSite: 'Lax' as const, path: '/', maxAge: COOKIE_DAYS * 86400 };
-  const isSuper = (u: User) => admins.has(u.email.toLowerCase());
+  /** ADMIN_EMAILS are admins whatever their stored role: nobody can lock them out. */
+  const isFixedAdmin = (u: User) => admins.has(u.email.toLowerCase());
+  const roleOf = (u: User): Role => (isFixedAdmin(u) ? 'admin' : (u.role ?? 'user'));
+  const isAdmin = (u: User) => roleOf(u) === 'admin';
   const log = (e: Omit<LogEvent, 'at'> & { at?: number }) => storage.log({ at: now(), ...e });
 
   async function currentUser(c: Context): Promise<User | null> {
@@ -109,15 +118,10 @@ export function createApp(cfg: AppConfig): Hono {
   }
   const login = (c: Context, u: User) => setCookie(c, SESSION_COOKIE, signer.session(u.id, u.sessionVersion), cookieOpts);
 
-  function barLocations(c: Context, docs: LocationDoc[]): Id[] {
-    const out: Id[] = [];
-    for (const [name, value] of Object.entries(getCookie(c))) {
-      if (!name.startsWith(BAR_COOKIE)) continue;
-      const b = signer.readBar(value);
-      const doc = b && docs.find((d) => d.id === b.locationId);
-      if (doc && doc.barKeyHash && doc.barKeyVersion === b.version) out.push(doc.id);
-    }
-    return out;
+  /** The locations whose bar is given to this user (the bar role). */
+  function barLocations(u: User | null, docs: LocationDoc[]): Id[] {
+    if (!u || u.status === 'banned' || roleOf(u) !== 'bar') return [];
+    return docs.filter((d) => u.barOf?.includes(d.id)).map((d) => d.id);
   }
 
   async function loadDoc(id: Id): Promise<LocationDoc> {
@@ -132,28 +136,25 @@ export function createApp(cfg: AppConfig): Hono {
     return r ?? fail('err_not_found', 404);
   }
 
-  /** 'admin' for the location's admins and superadmins, 'bar' for its bar devices. */
-  async function staffOf(c: Context, doc: LocationDoc): Promise<{ role: 'admin' | 'bar'; by: string } | null> {
-    const u = await currentUser(c);
-    if (u && u.status !== 'banned' && (isSuper(u) || doc.admins.includes(u.id))) return { role: 'admin', by: u.id };
-    if (barLocations(c, [doc]).length) return { role: 'bar', by: 'bar' };
-    return null;
-  }
-  async function needStaff(c: Context, doc: LocationDoc) {
-    return (await staffOf(c, doc)) ?? fail('err_forbidden', 403);
-  }
-  async function needAdmin(c: Context, doc: LocationDoc): Promise<User> {
+  type Staff = { role: 'admin' | 'bar'; by: Id };
+  /**
+   * Who may work this location's bar: the bar users given this location, and admins (they have
+   * no bar button, but can step in).
+   */
+  async function needStaff(c: Context, doc: LocationDoc): Promise<Staff> {
     const u = await needUser(c);
-    if (u.status === 'banned' || !(isSuper(u) || doc.admins.includes(u.id))) fail('err_forbidden', 403);
-    return u;
+    if (u.status === 'banned') fail('err_forbidden', 403);
+    if (isAdmin(u)) return { role: 'admin', by: u.id };
+    if (!barLocations(u, [doc]).length) fail('err_forbidden', 403);
+    return { role: 'bar', by: u.id };
   }
-  async function needSuper(c: Context): Promise<User> {
+  async function needAdmin(c: Context): Promise<User> {
     const u = await needUser(c);
-    if (!isSuper(u)) fail('err_forbidden', 403);
+    if (u.status === 'banned' || !isAdmin(u)) fail('err_forbidden', 403);
     return u;
   }
 
-  async function me(c: Context, user: User | null): Promise<MeRes> {
+  async function me(_c: Context, user: User | null): Promise<MeRes> {
     const docs = await storage.listLocations();
     const t = now();
     const mu: MeUser | null = user && {
@@ -163,11 +164,10 @@ export function createApp(cfg: AppConfig): Hono {
       verified: user.verified,
       rulesVersion: user.rulesVersion,
       banned: user.status === 'banned',
-      superadmin: isSuper(user),
-      adminOf: docs.filter((d) => isSuper(user) || d.admins.includes(user.id)).map((d) => d.id),
+      role: roleOf(user),
       lang: user.lang,
     };
-    return { user: mu, activity: user ? L.activityOf(docs, user.id, t) : null, barOf: barLocations(c, docs), serverNow: t };
+    return { user: mu, activity: user ? L.activityOf(docs, user.id, t) : null, barOf: barLocations(user, docs), serverNow: t };
   }
 
   async function sendMail(user: User, kind: 'verify' | 'reset') {
@@ -323,16 +323,25 @@ export function createApp(cfg: AppConfig): Hono {
 
   // ---------------------------------------------------------------- locations, intents
 
+  // Who is coming is for registered players only: visitors see neither the names nor the count.
   app.get('/api/locations', async (c) => {
     const t = now();
+    const u = await currentUser(c);
     const docs = await storage.listLocations();
-    return c.json(docs.sort((a, b) => a.name.localeCompare(b.name)).map((d) => L.locationSummary(d, t)));
+    return c.json(
+      docs
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((d) => L.locationSummary(d, t))
+        .map((s) => (u ? s : { ...s, intents: 0 })),
+    );
   });
 
   app.get('/api/locations/:id', async (c) => {
     const doc = await loadDoc(c.req.param('id'));
     const u = await currentUser(c);
-    return c.json({ location: L.locationView(doc, now(), u?.id ?? null), serverNow: now() });
+    const view = L.locationView(doc, now(), u?.id ?? null);
+    if (!u) view.intents = [];
+    return c.json({ location: view, serverNow: now() });
   });
 
   app.post('/api/locations/:id/intents', async (c) => {
@@ -369,12 +378,24 @@ export function createApp(cfg: AppConfig): Hono {
     const b = await body<{ minutes?: number; conditionOk?: boolean; note?: string }>(c);
     if (!BOOKING_MINUTES.includes(b.minutes as BookingMinutes) || typeof b.conditionOk !== 'boolean') fail('err_bad_request');
     const note = isStr(b.note, 1, 1000) ? b.note.trim() : undefined;
-    const r = await playerAction(c, (d, tableId, user, act, t) =>
-      L.book(d, tableId, user, act, b.minutes as BookingMinutes, b.conditionOk!, t, randomUUID()),
-    );
+    const req: L.BookRequest = {
+      minutes: b.minutes as BookingMinutes,
+      conditionOk: b.conditionOk!,
+      conditionNote: note,
+      token: newKey(16),
+      newCode: () => String(randomInt(10_000)).padStart(4, '0'),
+    };
+    const r = await playerAction(c, (d, tableId, user, act, t) => L.book(d, tableId, user, act, req, t, randomUUID()));
     const base = { locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id };
-    await log({ ...base, kind: 'book', data: { minutes: b.minutes, conditionOk: b.conditionOk } });
+    await log({ ...base, kind: 'request', data: { minutes: b.minutes, conditionOk: b.conditionOk } });
     if (!b.conditionOk || note) await log({ ...base, kind: 'report', data: { note: note ?? '', atBooking: true } });
+    return c.json(tableRes(r.doc, r.tableId, r.user.id));
+  });
+
+  // The player withdraws a request the bar has not approved yet.
+  app.delete('/api/t/:qr/book', async (c) => {
+    const r = await playerAction(c, (d, tableId, user, _a, t) => L.cancelOwn(d, tableId, user.id, t));
+    await log({ kind: 'request_cancel', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 
@@ -428,20 +449,6 @@ export function createApp(cfg: AppConfig): Hono {
 
   // ---------------------------------------------------------------- bar
 
-  app.post('/api/bar/login', async (c) => {
-    limit(authLimit(ip(c)));
-    const b = await body<{ locationId?: string; key?: string }>(c);
-    const doc = isStr(b.locationId, 1, 64) ? await storage.getLocation(b.locationId) : null;
-    if (!doc || !doc.barKeyHash || !isStr(b.key, 1, 200) || sha256(b.key) !== doc.barKeyHash) return fail('err_bad_bar_key', 403);
-    setCookie(c, BAR_COOKIE + doc.id, signer.bar(doc.id, doc.barKeyVersion), { ...cookieOpts, maxAge: 400 * 86400 });
-    return c.json({ ok: true });
-  });
-
-  app.post('/api/bar/:id/logout', async (c) => {
-    deleteCookie(c, BAR_COOKIE + c.req.param('id'), { path: '/' });
-    return c.json({ ok: true });
-  });
-
   async function barRes(doc: LocationDoc): Promise<BarRes> {
     const t = now();
     const reports = await storage.events({ locationId: doc.id, kinds: ['report'], from: t - 24 * 60 * MIN, limit: 30 });
@@ -494,12 +501,12 @@ export function createApp(cfg: AppConfig): Hono {
   /** A bar/admin action on a location, logged. */
   async function staffAction(
     c: Context,
-    fn: (doc: LocationDoc, by: string, t: number) => Array<Omit<LogEvent, 'at' | 'locationId' | 'by'>>,
+    fn: (doc: LocationDoc, staff: Staff, t: number) => Array<Omit<LogEvent, 'at' | 'locationId' | 'by'>>,
   ) {
     const doc0 = await loadDoc(c.req.param('id') ?? '');
     const staff = await needStaff(c, doc0);
     const t = now();
-    const { doc, result } = await update(doc0.id, (d) => fn(d, staff.by, t));
+    const { doc, result } = await update(doc0.id, (d) => fn(d, staff, t));
     for (const e of result) await log({ ...e, at: t, locationId: doc.id, by: staff.by });
     return c.json(await barRes(doc));
   }
@@ -512,39 +519,47 @@ export function createApp(cfg: AppConfig): Hono {
       const ended = L.setBarOpen(d, b.open!, t);
       return [
         { kind: b.open ? 'bar_open' : 'bar_close' },
-        ...ended.map((x) => ({ kind: 'end' as EventKind, tableId: x.tableId, userId: x.userId, bookingId: x.id, data: { reason: 'close' } })),
+        ...ended.map((x) => ({
+          kind: (x.status === 'cancelled' ? 'request_cancel' : 'end') as EventKind,
+          tableId: x.tableId,
+          userId: x.userId,
+          bookingId: x.id,
+          data: { reason: 'close' },
+        })),
       ];
     });
   });
 
   app.post('/api/bar/:id/bookings/:bid/ball', async (c) => {
     const b = await body<{ ball?: string }>(c);
-    if (b.ball !== 'out' && b.ball !== 'back' && b.ball !== 'lost') return fail('err_bad_request');
+    if (b.ball !== 'back' && b.ball !== 'lost') return fail('err_bad_request');
     const ball = b.ball;
     return staffAction(c, (d, _by, t) => {
       const x = L.setBall(d, c.req.param('bid'), ball, t);
-      const kind: EventKind = ball === 'out' ? 'ball_out' : ball === 'back' ? 'ball_back' : 'ball_lost';
+      const kind: EventKind = ball === 'back' ? 'ball_back' : 'ball_lost';
       return [{ kind, tableId: x.tableId, userId: x.userId, bookingId: x.id }];
     });
   });
 
   app.post('/api/bar/:id/bookings/:bid/end', async (c) =>
-    staffAction(c, (d, by, t) => {
-      const x = L.staffEnd(d, c.req.param('bid'), by === 'bar' ? 'bar' : 'admin', t);
+    staffAction(c, (d, staff, t) => {
+      const x = L.staffEnd(d, c.req.param('bid'), staff.role, t);
       return [{ kind: 'end', tableId: x.tableId, userId: x.userId, bookingId: x.id, data: { reason: 'staff' } }];
     }),
   );
 
   app.post('/api/bar/:id/tables/:tid/lock', async (c) => {
-    const b = await body<{ reason?: string; note?: string }>(c);
+    const b = await body<{ reason?: string; note?: string; minutes?: number }>(c);
     if (!LOCK_REASONS.includes(b.reason as LockReason)) fail('err_bad_request');
+    if (b.minutes !== undefined && !LOCK_MINUTES.includes(b.minutes as (typeof LOCK_MINUTES)[number])) fail('err_bad_request');
     const note = isStr(b.note, 1, 300) ? b.note.trim() : undefined;
-    return staffAction(c, (d, by, t) => {
+    return staffAction(c, (d, staff, t) => {
       const tid = c.req.param('tid');
-      const ended = L.lockTable(d, tid, b.reason as LockReason, note, by, t);
+      const ended = L.lockTable(d, tid, b.reason as LockReason, note, staff.by, t, b.minutes);
+      const endKind: EventKind = ended && ended.status === 'cancelled' ? 'request_cancel' : 'end';
       return [
-        { kind: 'lock', tableId: tid, data: { reason: b.reason, note } },
-        ...(ended ? [{ kind: 'end' as EventKind, tableId: tid, userId: ended.userId, bookingId: ended.id, data: { reason: 'lock' } }] : []),
+        { kind: 'lock', tableId: tid, data: { reason: b.reason, note, minutes: b.minutes } },
+        ...(ended ? [{ kind: endKind, tableId: tid, userId: ended.userId, bookingId: ended.id, data: { reason: 'lock' } }] : []),
       ];
     });
   });
@@ -556,21 +571,128 @@ export function createApp(cfg: AppConfig): Hono {
     }),
   );
 
+  // ---------------------------------------------------------------- the bar decides on requests
+
+  /** The request behind a scanned QR code, in this location (or a clear error if it is elsewhere). */
+  async function requestOfToken(doc: LocationDoc, token: string): Promise<Booking> {
+    const b = token ? doc.bookings.find((x) => x.confirmToken === token) : undefined;
+    if (b) return b;
+    if (token && (await storage.listLocations()).some((d) => d.bookings.some((x) => x.confirmToken === token)))
+      return fail('err_wrong_location', 403);
+    return fail('err_bad_confirm');
+  }
+
+  type Decision = { approve: true; code?: string } | { approve: false; reason: RejectReason; note?: string };
+
+  /** Approves (the clock starts, the ball is out) or rejects a request, and logs it. */
+  async function decide(c: Context, find: (doc: LocationDoc) => Promise<Booking>, decision: Decision) {
+    const doc0 = await loadDoc(c.req.param('id') ?? '');
+    const staff = await needStaff(c, doc0);
+    limit(actionLimit(`bar:${doc0.id}`));
+    const b0 = await find(doc0);
+    const user = (await storage.getUser(b0.userId)) ?? fail('err_not_found', 404);
+    const others = (await storage.listLocations()).filter((d) => d.id !== doc0.id);
+    const t = now();
+    const { doc, result } = await update(doc0.id, (d) =>
+      decision.approve
+        ? L.approve(d, b0.id, user, L.activityOf([d, ...others], user.id, t), t, decision.code)
+        : L.reject(d, b0.id, decision.reason, decision.note, staff.role, t),
+    );
+    await log({
+      kind: decision.approve ? 'approve' : 'reject',
+      at: t,
+      locationId: doc.id,
+      tableId: result.tableId,
+      userId: result.userId,
+      bookingId: result.id,
+      by: staff.by,
+      data: decision.approve
+        ? { minutes: result.minutes, via: decision.code === undefined ? 'qr' : 'code' }
+        : { reason: decision.reason, note: decision.note },
+    });
+    return c.json(await barRes(doc));
+  }
+
+  async function decisionOf(c: Context): Promise<Decision> {
+    const b = await body<{ approve?: boolean; reason?: string; note?: string; code?: string }>(c);
+    if (b.approve === true) return { approve: true, code: typeof b.code === 'string' ? b.code.trim() : undefined };
+    if (b.approve !== false || !REJECT_REASONS.includes(b.reason as RejectReason)) return fail('err_bad_request');
+    return { approve: false, reason: b.reason as RejectReason, note: isStr(b.note, 1, 300) ? b.note.trim() : undefined };
+  }
+
+  // What the bar sees after scanning: who asks for which table, and whether anything is wrong.
+  app.get('/api/bar/:id/confirm/:token', async (c) => {
+    const doc = await loadDoc(c.req.param('id'));
+    await needStaff(c, doc);
+    limit(actionLimit(`bar:${doc.id}`));
+    const t = now();
+    const b = await requestOfToken(doc, c.req.param('token'));
+    if (!L.isPending(b, t)) fail('err_request_expired');
+    const user = await storage.getUser(b.userId);
+    const view: ConfirmView = {
+      bookingId: b.id,
+      tableId: b.tableId,
+      tableName: L.tableOf(doc, b.tableId).name,
+      player: b.userName,
+      minutes: b.minutes ?? 30,
+      requestedAt: b.requestedAt ?? b.startsAt,
+      expiresAt: b.endsAt,
+      conditionOk: b.conditionOk,
+      conditionNote: b.conditionNote,
+      overdueBalls: L.activityOf(await storage.listLocations(), b.userId, t).overdueBalls,
+      banned: user?.status === 'banned',
+    };
+    return c.json(view);
+  });
+
+  app.post('/api/bar/:id/confirm/:token', async (c) => {
+    const decision = await decisionOf(c);
+    if (decision.approve) delete decision.code; // the QR code itself proves the player is here
+    return decide(c, (d) => requestOfToken(d, c.req.param('token')), decision);
+  });
+
+  // Without a camera: from the bar's list, approving needs the four digits on the player's screen.
+  app.post('/api/bar/:id/bookings/:bid/approve', async (c) => {
+    const b = await body<{ code?: string }>(c);
+    if (!isStr(b.code, 4, 4)) fail('err_bad_confirm');
+    return decide(c, async (d) => L.bookingOf(d, c.req.param('bid')), { approve: true, code: b.code!.trim() });
+  });
+
+  app.post('/api/bar/:id/bookings/:bid/reject', async (c) => {
+    const b = await body<{ reason?: string; note?: string }>(c);
+    if (!REJECT_REASONS.includes(b.reason as RejectReason)) fail('err_bad_request');
+    const note = isStr(b.note, 1, 300) ? b.note.trim() : undefined;
+    return decide(c, async (d) => L.bookingOf(d, c.req.param('bid')), { approve: false, reason: b.reason as RejectReason, note });
+  });
+
+  // A player's QR code opened with a phone's own camera: for this location's bar staff it leads
+  // to the bar's approval screen, for anyone else it only says that the bar scans it.
+  app.get('/api/confirm/:token', async (c) => {
+    const token = c.req.param('token');
+    for (const doc of await storage.listLocations()) {
+      if (!doc.bookings.some((b) => b.confirmToken === token)) continue;
+      await needStaff(c, doc);
+      return c.json({ locationId: doc.id });
+    }
+    return fail('err_bad_confirm');
+  });
+
   // ---------------------------------------------------------------- admin
 
   async function adminRes(doc: LocationDoc): Promise<AdminLocationRes> {
-    const list = [];
-    for (const id of doc.admins) {
-      const u = await storage.getUser(id);
-      if (u) list.push({ id: u.id, name: u.name, email: u.email });
-    }
-    return { location: L.locationView(doc, now(), null, true), admins: list, hasBarKey: !!doc.barKeyHash, serverNow: now() };
+    const barUsers = (await storage.listUsers(undefined, 10_000))
+      .filter((u) => roleOf(u) === 'bar' && u.barOf?.includes(doc.id))
+      .map((u) => ({ id: u.id, name: u.name, email: u.email }));
+    return { location: L.locationView(doc, now(), null, true), barUsers, serverNow: now() };
   }
 
+  // A new location needs its bar: a registered user (not an admin) who gets the bar role for it.
   app.post('/api/admin/locations', async (c) => {
-    await needSuper(c);
-    const b = await body<{ name?: string; address?: string }>(c);
+    const admin = await needAdmin(c);
+    const b = await body<{ name?: string; address?: string; barEmail?: string }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
+    const barUser = isStr(b.barEmail) ? await storage.getUserByEmail(b.barEmail.trim()) : null;
+    if (!barUser || barUser.status === 'banned' || isAdmin(barUser)) return fail('err_bar_user');
     const t = now();
     const doc: LocationDoc = {
       id: randomUUID(),
@@ -578,8 +700,6 @@ export function createApp(cfg: AppConfig): Hono {
       address: isStr(b.address, 1, 200) ? b.address.trim() : '',
       createdAt: t,
       settings: { ...DEFAULT_SETTINGS },
-      admins: [],
-      barKeyVersion: 0,
       barOpen: false,
       barChangedAt: t,
       tables: [],
@@ -588,19 +708,21 @@ export function createApp(cfg: AppConfig): Hono {
       intents: [],
     };
     await storage.createLocation(doc);
+    const u = await storage.updateUser(barUser.id, (x) => ({ ...x, role: 'bar', barOf: [...new Set([...(x.barOf ?? []), doc.id])] }));
+    await log({ kind: 'role', userId: barUser.id, by: admin.id, locationId: doc.id, data: { role: 'bar', barOf: u?.barOf } });
     return c.json(await adminRes(doc));
   });
 
   app.get('/api/admin/locations/:id', async (c) => {
     const doc = await loadDoc(c.req.param('id'));
-    await needAdmin(c, doc);
+    await needAdmin(c);
     return c.json(await adminRes(doc));
   });
 
   /** An admin change to a location's setup. */
   async function adminChange(c: Context, fn: (doc: LocationDoc) => void) {
+    await needAdmin(c);
     const doc0 = await loadDoc(c.req.param('id') ?? '');
-    await needAdmin(c, doc0);
     const { doc } = await update(doc0.id, fn);
     return c.json(await adminRes(doc));
   }
@@ -611,7 +733,7 @@ export function createApp(cfg: AppConfig): Hono {
     offerMin: [1, 30],
     queueTtlMin: [10, 300],
     ballGraceMin: [0, 120],
-    pickupMin: [1, 60],
+    confirmMin: [2, 30],
   };
 
   app.patch('/api/admin/locations/:id', async (c) => {
@@ -655,35 +777,9 @@ export function createApp(cfg: AppConfig): Hono {
     }),
   );
 
-  app.post('/api/admin/locations/:id/admins', async (c) => {
-    const b = await body<{ email?: string }>(c);
-    const u = isStr(b.email) ? await storage.getUserByEmail(b.email) : null;
-    if (!u) return fail('err_not_found', 404);
-    return adminChange(c, (d) => {
-      if (!d.admins.includes(u.id)) d.admins.push(u.id);
-    });
-  });
-
-  app.delete('/api/admin/locations/:id/admins/:uid', async (c) =>
-    adminChange(c, (d) => {
-      d.admins = d.admins.filter((x) => x !== c.req.param('uid'));
-    }),
-  );
-
-  app.post('/api/admin/locations/:id/bar-key', async (c) => {
-    const doc0 = await loadDoc(c.req.param('id'));
-    await needAdmin(c, doc0);
-    const key = newKey(12);
-    await update(doc0.id, (d) => {
-      d.barKeyHash = sha256(key);
-      d.barKeyVersion += 1;
-    });
-    return c.json({ key, link: `${cfg.publicUrl}/#/bar/${doc0.id}?key=${encodeURIComponent(key)}` });
-  });
-
   app.get('/api/admin/locations/:id/events', async (c) => {
     const doc = await loadDoc(c.req.param('id'));
-    await needAdmin(c, doc);
+    await needAdmin(c);
     const q = c.req.query();
     const num = (s?: string) => (s && Number.isFinite(Number(s)) ? Number(s) : undefined);
     const events = await storage.events({
@@ -703,30 +799,58 @@ export function createApp(cfg: AppConfig): Hono {
     return c.json(out);
   });
 
+  const userView = (u: User): AdminUserView => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    verified: u.verified,
+    createdAt: u.createdAt,
+    banned: u.status === 'banned',
+    banNote: u.banNote,
+    role: roleOf(u),
+    barOf: u.barOf ?? [],
+    fixedAdmin: isFixedAdmin(u),
+  });
+
+  /** An admin changing another user: never themselves, never an ADMIN_EMAILS admin. */
+  async function otherUser(c: Context, admin: User): Promise<User> {
+    const u = (await storage.getUser(c.req.param('uid') ?? '')) ?? fail('err_not_found', 404);
+    if (u.id === admin.id || isFixedAdmin(u)) fail('err_role_locked', 403);
+    return u;
+  }
+
   app.get('/api/admin/users', async (c) => {
-    await needSuper(c);
+    await needAdmin(c);
     const users = await storage.listUsers(c.req.query('q'), 200);
-    return c.json(
-      users.map(
-        (u): AdminUserView => ({
-          id: u.id,
-          name: u.name,
-          email: u.email,
-          verified: u.verified,
-          createdAt: u.createdAt,
-          banned: u.status === 'banned',
-          banNote: u.banNote,
-        }),
-      ),
-    );
+    return c.json(users.map(userView));
+  });
+
+  // Roles: a plain user, a bar user (for the given locations), or an admin.
+  app.post('/api/admin/users/:uid/role', async (c) => {
+    const admin = await needAdmin(c);
+    const b = await body<{ role?: string; barOf?: unknown }>(c);
+    if (!ROLES.includes(b.role as Role)) fail('err_bad_request');
+    const role = b.role as Role;
+    let barOf: Id[] = [];
+    if (role === 'bar') {
+      const ids = new Set((await storage.listLocations()).map((d) => d.id));
+      if (!Array.isArray(b.barOf) || !b.barOf.length || !b.barOf.every((x) => typeof x === 'string' && ids.has(x))) fail('err_bad_request');
+      barOf = [...new Set(b.barOf as Id[])];
+    }
+    const target = await otherUser(c, admin);
+    const u = await storage.updateUser(target.id, (x) => ({ ...x, role, barOf: role === 'bar' ? barOf : undefined }));
+    if (!u) return fail('err_not_found', 404);
+    await log({ kind: 'role', userId: u.id, by: admin.id, data: { role, barOf: role === 'bar' ? barOf : undefined } });
+    return c.json(userView(u));
   });
 
   app.post('/api/admin/users/:uid/ban', async (c) => {
-    const admin = await needSuper(c);
+    const admin = await needAdmin(c);
     const b = await body<{ banned?: boolean; note?: string }>(c);
     if (typeof b.banned !== 'boolean') fail('err_bad_request');
     const note = isStr(b.note, 1, 500) ? b.note.trim() : undefined;
-    const u = await storage.updateUser(c.req.param('uid'), (x) => ({
+    const target = await otherUser(c, admin);
+    const u = await storage.updateUser(target.id, (x) => ({
       ...x,
       status: b.banned ? 'banned' : 'active',
       banNote: b.banned ? note : undefined,

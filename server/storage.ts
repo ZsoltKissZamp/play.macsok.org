@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
 import type { EventKind, Id, LocationDoc, LogEvent, User } from '../shared/types';
+import { upgradeDoc } from '../shared/logic';
 
 export interface EventQuery {
   locationId?: Id;
@@ -52,7 +53,7 @@ export function memoryStorage(file?: string): Storage {
     try {
       const d = JSON.parse(readFileSync(file, 'utf8')) as { users: User[]; locations: LocationDoc[]; events: LogEvent[] };
       users = new Map(d.users.map((u) => [u.id, u]));
-      locations = new Map(d.locations.map((l) => [l.id, l]));
+      locations = new Map(d.locations.map((l) => [l.id, upgradeDoc(l)]));
       events = d.events;
     } catch {
       /* new file */
@@ -255,11 +256,11 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
 
     async listLocations() {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_locations');
-      return rows.map((r) => JSON.parse(r.data as string) as LocationDoc);
+      return rows.map((r) => upgradeDoc(JSON.parse(r.data as string) as LocationDoc));
     },
     async getLocation(id) {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_locations WHERE id = ?', [id]);
-      return rows.length ? (JSON.parse(rows[0].data as string) as LocationDoc) : null;
+      return rows.length ? upgradeDoc(JSON.parse(rows[0].data as string) as LocationDoc) : null;
     },
     createLocation: (doc) =>
       inTransaction(async (conn) => {
@@ -270,7 +271,7 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       inTransaction(async (conn) => {
         const [rows] = await conn.query<Rows>('SELECT data FROM play_locations WHERE id = ? FOR UPDATE', [id]);
         if (!rows.length) return null;
-        const doc = JSON.parse(rows[0].data as string) as LocationDoc;
+        const doc = upgradeDoc(JSON.parse(rows[0].data as string) as LocationDoc);
         const tokens = doc.tables.map((t) => t.qrToken).join();
         const result = fn(doc);
         await conn.query('UPDATE play_locations SET data = ?, updated_at = ? WHERE id = ?', [JSON.stringify(doc), Date.now(), id]);

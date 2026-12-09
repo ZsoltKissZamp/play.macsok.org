@@ -47,6 +47,14 @@ export function LocationPage() {
       </div>
 
       <h2>{t('loc_intents')}</h2>
+      {!me?.user ? (
+        <Card>
+          <p className="muted">{t('loc_intents_login')}</p>
+          <Link className="btn btn-primary" to={`/login?next=/l/${id}`}>
+            {t('auth_login')}
+          </Link>
+        </Card>
+      ) : (
       <Card>
         {loc.intents.length === 0 && <p className="muted">{t('loc_no_intents')}</p>}
         <ul className="list">
@@ -69,8 +77,9 @@ export function LocationPage() {
           ))}
         </ul>
       </Card>
+      )}
 
-      {me?.user ? (
+      {me?.user && (
         <IntentForm
           key={mine?.id ?? 'new'}
           busy={act.busy}
@@ -81,10 +90,6 @@ export function LocationPage() {
             })
           }
         />
-      ) : (
-        <p>
-          <Link to={`/login?next=/l/${id}`}>{t('auth_login')}</Link>
-        </p>
       )}
       <ErrorBox error={act.error} />
     </div>

@@ -5,7 +5,7 @@ import type { TableRes } from '../../../shared/api';
 import { BOOKING_MINUTES, type BookingMinutes } from '../../../shared/types';
 import { api, noteServerTime } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Loading, StateBadge } from '../components';
+import { Card, ErrorBox, Loading, Qr, StateBadge, confirmLink } from '../components';
 import { fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 
@@ -20,7 +20,7 @@ export function TablePage() {
       return r;
     },
     [qr, me?.user?.id],
-    5000,
+    3000,
   );
   const act = useAction();
   const path = `/t/${encodeURIComponent(qr)}`;
@@ -52,7 +52,16 @@ export function TablePage() {
         <StateBadge state={table.state} />
       </div>
 
-      {table.mine ? (
+      {table.myRejected && (
+        <div className="alert alert-danger">
+          {t('t_rejected', { reason: t(`reject_${table.myRejected.reason}`) })}
+          {table.myRejected.note && ` – ${table.myRejected.note}`}
+        </div>
+      )}
+
+      {table.mine?.pending ? (
+        <PendingTicket res={res.data} busy={act.busy} onAction={doAction} />
+      ) : table.mine ? (
         <MyBooking res={res.data} busy={act.busy} onAction={doAction} />
       ) : table.state === 'closed' ? (
         <Card>
@@ -101,7 +110,16 @@ function Status({ res }: { res: TableRes }) {
   const { table } = res;
   return (
     <>
-      <h2>{table.state === 'offered' ? t('t_offered_title') : table.state === 'busy' ? t('t_busy_title') : t('t_free_title')}</h2>
+      <h2>
+        {table.state === 'offered'
+          ? t('t_offered_title')
+          : table.state === 'busy'
+            ? t('t_busy_title')
+            : table.state === 'pending'
+              ? t('state_pending')
+              : t('t_free_title')}
+      </h2>
+      {table.state === 'pending' && <p>{t('t_pending_other')}</p>}
       {table.state === 'busy' && table.endsAt && <p>{t('t_ends', { time: fmtTime(t, table.endsAt) })}</p>}
       {table.state === 'offered' && table.offerUntil && <p>{t('t_free_until_offer', { time: fmtTime(t, table.offerUntil) })}</p>}
       {table.queue > 0 && <p className="muted">{t('t_queue_count', { n: table.queue })}</p>}
@@ -179,6 +197,35 @@ function BookFlow({ busy, onBook }: { busy: boolean; onBook: (m: BookingMinutes,
         ))}
       </div>
     </div>
+  );
+}
+
+/** The request waiting for the bar: the QR code the bar scans, with a live clock against screenshots. */
+function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: boolean; onAction: OnAction }) {
+  const t = useT();
+  const me = useMe();
+  const now = useNow();
+  const p = res.table.mine!.pending!;
+  return (
+    <>
+      <Card className="ticket ticket-pending">
+        <p className="ticket-label">{t('t_pending_title')}</p>
+        <p className="ticket-name">{me?.user?.name}</p>
+        <p className="ticket-table">
+          {res.table.name} · {fmtLength(t, p.minutes)}
+        </p>
+        <div className="ticket-qr">
+          <Qr value={confirmLink(p.token)} size={240} />
+        </div>
+        <p className="ticket-clock">{new Date(now).toLocaleTimeString(t.locale)}</p>
+        <p className="ticket-code">{t('t_pending_code', { code: p.code })}</p>
+        <p className="ticket-left">{t('t_pending_expires', { time: fmtLeft(p.expiresAt - now) })}</p>
+      </Card>
+      <p className="muted small">{t('t_pending_text')}</p>
+      <button className="btn btn-ghost" disabled={busy} onClick={() => confirm(t('t_pending_cancel_confirm')) && onAction('DELETE', 'book')}>
+        {t('t_pending_cancel')}
+      </button>
+    </>
   );
 }
 

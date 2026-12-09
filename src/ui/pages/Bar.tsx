@@ -1,35 +1,53 @@
-// The bar's screen: every table at a glance, the balls, opening and closing.
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { BarRes, TableView } from '../../../shared/api';
-import { LOCK_REASONS, type LockReason } from '../../../shared/types';
+// The bar's screen: every table at a glance, the requests to approve, the balls, opening and
+// closing. For the location's bar users and for admins, logged in with their own accounts.
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import type { BarRes, ConfirmView, LocationSummary, TableView } from '../../../shared/api';
+import { LOCK_MINUTES, LOCK_REASONS, REJECT_REASONS, type LockReason, type RejectReason } from '../../../shared/types';
 import { ApiError, api, noteServerTime } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Loading, StateBadge } from '../components';
-import { fmtDateTime, fmtLeft, fmtTime, lockKey } from '../format';
-import { useAction, useNow, usePoll } from '../hooks';
+import { Card, ErrorBox, Loading, StateBadge, tokenOfScan } from '../components';
+import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
+import { useAction, useMe, useNow, usePoll } from '../hooks';
+import { Scanner } from '../Scanner';
+
+/** A bar user who works several bars picks one. */
+export function BarListPage() {
+  const t = useT();
+  const me = useMe();
+  const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
+  const mine = (locs.data ?? []).filter((l) => me?.barOf.includes(l.id));
+  if (mine.length === 1) return <Navigate to={`/bar/${mine[0].id}`} replace />;
+  return (
+    <div className="stack narrow">
+      <h1>{t('bar_choose')}</h1>
+      {!locs.data ? (
+        <Loading />
+      ) : mine.length === 0 ? (
+        <Card>
+          <p>{t('bar_not_staff')}</p>
+        </Card>
+      ) : (
+        mine.map((l) => (
+          <Link key={l.id} to={`/bar/${l.id}`} className="card card-link">
+            <h3>{l.name}</h3>
+            <p className="muted small">{l.address}</p>
+          </Link>
+        ))
+      )}
+    </div>
+  );
+}
 
 export function BarPage() {
+  const t = useT();
   const { id = '' } = useParams();
   const [q] = useSearchParams();
   const nav = useNavigate();
-  const key = q.get('key');
-  const [loggedIn, setLoggedIn] = useState(0);
-  const login = useAction();
-
-  // Opening the link with the key logs this device in, then the key leaves the address bar.
-  const tried = useRef(false);
-  useEffect(() => {
-    if (!key || tried.current) return;
-    tried.current = true;
-    void login.run(() => api('POST', '/bar/login', { locationId: id, key })).then((r) => {
-      nav(`/bar/${id}`, { replace: true });
-      if (r) {
-        setLoggedIn((n) => n + 1);
-        void api('GET', '/me');
-      }
-    });
-  }, [key, id, nav, login]);
+  const me = useMe();
+  // A player's QR code opened with this device's own camera (via /c/<token>).
+  const confirmToken = q.get('confirm');
+  const here = `/bar/${id}${confirmToken ? `?confirm=${encodeURIComponent(confirmToken)}` : ''}`;
 
   const res = usePoll(
     async () => {
@@ -37,64 +55,100 @@ export function BarPage() {
       noteServerTime(r.serverNow);
       return r;
     },
-    [id, loggedIn],
+    [id, me?.user?.id],
     5000,
   );
 
-  if (key) return <Loading />;
-  if (res.error === 'err_forbidden' || res.error === 'err_login_required')
-    return <BarLogin id={id} error={login.error} onDone={() => setLoggedIn((n) => n + 1)} />;
+  if (res.error === 'err_login_required' || (!me?.user && res.error))
+    return (
+      <Card className="narrow">
+        <h1>{t('bar_login_title')}</h1>
+        <p>{t('bar_login_text')}</p>
+        <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent(here)}`}>
+          {t('auth_login')}
+        </Link>
+      </Card>
+    );
+  if (res.error === 'err_forbidden')
+    return (
+      <Card className="narrow">
+        <p>{t('bar_not_staff')}</p>
+      </Card>
+    );
   if (res.error && !res.data) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
-  return <BarView id={id} data={res.data} set={res.set} />;
+  return (
+    <BarView id={id} data={res.data} set={res.set} initialToken={confirmToken} onTokenDone={() => nav(`/bar/${id}`, { replace: true })} />
+  );
 }
 
-function BarLogin({ id, error, onDone }: { id: string; error: string | null; onDone: () => void }) {
+/**
+ * A player's booking-request QR code opened with a phone's own camera. For the location's bar
+ * staff it opens the approval screen; anyone else is told that the bar scans it.
+ */
+export function ConfirmLinkPage() {
   const t = useT();
-  const [key, setKey] = useState('');
-  const act = useAction();
+  const me = useMe();
+  const { token = '' } = useParams();
+  const nav = useNavigate();
+  const [notBar, setNotBar] = useState(false);
+  useEffect(() => {
+    api<{ locationId: string }>('GET', `/confirm/${encodeURIComponent(token)}`)
+      .then((r) => nav(`/bar/${r.locationId}?confirm=${encodeURIComponent(token)}`, { replace: true }))
+      .catch(() => setNotBar(true));
+  }, [token, nav]);
+  if (!notBar) return <Loading />;
   return (
     <Card className="narrow">
-      <h1>{t('bar_login_title')}</h1>
-      <p className="muted">{t('bar_not_staff')}</p>
-      <p>{t('bar_login_text')}</p>
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void act.run(() => api('POST', '/bar/login', { locationId: id, key: key.trim() })).then((r) => {
-            if (r) {
-              onDone();
-              void api('GET', '/me');
-            }
-          });
-        }}
-      >
-        <label>
-          {t('bar_key')}
-          <input value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />
-        </label>
-        <ErrorBox error={act.error ?? error} />
-        <button className="btn btn-primary" disabled={act.busy || !key.trim()}>
-          {t('bar_login')}
-        </button>
-      </form>
+      <h1>{t('confirm_link_title')}</h1>
+      <p>{t('confirm_link_text')}</p>
+      {!me?.user && (
+        <p className="muted small">
+          {t('confirm_link_staff')} <Link to={`/login?next=${encodeURIComponent(`/c/${token}`)}`}>{t('auth_login')}</Link>
+        </p>
+      )}
     </Card>
   );
 }
 
-function BarView({ id, data, set }: { id: string; data: BarRes; set: (r: BarRes) => void }) {
+type Post = (path: string, body?: unknown) => Promise<boolean>;
+
+function BarView({
+  id,
+  data,
+  set,
+  initialToken,
+  onTokenDone,
+}: {
+  id: string;
+  data: BarRes;
+  set: (r: BarRes) => void;
+  initialToken: string | null;
+  onTokenDone: () => void;
+}) {
   const t = useT();
   const now = useNow();
   const act = useAction();
   const [locking, setLocking] = useState<TableView | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(initialToken);
+  const [withCode, setWithCode] = useState<TableView | null>(null);
+  const [rejecting, setRejecting] = useState<TableView | null>(null);
   const loc = data.location;
-  const post = (path: string, body?: unknown) =>
-    act.run(async () => {
+  const tables = loc.tables.filter((tb) => tb.active);
+  const pending = tables.filter((tb) => tb.state === 'pending' && tb.bookingId);
+  const post: Post = async (path, body) =>
+    !!(await act.run(async () => {
       const r = await api<BarRes>('POST', `/bar/${id}${path}`, body);
       noteServerTime(r.serverNow);
       set(r);
-    });
+      return true;
+    }));
+  const closeToken = () => {
+    setToken(null);
+    if (initialToken) onTokenDone();
+  };
 
   return (
     <div className="stack bar">
@@ -111,79 +165,148 @@ function BarView({ id, data, set }: { id: string; data: BarRes; set: (r: BarRes)
         )}
       </div>
       <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>{loc.barOpen ? t('bar_open') : t('bar_closed')}</div>
+      {loc.barOpen && (
+        <button
+          className="btn btn-primary btn-big bar-scan"
+          onClick={() => {
+            setScanError(null);
+            setScanning(true);
+          }}
+        >
+          ▣ {t('bar_scan')}
+        </button>
+      )}
       <ErrorBox error={act.error} />
 
-      <div className="grid">
-        {loc.tables
-          .filter((tb) => tb.active)
-          .map((tb) => (
-            <Card key={tb.id} className={`bar-table state-${tb.state}`}>
-              <div className="row between">
-                <h2>{tb.name}</h2>
-                <StateBadge state={tb.state} />
-              </div>
-              {tb.state === 'busy' && tb.bookingId && (
-                <div className="stack">
-                  <p className="big-text">
-                    <b>{tb.player}</b>
-                  </p>
-                  <p>
-                    {fmtTime(t, tb.startsAt!)}–{fmtTime(t, tb.endsAt!)} · {t('remaining', { time: fmtLeft(tb.endsAt! - now) })}
-                  </p>
-                  {tb.pickupLate && <div className="alert alert-warn">{t('bar_pickup_late')}</div>}
-                  <div className="row">
-                    {tb.ball === 'none' || tb.ball === 'back' ? (
-                      <button className="btn btn-primary btn-big" disabled={act.busy} onClick={() => post(`/bookings/${tb.bookingId}/ball`, { ball: 'out' })}>
-                        ⚽ {t('bar_ball_give')}
-                      </button>
-                    ) : tb.ball === 'out' ? (
-                      <button className="btn btn-big" disabled={act.busy} onClick={() => post(`/bookings/${tb.bookingId}/ball`, { ball: 'back' })}>
-                        ↩ {t('bar_ball_back')}
-                      </button>
-                    ) : null}
-                    <button
-                      className="btn btn-ghost"
-                      disabled={act.busy}
-                      onClick={() => confirm(t('bar_end_confirm', { name: tb.player ?? '' })) && post(`/bookings/${tb.bookingId}/end`)}
-                    >
-                      {t('bar_end')}
-                    </button>
-                  </div>
+      {pending.length > 0 && (
+        <Card className="card-accent">
+          <h2>
+            {t('bar_pending')} ({pending.length})
+          </h2>
+          <ul className="list">
+            {pending.map((tb) => (
+              <li key={tb.id}>
+                <div>
+                  <b>{tb.player}</b> · {tb.name} ·{' '}
+                  <span className="muted">
+                    {t('bar_pending_row', { length: fmtLength(t, tb.minutes ?? 30), time: fmtTime(t, tb.endsAt!) })}
+                  </span>
+                  {!tb.conditionOk && <div className="small warn">{t('bar_condition_bad', { note: tb.conditionNote ?? '' })}</div>}
                 </div>
-              )}
-              {tb.state === 'offered' && tb.offerUntil && (
-                <p>
-                  {tb.waiting?.[0]} · {t('until', { time: fmtTime(t, tb.offerUntil) })}
-                </p>
-              )}
-              {tb.state === 'locked' && (
-                <p>
-                  <b>{tb.lockReason && t(lockKey(tb.lockReason))}</b>
-                  {tb.lockNote && ` – ${tb.lockNote}`}
-                </p>
-              )}
-              {tb.waiting && tb.waiting.length > 0 && <p className="muted small">{t('bar_waiting', { names: tb.waiting.join(', ') })}</p>}
-              <div className="row">
-                {tb.state === 'locked' ? (
-                  <button className="btn btn-sm" disabled={act.busy} onClick={() => post(`/tables/${tb.id}/unlock`)}>
-                    {t('bar_unlock')}
+                <div className="row">
+                  <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => setWithCode(tb)}>
+                    {t('bar_approve_code')}
                   </button>
-                ) : (
-                  <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => setLocking(tb)}>
-                    🔒 {t('bar_lock')}
+                  <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => setRejecting(tb)}>
+                    {t('bar_reject')}
                   </button>
-                )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <div className="grid">
+        {tables.map((tb) => (
+          <Card key={tb.id} className={`bar-table state-${tb.state}`}>
+            <div className="row between">
+              <h2>{tb.name}</h2>
+              <StateBadge state={tb.state} />
+            </div>
+            {tb.state === 'busy' && tb.bookingId && (
+              <div className="stack">
+                <p className="big-text">
+                  <b>{tb.player}</b>
+                </p>
+                <p>
+                  {fmtTime(t, tb.startsAt!)}–{fmtTime(t, tb.endsAt!)} · {t('remaining', { time: fmtLeft(tb.endsAt! - now) })}
+                </p>
+                <div className="row">
+                  {tb.ball === 'out' && (
+                    <button className="btn btn-big" disabled={act.busy} onClick={() => post(`/bookings/${tb.bookingId}/ball`, { ball: 'back' })}>
+                      ↩ {t('bar_ball_back')}
+                    </button>
+                  )}
+                  <button
+                    className="btn btn-ghost"
+                    disabled={act.busy}
+                    onClick={() => confirm(t('bar_end_confirm', { name: tb.player ?? '' })) && post(`/bookings/${tb.bookingId}/end`)}
+                  >
+                    {t('bar_end')}
+                  </button>
+                </div>
               </div>
-            </Card>
-          ))}
+            )}
+            {tb.state === 'pending' && (
+              <p>
+                <b>{tb.player}</b> · {t('bar_pending_row', { length: fmtLength(t, tb.minutes ?? 30), time: fmtTime(t, tb.endsAt!) })}
+              </p>
+            )}
+            {tb.state === 'offered' && tb.offerUntil && (
+              <p>
+                {tb.waiting?.[0]} · {t('until', { time: fmtTime(t, tb.offerUntil) })}
+              </p>
+            )}
+            {tb.state === 'locked' && (
+              <p>
+                <b>{tb.lockReason && t(lockKey(tb.lockReason))}</b>
+                {tb.lockNote && ` – ${tb.lockNote}`}
+                {tb.lockUntil && <span className="muted"> · {t('bar_locked_until', { time: fmtTime(t, tb.lockUntil) })}</span>}
+              </p>
+            )}
+            {tb.waiting && tb.waiting.length > 0 && <p className="muted small">{t('bar_waiting', { names: tb.waiting.join(', ') })}</p>}
+            <div className="row">
+              {tb.state === 'locked' ? (
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => post(`/tables/${tb.id}/unlock`)}>
+                  {t('bar_unlock')}
+                </button>
+              ) : (
+                <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => setLocking(tb)}>
+                  🔒 {t('bar_lock')}
+                </button>
+              )}
+            </div>
+          </Card>
+        ))}
       </div>
 
+      {scanning && (
+        <Scanner
+          error={scanError}
+          onClose={() => setScanning(false)}
+          onText={(text) => {
+            const tok = tokenOfScan(text);
+            if (!tok) return setScanError('bar_scan_bad');
+            setScanning(false);
+            setToken(tok);
+          }}
+        />
+      )}
+      {token && <ConfirmDialog id={id} token={token} busy={act.busy} post={post} onClose={closeToken} />}
+      {withCode && (
+        <CodeDialog
+          table={withCode}
+          busy={act.busy}
+          error={act.error}
+          onCancel={() => setWithCode(null)}
+          onApprove={(code) => post(`/bookings/${withCode.bookingId}/approve`, { code }).then((ok) => ok && setWithCode(null))}
+        />
+      )}
+      {rejecting && (
+        <RejectDialog
+          name={rejecting.player ?? ''}
+          busy={act.busy}
+          onCancel={() => setRejecting(null)}
+          onReject={(reason, note) => post(`/bookings/${rejecting.bookingId}/reject`, { reason, note }).then((ok) => ok && setRejecting(null))}
+        />
+      )}
       {locking && (
         <LockDialog
           table={locking}
           busy={act.busy}
           onCancel={() => setLocking(null)}
-          onLock={(reason, note) => post(`/tables/${locking.id}/lock`, { reason, note }).then(() => setLocking(null))}
+          onLock={(reason, note, minutes) => post(`/tables/${locking.id}/lock`, { reason, note, minutes }).then((ok) => ok && setLocking(null))}
         />
       )}
 
@@ -229,16 +352,161 @@ function BarView({ id, data, set }: { id: string; data: BarRes; set: (r: BarRes)
           </ul>
         </Card>
       </div>
-      <button
-        className="btn btn-ghost btn-sm"
-        onClick={() =>
-          api('POST', `/bar/${id}/logout`)
-            .then(() => api('GET', '/me'))
-            .catch((e: ApiError) => act.setError(e.key))
-        }
-      >
-        {t('bar_logout')}
-      </button>
+    </div>
+  );
+}
+
+/** After a scan: who asks for which table; approve (the ball goes out) or reject. */
+function ConfirmDialog({ id, token, busy, post, onClose }: { id: string; token: string; busy: boolean; post: Post; onClose: () => void }) {
+  const t = useT();
+  const [view, setView] = useState<ConfirmView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState(false);
+  useEffect(() => {
+    api<ConfirmView>('GET', `/bar/${id}/confirm/${encodeURIComponent(token)}`)
+      .then(setView)
+      .catch((e: ApiError) => setError(e.key));
+  }, [id, token]);
+  const path = `/confirm/${encodeURIComponent(token)}`;
+
+  if (rejecting && view)
+    return (
+      <RejectDialog
+        name={view.player}
+        busy={busy}
+        onCancel={() => setRejecting(false)}
+        onReject={(reason, note) => post(path, { approve: false, reason, note }).then((ok) => ok && onClose())}
+      />
+    );
+  const blocked = !!view && (view.overdueBalls > 0 || view.banned);
+  return (
+    <div className="modal" role="dialog" aria-modal>
+      <Card className="narrow">
+        <h2>{t('bar_confirm_title')}</h2>
+        {error && <ErrorBox error={error} />}
+        {!view && !error && <Loading />}
+        {view && (
+          <div className="stack">
+            <p className="ticket-name">{view.player}</p>
+            <p className="big-text">
+              <b>{view.tableName}</b>
+            </p>
+            <p>{t('bar_confirm_length', { length: fmtLength(t, view.minutes) })}</p>
+            <p className="muted small">{t('bar_confirm_expires', { time: fmtTime(t, view.expiresAt) })}</p>
+            {!view.conditionOk && <div className="alert alert-warn">{t('bar_condition_bad', { note: view.conditionNote ?? '' })}</div>}
+            {view.overdueBalls > 0 && <div className="alert alert-danger">{t('bar_confirm_overdue')}</div>}
+            {view.banned && <div className="alert alert-danger">{t('bar_confirm_banned')}</div>}
+            <button className="btn btn-primary btn-big" disabled={busy || blocked} onClick={() => post(path, { approve: true }).then((ok) => ok && onClose())}>
+              ⚽ {t('bar_approve')}
+            </button>
+            <button className="btn btn-danger" disabled={busy} onClick={() => setRejecting(true)}>
+              {t('bar_reject')}
+            </button>
+          </div>
+        )}
+        <button className="btn btn-ghost" onClick={onClose}>
+          {t('cancel')}
+        </button>
+      </Card>
+    </div>
+  );
+}
+
+/** Approving without a camera: the four digits on the player's screen. */
+function CodeDialog({
+  table,
+  busy,
+  error,
+  onCancel,
+  onApprove,
+}: {
+  table: TableView;
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onApprove: (code: string) => void;
+}) {
+  const t = useT();
+  const [code, setCode] = useState('');
+  return (
+    <div className="modal" role="dialog" aria-modal>
+      <Card className="narrow">
+        <h2>
+          {table.player} · {table.name}
+        </h2>
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onApprove(code);
+          }}
+        >
+          <label>
+            {t('bar_code')}
+            <input
+              className="code-input"
+              value={code}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={4}
+              autoFocus
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <ErrorBox error={error} />
+          <button className="btn btn-primary btn-big" disabled={busy || code.length !== 4}>
+            ⚽ {t('bar_approve')}
+          </button>
+        </form>
+        <button className="btn btn-ghost" onClick={onCancel}>
+          {t('cancel')}
+        </button>
+      </Card>
+    </div>
+  );
+}
+
+function RejectDialog({
+  name,
+  busy,
+  onCancel,
+  onReject,
+}: {
+  name: string;
+  busy: boolean;
+  onCancel: () => void;
+  onReject: (reason: RejectReason, note: string) => void;
+}) {
+  const t = useT();
+  const [reason, setReason] = useState<RejectReason>('not_here');
+  const [note, setNote] = useState('');
+  return (
+    <div className="modal" role="dialog" aria-modal>
+      <Card className="narrow">
+        <h2>{t('bar_reject_title', { name })}</h2>
+        <label>
+          {t('bar_lock_reason')}
+          <select value={reason} onChange={(e) => setReason(e.target.value as RejectReason)}>
+            {REJECT_REASONS.map((r) => (
+              <option key={r} value={r}>
+                {t(`reject_${r}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t('bar_reject_note')}
+          <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <div className="row">
+          <button className="btn btn-danger" disabled={busy} onClick={() => onReject(reason, note.trim())}>
+            {t('bar_reject')}
+          </button>
+          <button className="btn btn-ghost" onClick={onCancel}>
+            {t('cancel')}
+          </button>
+        </div>
+      </Card>
     </div>
   );
 }
@@ -252,11 +520,12 @@ function LockDialog({
   table: TableView;
   busy: boolean;
   onCancel: () => void;
-  onLock: (reason: LockReason, note: string) => void;
+  onLock: (reason: LockReason, note: string, minutes?: number) => void;
 }) {
   const t = useT();
   const [reason, setReason] = useState<LockReason>('damage');
   const [note, setNote] = useState('');
+  const [minutes, setMinutes] = useState(0);
   return (
     <div className="modal" role="dialog" aria-modal>
       <Card className="narrow">
@@ -272,11 +541,22 @@ function LockDialog({
           </select>
         </label>
         <label>
+          {t('bar_lock_until')}
+          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+            <option value={0}>{t('bar_lock_forever')}</option>
+            {LOCK_MINUTES.map((m) => (
+              <option key={m} value={m}>
+                {fmtLength(t, m)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           {t('bar_lock_note')}
           <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
         </label>
         <div className="row">
-          <button className="btn btn-danger" disabled={busy} onClick={() => onLock(reason, note.trim())}>
+          <button className="btn btn-danger" disabled={busy} onClick={() => onLock(reason, note.trim(), minutes || undefined)}>
             {t('bar_lock')}
           </button>
           <button className="btn btn-ghost" onClick={onCancel}>

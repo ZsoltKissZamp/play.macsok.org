@@ -105,6 +105,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .badge-free { background: var(--accent-soft); color: var(--accent); }
 .badge-busy { background: var(--danger-soft); color: var(--danger); }
 .badge-offered { background: var(--offer-soft); color: var(--offer); }
+.badge-pending { background: var(--warn-soft); color: var(--warn); }
 .badge-locked { background: #ececec; color: #555; }
 .badge-closed { background: #ececec; color: #777; }
 
@@ -145,6 +146,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .bar-table.state-busy { border-top: 5px solid var(--danger); }
 .bar-table.state-free { border-top: 5px solid var(--accent); }
 .bar-table.state-offered { border-top: 5px solid #e0b400; }
+.bar-table.state-pending { border-top: 5px solid var(--warn); }
 .bar-table.state-locked, .bar-table.state-closed { border-top: 5px solid #aaa; }
 .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .4); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
 
@@ -176,3 +178,22 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
   .main { padding: 14px 12px 64px; }
   .scan { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---------- the booking request: QR code shown at the bar ---------- */
+.ticket-pending .ticket-label { color: #ffb366; }
+.ticket-qr { display: flex; justify-content: center; margin: 10px 0 4px; }
+.ticket-qr .qr { border-radius: 8px; max-width: 72vw; height: auto; }
+.ticket-code { font-size: 16px; color: #cfd8d3; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+
+/* ---------- the bar's scanner and code entry ---------- */
+.bar-scan { width: 100%; }
+.scanner-view { position: relative; border-radius: 10px; overflow: hidden; background: #000; aspect-ratio: 1; }
+.scanner-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanner-frame { position: absolute; inset: 15%; border: 3px solid rgba(255, 255, 255, .85); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .35); }
+.code-input { font-size: 32px; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ---------- admin: users and roles ---------- */
+.role-editor { gap: 6px; min-width: 180px; }
+.role-editor fieldset { border: 1px solid #ddd; border-radius: 8px; padding: 6px 10px; margin: 0; gap: 4px; }
+label.check { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 400; }
+label.check input { width: auto; margin: 0; }
