@@ -17,7 +17,7 @@ export function ProfilePage() {
   const pic = useAction();
   if (!user) return <Navigate to="/login?next=/profile" replace />;
   const changeLang = (l: Lang) => {
-    setLang(l);
+    void setLang(l);
     void api('PATCH', '/me', { lang: l });
   };
   return (

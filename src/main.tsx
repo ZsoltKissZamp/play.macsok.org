@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { getLang } from './i18n';
+import { getLang, loadLang } from './i18n';
 import { App } from './ui/App';
 import './ui/styles.css';
 
@@ -22,8 +22,13 @@ if (route) history.replaceState(null, '', `/#${route}`);
 
 document.documentElement.lang = getLang();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// Only the language in use is downloaded; render once it is here (or failed to arrive).
+void loadLang(getLang())
+  .catch(() => undefined)
+  .then(() =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    ),
+  );

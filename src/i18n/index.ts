@@ -1,19 +1,10 @@
 // Translations. Hungarian (hu.ts) is the source: its keys are the Key type, and every other
 // language must define all of them (the compiler checks). Values may contain {param}s.
+// Each language is its own chunk: the browser downloads only the one in use (main.tsx loads
+// it before the first render; setLang loads the new one before switching).
 import { useSyncExternalStore } from 'react';
 import type { ErrKey } from '../../shared/errors';
-import { cs } from './cs';
-import { de } from './de';
-import { en } from './en';
-import { es } from './es';
-import { fr } from './fr';
-import { hu, type Key } from './hu';
-import { it } from './it';
-import { nl } from './nl';
-import { pl } from './pl';
-import { pt } from './pt';
-import { ro } from './ro';
-import { sk } from './sk';
+import type { Key } from './hu';
 
 export type { Key } from './hu';
 export type Lang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk';
@@ -23,20 +14,30 @@ export type Params = Record<string, string | number>;
 const _errorsTranslated: ErrKey extends Key ? true : never = true;
 void _errorsTranslated;
 
-export const LANGS: Array<{ code: Lang; label: string; locale: string; dict: Record<Key, string> }> = [
-  { code: 'hu', label: 'Magyar', locale: 'hu-HU', dict: hu },
-  { code: 'ro', label: 'Română', locale: 'ro-RO', dict: ro },
-  { code: 'en', label: 'English', locale: 'en-GB', dict: en },
-  { code: 'de', label: 'Deutsch', locale: 'de-DE', dict: de },
-  { code: 'es', label: 'Español', locale: 'es-ES', dict: es },
-  { code: 'fr', label: 'Français', locale: 'fr-FR', dict: fr },
-  { code: 'it', label: 'Italiano', locale: 'it-IT', dict: it },
-  { code: 'pt', label: 'Português', locale: 'pt-PT', dict: pt },
-  { code: 'nl', label: 'Nederlands', locale: 'nl-NL', dict: nl },
-  { code: 'pl', label: 'Polski', locale: 'pl-PL', dict: pl },
-  { code: 'cs', label: 'Čeština', locale: 'cs-CZ', dict: cs },
-  { code: 'sk', label: 'Slovenčina', locale: 'sk-SK', dict: sk },
+type Dict = Record<Key, string>;
+
+export const LANGS: Array<{ code: Lang; label: string; locale: string; load: () => Promise<Dict> }> = [
+  { code: 'hu', label: 'Magyar', locale: 'hu-HU', load: () => import('./hu').then((m) => m.hu) },
+  { code: 'ro', label: 'Română', locale: 'ro-RO', load: () => import('./ro').then((m) => m.ro) },
+  { code: 'en', label: 'English', locale: 'en-GB', load: () => import('./en').then((m) => m.en) },
+  { code: 'de', label: 'Deutsch', locale: 'de-DE', load: () => import('./de').then((m) => m.de) },
+  { code: 'es', label: 'Español', locale: 'es-ES', load: () => import('./es').then((m) => m.es) },
+  { code: 'fr', label: 'Français', locale: 'fr-FR', load: () => import('./fr').then((m) => m.fr) },
+  { code: 'it', label: 'Italiano', locale: 'it-IT', load: () => import('./it').then((m) => m.it) },
+  { code: 'pt', label: 'Português', locale: 'pt-PT', load: () => import('./pt').then((m) => m.pt) },
+  { code: 'nl', label: 'Nederlands', locale: 'nl-NL', load: () => import('./nl').then((m) => m.nl) },
+  { code: 'pl', label: 'Polski', locale: 'pl-PL', load: () => import('./pl').then((m) => m.pl) },
+  { code: 'cs', label: 'Čeština', locale: 'cs-CZ', load: () => import('./cs').then((m) => m.cs) },
+  { code: 'sk', label: 'Slovenčina', locale: 'sk-SK', load: () => import('./sk').then((m) => m.sk) },
 ];
+
+/** The dictionaries downloaded so far. */
+const dicts: Partial<Record<Lang, Dict>> = {};
+
+/** Downloads a language (once). */
+export async function loadLang(lang: Lang): Promise<void> {
+  if (!dicts[lang]) dicts[lang] = await LANGS.find((l) => l.code === lang)!.load();
+}
 
 const STORE_KEY = 'play-lang';
 
@@ -55,7 +56,9 @@ let current: Lang = (() => {
 })();
 const listeners = new Set<() => void>();
 
-export function setLang(lang: Lang) {
+/** Switches language once its dictionary is downloaded. */
+export async function setLang(lang: Lang): Promise<void> {
+  await loadLang(lang);
   current = lang;
   localStorage.setItem(STORE_KEY, lang);
   document.documentElement.lang = lang;
@@ -64,8 +67,9 @@ export function setLang(lang: Lang) {
 export const getLang = () => current;
 
 export function translate(lang: Lang, key: Key | string, params?: Params): string {
-  const dict = LANGS.find((l) => l.code === lang)!.dict;
-  let s = (dict as Record<string, string>)[key] ?? (hu as Record<string, string>)[key] ?? key;
+  // Until a dictionary arrives (or if it could not be downloaded) the key itself shows.
+  const dict = (dicts[lang] ?? dicts[current] ?? {}) as Record<string, string>;
+  let s = dict[key] ?? key;
   if (params) for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
   return s;
 }

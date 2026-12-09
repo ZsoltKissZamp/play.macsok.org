@@ -137,7 +137,7 @@ function Footer() {
   if (me?.user) return null;
   return (
     <footer className="foot no-print">
-      <select aria-label={t('profile_lang')} value={t.lang} onChange={(e) => setLang(e.target.value as Lang)}>
+      <select aria-label={t('profile_lang')} value={t.lang} onChange={(e) => void setLang(e.target.value as Lang)}>
         {LANGS.map((l) => (
           <option key={l.code} value={l.code}>
             {l.label}

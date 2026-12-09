@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { eventMailText, mailText } from '../../server/mail';
 import { hu } from './hu';
-import { detectLang, LANGS, translate } from './index';
+import { detectLang, LANGS, loadLang, translate } from './index';
 
 const params = (s: string) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort();
 
 describe('translations', () => {
-  it('every language has every key, non-empty, with the same {params} as Hungarian', () => {
+  it('every language has every key, non-empty, with the same {params} as Hungarian', async () => {
     for (const l of LANGS) {
+      const dict = (await l.load()) as Record<string, string>;
       for (const [key, text] of Object.entries(hu)) {
-        const t = (l.dict as Record<string, string>)[key];
+        const t = dict[key];
         expect(t, `${l.code}.${key}`).toBeTruthy();
         expect(params(t), `${l.code}.${key}`).toEqual(params(text));
       }
     }
+  });
+
+  it('a language shows only once downloaded', async () => {
+    expect(translate('es', 'ev_count_of', { n: 3, max: 8 })).toBe('ev_count_of');
+    await loadLang('es');
+    expect(translate('es', 'ev_count_of', { n: 3, max: 8 })).toBe('3/8 apuntados');
   });
 
   it('language codes are unique and the browser language is picked up', () => {
@@ -21,7 +28,6 @@ describe('translations', () => {
     expect(detectLang(['pt-BR', 'en'])).toBe('pt');
     expect(detectLang(['sv-SE', 'it-IT'])).toBe('it');
     expect(detectLang(['ja-JP'])).toBe('hu');
-    expect(translate('es', 'ev_count_of', { n: 3, max: 8 })).toBe('3/8 apuntados');
   });
 
   it('every language has its own emails', () => {
