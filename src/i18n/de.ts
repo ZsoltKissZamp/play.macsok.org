@@ -693,4 +693,5 @@ export const de: Record<Key, string> = {
   admin_delete_text: 'Der Ort verschwindet für Spieler und Theke: QR-Codes, Theke, Veranstaltungen und Bilder sind nicht mehr erreichbar, laufende Buchungen enden. Die Daten (Protokoll, Tische, Bilder) bleiben erhalten, und er kann hier jederzeit wiederhergestellt werden. Nicht möglich, solange Veranstaltungen anstehen.',
   admin_delete: 'Ort löschen',
   admin_delete_confirm: '{name} wirklich löschen? Kann später wiederhergestellt werden.',
+  ev_past_login: 'Diese Veranstaltung ist vorbei. Vergangene Veranstaltungen und Ergebnisse siehst du nach der Anmeldung.',
 };

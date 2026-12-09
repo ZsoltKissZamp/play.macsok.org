@@ -132,6 +132,9 @@ function Banners() {
 
 function Footer() {
   const t = useT();
+  const me = useMe();
+  // Logged-in users have the language and rules on their profile page.
+  if (me?.user) return null;
   return (
     <footer className="foot no-print">
       <select aria-label={t('profile_lang')} value={t.lang} onChange={(e) => setLang(e.target.value as Lang)}>

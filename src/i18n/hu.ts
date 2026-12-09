@@ -704,6 +704,7 @@ export const hu = {
   admin_delete_text: 'A helyszín eltűnik a játékosok és a pult elől: a QR-kódok, a pult, az események és a képek nem érhetők el, a futó foglalások véget érnek. Az adatai (napló, asztalok, képek) megmaradnak, és itt bármikor visszaállítható. Közelgő eseménnyel nem törölhető.',
   admin_delete: 'Helyszín törlése',
   admin_delete_confirm: 'Biztosan törlöd: {name}? Később visszaállítható.',
+  ev_past_login: 'Ez az esemény már véget ért. A korábbi eseményeket és az eredményeket belépés után látod.',
 };
 
 export type Key = keyof typeof hu;

@@ -1225,6 +1225,8 @@ export function createApp(cfg: AppConfig): Hono {
     const doc = await loadDoc(ev.locationId);
     const u = await currentUser(c);
     if (!canSeeEvent(u, ev, doc, token ?? c.req.query('i'))) fail('err_not_found', 404);
+    // Past events (and their results) are for logged-in users.
+    if (!u && ev.endsAt <= now()) fail('err_login_required', 401);
     return { ev, doc, u };
   }
   async function needManager(c: Context) {
@@ -1289,6 +1291,7 @@ export function createApp(cfg: AppConfig): Hono {
       return doc && canSeeEvent(u, ev, doc) ? doc : null;
     };
     if (c.req.query('past')) {
+      if (!u) fail('err_login_required', 401);
       const before = Number(c.req.query('before'));
       let cursor = Number.isFinite(before) && before > 0 ? before : t;
       // Hidden events (drafts, invitation-only) are skipped, so read on until a page is full.
@@ -1304,8 +1307,9 @@ export function createApp(cfg: AppConfig): Hono {
       return c.json(list);
     }
     // Events last at most a day: one that started two days ago is over by more than a day.
+    // Logged-in users still see them for a day after the end; visitors only what is ahead.
     for (const ev of await storage.listPlayEvents({ locationId, startsFrom: t - 2 * DAY })) {
-      const doc = ev.endsAt >= t - DAY ? visible(ev) : null;
+      const doc = (u ? ev.endsAt >= t - DAY : ev.endsAt > t) ? visible(ev) : null;
       if (doc) list.push(E.eventSummary(ev, doc, u?.id ?? null));
     }
     return c.json(list);

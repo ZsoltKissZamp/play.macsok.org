@@ -693,4 +693,5 @@ export const ro: Record<Key, string> = {
   admin_delete_text: 'Locația dispare pentru jucători și bar: codurile QR, barul, evenimentele și imaginile nu mai sunt accesibile, rezervările în curs se încheie. Datele (jurnal, mese, imagini) rămân și poate fi restaurată oricând de aici. Nu se poate șterge dacă are evenimente viitoare.',
   admin_delete: 'Șterge locația',
   admin_delete_confirm: 'Sigur ștergi: {name}? Poate fi restaurată mai târziu.',
+  ev_past_login: 'Acest eveniment s-a încheiat. Evenimentele anterioare și rezultatele le vezi după autentificare.',
 };

@@ -563,19 +563,28 @@ describe('API', () => {
     // The archive: past events, newest first, with the podiums; drafts stay hidden.
     const draftBody = { locationId: id, type: 'other', name: 'Titok', startsAt: t0 + 180 * 60_000, endsAt: t0 + 240 * 60_000, teamForm: 'single', access: 'open' };
     const draft = (await bar<PlayEventRes>('POST', '/api/events', { ...draftBody, tableIds: [] })).json.event;
+    // The archive is for logged-in users (here: a player of the tournament).
     const anon = s.client();
-    const past = async (q = '') => (await anon<PlayEventSummary[]>('GET', `/api/events?past=1${q}`)).json;
+    const member = players[1];
+    const past = async (q = '') => (await member<PlayEventSummary[]>('GET', `/api/events?past=1${q}`)).json;
     expect(await past()).toEqual([]); // not over yet
+    expect((await anon<{ error: string }>('GET', '/api/events?past=1')).json.error).toBe('err_login_required');
     s.tick(5 * 60 * 60_000);
     const list = await past();
     expect(list.map((e) => e.id)).toEqual([ev.id]);
     expect(list[0].results).toEqual([{ name: tn.name, podium: done[0].podium }]);
     expect((await bar<PlayEventSummary[]>('GET', `/api/events?past=1&locationId=${id}`)).json.map((e) => e.id)).toEqual([draft.id, ev.id]);
     expect(await past(`&before=${list[0].startsAt}`)).toEqual([]);
-    // Upcoming lists keep it for a day after it ended.
-    expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json.map((e) => e.id)).toEqual([ev.id]);
-    s.tick(25 * 60 * 60_000);
+    expect((await anon('GET', '/api/events?past=1')).status).toBe(401);
+    // Once over, a visitor no longer sees it, nor its page or tournament; members do.
     expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
+    expect((await anon<{ error: string }>('GET', `/api/events/${ev.id}`)).json.error).toBe('err_login_required');
+    expect((await anon('GET', base)).status).toBe(401);
+    expect((await member<PlayEventRes>('GET', `/api/events/${ev.id}`)).status).toBe(200);
+    // Upcoming lists keep it for members for a day after it ended.
+    expect((await member<PlayEventSummary[]>('GET', '/api/events')).json.map((e) => e.id)).toEqual([ev.id]);
+    s.tick(25 * 60 * 60_000);
+    expect((await member<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
   });
 
   it('pictures: profile pictures, photos of a location and its tables', async () => {

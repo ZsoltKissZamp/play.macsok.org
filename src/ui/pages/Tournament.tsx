@@ -23,6 +23,7 @@ import type { TeamForm } from '../../../shared/types';
 import { api, noteServerTime } from '../../api';
 import { useT } from '../../i18n';
 import { Card, ErrorBox, Loading } from '../components';
+import { PastLogin } from './Event';
 import { useAction, useMe, usePoll } from '../hooks';
 import {
   Bracket,
@@ -79,6 +80,7 @@ export function TournamentPage() {
       return r;
     });
 
+  if (res.error === 'err_login_required' && !res.data) return <PastLogin next={`/e/${id}/t/${tid}`} />;
   if (res.error && !res.data) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
   const { tournament: tn, event, tables, canManage, reports, disputes } = res.data;

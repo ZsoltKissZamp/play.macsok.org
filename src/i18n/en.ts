@@ -693,4 +693,5 @@ export const en: Record<Key, string> = {
   admin_delete_text: 'The location disappears for players and the bar: QR codes, the bar, events and pictures become unavailable, running bookings end. Its data (log, tables, pictures) is kept and it can be restored here at any time. Not possible while it has upcoming events.',
   admin_delete: 'Delete location',
   admin_delete_confirm: 'Delete {name}? It can be restored later.',
+  ev_past_login: 'This event is over. Past events and their results are visible after logging in.',
 };

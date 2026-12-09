@@ -1,7 +1,7 @@
 // Events (tournaments, club nights…): the event page its QR code opens, the poster with that
 // code, the organizer's form, and the lists on the home, location and bar pages.
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { BarRes, Placing, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
 import {
   ARCHIVE_PAGE,
@@ -64,6 +64,19 @@ export function Podium({ podium }: { podium: Placing[] }) {
   );
 }
 
+/** A past event opened without logging in: its results are for members. */
+export function PastLogin({ next }: { next: string }) {
+  const t = useT();
+  return (
+    <Card className="narrow">
+      <p>{t('ev_past_login')}</p>
+      <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent(next)}`}>
+        {t('auth_login')}
+      </Link>
+    </Card>
+  );
+}
+
 const archiveLink = (locationId?: string) => `/events/past${locationId ? `?l=${encodeURIComponent(locationId)}` : ''}`;
 
 function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
@@ -106,11 +119,12 @@ export function EventList({ locationId, manage = false }: { locationId?: string;
   const me = useMe();
   const q = locationId ? `?locationId=${encodeURIComponent(locationId)}` : '';
   const list = usePoll(() => api<PlayEventSummary[]>('GET', `/events${q}`), [q, me?.user?.id], 30000);
-  const archive = (
+  // Past events are for logged-in users.
+  const archive = me?.user ? (
     <p className="small">
       <Link to={archiveLink(locationId)}>{t('ev_archive_link')}</Link>
     </p>
-  );
+  ) : null;
   if (!list.data) return null;
   if (!list.data.length && !manage) return archive;
   return (
@@ -154,9 +168,12 @@ export function EventArchivePage() {
       setMore(r.length >= ARCHIVE_PAGE);
     });
   useEffect(() => {
-    void load();
+    if (me?.user) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locationId, me?.user?.id]);
+  const here = `/events/past${locationId ? `?l=${encodeURIComponent(locationId)}` : ''}`;
+  if (!me) return <Loading />;
+  if (!me.user) return <Navigate to={`/login?next=${encodeURIComponent(here)}`} replace />;
   const back = locationId ? `/l/${encodeURIComponent(locationId)}` : '/';
   return (
     <div className="stack">
@@ -212,6 +229,7 @@ export function EventPage() {
     });
 
   if (res.error === 'err_not_found') return <div className="alert alert-danger">{t('ev_not_found')}</div>;
+  if (res.error === 'err_login_required' && !res.data) return <PastLogin next={path} />;
   if (res.error && !res.data) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
   const ev = res.data.event;
