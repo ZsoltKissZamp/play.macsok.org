@@ -2,13 +2,21 @@
 // language must define all of them (the compiler checks). Values may contain {param}s.
 import { useSyncExternalStore } from 'react';
 import type { ErrKey } from '../../shared/errors';
+import { cs } from './cs';
 import { de } from './de';
 import { en } from './en';
+import { es } from './es';
+import { fr } from './fr';
 import { hu, type Key } from './hu';
+import { it } from './it';
+import { nl } from './nl';
+import { pl } from './pl';
+import { pt } from './pt';
 import { ro } from './ro';
+import { sk } from './sk';
 
 export type { Key } from './hu';
-export type Lang = 'hu' | 'ro' | 'en' | 'de';
+export type Lang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk';
 export type Params = Record<string, string | number>;
 
 // Every error the server can send has a text.
@@ -20,6 +28,14 @@ export const LANGS: Array<{ code: Lang; label: string; locale: string; dict: Rec
   { code: 'ro', label: 'Română', locale: 'ro-RO', dict: ro },
   { code: 'en', label: 'English', locale: 'en-GB', dict: en },
   { code: 'de', label: 'Deutsch', locale: 'de-DE', dict: de },
+  { code: 'es', label: 'Español', locale: 'es-ES', dict: es },
+  { code: 'fr', label: 'Français', locale: 'fr-FR', dict: fr },
+  { code: 'it', label: 'Italiano', locale: 'it-IT', dict: it },
+  { code: 'pt', label: 'Português', locale: 'pt-PT', dict: pt },
+  { code: 'nl', label: 'Nederlands', locale: 'nl-NL', dict: nl },
+  { code: 'pl', label: 'Polski', locale: 'pl-PL', dict: pl },
+  { code: 'cs', label: 'Čeština', locale: 'cs-CZ', dict: cs },
+  { code: 'sk', label: 'Slovenčina', locale: 'sk-SK', dict: sk },
 ];
 
 const STORE_KEY = 'play-lang';

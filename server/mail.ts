@@ -27,7 +27,7 @@ export function createMailer(env: NodeJS.ProcessEnv): Mailer {
   };
 }
 
-type MailLang = 'hu' | 'ro' | 'en' | 'de';
+type MailLang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk';
 
 const TEXTS: Record<MailLang, { verifySubject: string; verify: string; resetSubject: string; reset: string; sign: string }> = {
   hu: {
@@ -58,6 +58,62 @@ const TEXTS: Record<MailLang, { verifySubject: string; verify: string; resetSubj
     reset: 'Hallo {name},\n\nüber diesen Link kannst du ein neues Passwort setzen (1 Stunde gültig):\n{link}\n\nWenn du das nicht angefordert hast, ignoriere diese E-Mail.',
     sign: 'MACSOK – Tischfußballclub Târgu Mureș',
   },
+  es: {
+    verifySubject: 'Confirma tu correo – MACSOK Play',
+    verify: '¡Hola, {name}!\n\nPara confirmar tu cuenta, abre este enlace:\n{link}\n\nSi no te has registrado, ignora este correo.',
+    resetSubject: 'Nueva contraseña – MACSOK Play',
+    reset: '¡Hola, {name}!\n\nPuedes poner una nueva contraseña con este enlace (válido 1 hora):\n{link}\n\nSi no lo has pedido, ignora este correo.',
+    sign: 'MACSOK – Club de Futbolín de Târgu Mureș',
+  },
+  fr: {
+    verifySubject: 'Confirme ton e-mail – MACSOK Play',
+    verify: 'Salut {name},\n\nPour confirmer ton compte, ouvre ce lien :\n{link}\n\nSi tu ne t’es pas inscrit, ignore cet e-mail.',
+    resetSubject: 'Nouveau mot de passe – MACSOK Play',
+    reset: 'Salut {name},\n\nTu peux choisir un nouveau mot de passe avec ce lien (valable 1 heure) :\n{link}\n\nSi tu ne l’as pas demandé, ignore cet e-mail.',
+    sign: 'MACSOK – Club de baby-foot de Târgu Mureș',
+  },
+  it: {
+    verifySubject: 'Conferma la tua email – MACSOK Play',
+    verify: 'Ciao {name},\n\nper confermare il tuo account apri questo link:\n{link}\n\nSe non ti sei registrato, ignora questa email.',
+    resetSubject: 'Nuova password – MACSOK Play',
+    reset: 'Ciao {name},\n\npuoi impostare una nuova password con questo link (valido 1 ora):\n{link}\n\nSe non l’hai richiesta, ignora questa email.',
+    sign: 'MACSOK – Club di calcio balilla di Târgu Mureș',
+  },
+  pt: {
+    verifySubject: 'Confirma o teu e-mail – MACSOK Play',
+    verify: 'Olá {name},\n\nPara confirmares a tua conta, abre esta ligação:\n{link}\n\nSe não te registaste, ignora este e-mail.',
+    resetSubject: 'Nova palavra-passe – MACSOK Play',
+    reset: 'Olá {name},\n\nPodes definir uma nova palavra-passe com esta ligação (válida 1 hora):\n{link}\n\nSe não a pediste, ignora este e-mail.',
+    sign: 'MACSOK – Clube de Matraquilhos de Târgu Mureș',
+  },
+  nl: {
+    verifySubject: 'Bevestig je e-mail – MACSOK Play',
+    verify: 'Hoi {name},\n\nOpen deze link om je account te bevestigen:\n{link}\n\nHeb je je niet geregistreerd, negeer dan deze e-mail.',
+    resetSubject: 'Nieuw wachtwoord – MACSOK Play',
+    reset: 'Hoi {name},\n\nMet deze link kun je een nieuw wachtwoord instellen (1 uur geldig):\n{link}\n\nHeb je dit niet aangevraagd, negeer dan deze e-mail.',
+    sign: 'MACSOK – Tafelvoetbalclub Târgu Mureș',
+  },
+  pl: {
+    verifySubject: 'Potwierdź adres e-mail – MACSOK Play',
+    verify: 'Cześć {name}!\n\nAby potwierdzić konto, otwórz ten link:\n{link}\n\nJeśli to nie ty się rejestrowałeś, zignoruj tę wiadomość.',
+    resetSubject: 'Nowe hasło – MACSOK Play',
+    reset: 'Cześć {name}!\n\nNowe hasło możesz ustawić pod tym linkiem (ważny 1 godzinę):\n{link}\n\nJeśli to nie ty o to prosiłeś, zignoruj tę wiadomość.',
+    sign: 'MACSOK – Klub Piłkarzyków w Târgu Mureș',
+  },
+  cs: {
+    verifySubject: 'Potvrď svůj e-mail – MACSOK Play',
+    verify: 'Ahoj {name},\n\npro potvrzení účtu otevři tento odkaz:\n{link}\n\nPokud ses neregistroval(a), tento e-mail ignoruj.',
+    resetSubject: 'Nové heslo – MACSOK Play',
+    reset: 'Ahoj {name},\n\nnové heslo si můžeš nastavit na tomto odkazu (platí 1 hodinu):\n{link}\n\nPokud jsi o to nežádal(a), tento e-mail ignoruj.',
+    sign: 'MACSOK – Klub stolního fotbalu Târgu Mureș',
+  },
+  sk: {
+    verifySubject: 'Potvrď svoj e-mail – MACSOK Play',
+    verify: 'Ahoj {name},\n\nna potvrdenie účtu otvor tento odkaz:\n{link}\n\nAk si sa neregistroval(a), tento e-mail ignoruj.',
+    resetSubject: 'Nové heslo – MACSOK Play',
+    reset: 'Ahoj {name},\n\nnové heslo si môžeš nastaviť na tomto odkaze (platí 1 hodinu):\n{link}\n\nAk si o to nežiadal(a), tento e-mail ignoruj.',
+    sign: 'MACSOK – Klub stolného futbalu Târgu Mureș',
+  },
 };
 
 export function mailText(lang: string | undefined, kind: 'verify' | 'reset', name: string, link: string): { subject: string; text: string } {
@@ -70,7 +126,20 @@ export function mailText(lang: string | undefined, kind: 'verify' | 'reset', nam
 
 export type EventMailKind = 'invite' | 'joined' | 'waitlist' | 'promoted' | 'changed' | 'cancelled' | 'reminder';
 
-const LOCALES: Record<MailLang, string> = { hu: 'hu-HU', ro: 'ro-RO', en: 'en-GB', de: 'de-DE' };
+const LOCALES: Record<MailLang, string> = {
+  hu: 'hu-HU',
+  ro: 'ro-RO',
+  en: 'en-GB',
+  de: 'de-DE',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  it: 'it-IT',
+  pt: 'pt-PT',
+  nl: 'nl-NL',
+  pl: 'pl-PL',
+  cs: 'cs-CZ',
+  sk: 'sk-SK',
+};
 
 /** Subject and first paragraph of each event mail; {event} {when} {where} {by} are filled in. */
 const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { hello: string; open: string }> = {
@@ -117,6 +186,94 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Geändert: {event}', 'Die Zeit der Veranstaltung hat sich geändert: {event}\nNeue Zeit: {when}, {where}.'],
     cancelled: ['Abgesagt: {event}', 'Leider ist die Veranstaltung abgesagt: {event}\n({when}, {where}).'],
     reminder: ['Morgen: {event}', 'Erinnerung: {event}\n{when}, {where}.\nWenn du nicht kommen kannst, melde dich bitte ab, damit jemand anderes deinen Platz bekommt.'],
+  },
+  es: {
+    hello: '¡Hola, {name}!',
+    open: 'La página del evento:',
+    invite: ['Invitación: {event}', '{by} te ha invitado a este evento: {event}\n{when}, {where}.\n\nPara apuntarte, abre el enlace y entra.'],
+    joined: ['Te has apuntado: {event}', 'Tu inscripción está registrada: {event}\n{when}, {where}.'],
+    waitlist: ['Lista de espera: {event}', 'El evento está completo, estás en la lista de espera: {event}\n{when}, {where}.\nSi alguien se va, entras automáticamente y recibes un correo.'],
+    promoted: ['Estás dentro: {event}', 'Ha quedado una plaza libre – has subido desde la lista de espera: {event}\n{when}, {where}.'],
+    changed: ['Cambio: {event}', 'La hora del evento ha cambiado: {event}\nNueva hora: {when}, {where}.'],
+    cancelled: ['Cancelado: {event}', 'Lo sentimos, el evento se ha cancelado: {event}\n({when}, {where}).'],
+    reminder: ['Mañana: {event}', 'Recordatorio: {event}\n{when}, {where}.\nSi no puedes ir, date de baja para que otra persona tenga tu plaza.'],
+  },
+  fr: {
+    hello: 'Salut {name},',
+    open: 'La page de l’événement :',
+    invite: ['Invitation : {event}', '{by} t’a invité à cet événement : {event}\n{when}, {where}.\n\nPour t’inscrire, ouvre le lien et connecte-toi.'],
+    joined: ['Inscrit : {event}', 'Ton inscription est enregistrée : {event}\n{when}, {where}.'],
+    waitlist: ['Liste d’attente : {event}', 'L’événement est complet, tu es sur la liste d’attente : {event}\n{when}, {where}.\nSi quelqu’un se désiste, tu passes automatiquement et tu reçois un e-mail.'],
+    promoted: ['Tu es inscrit : {event}', 'Une place s’est libérée – tu passes de la liste d’attente : {event}\n{when}, {where}.'],
+    changed: ['Modifié : {event}', 'L’horaire de l’événement a changé : {event}\nNouvel horaire : {when}, {where}.'],
+    cancelled: ['Annulé : {event}', 'Désolé, l’événement est annulé : {event}\n({when}, {where}).'],
+    reminder: ['Demain : {event}', 'Rappel : {event}\n{when}, {where}.\nSi tu ne peux pas venir, désinscris-toi pour que quelqu’un d’autre ait ta place.'],
+  },
+  it: {
+    hello: 'Ciao {name},',
+    open: 'La pagina dell’evento:',
+    invite: ['Invito: {event}', '{by} ti ha invitato a questo evento: {event}\n{when}, {where}.\n\nPer iscriverti apri il link e accedi.'],
+    joined: ['Iscritto: {event}', 'La tua iscrizione è registrata: {event}\n{when}, {where}.'],
+    waitlist: ['Lista d’attesa: {event}', 'L’evento è completo, sei in lista d’attesa: {event}\n{when}, {where}.\nSe qualcuno si ritira, entri automaticamente e ricevi un’email.'],
+    promoted: ['Sei dentro: {event}', 'Si è liberato un posto – sei passato dalla lista d’attesa: {event}\n{when}, {where}.'],
+    changed: ['Modificato: {event}', 'L’orario dell’evento è cambiato: {event}\nNuovo orario: {when}, {where}.'],
+    cancelled: ['Annullato: {event}', 'Purtroppo l’evento è annullato: {event}\n({when}, {where}).'],
+    reminder: ['Domani: {event}', 'Promemoria: {event}\n{when}, {where}.\nSe non puoi venire, ritirati perché il tuo posto vada a qualcun altro.'],
+  },
+  pt: {
+    hello: 'Olá {name},',
+    open: 'A página do evento:',
+    invite: ['Convite: {event}', '{by} convidou-te para este evento: {event}\n{when}, {where}.\n\nPara te inscreveres, abre a ligação e entra.'],
+    joined: ['Inscrito: {event}', 'A tua inscrição está registada: {event}\n{when}, {where}.'],
+    waitlist: ['Lista de espera: {event}', 'O evento está cheio, estás na lista de espera: {event}\n{when}, {where}.\nSe alguém desistir, entras automaticamente e recebes um e-mail.'],
+    promoted: ['Estás dentro: {event}', 'Ficou um lugar livre – subiste da lista de espera: {event}\n{when}, {where}.'],
+    changed: ['Alterado: {event}', 'A hora do evento mudou: {event}\nNova hora: {when}, {where}.'],
+    cancelled: ['Cancelado: {event}', 'Lamentamos, o evento foi cancelado: {event}\n({when}, {where}).'],
+    reminder: ['Amanhã: {event}', 'Lembrete: {event}\n{when}, {where}.\nSe não puderes ir, desiste para que outra pessoa fique com o teu lugar.'],
+  },
+  nl: {
+    hello: 'Hoi {name},',
+    open: 'De pagina van het evenement:',
+    invite: ['Uitnodiging: {event}', '{by} heeft je uitgenodigd voor dit evenement: {event}\n{when}, {where}.\n\nOpen de link en log in om je aan te melden.'],
+    joined: ['Aangemeld: {event}', 'Je aanmelding is geregistreerd: {event}\n{when}, {where}.'],
+    waitlist: ['Wachtlijst: {event}', 'Het evenement is vol, je staat op de wachtlijst: {event}\n{when}, {where}.\nAls iemand afhaakt, schuif je automatisch door en krijg je een e-mail.'],
+    promoted: ['Je doet mee: {event}', 'Er is een plek vrijgekomen – je bent doorgeschoven van de wachtlijst: {event}\n{when}, {where}.'],
+    changed: ['Gewijzigd: {event}', 'Het tijdstip van het evenement is gewijzigd: {event}\nNieuw tijdstip: {when}, {where}.'],
+    cancelled: ['Geannuleerd: {event}', 'Helaas is het evenement geannuleerd: {event}\n({when}, {where}).'],
+    reminder: ['Morgen: {event}', 'Herinnering: {event}\n{when}, {where}.\nKun je niet komen, meld je dan af zodat iemand anders je plek krijgt.'],
+  },
+  pl: {
+    hello: 'Cześć {name}!',
+    open: 'Strona wydarzenia:',
+    invite: ['Zaproszenie: {event}', '{by} zaprasza cię na to wydarzenie: {event}\n{when}, {where}.\n\nAby się zapisać, otwórz link i zaloguj się.'],
+    joined: ['Zapisano: {event}', 'Twój zapis został przyjęty: {event}\n{when}, {where}.'],
+    waitlist: ['Lista rezerwowa: {event}', 'Brak miejsc, jesteś na liście rezerwowej: {event}\n{when}, {where}.\nJeśli ktoś zrezygnuje, wejdziesz automatycznie i dostaniesz e-mail.'],
+    promoted: ['Jesteś na liście: {event}', 'Zwolniło się miejsce – wchodzisz z listy rezerwowej: {event}\n{when}, {where}.'],
+    changed: ['Zmiana: {event}', 'Termin wydarzenia się zmienił: {event}\nNowy termin: {when}, {where}.'],
+    cancelled: ['Odwołane: {event}', 'Niestety wydarzenie zostało odwołane: {event}\n({when}, {where}).'],
+    reminder: ['Jutro: {event}', 'Przypomnienie: {event}\n{when}, {where}.\nJeśli nie możesz przyjść, wypisz się, aby twoje miejsce dostał ktoś inny.'],
+  },
+  cs: {
+    hello: 'Ahoj {name},',
+    open: 'Stránka akce:',
+    invite: ['Pozvánka: {event}', '{by} tě zve na tuto akci: {event}\n{when}, {where}.\n\nPro přihlášení otevři odkaz a přihlas se.'],
+    joined: ['Přihlášeno: {event}', 'Tvoje přihláška je zaznamenána: {event}\n{when}, {where}.'],
+    waitlist: ['Čekací listina: {event}', 'Akce je plná, jsi na čekací listině: {event}\n{when}, {where}.\nKdyž někdo odstoupí, automaticky postoupíš a dostaneš e-mail.'],
+    promoted: ['Jsi přihlášen: {event}', 'Uvolnilo se místo – postoupil(a) jsi z čekací listiny: {event}\n{when}, {where}.'],
+    changed: ['Změna: {event}', 'Čas akce se změnil: {event}\nNový čas: {when}, {where}.'],
+    cancelled: ['Zrušeno: {event}', 'Bohužel je akce zrušena: {event}\n({when}, {where}).'],
+    reminder: ['Zítra: {event}', 'Připomínka: {event}\n{when}, {where}.\nPokud nemůžeš přijít, odhlas se, aby tvé místo dostal někdo jiný.'],
+  },
+  sk: {
+    hello: 'Ahoj {name},',
+    open: 'Stránka podujatia:',
+    invite: ['Pozvánka: {event}', '{by} ťa pozýva na toto podujatie: {event}\n{when}, {where}.\n\nNa prihlásenie otvor odkaz a prihlás sa.'],
+    joined: ['Prihlásené: {event}', 'Tvoja prihláška je zaznamenaná: {event}\n{when}, {where}.'],
+    waitlist: ['Čakacia listina: {event}', 'Podujatie je plné, si na čakacej listine: {event}\n{when}, {where}.\nKeď niekto odstúpi, automaticky postúpiš a dostaneš e-mail.'],
+    promoted: ['Si prihlásený: {event}', 'Uvoľnilo sa miesto – postúpil(a) si z čakacej listiny: {event}\n{when}, {where}.'],
+    changed: ['Zmena: {event}', 'Čas podujatia sa zmenil: {event}\nNový čas: {when}, {where}.'],
+    cancelled: ['Zrušené: {event}', 'Žiaľ, podujatie je zrušené: {event}\n({when}, {where}).'],
+    reminder: ['Zajtra: {event}', 'Pripomienka: {event}\n{when}, {where}.\nAk nemôžeš prísť, odhlás sa, aby tvoje miesto dostal niekto iný.'],
   },
 };
 
