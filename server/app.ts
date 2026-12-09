@@ -921,8 +921,15 @@ export function createApp(cfg: AppConfig): Hono {
     return { ...r, u: r.u };
   }
 
+  /** Every change moves the version on (updatedAt): pages that poll see it. */
   async function changeEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R }> {
-    return (await storage.updatePlayEvent(id, fn)) ?? fail('err_not_found', 404);
+    const r = await storage.updatePlayEvent(id, (ev) => {
+      const before = ev.updatedAt;
+      const result = fn(ev);
+      ev.updatedAt = Math.max(now(), before + 1, ev.updatedAt);
+      return result;
+    });
+    return r ?? fail('err_not_found', 404);
   }
 
   /** Puts the event's hold on its tables (or takes it off) in the location's document. */
@@ -1137,9 +1144,34 @@ export function createApp(cfg: AppConfig): Hono {
       event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status },
       tables: doc.tables.map((t) => ({ id: t.id, name: t.name, active: t.active })),
       canManage: canManage(u, doc),
+      reports: E.reportsOf(ev, tid).map((r) => ({ matchId: r.matchId, side: r.side, name: r.name, sets: r.sets, at: r.at, staff: r.side === null })),
+      disputes: E.disputedMatches(ev, tid),
+      version: ev.updatedAt,
       serverNow: now(),
     };
   }
+
+  const cleanSets = (raw: unknown) =>
+    (Array.isArray(raw) && raw.length >= 1 && raw.length <= 9 ? raw : fail('err_bad_request')).map((s: unknown) => {
+      const o = (s ?? {}) as { a?: unknown; b?: unknown };
+      const ok = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 99;
+      return ok(o.a) && ok(o.b) ? { a: o.a as number, b: o.b as number } : fail('err_bad_request');
+    });
+
+  /** A player enters the result of their own match (staff use the result action). */
+  app.post('/api/events/:id/tournaments/:tid/report', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    if (u.status === 'banned') fail('err_banned', 403);
+    limit(actionLimit(u.id));
+    const tid = c.req.param('tid');
+    const b = await body<{ matchId?: unknown; sets?: unknown }>(c);
+    const matchId = isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request');
+    const sets = cleanSets(b.sets);
+    const { ev, result } = await changeEvent(old.id, (ev) => E.reportResult(ev, tid, matchId, u, sets, false, now()));
+    await logEvent('match_result', ev, u.id, { tournamentId: tid, matchId, sets, outcome: result }, u.id);
+    return c.json({ ...(await tournamentRes(ev.id, tid, u)), outcome: result });
+  });
 
   /** The wizard: a new tournament from the players here. */
   app.post('/api/events/:id/tournaments', async (c) => {
@@ -1151,8 +1183,10 @@ export function createApp(cfg: AppConfig): Hono {
   });
 
   // Who sees the event sees its tournaments (live view for players comes next).
+  // Polling sends back the version it has: nothing changed, nothing sent.
   app.get('/api/events/:id/tournaments/:tid', async (c) => {
     const { ev, u } = await loadEvent(c);
+    if (c.req.query('v') && c.req.query('v') === String(ev.updatedAt)) return c.json({ unchanged: true, serverNow: now() });
     return c.json(await tournamentRes(ev.id, c.req.param('tid'), u));
   });
 
@@ -1163,19 +1197,19 @@ export function createApp(cfg: AppConfig): Hono {
     const action = c.req.param('action');
     const b = ((await c.req.json().catch(() => null)) ?? {}) as { matchId?: unknown; sets?: unknown; tableIds?: unknown };
     const t = now();
+    const matchId = () => (isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request'));
+    // Results go through the entries (they settle disputes); the rest is the engine's.
+    if (action === 'result' || action === 'clear') {
+      const id = matchId();
+      const sets = action === 'result' ? cleanSets(b.sets) : [];
+      const { ev } = await changeEvent(old.id, (ev) =>
+        action === 'result' ? E.reportResult(ev, tid, id, u, sets, true, t) : E.clearMatch(ev, tid, id, t),
+      );
+      await logEvent('match_result', ev, u.id, { tournamentId: tid, matchId: id, sets: action === 'result' ? sets : null, staff: true });
+      return c.json(await tournamentRes(old.id, tid, u));
+    }
     const step = (x: Tournament): Tournament => {
       switch (action) {
-        case 'result': {
-          const sets = Array.isArray(b.sets) ? b.sets : fail('err_bad_request');
-          const clean = sets.map((s: unknown) => {
-            const o = (s ?? {}) as { a?: unknown; b?: unknown };
-            const ok = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 99;
-            return ok(o.a) && ok(o.b) ? { a: o.a as number, b: o.b as number } : fail('err_bad_request');
-          });
-          return T.recordResult(x, isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request'), clean);
-        }
-        case 'clear':
-          return T.clearResult(x, isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request'));
         case 'next':
           return T.startNextRound(x);
         case 'finish':
@@ -1192,7 +1226,10 @@ export function createApp(cfg: AppConfig): Hono {
           return fail('err_not_found', 404);
       }
     };
-    await changeEvent(old.id, (ev) => E.changeTournament(ev, tid, step, t));
+    await changeEvent(old.id, (ev) => {
+      if (action === 'next') E.checkNoDisputes(ev, tid);
+      return E.changeTournament(ev, tid, step, t);
+    });
     return c.json(await tournamentRes(old.id, tid, u));
   });
 

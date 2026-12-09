@@ -524,12 +524,34 @@ describe('API', () => {
     expect((await players[0]<TournamentRes>('GET', base)).json).toMatchObject({ canManage: false, tournament: { id: tn.id } });
     const m = tn.matches.find((x) => x.tableId)!;
     expect((await players[0]('POST', `${base}/result`, { matchId: m.id, sets: [{ a: 5, b: 2 }] })).status).toBe(403);
+    // A player enters their own match only; the log keeps who did it.
+    const annaId = (await players[0]<MeRes>('GET', '/api/me')).json.user!.id;
+    const own = tn.matches.find((x) => x.tableId && tn.participants.some((p) => p.playerIds.includes(annaId) && x.sides.some((sd) => sd.participantIds.includes(p.id))));
+    const notOwn = tn.matches.find((x) => x.tableId && x.id !== own?.id);
+    if (notOwn && !notOwn.sides.some((sd) => tn.participants.some((p) => p.playerIds.includes(annaId) && sd.participantIds.includes(p.id))))
+      expect((await players[0]<{ error: string }>('POST', `${base}/report`, { matchId: notOwn.id, sets: [{ a: 5, b: 2 }] })).json.error).toBe(
+        'err_not_your_match',
+      );
+    if (own) {
+      const rep = await players[0]<TournamentRes & { outcome: string }>('POST', `${base}/report`, { matchId: own.id, sets: [{ a: 5, b: 1 }] });
+      expect(rep.json.outcome).toBe('recorded');
+      expect(rep.json.reports).toMatchObject([{ matchId: own.id, name: 'anna', staff: false }]);
+      // The organizer settles it (and so it is no longer the players').
+      await bar('POST', `${base}/result`, { matchId: own.id, sets: [{ a: 5, b: 1 }] });
+      expect((await players[0]<{ error: string }>('POST', `${base}/report`, { matchId: own.id, sets: [{ a: 1, b: 5 }] })).json.error).toBe(
+        'err_result_confirmed',
+      );
+    }
     expect((await bar<{ error: string }>('POST', `${base}/result`, { matchId: m.id, sets: [{ a: 3, b: 3 }] })).json.error).toBe('err_no_draw');
     const r = await bar<TournamentRes>('POST', `${base}/result`, { matchId: m.id, sets: [{ a: 5, b: 2 }] });
     expect(r.json.tournament.matches.find((x) => x.id === m.id)?.status).toBe('done');
     for (const x of r.json.tournament.matches.filter((y) => y.status === 'pending'))
       await bar('POST', `${base}/result`, { matchId: x.id, sets: [{ a: 2, b: 5 }] });
+    // Light sync: the same version gets "unchanged".
+    const cur = (await players[0]<TournamentRes>('GET', base)).json;
+    expect((await players[0]<{ unchanged?: boolean }>('GET', `${base}?v=${cur.version}`)).json.unchanged).toBe(true);
     expect((await bar<TournamentRes>('POST', `${base}/finish`)).json.tournament.status).toBe('finished');
+    expect((await players[0]<TournamentRes>('GET', `${base}?v=${cur.version}`)).json.tournament.status).toBe('finished');
     expect((await anonGet(s, `/api/events/${ev.id}`)).event.tournaments).toMatchObject([{ id: tn.id, status: 'finished' }]);
   });
 });

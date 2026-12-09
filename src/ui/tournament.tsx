@@ -1,6 +1,6 @@
 // The tournament views, from Sevent: matches by round, the bracket, the standings, the result
 // editor and the match settings. The engine (shared/engine) does the work; these only show it.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { bracketPlaces, modeById } from '../../shared/engine/modes';
 import { evaluateSets, formatScore } from '../../shared/engine/result';
 import { computeStandings } from '../../shared/engine/standings';
@@ -162,26 +162,29 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
 export interface MatchProps {
   t: Tournament;
   tableName(id: string | null): string;
-  /** Only organizers edit (players enter their own results in the next phase). */
-  canEdit: boolean;
+  /** Who may enter this match's result: organizers any, players their own. */
+  editable(m: Match): boolean;
+  /** A line under the match (who entered it, confirmed, disputed). */
+  note?(m: Match): ReactNode;
   /** The viewer's own matches are marked. */
   mineId?: string;
   editingId: string | null;
   setEditing(id: string | null): void;
   onSave(matchId: string, sets: SetScore[]): void;
-  onClear(matchId: string): void;
+  /** Organizers only: take a result back. */
+  onClear?(matchId: string): void;
 }
 
 const isMine = (tn: Tournament, m: Match, userId?: string) =>
   !!userId && m.sides.some((s) => s.participantIds.some((id) => tn.participants.find((p) => p.id === id)?.playerIds.includes(userId)));
 
-export function MatchRow({ t: tn, m, tableName, canEdit, mineId, editingId, setEditing, onSave, onClear }: MatchProps & { m: Match }) {
+export function MatchRow({ t: tn, m, tableName, editable: canEditThis, note, mineId, editingId, setEditing, onSave, onClear }: MatchProps & { m: Match }) {
   const t = useT();
   if (m.bye) {
     const side = m.sides[0].participantIds.length ? m.sides[0] : m.sides[1];
     return <div className="bye-row">{t('tn_bye_for', { name: sideName(tn, side) })}</div>;
   }
-  const editable = canEdit && canEditMatch(tn, m);
+  const editable = canEditThis(m) && canEditMatch(tn, m);
   const cls = (i: 0 | 1) => (m.status === 'done' && m.winner !== 'draw' ? (m.winner === i ? 'winner' : 'loser') : '');
   const playing = m.status === 'pending' && !!m.tableId;
   return (
@@ -199,12 +202,13 @@ export function MatchRow({ t: tn, m, tableName, canEdit, mineId, editingId, setE
         </span>
         <span className={`side-b ${cls(1)}`}>{sideName(tn, m.sides[1])}</span>
       </div>
+      {note?.(m)}
       {editingId === m.id && (
         <ResultEditor
           tournament={tn}
           match={m}
           onSave={(sets) => onSave(m.id, sets)}
-          onClear={() => onClear(m.id)}
+          onClear={onClear && (() => onClear(m.id))}
           onCancel={() => setEditing(null)}
         />
       )}
@@ -296,11 +300,11 @@ function bracketSections(tn: Tournament, t: T): Section[] {
 }
 
 export function Bracket(props: MatchProps) {
-  const { t: tn, tableName, editingId, setEditing, canEdit, mineId } = props;
+  const { t: tn, tableName, editingId, setEditing, editable: canEditThis, note, mineId } = props;
   const t = useT();
   const editing = tn.matches.find((m) => m.id === editingId);
   const box = (m: Match) => {
-    const editable = canEdit && canEditMatch(tn, m);
+    const editable = canEditThis(m) && canEditMatch(tn, m);
     const line = (i: 0 | 1) => {
       const ids = m.sides[i].participantIds;
       const win = m.status === 'done' && m.winner === i;
@@ -325,6 +329,7 @@ export function Bracket(props: MatchProps) {
             {m.status === 'done' ? t('tn_m_done') : m.tableId ? tableName(m.tableId) : canEditMatch(tn, m) ? t('tn_m_waiting') : t('tn_m_not_ready')}
           </div>
         )}
+        {note?.(m)}
       </div>
     );
   };
@@ -348,7 +353,7 @@ export function Bracket(props: MatchProps) {
           tournament={tn}
           match={editing}
           onSave={(sets) => props.onSave(editing.id, sets)}
-          onClear={() => props.onClear(editing.id)}
+          onClear={props.onClear && (() => props.onClear!(editing.id))}
           onCancel={() => setEditing(null)}
         />
       )}

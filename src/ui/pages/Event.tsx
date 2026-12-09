@@ -190,6 +190,19 @@ export function EventPage() {
       )}
       <ErrorBox error={act.error} />
 
+      {ev.myMatch && (
+        <Card className="card-accent">
+          <p className="muted small">
+            {t('tn_my_match')} · {ev.myMatch.tournamentName}
+          </p>
+          <h2>{ev.myMatch.tableName ? t('tn_my_match_table', { table: ev.myMatch.tableName }) : t('tn_my_match_wait')}</h2>
+          <p>{t('ev_my_match_vs', { name: ev.myMatch.opponent })}</p>
+          <Link className="btn btn-primary btn-big" to={`/e/${ev.id}/t/${ev.myMatch.tournamentId}`}>
+            {t('ev_my_match_open')}
+          </Link>
+        </Card>
+      )}
+
       {(ev.tournaments.length > 0 || (ev.canManage && (ev.status === 'published' || ev.status === 'finished'))) && (
         <Card>
           <div className="row between">

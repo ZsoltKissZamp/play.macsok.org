@@ -3,7 +3,8 @@
 // runs them inside a transaction on that document.
 import type { PlayEventParticipantView, PlayEventSummary, PlayEventView, TournamentSummary } from './api';
 import { MODES } from './engine/modes';
-import { createTournament, type NewTournamentInput } from './engine/tournament';
+import { evaluateSets } from './engine/result';
+import { canEditMatch, clearResult, createTournament, recordResult, type NewTournamentInput } from './engine/tournament';
 import {
   DEFAULT_OPTIONS,
   DEFAULT_SETTINGS,
@@ -11,6 +12,7 @@ import {
   type MatchSettings,
   type ModeId,
   type ModeOptions,
+  type SetScore,
   type Tournament,
 } from './engine/types';
 import type { Rng } from './engine/util';
@@ -28,6 +30,7 @@ import {
   type EventType,
   type Id,
   type LocationDoc,
+  type MatchReport,
   type Participant,
   type PlayEvent,
   type TeamForm,
@@ -374,6 +377,124 @@ export function changeTournament(ev: PlayEvent, id: Id, fn: (t: Tournament) => T
 export function removeTournament(ev: PlayEvent, id: Id) {
   tournamentOf(ev, id);
   ev.tournaments = ev.tournaments!.filter((t) => t.id !== id);
+  ev.matchReports = (ev.matchReports ?? []).filter((r) => r.tournamentId !== id);
+}
+
+// ------------------------------------------------------------------ the day: results
+
+const sameSets = (x: SetScore[], y: SetScore[]) => x.length === y.length && x.every((s, i) => s.a === y[i].a && s.b === y[i].b);
+
+/** The user's side in a match (0 or 1), or null when they do not play in it. */
+export function sideOf(t: Tournament, matchId: Id, userId: Id): 0 | 1 | null {
+  const m = t.matches.find((x) => x.id === matchId);
+  if (!m) return null;
+  const mine = new Set(t.participants.filter((p) => p.playerIds.includes(userId)).map((p) => p.id));
+  const i = m.sides.findIndex((s) => s.participantIds.some((id) => mine.has(id)));
+  return i === 0 || i === 1 ? i : null;
+}
+
+export const reportsOf = (ev: PlayEvent, tid: Id, matchId?: Id) =>
+  (ev.matchReports ?? []).filter((r) => r.tournamentId === tid && (!matchId || r.matchId === matchId));
+
+/** Both sides entered a result and they differ, and no staff decided yet. */
+export function disputedMatches(ev: PlayEvent, tid: Id): Id[] {
+  const out = new Set<Id>();
+  const byMatch = new Map<Id, MatchReport[]>();
+  for (const r of reportsOf(ev, tid)) byMatch.set(r.matchId, [...(byMatch.get(r.matchId) ?? []), r]);
+  for (const [id, rs] of byMatch) {
+    if (rs.some((r) => r.side === null)) continue;
+    const a = rs.filter((r) => r.side === 0).at(-1);
+    const b = rs.filter((r) => r.side === 1).at(-1);
+    if (a && b && !sameSets(a.sets, b.sets)) out.add(id);
+  }
+  return [...out];
+}
+
+export type ReportOutcome = 'recorded' | 'confirmed' | 'disputed';
+
+/**
+ * Someone enters a match result. Staff: it counts, and settles any dispute. A player (only
+ * their own match, while it can be changed): the first entry counts; the other side's same
+ * score confirms it, another score makes it disputed (the first one stays until staff decide).
+ * A side may correct its entry until the other side answered.
+ */
+export function reportResult(
+  ev: PlayEvent,
+  tid: Id,
+  matchId: Id,
+  user: { id: Id; name: string },
+  sets: SetScore[],
+  staff: boolean,
+  now: number,
+): ReportOutcome {
+  openForPlay(ev);
+  const t = tournamentOf(ev, tid);
+  const m = t.matches.find((x) => x.id === matchId) ?? fail('err_no_match');
+  const side = staff ? null : sideOf(t, matchId, user.id);
+  if (!staff && side === null) fail('err_not_your_match', 403);
+  if (t.status !== 'running' || !canEditMatch(t, m)) fail('err_locked');
+  const check = evaluateSets(sets, t.settings);
+  if (!check.ok) fail(check.error!.key);
+  const others = (ev.matchReports ?? []).filter((r) => !(r.tournamentId === tid && r.matchId === matchId));
+  const old = reportsOf(ev, tid, matchId);
+  const report: MatchReport = { tournamentId: tid, matchId, userId: user.id, name: user.name, side, sets, at: now };
+  const record = () => changeTournament(ev, tid, (x) => recordResult(x, matchId, sets), now);
+
+  if (staff) {
+    record();
+    ev.matchReports = [...others, report];
+    return 'recorded';
+  }
+  if (old.some((r) => r.side === null)) fail('err_result_confirmed');
+  const theirs = old.filter((r) => r.side !== side).at(-1);
+  if (theirs && old.some((r) => r.side === side) && sameSets(theirs.sets, old.filter((r) => r.side === side).at(-1)!.sets))
+    fail('err_result_confirmed'); // both agreed: only staff change it now
+  if (!theirs) {
+    // First entry (or this side's correction before the other answered).
+    record();
+    ev.matchReports = [...others, ...old.filter((r) => r.side !== side), report];
+    return 'recorded';
+  }
+  ev.matchReports = [...others, ...old.filter((r) => r.side !== side), report];
+  if (sameSets(theirs.sets, sets)) {
+    if (m.status !== 'done' || !sameSets(m.sets, sets)) record();
+    return 'confirmed';
+  }
+  return 'disputed';
+}
+
+/** Staff take a result back: the match is open again, its entries are gone. */
+export function clearMatch(ev: PlayEvent, tid: Id, matchId: Id, now: number) {
+  changeTournament(ev, tid, (x) => clearResult(x, matchId), now);
+  ev.matchReports = (ev.matchReports ?? []).filter((r) => !(r.tournamentId === tid && r.matchId === matchId));
+}
+
+/** A new round waits for the disputes to be settled. */
+export function checkNoDisputes(ev: PlayEvent, tid: Id) {
+  if (disputedMatches(ev, tid).length) fail('err_disputed');
+}
+
+/** The viewer's match now: the first one of theirs that is waiting, in a running tournament. */
+export function myMatch(ev: PlayEvent, loc: LocationDoc, userId: Id): PlayEventView['myMatch'] {
+  for (const t of ev.tournaments ?? []) {
+    if (t.status !== 'running') continue;
+    const ms = t.matches
+      .filter((m) => m.status === 'pending' && !m.bye && m.sides.every((s) => s.participantIds.length) && sideOf(t, m.id, userId) !== null)
+      .sort((a, b) => Number(!!b.tableId) - Number(!!a.tableId) || a.round - b.round);
+    const m = ms[0];
+    if (!m) continue;
+    const side = sideOf(t, m.id, userId)!;
+    const names = (i: number) =>
+      m.sides[i].participantIds.map((id) => t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ');
+    return {
+      tournamentId: t.id,
+      tournamentName: t.name,
+      matchId: m.id,
+      tableName: m.tableId ? (loc.tables.find((x) => x.id === m.tableId)?.name ?? '?') : null,
+      opponent: names(1 - side),
+    };
+  }
+  return undefined;
 }
 
 const tournamentSummary = (t: Tournament): TournamentSummary => ({
@@ -468,6 +589,7 @@ export function eventView(
     registrationOpen: registrationOpen(ev, now) && (ev.access === 'open' || invitedMe) && mine?.status !== 'removed',
     checkInOpen: checkInOpen(ev, now),
     checkedIn: ev.participants.filter((p) => isActive(p) && p.checkedInAt).length,
+    myMatch: viewerId ? myMatch(ev, loc, viewerId) : undefined,
     tournaments: (ev.tournaments ?? []).map(tournamentSummary),
     invited: invitedMe,
     // Who is coming is for registered players only, as with intents.

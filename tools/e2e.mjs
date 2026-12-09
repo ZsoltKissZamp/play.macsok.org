@@ -178,7 +178,7 @@ await anna.screenshot({ path: `${SHOTS}/event-invited.png`, fullPage: true });
 await anna.click('text=Elfogadom, jövök');
 await anna.waitForSelector('text=Jelentkeztél – várunk!');
 
-// The day: the bar ticks who is here, starts a tournament, enters a result.
+// The day: the bar ticks who is here and starts a tournament.
 await bar.goto(evLink.replace('/?e=', '/#/e/'));
 for (const n of ['Béla', 'Anna']) {
   await bar.click(`.list li:has-text("${n}") label.check input`);
@@ -191,14 +191,20 @@ await bar.screenshot({ path: `${SHOTS}/wizard.png`, fullPage: true });
 await bar.click('.mode:has-text("Svájci")');
 await bar.click('button.btn-big:has-text("Verseny indítása")');
 await bar.waitForSelector('.match.clickable');
-await bar.click('.match.clickable');
-await bar.click('.score-btns >> nth=0 >> button:text-is("3")');
-await bar.click('.editor >> text=Mentés');
-await bar.waitForSelector('.match .score:has-text("3")');
+const tLink = bar.url();
+// A player enters his own result, the opponent confirms it.
+await bela.goto(tLink);
+await bela.click('text=Eredmény beírása');
+await bela.click('.score-btns >> nth=0 >> button:text-is("3")');
+await bela.click('.editor >> text=Mentés');
+await bela.waitForSelector('text=Az ellenfél megerősítésére vár');
+await bela.screenshot({ path: `${SHOTS}/tournament-reported.png`, fullPage: true });
+await anna.goto(tLink);
+await anna.waitForSelector('text=Stimmel?');
+await anna.screenshot({ path: `${SHOTS}/tournament-confirm.png`, fullPage: true });
+await anna.click('text=Igen, megerősítem');
+await anna.waitForSelector('text=mindkét fél megerősítette');
+await bar.waitForSelector('text=mindkét fél megerősítette', { timeout: 10000 });
 await bar.screenshot({ path: `${SHOTS}/tournament.png`, fullPage: true });
-await bela.goto(bar.url());
-await bela.waitForSelector('text=Az eredményeket a szervező írja be.');
-await bela.screenshot({ path: `${SHOTS}/tournament-player.png`, fullPage: true });
-
 console.log('ERRORS', JSON.stringify(errors));
 await browser.close();

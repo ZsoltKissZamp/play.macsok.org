@@ -1,5 +1,5 @@
 // Data shared by the server and the app. Times are epoch milliseconds (UTC).
-import type { Tournament } from './engine/types';
+import type { SetScore, Tournament } from './engine/types';
 
 export type Id = string;
 
@@ -255,6 +255,24 @@ export interface PlayEvent {
   remindedAt?: number;
   /** The competitions played at the event (the engine from Sevent: shared/engine). */
   tournaments?: Tournament[];
+  /** Who entered which result (players for their own match, or staff), for confirmation and disputes. */
+  matchReports?: MatchReport[];
+}
+
+/**
+ * A result as someone entered it. Players enter their own match: the first entry counts, the
+ * other side confirms it (same score) or disputes it (another score); staff decide.
+ */
+export interface MatchReport {
+  tournamentId: Id;
+  matchId: Id;
+  userId: Id;
+  name: string;
+  /** The reporter's side in the match; staff reports have none. */
+  side: 0 | 1 | null;
+  /** In the match's orientation (a = side 0). */
+  sets: SetScore[];
+  at: number;
 }
 
 /** Players check in ("I am here") from this many minutes before the start until the end. */
@@ -297,7 +315,8 @@ export type EventKind =
   | 'event_join'
   | 'event_leave'
   | 'event_invite'
-  | 'event_remind';
+  | 'event_remind'
+  | 'match_result';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */
 export interface LogEvent {

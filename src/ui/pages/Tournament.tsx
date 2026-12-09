@@ -1,7 +1,8 @@
 // A tournament at an event: the wizard that starts it from the players who are here, and its
-// page (matches, bracket, standings). Organizers enter results; everyone who sees the event
-// can follow it.
-import { useMemo, useState } from 'react';
+// page (matches, bracket, standings). Players enter their own match (the other side confirms
+// or disputes it), organizers any match and settle disputes; everyone who sees the event
+// follows it live.
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { BarRes, PlayEventRes, TournamentRes } from '../../../shared/api';
 import { MODES, modeById } from '../../../shared/engine/modes';
@@ -13,8 +14,10 @@ import {
   type MatchSettings,
   type ModeId,
   type ModeOptions,
+  type Match,
   type Player,
   type SetScore,
+  type Tournament,
 } from '../../../shared/engine/types';
 import type { TeamForm } from '../../../shared/types';
 import { api, noteServerTime } from '../../api';
@@ -30,10 +33,15 @@ import {
   modeDesc,
   modeLabel,
   settingsSummary,
+  sideName,
   tournamentSummary,
 } from '../tournament';
 
 // ------------------------------------------------------------------ the tournament page
+
+type Reports = TournamentRes['reports'];
+const fmtSets = (sets: SetScore[]) => sets.map((s) => `${s.a}:${s.b}`).join(', ');
+const lastOf = (rs: Reports, matchId: string, side: 0 | 1) => rs.filter((r) => r.matchId === matchId && r.side === side).at(-1);
 
 export function TournamentPage() {
   const t = useT();
@@ -41,41 +49,101 @@ export function TournamentPage() {
   const me = useMe();
   const nav = useNavigate();
   const base = `/events/${encodeURIComponent(id)}/tournaments/${encodeURIComponent(tid)}`;
+  // Polls often but cheaply: the server answers "unchanged" while the version is the same.
+  const last = useRef<TournamentRes | null>(null);
   const res = usePoll(
     async () => {
-      const r = await api<TournamentRes>('GET', base);
+      const v = last.current && last.current.tournament.id === tid ? `?v=${last.current.version}` : '';
+      const r = await api<TournamentRes | { unchanged: true; serverNow: number }>('GET', `${base}${v}`);
       noteServerTime(r.serverNow);
+      if ('unchanged' in r) return last.current!;
+      last.current = r;
       return r;
     },
     [base, me?.user?.id],
-    10000,
+    4000,
   );
   const act = useAction();
   const [editingId, setEditing] = useState<string | null>(null);
   const [showTables, setShowTables] = useState(false);
+  const [outcome, setOutcome] = useState<string | null>(null);
+  const put = (r: TournamentRes) => {
+    last.current = r;
+    res.set(r);
+  };
   const step = (action: string, body?: unknown) =>
     act.run(async () => {
-      const r = await api<TournamentRes>('POST', `${base}/${action}`, body ?? {});
-      res.set(r);
+      const r = await api<TournamentRes & { outcome?: string }>('POST', `${base}/${action}`, body ?? {});
+      put(r);
+      setOutcome(r.outcome ?? null);
       return r;
     });
 
   if (res.error && !res.data) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
-  const { tournament: tn, event, tables, canManage } = res.data;
+  const { tournament: tn, event, tables, canManage, reports, disputes } = res.data;
   const mode = modeById(tn.mode);
+  const userId = me?.user?.id;
   const tableName = (x: string | null) => tables.find((y) => y.id === x)?.name ?? '?';
   const running = tn.status === 'running';
   const complete = isComplete(tn);
-  const canEdit = canManage && running;
   const pending = tn.matches.filter((m) => m.status === 'pending' && m.sides.every((s) => s.participantIds.length)).length;
-  const save = (matchId: string, sets: SetScore[]) => step('result', { matchId, sets }).then((r) => r && setEditing(null));
+  const sideOf = (m: Match): 0 | 1 | null => {
+    if (!userId) return null;
+    const mine = new Set(tn.participants.filter((p) => p.playerIds.includes(userId)).map((p) => p.id));
+    const i = m.sides.findIndex((s) => s.participantIds.some((x) => mine.has(x)));
+    return i === 0 || i === 1 ? i : null;
+  };
+  /** Staff decided, or both sides agree: players cannot change it any more. */
+  const settled = (m: Match) => {
+    if (reports.some((r) => r.matchId === m.id && r.staff)) return true;
+    const a = lastOf(reports, m.id, 0);
+    const b = lastOf(reports, m.id, 1);
+    return !!a && !!b && fmtSets(a.sets) === fmtSets(b.sets);
+  };
+  const editable = (m: Match) => running && (canManage || (sideOf(m) !== null && !settled(m)));
+  const note = (m: Match) => {
+    const rs = reports.filter((r) => r.matchId === m.id);
+    if (!rs.length || m.bye) return null;
+    if (disputes.includes(m.id)) {
+      const a = lastOf(reports, m.id, 0)!;
+      const b = lastOf(reports, m.id, 1)!;
+      return (
+        <p className="match-note disputed">
+          ⚠ {t('tn_disputed')}: {a.name} {fmtSets(a.sets)} · {b.name} {fmtSets(b.sets)}
+        </p>
+      );
+    }
+    const staff = rs.find((r) => r.staff);
+    if (staff) return <p className="match-note">{t('tn_entered_by', { name: staff.name })}</p>;
+    if (settled(m)) return <p className="match-note ok">✓ {t('tn_confirmed')}</p>;
+    const only = rs.at(-1)!;
+    return <p className="match-note">{t('tn_awaiting', { name: only.name })}</p>;
+  };
+  const save = (matchId: string, sets: SetScore[]) =>
+    step(canManage ? 'result' : 'report', { matchId, sets }).then((r) => r && setEditing(null));
   const clear = (matchId: string) => step('clear', { matchId }).then((r) => r && setEditing(null));
   const finish = () => (complete || confirm(t('tn_finish_confirm'))) && step('finish');
   const remove = () =>
     confirm(t('tn_t_delete_confirm', { name: tn.name })) &&
     act.run(() => api('DELETE', base)).then((r) => r && nav(`/e/${event.id}`));
-  const props = { t: tn, tableName, canEdit, mineId: me?.user?.id, editingId, setEditing, onSave: save, onClear: clear };
+  const props = {
+    t: tn,
+    tableName,
+    editable,
+    note,
+    mineId: userId,
+    editingId,
+    setEditing,
+    onSave: save,
+    onClear: canManage ? clear : undefined,
+  };
+  // The viewer's match: the one on a table first, then a waiting one, then one awaiting confirmation.
+  const myMatch = running
+    ? tn.matches
+        .filter((m) => !m.bye && m.sides.every((s) => s.participantIds.length) && sideOf(m) !== null && !settled(m))
+        .sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || Number(!!b.tableId) - Number(!!a.tableId) || a.round - b.round)[0]
+    : undefined;
 
   return (
     <div className="stack">
@@ -96,10 +164,57 @@ export function TournamentPage() {
         </div>
       </div>
 
+      {myMatch && (
+        <MyMatchCard
+          t={tn}
+          m={myMatch}
+          side={sideOf(myMatch)!}
+          reports={reports}
+          tableName={tableName}
+          busy={act.busy}
+          onEnter={() => setEditing(myMatch.id)}
+          onConfirm={(sets) => save(myMatch.id, sets)}
+        />
+      )}
+      {outcome === 'disputed' && <div className="alert alert-warn">{t('tn_outcome_disputed')}</div>}
+      {outcome === 'confirmed' && <div className="alert alert-ok">{t('tn_outcome_confirmed')}</div>}
+
+      {canManage && disputes.length > 0 && (
+        <Card className="card-accent">
+          <h2>⚠ {t('tn_disputes_title')}</h2>
+          <p className="muted small">{t('tn_dispute_hint')}</p>
+          <ul className="list">
+            {disputes.map((mid) => {
+              const m = tn.matches.find((x) => x.id === mid)!;
+              return (
+                <li key={mid}>
+                  <b>
+                    {sideName(tn, m.sides[0])} – {sideName(tn, m.sides[1])}
+                  </b>
+                  <div className="row">
+                    {([0, 1] as const).map((sd) => {
+                      const r = lastOf(reports, mid, sd)!;
+                      return (
+                        <button key={sd} className="btn btn-sm" disabled={act.busy} onClick={() => step('result', { matchId: mid, sets: r.sets })}>
+                          {t('tn_accept', { name: r.name, score: fmtSets(r.sets) })}
+                        </button>
+                      );
+                    })}
+                    <button className="btn btn-sm btn-ghost" onClick={() => setEditing(mid)}>
+                      {t('tn_enter_other')}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+
       {canManage && (
         <div className="row">
           {running && canStartNextRound(tn) && (
-            <button className="btn btn-primary btn-big" disabled={act.busy} onClick={() => step('next')}>
+            <button className="btn btn-primary btn-big" disabled={act.busy || disputes.length > 0} onClick={() => step('next')}>
               {t('tn_next_round')}
             </button>
           )}
@@ -119,7 +234,7 @@ export function TournamentPage() {
           )}
         </div>
       )}
-      {showTables && canEdit && (
+      {showTables && canManage && running && (
         <div className="people">
           {tables
             .filter((x) => x.active)
@@ -166,6 +281,66 @@ export function TournamentPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The player's own match on top: where to play, and entering or confirming its result. */
+function MyMatchCard({
+  t: tn,
+  m,
+  side,
+  reports,
+  tableName,
+  busy,
+  onEnter,
+  onConfirm,
+}: {
+  t: Tournament;
+  m: Match;
+  side: 0 | 1;
+  reports: Reports;
+  tableName: (id: string | null) => string;
+  busy: boolean;
+  onEnter: () => void;
+  onConfirm: (sets: SetScore[]) => void;
+}) {
+  const t = useT();
+  const mine = lastOf(reports, m.id, side);
+  const theirs = lastOf(reports, m.id, side === 0 ? 1 : 0);
+  return (
+    <Card className="card-accent">
+      <p className="muted small">{t('tn_my_match')}</p>
+      <h2>
+        {sideName(tn, m.sides[0])} – {sideName(tn, m.sides[1])}
+      </h2>
+      {m.status === 'pending' && (
+        <p>
+          <b>{m.tableId ? t('tn_my_match_table', { table: tableName(m.tableId) }) : t('tn_my_match_wait')}</b>
+        </p>
+      )}
+      {theirs && !mine ? (
+        <>
+          <p>{t('tn_other_reported', { name: theirs.name, score: fmtSets(theirs.sets) })}</p>
+          <div className="row">
+            <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onConfirm(theirs.sets)}>
+              {t('tn_confirm')}
+            </button>
+            <button className="btn btn-big" disabled={busy} onClick={onEnter}>
+              {t('tn_enter_other')}
+            </button>
+          </div>
+        </>
+      ) : mine ? (
+        <p className="muted">{t('tn_reported_wait', { score: fmtSets(mine.sets) })}</p>
+      ) : (
+        m.status === 'pending' &&
+        m.tableId && (
+          <button className="btn btn-primary btn-big" disabled={busy} onClick={onEnter}>
+            {t('tn_enter_result')}
+          </button>
+        )
+      )}
+    </Card>
   );
 }
 

@@ -42,6 +42,9 @@ export const ERR_KEYS = [
   'err_event_joined',
   'err_partner',
   'err_no_tournament',
+  'err_not_your_match',
+  'err_result_confirmed',
+  'err_disputed',
   // The tournament engine (shared/engine):
   'err_all_paired',
   'err_bad_score',
