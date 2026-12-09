@@ -49,6 +49,8 @@ async function main() {
     publicUrl: (env.PUBLIC_URL ?? (production ? 'https://play.macsok.org' : 'http://localhost:5174')).replace(/\/$/, ''),
     adminEmails: (env.ADMIN_EMAILS ?? '').split(','),
     secureCookies: production && env.COOKIE_SECURE !== '0',
+    cronSecret: env.CRON_SECRET && env.CRON_SECRET.length >= 16 ? env.CRON_SECRET : undefined,
+    timeZone: env.TIME_ZONE,
   });
 
   // The web server normally serves public/ itself; this is the fallback.

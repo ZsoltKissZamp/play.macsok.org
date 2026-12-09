@@ -16,6 +16,7 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 - Szerepkörök: **nem regisztrált** (asztalok állapota), **felhasználó** (játszik), **pultos** (a kijelölt helyszínek pult-nézetét is kezeli), **admin** (mindent kezel, szerepkört ad). Új helyszín csak pultossal hozható létre (egy regisztrált, nem admin felhasználó e-mail-címe; ő megkapja a pultos szerepkört). Az admin a Felhasználók oldalon tesz meg valakit pultossá (helyszínekkel) vagy adminná. A „Pult” gomb csak a pultosnak jelenik meg, és az ő pultjához visz (több helyszínnél választó oldalra). Az `ADMIN_EMAILS` adminjait és saját magát senki nem fokozhatja le, és nem tilthatja ki.
 - Helyszín láthatósága: az admin helyszínenként állítja, publikus-e. Nem publikus helyszínt (és az asztalait, QR-linkjeit) csak az adminok és a helyszín pultosai látják; új helyszín alapból nem publikus.
 - Események (PLAN.md 11., 1. fázis): az admin vagy a helyszín pultosa eseményt hoz létre (típus, név, leírás, díjazás, nevezési díj, idő, jelentkezési határidő, asztalok, létszám, csapatforma, lebonyolítás, nyílt / meghívásos). Piszkozat → közzététel → lezárás / lemondás. Nyílt jelentkezés azonnal, létszám felett várólista, visszalépéskor automatikus feljebb lépés; páros eseménynél kölcsönösen megerősített pár. Az esemény asztalai az előkészítés kezdetétől „Zárolt – Rendezvény”, előtte csak olyan foglalás jöhet létre, ami addig véget ér. Esemény oldala és QR-kódja (`/?e=<id>`), nyomtatható plakát.
+- Meghívás (2. fázis): a szervező regisztrált játékost név szerint vagy e-mail-címmel hív meg (a nem regisztrált címeket visszajelzi), illetve meghívólinket és meghívó-QR-t / meghívó-plakátot készít (`/?e=<id>&i=<titok>`; új link készítésekor a régi megszűnik). Meghívásos eseményre a meghívottak és a link birtokosai jelentkezhetnek; a meghívott elfogadhatja vagy visszautasíthatja. Levelek a játékos nyelvén: meghívó, jelentkezés / várólista visszaigazolása, várólistáról bekerülés, időpont-módosítás, lemondás, emlékeztető egy nappal előtte.
 - Admin: helyszínek, asztalok (átnevezés, ki- és bekapcsolás, új QR-kód), nyomtatható QR-matricák, beállítások, napló (ki, mikor, melyik asztalnál, név szerint), felhasználók: szerepkör és tiltás.
 - Nyelvek: hu (forrás), ro, en, de.
 
@@ -58,7 +59,11 @@ Környezeti változók:
 | `ADMIN_EMAILS` | vesszővel elválasztva; ezek a regisztrált felhasználók mindig adminok (a felületről nem fokozhatók le) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | kimenő levelek (a Plesk postafiókja is jó, pl. `play@macsok.org`) |
 | `PUBLIC_URL` | alapértelmezés: `https://play.macsok.org` |
+| `CRON_SECRET` | legalább 16 karakteres véletlen szöveg; nélküle az emlékeztető-végpont (`/api/cron`) ki van kapcsolva |
+| `TIME_ZONE` | a levelekben szereplő időpontok időzónája, alapértelmezés: `Europe/Bucharest` |
 
 Ezután: **Node.js aktivieren**, és minden deploy után **App neu starten**. Ellenőrzés: `https://play.macsok.org/api/health` → `{"ok":true}`.
+
+Esemény-emlékeztetők (24 órával a kezdés előtt): a Pleskben **Geplante Aufgaben → Aufgabe hinzufügen → URL abrufen**, óránként: `https://play.macsok.org/api/cron?key=<CRON_SECRET>`. Többszöri hívás sem küld kétszer emlékeztetőt.
 
 Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Admin oldalon hozd létre a helyszínt és az asztalokat. Nyomtasd ki a QR-matricákat. A pultos előbb regisztráljon: a helyszín létrehozásakor az ő e-mail-címét kell megadni. További pultosokat az Admin → Felhasználók oldalon lehet hozzárendelni; a pult eszközén mindenki a saját fiókjával lép be.

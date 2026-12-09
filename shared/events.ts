@@ -25,6 +25,8 @@ const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 
 export const isActive = (p: Participant) => p.status === 'registered' || p.status === 'waitlist';
+/** Invited by the organizer and not taken off since: may sign up, and see the event. */
+export const isInvited = (p: Participant | undefined) => !!p?.invitedAt && p.status !== 'removed';
 const byAt = (a: Participant, b: Participant) => a.at - b.at || a.userId.localeCompare(b.userId);
 
 // ------------------------------------------------------------------ editing
@@ -156,24 +158,32 @@ export function promote(ev: PlayEvent): Participant[] {
 /** Signing up is possible: published, before the deadline. (Who may: see register.) */
 export const registrationOpen = (ev: PlayEvent, now: number) => ev.status === 'published' && now < ev.registrationEndsAt;
 
-/** A player signs up: in, or on the waiting list when the event is full. */
-export function register(ev: PlayEvent, user: User, now: number): Participant {
+/**
+ * A player signs up: in, or on the waiting list when the event is full. An invitation-only
+ * event takes the invited, and those who came with its invitation link (`withLink`).
+ */
+export function register(ev: PlayEvent, user: User, now: number, withLink = false): Participant {
   if (!registrationOpen(ev, now)) fail('err_event_closed');
   if (user.status === 'banned') fail('err_banned', 403);
   if (!user.verified) fail('err_not_verified', 403);
   if (user.rulesVersion < RULES_VERSION) fail('err_rules', 403);
   const old = ev.participants.find((p) => p.userId === user.id);
   if (old && isActive(old)) fail('err_event_joined');
-  // Taken off by the organizer: not back on their own. Invitations come in phase 2.
-  if (old?.status === 'removed' || ev.access !== 'open') fail('err_forbidden', 403);
+  // Taken off by the organizer: not back on their own (only when invited again).
+  if (old?.status === 'removed') fail('err_forbidden', 403);
+  if (ev.access !== 'open' && !isInvited(old) && !withLink) fail('err_forbidden', 403);
   const status = ev.capacity === null || registeredCount(ev) < ev.capacity ? 'registered' : 'waitlist';
-  const p: Participant = { userId: user.id, name: user.name, status, at: now };
+  const p: Participant = { userId: user.id, name: user.name, status, at: now, invitedAt: old?.invitedAt, invitedBy: old?.invitedBy };
+  if (!p.invitedAt) delete p.invitedAt;
+  if (!p.invitedBy) delete p.invitedBy;
   ev.participants = [...ev.participants.filter((x) => x.userId !== user.id), p];
   return p;
 }
 
 function drop(ev: PlayEvent, userId: Id, status: 'left' | 'removed'): Participant[] {
-  const p = ev.participants.find((x) => x.userId === userId && (isActive(x) || status === 'removed'));
+  const p = ev.participants.find(
+    (x) => x.userId === userId && (isActive(x) || x.status === 'invited' || (status === 'removed' && x.status !== 'removed')),
+  );
   if (!p) return fail('err_not_found', 404);
   p.status = status;
   delete p.partnerId;
@@ -181,7 +191,7 @@ function drop(ev: PlayEvent, userId: Id, status: 'left' | 'removed'): Participan
   return promote(ev);
 }
 
-/** The player leaves (until the start). Returns who moved up from the waiting list. */
+/** The player leaves, or declines an invitation (until the start). Returns who moved up from the waiting list. */
 export function leave(ev: PlayEvent, userId: Id, now: number): Participant[] {
   if (ev.status !== 'published' || now >= ev.startsAt) fail('err_event_closed');
   return drop(ev, userId, 'left');
@@ -192,6 +202,24 @@ export function removeParticipant(ev: PlayEvent, userId: Id): Participant[] {
   if (ev.status === 'finished' || ev.status === 'cancelled') fail('err_event_closed');
   return drop(ev, userId, 'removed');
 }
+
+/**
+ * The organizer invites a registered user. Returns false when they are already on the list
+ * (nothing to send). Inviting someone taken off lets them back.
+ */
+export function invite(ev: PlayEvent, user: User, by: Id, now: number): boolean {
+  if (ev.status !== 'published' || now >= ev.endsAt) fail('err_event_closed');
+  if (user.status === 'banned') fail('err_banned', 403);
+  const old = ev.participants.find((p) => p.userId === user.id);
+  if (old && (isActive(old) || old.status === 'invited')) return false;
+  const p: Participant = { userId: user.id, name: user.name, status: 'invited', at: now, invitedAt: now, invitedBy: by };
+  ev.participants = [...ev.participants.filter((x) => x.userId !== user.id), p];
+  return true;
+}
+
+/** Reminders go out once, within a day before the start. */
+export const reminderDue = (ev: PlayEvent, now: number) =>
+  ev.status === 'published' && !ev.remindedAt && now < ev.startsAt && ev.startsAt - now <= DAY;
 
 /** Names (or, with null, clears) a partner for a doubles event; confirmed once both name each other. */
 export function setPartner(ev: PlayEvent, userId: Id, partnerId: Id | null) {
@@ -209,8 +237,9 @@ export function setPartner(ev: PlayEvent, userId: Id, partnerId: Id | null) {
 
 // ------------------------------------------------------------------ views
 
-function participantViews(ev: PlayEvent): PlayEventParticipantView[] {
+function participantViews(ev: PlayEvent, withInvited: boolean): PlayEventParticipantView[] {
   const active = ev.participants.filter(isActive).sort(byAt);
+  const invited = withInvited ? ev.participants.filter((p) => p.status === 'invited').sort(byAt) : [];
   const byId = new Map(active.map((p) => [p.userId, p]));
   let pos = 0;
   const view = (p: Participant): PlayEventParticipantView => {
@@ -226,7 +255,7 @@ function participantViews(ev: PlayEvent): PlayEventParticipantView[] {
       checkedIn: !!p.checkedInAt,
     };
   };
-  return [...active.filter((p) => p.status === 'registered'), ...active.filter((p) => p.status === 'waitlist')].map(view);
+  return [...active.filter((p) => p.status === 'registered'), ...active.filter((p) => p.status === 'waitlist'), ...invited].map(view);
 }
 
 const counts = (ev: PlayEvent) => ({
@@ -248,12 +277,22 @@ export function eventSummary(ev: PlayEvent, loc: LocationDoc, viewerId: Id | nul
     access: ev.access,
     capacity: ev.capacity,
     ...counts(ev),
-    my: mine && (isActive(mine) ? mine.status : undefined),
+    my: mine && (isActive(mine) || mine.status === 'invited' ? mine.status : undefined),
   };
 }
 
-export function eventView(ev: PlayEvent, loc: LocationDoc, viewerId: Id | null, canManage: boolean, now: number): PlayEventView {
-  const list = participantViews(ev);
+/** `withLink`: the viewer came with the event's invitation link. */
+export function eventView(
+  ev: PlayEvent,
+  loc: LocationDoc,
+  viewerId: Id | null,
+  canManage: boolean,
+  now: number,
+  withLink = false,
+): PlayEventView {
+  const list = participantViews(ev, canManage);
+  const mine = viewerId ? ev.participants.find((p) => p.userId === viewerId) : undefined;
+  const invitedMe = isInvited(mine) || withLink;
   return {
     id: ev.id,
     locationId: ev.locationId,
@@ -275,11 +314,13 @@ export function eventView(ev: PlayEvent, loc: LocationDoc, viewerId: Id | null, 
     access: ev.access,
     status: ev.status,
     ...counts(ev),
-    registrationOpen: registrationOpen(ev, now) && ev.access === 'open',
+    registrationOpen: registrationOpen(ev, now) && (ev.access === 'open' || invitedMe) && mine?.status !== 'removed',
+    invited: invitedMe,
     // Who is coming is for registered players only, as with intents.
     participants: viewerId ? list : undefined,
-    me: viewerId ? list.find((p) => p.userId === viewerId) : undefined,
+    me: viewerId ? participantViews(ev, true).find((p) => p.userId === viewerId) : undefined,
     canManage,
+    inviteToken: canManage ? ev.inviteToken : undefined,
   };
 }
 

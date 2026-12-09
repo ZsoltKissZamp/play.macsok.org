@@ -164,5 +164,19 @@ await bela.goto(`${BASE}/#/`);
 await bela.waitForSelector('text=Téli Kupa');
 await bela.screenshot({ path: `${SHOTS}/home-events.png`, fullPage: true });
 
+// Inviting: the bar finds Anna by name and invites her, and makes an invitation link; Anna accepts.
+await bar.goto(evLink.replace('/?e=', '/#/e/'));
+await bar.fill('label:has-text("Regisztrált játékos keresése") input', 'Ann');
+await bar.click('.list li:has-text("Anna") >> text=Meghívom');
+await bar.waitForSelector('text=1 meghívó elküldve');
+await bar.click('text=Meghívólink készítése');
+await bar.waitForSelector('text=Új link (a régi megszűnik)');
+await bar.screenshot({ path: `${SHOTS}/event-invite.png`, fullPage: true });
+await anna.goto(evLink);
+await anna.waitForSelector('text=Meghívtak erre az eseményre');
+await anna.screenshot({ path: `${SHOTS}/event-invited.png`, fullPage: true });
+await anna.click('text=Elfogadom, jövök');
+await anna.waitForSelector('text=Jelentkeztél – várunk!');
+
 console.log('ERRORS', JSON.stringify(errors));
 await browser.close();

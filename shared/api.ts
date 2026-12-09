@@ -254,6 +254,10 @@ export interface PlayEventView {
   me?: PlayEventParticipantView;
   /** Admins and the location's bar users: edit, publish, remove participants. */
   canManage: boolean;
+  /** The viewer was invited (or came with the invitation link): may sign up to an invitation-only event. */
+  invited: boolean;
+  /** For organizers: the secret of the invitation link (/?e=<id>&i=<token>). */
+  inviteToken?: string;
 }
 
 export interface PlayEventRes {

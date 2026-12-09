@@ -135,6 +135,40 @@ describe('events', () => {
     expect(errKey(() => E.setStatus(ev, 'published', T0))).toBe('err_event_closed');
   });
 
+  it('invitation-only: the invited and those with the link sign up; declining and inviting again', () => {
+    const ev = published(doc(), { access: 'invite', capacity: null });
+    expect(errKey(() => E.register(ev, user('a'), T0))).toBe('err_forbidden');
+    expect(E.invite(ev, user('a'), 'org', T0)).toBe(true);
+    expect(E.invite(ev, user('a'), 'org', T0)).toBe(false); // already on the list
+    let v = E.eventView(ev, doc(), 'a', false, T0);
+    expect(v).toMatchObject({ invited: true, registrationOpen: true, registered: 0, me: { status: 'invited' } });
+    // Others do not see who is invited; organizers do.
+    E.register(ev, user('a'), T0);
+    E.invite(ev, user('b'), 'org', T0);
+    expect(E.eventView(ev, doc(), 'a', false, T0).participants?.map((p) => p.name)).toEqual(['A']);
+    expect(E.eventView(ev, doc(), 'org', true, T0).participants?.map((p) => p.status)).toEqual(['registered', 'invited']);
+    // Declined: may still accept later.
+    E.leave(ev, 'b', T0);
+    expect(E.register(ev, user('b'), T0 + 1).status).toBe('registered');
+    // With the link.
+    expect(E.register(ev, user('c'), T0, true).status).toBe('registered');
+    // Removed: back only when invited again.
+    E.removeParticipant(ev, 'c');
+    expect(errKey(() => E.register(ev, user('c'), T0, true))).toBe('err_forbidden');
+    E.invite(ev, user('c'), 'org', T0);
+    expect(E.register(ev, user('c'), T0).status).toBe('registered');
+    v = E.eventView(ev, doc(), 'c', false, T0);
+    expect(v.me?.status).toBe('registered');
+  });
+
+  it('reminds once, a day before', () => {
+    const ev = published();
+    expect(E.reminderDue(ev, T0)).toBe(true);
+    expect(E.reminderDue(ev, T0 - 24 * 60 * MIN)).toBe(false);
+    ev.remindedAt = T0;
+    expect(E.reminderDue(ev, T0)).toBe(false);
+  });
+
   it('two events cannot hold the same table at once', () => {
     const d = doc();
     E.applyHold(d, published(d));

@@ -333,6 +333,7 @@ function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name
                 {typeof e.data?.minutes === 'number' && ` · ${t('min', { n: e.data.minutes })}`}
                 {typeof e.data?.note === 'string' && e.data.note && ` · „${e.data.note}”`}
                 {typeof e.data?.reason === 'string' && ` · ${e.data.reason}`}
+                {typeof e.data?.name === 'string' && ` · ${e.data.name}`}
               </td>
               <td>{e.userName ?? ''}</td>
               <td className="muted small">{e.by === 'bar' ? t('nav_bar') : e.byName && e.byName !== e.userName ? t('admin_log_by', { name: e.byName }) : ''}</td>

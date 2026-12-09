@@ -1,7 +1,7 @@
 // Events (tournaments, club nights…): the event page its QR code opens, the poster with that
 // code, the organizer's form, and the lists on the home, location and bar pages.
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { BarRes, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
 import {
   EVENT_MODES,
@@ -19,8 +19,9 @@ import { Card, ErrorBox, Loading, Qr } from '../components';
 import { fmtDateTime, fmtTime } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 
-/** The link in an event's QR code. */
-export const eventLink = (id: string) => `${location.origin}/?e=${encodeURIComponent(id)}`;
+/** The link in an event's QR code; with the invitation's secret, its invitation link. */
+export const eventLink = (id: string, invite?: string) =>
+  `${location.origin}/?e=${encodeURIComponent(id)}${invite ? `&i=${encodeURIComponent(invite)}` : ''}`;
 
 export const evTypeKey = (x: EventType) => `ev_type_${x}` as Key;
 const teamKey = (x: TeamForm) => `ev_team_${x}` as Key;
@@ -82,7 +83,7 @@ export function EventList({ locationId, manage = false }: { locationId?: string;
               {e.my && (
                 <>
                   {' · '}
-                  <b>{e.my === 'waitlist' ? t('ev_me_waitlist') : t('ev_me_in')}</b>
+                  <b>{e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : t('ev_me_in')}</b>
                 </>
               )}
             </p>
@@ -100,17 +101,19 @@ export function EventPage() {
   const { id = '' } = useParams();
   const me = useMe();
   const now = useNow(15000);
+  const [params] = useSearchParams();
+  const invite = params.get('i') ?? undefined;
   const res = usePoll(
     async () => {
-      const r = await api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`);
+      const r = await api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}${invite ? `?i=${encodeURIComponent(invite)}` : ''}`);
       noteServerTime(r.serverNow);
       return r;
     },
-    [id, me?.user?.id],
+    [id, invite, me?.user?.id],
     15000,
   );
   const act = useAction();
-  const path = `/e/${encodeURIComponent(id)}`;
+  const path = `/e/${encodeURIComponent(id)}${invite ? `?i=${encodeURIComponent(invite)}` : ''}`;
   const send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) =>
     act.run(async () => {
       const r = await api<PlayEventRes>(method, `/events/${encodeURIComponent(id)}${sub}`, body);
@@ -182,7 +185,7 @@ export function EventPage() {
       </Card>
 
       {ev.status === 'published' && (
-        <Signup ev={ev} now={now} loginPath={path} busy={act.busy} onSend={send} loggedIn={!!user} />
+        <Signup ev={ev} now={now} loginPath={path} busy={act.busy} onSend={send} loggedIn={!!user} invite={invite} />
       )}
       <ErrorBox error={act.error} />
 
@@ -202,6 +205,7 @@ export function EventPage() {
                     </span>
                   )}
                   {p.status === 'waitlist' && <span className="badge badge-pending">{t('ev_waitlist_pos', { n: p.position ?? 0 })}</span>}
+                  {p.status === 'invited' && <span className="badge badge-closed">{t('ev_status_invited')}</span>}
                 </span>
                 {ev.canManage && ev.status !== 'finished' && ev.status !== 'cancelled' && (
                   <button
@@ -220,8 +224,9 @@ export function EventPage() {
       {!user && ev.registered + ev.waitlist > 0 && <p className="muted small">{t('ev_names_login')}</p>}
 
       {ev.canManage && <Manage ev={ev} busy={act.busy} onSend={send} />}
+      {ev.canManage && ev.status === 'published' && <InviteBox ev={ev} onChange={(r) => res.set(r)} />}
 
-      {ev.status !== 'draft' && ev.status !== 'cancelled' && (
+      {ev.access === 'open' && ev.status !== 'draft' && ev.status !== 'cancelled' && (
         <Card className="center">
           <Qr value={eventLink(ev.id)} size={180} />
           <p className="muted small">{t('ev_qr_text')}</p>
@@ -245,6 +250,7 @@ function Signup({
   loggedIn,
   busy,
   onSend,
+  invite,
 }: {
   ev: PlayEventView;
   now: number;
@@ -252,9 +258,11 @@ function Signup({
   loggedIn: boolean;
   busy: boolean;
   onSend: Send;
+  invite?: string;
 }) {
   const t = useT();
   const mine = ev.me;
+  const join = () => onSend('POST', '/register', invite ? { invite } : {});
   if (!loggedIn)
     return (
       <Card className="card-accent">
@@ -266,8 +274,26 @@ function Signup({
         )}
       </Card>
     );
+  if (mine?.status === 'invited')
+    return (
+      <Card className="card-accent">
+        <h2>{t('ev_invited_title')}</h2>
+        {ev.registrationOpen ? (
+          <div className="row">
+            <button className="btn btn-primary btn-big" disabled={busy} onClick={join}>
+              {t('ev_accept')}
+            </button>
+            <button className="btn btn-big" disabled={busy} onClick={() => confirm(t('ev_decline_confirm')) && onSend('DELETE', '/register')}>
+              {t('ev_decline')}
+            </button>
+          </div>
+        ) : (
+          <p className="muted">{t('ev_reg_closed')}</p>
+        )}
+      </Card>
+    );
   if (mine) {
-    const others = (ev.participants ?? []).filter((p) => p.userId !== mine.userId);
+    const others = (ev.participants ?? []).filter((p) => p.userId !== mine.userId && p.status !== 'invited');
     return (
       <Card className="card-accent">
         <h2>{mine.status === 'waitlist' ? t('ev_me_waitlist_pos', { n: mine.position ?? 0 }) : t('ev_me_in_title')}</h2>
@@ -304,8 +330,9 @@ function Signup({
   const full = ev.capacity !== null && ev.registered >= ev.capacity;
   return (
     <Card className="card-accent">
+      {ev.invited && <h2>{t('ev_invited_title')}</h2>}
       {full && <p>{t('ev_full')}</p>}
-      <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/register')}>
+      <button className="btn btn-primary btn-big" disabled={busy} onClick={join}>
         {full ? t('ev_join_waitlist') : t('ev_join')}
       </button>
     </Card>
@@ -354,15 +381,111 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
   );
 }
 
+/** Inviting registered users: by name, by email, or with the invitation link and its QR code. */
+function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEventRes) => void }) {
+  const t = useT();
+  const act = useAction();
+  const [q, setQ] = useState('');
+  const [emails, setEmails] = useState('');
+  const [result, setResult] = useState<{ invited: number; notFound: string[] } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const found = usePoll(
+    () => (q.trim().length >= 2 ? api<Array<{ id: string; name: string }>>('GET', `/events/${ev.id}/candidates?q=${encodeURIComponent(q.trim())}`) : Promise.resolve([])),
+    [q, ev.participants?.length],
+    0,
+  );
+  const send = (body: unknown) =>
+    act
+      .run(() => api<PlayEventRes & { invited: number; notFound: string[] }>('POST', `/events/${ev.id}/invite`, body))
+      .then((r) => {
+        if (!r) return;
+        onChange(r);
+        setResult({ invited: r.invited, notFound: r.notFound });
+      });
+  const newLink = () =>
+    (!ev.inviteToken || confirm(t('ev_invite_link_new_confirm'))) &&
+    act.run(() => api<PlayEventRes>('POST', `/events/${ev.id}/invite-link`)).then((r) => r && onChange(r));
+  const link = ev.inviteToken ? eventLink(ev.id, ev.inviteToken) : null;
+  return (
+    <Card>
+      <h2>{t('ev_invite')}</h2>
+      <label>
+        {t('ev_invite_search')}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
+      </label>
+      {found.data && found.data.length > 0 && (
+        <ul className="list">
+          {found.data.map((u) => (
+            <li key={u.id} className="row between">
+              <b>{u.name}</b>
+              <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => send({ userIds: [u.id] })}>
+                {t('ev_invite_btn')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label>
+        {t('ev_invite_emails')}
+        <textarea rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="anna@example.com, bela@example.com" />
+      </label>
+      <button
+        className="btn"
+        disabled={act.busy || !emails.trim()}
+        onClick={() => send({ emails: emails.split(/[\s,;]+/).filter(Boolean) }).then(() => setEmails(''))}
+      >
+        {t('ev_invite_send')}
+      </button>
+      {result && (
+        <div className={`alert ${result.notFound.length ? 'alert-warn' : 'alert-ok'}`}>
+          {t('ev_invite_sent', { n: result.invited })}
+          {result.notFound.length > 0 && <div>{t('ev_invite_not_found', { emails: result.notFound.join(', ') })}</div>}
+        </div>
+      )}
+      <ErrorBox error={act.error} />
+
+      <h3>{t('ev_invite_link')}</h3>
+      <p className="muted small">{t('ev_invite_link_hint')}</p>
+      {link && (
+        <div className="stack center">
+          <Qr value={link} size={160} />
+          <input readOnly value={link} onFocus={(e) => e.target.select()} />
+        </div>
+      )}
+      <div className="row">
+        {link && (
+          <button
+            className="btn btn-sm"
+            onClick={() => void navigator.clipboard?.writeText(link).then(() => setCopied(true))}
+          >
+            {copied ? t('ev_copied') : t('ev_copy')}
+          </button>
+        )}
+        {link && (
+          <Link className="btn btn-sm" to={`/e/${ev.id}/poster?invite=1`}>
+            {t('ev_invite_poster')}
+          </Link>
+        )}
+        <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={newLink}>
+          {link ? t('ev_invite_link_new') : t('ev_invite_link_make')}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
 // ------------------------------------------------------------------ the poster
 
 export function EventPosterPage() {
   const t = useT();
   const { id = '' } = useParams();
+  const [params] = useSearchParams();
   const res = usePoll(() => api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`), [id], 0);
   if (res.error) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
   const ev = res.data.event;
+  // The invitation poster (organizers only): its QR code lets anyone with it sign up.
+  const invite = params.get('invite') ? ev.inviteToken : undefined;
   return (
     <div className="stack">
       <div className="row no-print">
@@ -386,8 +509,8 @@ export function EventPosterPage() {
         </p>
         {ev.prizes && <p className="poster-prizes pre">{ev.prizes}</p>}
         {ev.fee && <p>{t('ev_fee')}: {ev.fee}</p>}
-        <Qr value={eventLink(ev.id)} size={320} />
-        <p className="poster-hint">{t('ev_poster_hint')}</p>
+        <Qr value={eventLink(ev.id, invite)} size={320} />
+        <p className="poster-hint">{invite ? t('ev_invite_poster_hint') : t('ev_poster_hint')}</p>
       </div>
     </div>
   );

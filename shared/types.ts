@@ -206,7 +206,8 @@ export type EventMode = (typeof EVENT_MODES)[number];
 export type EventStatus = 'draft' | 'published' | 'finished' | 'cancelled';
 /** open: any registered user may sign up. invite: only the invited (always on a hidden location). */
 export type EventAccess = 'open' | 'invite';
-export type ParticipantStatus = 'registered' | 'waitlist' | 'left' | 'removed';
+/** invited: asked by the organizer, not yet answered. left: left or declined. removed: taken off by the organizer. */
+export type ParticipantStatus = 'invited' | 'registered' | 'waitlist' | 'left' | 'removed';
 
 export interface Participant {
   userId: Id;
@@ -217,6 +218,9 @@ export interface Participant {
   /** The partner they named (doubles); confirmed when the partner names them too. */
   partnerId?: Id;
   checkedInAt?: number;
+  /** Invited by the organizer (then they may sign up to an invitation-only event). */
+  invitedAt?: number;
+  invitedBy?: Id;
 }
 
 export interface PlayEvent {
@@ -244,6 +248,10 @@ export interface PlayEvent {
   createdAt: number;
   updatedAt: number;
   participants: Participant[];
+  /** The secret of the invitation link and QR code: whoever opens it may sign up. */
+  inviteToken?: string;
+  /** When the reminder emails went out (one day before). */
+  remindedAt?: number;
 }
 
 /** An event's hold on tables, as the location document keeps it. */
@@ -281,7 +289,9 @@ export type EventKind =
   | 'role'
   | 'event_change'
   | 'event_join'
-  | 'event_leave';
+  | 'event_leave'
+  | 'event_invite'
+  | 'event_remind';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */
 export interface LogEvent {

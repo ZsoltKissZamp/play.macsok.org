@@ -12,7 +12,7 @@ const route = q.get('t')
   : q.get('c')
     ? `/c/${encodeURIComponent(q.get('c')!)}`
     : q.get('e')
-    ? `/e/${encodeURIComponent(q.get('e')!)}`
+    ? `/e/${encodeURIComponent(q.get('e')!)}${q.get('i') ? `?i=${encodeURIComponent(q.get('i')!)}` : ''}`
     : q.get('verify')
     ? `/verify?token=${encodeURIComponent(q.get('verify')!)}`
     : q.get('reset')

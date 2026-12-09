@@ -316,7 +316,7 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 
 **Fázisok.**
 1. Esemény-alap: adatmodell, szerkesztés, közzététel, nyílt jelentkezés várólistával és párokkal, asztalzárolás és foglalási korlát, esemény oldala, esemény-QR és nyomtatható plakát. **Kész (2026-12-09):** `shared/events.ts` (szabályok, tiszta függvények), `play_event_docs` tábla / `playEvents` a JSON-fájlban, `/api/events…` végpontok, az esemény foglalása a helyszín dokumentumában (`eventHolds`: az asztal „Zárolt – Rendezvény”, a foglalás és a hosszabbítás csak az előkészítés előtt érhet véget), esemény oldala (`/e/:id`, `/?e=`), plakát, űrlap (a Pult-nézetből és az esemény oldaláról), listák a Főoldalon, a Helyszínen és a Pultnál.
-2. Meghívás és e-mail: meghívás regisztráltaknak, meghívólink és meghívó-QR, levelek, emlékeztető.
+2. Meghívás és e-mail: meghívás regisztráltaknak, meghívólink és meghívó-QR, levelek, emlékeztető. **Kész (2026-12-09):** meghívott állapot (`invited`, `invitedAt`), meghívás név vagy e-mail alapján, meghívólink titokkal (`inviteToken`, újragenerálható), meghívó-plakát, levelek a `server/mail.ts`-ben (meghívó, jelentkezés, várólista, bekerülés, módosítás, lemondás, emlékeztető), `GET /api/cron?key=CRON_SECRET` (Plesk „URL abrufen”, óránként).
 3. Versenynap I.: bejelentkezés QR-ral, jelenléti lista a pultnál, a motor átköltöztetése, versenyvarázsló.
 4. Versenynap II.: szinkron, élő nézet, eredménybeírás jogosultsággal, vitatott eredmény, ágrajz és tabella.
 5. Archívum és rendrakás (a Sevent `main` ágáról az árva `dist-server/app.js` törlése; a `feature/qr_code_support` ág archívumként marad).

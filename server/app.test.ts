@@ -16,6 +16,7 @@ function setup() {
     publicUrl: 'https://play.test',
     adminEmails: ['boss@x.hu'],
     secureCookies: false,
+    cronSecret: 'cron-secret-cron-secret',
     now: () => clock,
   });
 
@@ -395,5 +396,74 @@ describe('API', () => {
     expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table).toMatchObject({ state: 'locked', eventId: ev.id });
     await bar('PATCH', `/api/events/${ev.id}`, { status: 'cancelled' });
     expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table.state).toBe('free');
+  });
+  it('events: invitations, the invitation link, emails, the reminder', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    await s.player('pult');
+    type Res = { location: { id: string; tables: Array<{ id: string }> } };
+    // A hidden location: its events are by invitation.
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Titkos', barEmail: 'pult@x.hu' })).json.location.id;
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const day = 24 * 60 * 60_000;
+    const ev = (
+      await boss<PlayEventRes>('POST', '/api/events', {
+        locationId: id,
+        type: 'private',
+        name: 'Zárt kupa',
+        startsAt: t0 + 2 * day,
+        endsAt: t0 + 2 * day + 3 * 60 * 60_000,
+        tableIds: [],
+        teamForm: 'single',
+        access: 'open',
+      })
+    ).json.event;
+    expect(ev.access).toBe('invite');
+    const anna = await s.player('anna');
+    const bea = await s.player('bea');
+    const anon = s.client();
+    // Not before it is published.
+    expect((await boss('POST', `/api/events/${ev.id}/invite`, { emails: ['anna@x.hu'] })).status).toBe(400);
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    expect((await anna('GET', `/api/events/${ev.id}`)).status).toBe(404);
+    expect((await anna('GET', `/api/events/${ev.id}/candidates?q=bea`)).status).toBe(404);
+    expect((await boss<Array<{ name: string }>>('GET', `/api/events/${ev.id}/candidates?q=an`)).json.map((u) => u.name)).toEqual(['anna']);
+
+    // Anna is invited by email; an unknown address is reported back.
+    const n = s.mails.length;
+    const inv = await boss<PlayEventRes & { invited: number; notFound: string[] }>('POST', `/api/events/${ev.id}/invite`, {
+      emails: ['anna@x.hu', 'senki@x.hu'],
+    });
+    expect(inv.json).toMatchObject({ invited: 1, notFound: ['senki@x.hu'] });
+    expect(s.mails.slice(n).map((m) => [m.to, m.subject])).toEqual([['anna@x.hu', 'Meghívó: Zárt kupa – MACSOK Play']]);
+    expect(s.mails.at(-1)!.text).toContain(`https://play.test/?e=${ev.id}`);
+    expect((await anna<PlayEventSummary[]>('GET', '/api/events')).json.map((e) => e.my)).toEqual(['invited']);
+    const a = await anna<PlayEventRes>('POST', `/api/events/${ev.id}/register`, {});
+    expect(a.json.event.me?.status).toBe('registered');
+    expect(s.mails.at(-1)!.subject).toBe('Jelentkeztél: Zárt kupa – MACSOK Play');
+
+    // Bea comes with the invitation link; without it, nothing.
+    const linked = await boss<PlayEventRes>('POST', `/api/events/${ev.id}/invite-link`);
+    const token = linked.json.event.inviteToken!;
+    expect((await anna<PlayEventRes>('GET', `/api/events/${ev.id}`)).json.event.inviteToken).toBeUndefined();
+    expect((await bea('POST', `/api/events/${ev.id}/register`, { invite: 'rossz' })).status).toBe(404);
+    expect((await anon<PlayEventRes>('GET', `/api/events/${ev.id}?i=${token}`)).json.event.invited).toBe(true);
+    expect((await bea<PlayEventRes>('POST', `/api/events/${ev.id}/register`, { invite: token })).json.event.me?.status).toBe('registered');
+    // A new link: the old one is gone.
+    await boss('POST', `/api/events/${ev.id}/invite-link`);
+    expect((await anon('GET', `/api/events/${ev.id}?i=${token}`)).status).toBe(404);
+
+    // The reminder: once, a day before; the key is needed.
+    expect((await anon('GET', '/api/cron?key=rossz')).status).toBe(404);
+    expect((await anon<{ reminded: number }>('GET', '/api/cron?key=cron-secret-cron-secret')).json.reminded).toBe(0);
+    s.tick(day + 60_000);
+    const m = s.mails.length;
+    expect((await anon<{ reminded: number }>('GET', '/api/cron?key=cron-secret-cron-secret')).json.reminded).toBe(1);
+    expect((await anon<{ reminded: number }>('GET', '/api/cron?key=cron-secret-cron-secret')).json.reminded).toBe(0);
+    expect(s.mails.slice(m).map((x) => x.to).sort()).toEqual(['anna@x.hu', 'bea@x.hu']);
+
+    // Cancelled: everyone on the list hears it.
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'cancelled' });
+    expect(s.mails.slice(-2).map((x) => x.subject)).toEqual(['Elmarad: Zárt kupa – MACSOK Play', 'Elmarad: Zárt kupa – MACSOK Play']);
   });
 });
