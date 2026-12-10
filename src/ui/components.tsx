@@ -47,6 +47,27 @@ export function HiddenBadge({ isPublic }: { isPublic: boolean }) {
   return isPublic ? null : <span className="badge badge-locked">{t('loc_not_public')}</span>;
 }
 
+/** A card's small corner tag (hidden location, draft event): beside the title, never under it. */
+export function Tag({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'warn' | 'danger' }) {
+  return <span className={`tag tag-${tone}`}>{children}</span>;
+}
+
+/** A hidden (non-public) location's tag, for the cards. */
+export function HiddenTag({ isPublic }: { isPublic: boolean }) {
+  const t = useT();
+  return isPublic ? null : <Tag>🔒 {t('loc_not_public')}</Tag>;
+}
+
+/** A location's bar: open with free tables (green dot), or closed (grey dot). */
+export function BarStatus({ open, free, total }: { open: boolean; free: number; total: number }) {
+  const t = useT();
+  return open ? (
+    <span className="status status-open">{t('home_free_tables', { free, total })}</span>
+  ) : (
+    <span className="status status-closed">{t('state_closed')}</span>
+  );
+}
+
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`card ${className}`}>{children}</section>;
 }

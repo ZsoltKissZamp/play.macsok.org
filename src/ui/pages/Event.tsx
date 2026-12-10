@@ -16,7 +16,7 @@ import {
 } from '../../../shared/types';
 import { api, noteServerTime } from '../../api';
 import { useT, type Key, type T } from '../../i18n';
-import { BackLink, Card, ErrorBox, Loading, Qr } from '../components';
+import { BackLink, Card, ErrorBox, Loading, Qr, Tag } from '../components';
 import { fmtDateTime, fmtTime } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { modeLabel } from '../tournament';
@@ -81,33 +81,37 @@ const archiveLink = (locationId?: string) => `/events/past${locationId ? `?l=${e
 
 function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
   const t = useT();
+  const tag =
+    e.status === 'draft' ? <Tag tone="warn">{t(statusKey(e.status))}</Tag> : e.status === 'cancelled' ? <Tag tone="danger">{t(statusKey(e.status))}</Tag> : null;
   return (
-    <Link to={`/e/${e.id}`} className="card card-link">
-      <p className="muted small">
-        {t(evTypeKey(e.type))}
-        {showLocation && ` · ${e.locationName}`}
-      </p>
-      <h3>
-        {e.name} <StatusBadge status={e.status} />
-      </h3>
+    <Link to={`/e/${e.id}`} className="card card-link tile">
+      <div className="tile-head">
+        <p className="tile-kicker">
+          {t(evTypeKey(e.type))}
+          {showLocation && ` · ${e.locationName}`}
+        </p>
+        {tag}
+      </div>
+      <h3>{e.name}</h3>
       <p className="small">{fmtSpan(t, e.startsAt, e.endsAt)}</p>
       {past ? (
-        e.results.map((r, i) => (
-          <p key={i} className="small">
-            {e.results.length > 1 && <span className="muted">{r.name}: </span>}
-            <Podium podium={r.podium} />
-          </p>
-        ))
+        e.results.length > 0 && <div className="tile-foot tile-foot-stack">
+          {e.results.map((r, i) => (
+            <p key={i} className="small">
+              {e.results.length > 1 && <span className="muted">{r.name}: </span>}
+              <Podium podium={r.podium} />
+            </p>
+          ))}
+        </div>
       ) : (
-        <p className="muted small">
-          {countLine(t, e)}
+        <div className="tile-foot">
+          <span className="muted">{countLine(t, e)}</span>
           {e.my && (
-            <>
-              {' · '}
-              <b>{e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : t('ev_me_in')}</b>
-            </>
+            <span className={e.my === 'registered' ? 'tile-me' : 'tile-me tile-me-soft'}>
+              {e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : `✓ ${t('ev_me_in')}`}
+            </span>
           )}
-        </p>
+        </div>
       )}
     </Link>
   );

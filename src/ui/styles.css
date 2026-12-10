@@ -283,7 +283,7 @@ input, select, textarea, button { font: inherit; color: inherit; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .between { justify-content: space-between; }
 .center { align-items: center; text-align: center; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 720px) { .two-col { grid-template-columns: 1fr; } }
 
@@ -674,10 +674,6 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .loc-user-ban { margin-top: 2px; }
 .card-arrow { color: var(--muted); font-weight: 400; }
 /* An admin's location card: the name alone on top (room left for the arrow), the states together at the bottom. */
-.loc-card { position: relative; }
-.loc-card h3 { margin: 0; padding-right: 28px; overflow-wrap: anywhere; }
-.loc-card .card-arrow { position: absolute; top: 16px; right: 16px; font-size: 18px; line-height: 1; }
-.loc-card-state { margin: auto 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .card-link:hover .card-arrow { color: var(--accent); }
 .table-actions { justify-content: flex-end; }
 
@@ -716,3 +712,34 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .fb-head { display: flex; align-items: center; gap: 10px; }
 .fb-who { display: flex; flex-direction: column; min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .fb-text { margin: 0; overflow-wrap: anywhere; }
+
+/* ---------- tiles: location and event cards ---------- */
+/* Head (title or kicker, the tag beside it), body, and a foot pinned to the bottom under a line:
+   cards in a row are the same height and their feet line up. */
+.tile { gap: 6px; }
+.tile h3 { overflow-wrap: anywhere; }
+.tile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.tile-head > :first-child { min-width: 0; flex: 1; }
+.tile-kicker { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); overflow-wrap: anywhere; }
+.tile-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; font-size: 14px; }
+.tile > .tile-foot { margin-top: auto; }
+.tile-foot-stack { flex-direction: column; align-items: flex-start; }
+.tile-foot-stack p { margin: 0; }
+.tile-me { font-weight: 650; color: var(--ok); white-space: nowrap; }
+.tile-me::first-letter { text-transform: uppercase; }
+.tile-me { display: inline-block; }
+.tile-me-soft { color: var(--warn); }
+.tile .muted.small { margin: 0; }
+.tile p.small { margin: 0; }
+/* The corner tag. */
+.tag { flex: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 6px; background: var(--neutral-soft); color: var(--muted); white-space: nowrap; line-height: 1.3; }
+.tag-warn { background: var(--warn-soft); color: var(--warn); }
+.tag-danger { background: var(--danger-soft, var(--warn-soft)); color: var(--danger, var(--warn)); }
+/* Over a cover photo: on the picture, readable. */
+.tile.has-cover { position: relative; }
+.tile.has-cover .tag { position: absolute; top: 10px; right: 10px; background: rgba(0, 0, 0, .6); color: #fff; }
+/* A bar's state: a coloured dot and the words. */
+.status { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.status::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+.status-open { color: var(--ok); }
+.status-closed { color: var(--muted); }

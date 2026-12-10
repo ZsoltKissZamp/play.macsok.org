@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, HiddenBadge, Loading } from '../components';
+import { BarStatus, Card, ErrorBox, HiddenTag, Loading } from '../components';
 import { imgUrl } from '../images';
 import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
@@ -109,20 +109,17 @@ export function HomePage() {
       {locs.data?.length === 0 && <p className="muted">{t('home_no_locations')}</p>}
       <div className="grid">
         {locs.data?.map((l) => (
-          <Link key={l.id} to={`/l/${l.id}`} className={`card card-link ${l.cover ? 'has-cover' : ''}`}>
+          <Link key={l.id} to={`/l/${l.id}`} className={`card card-link tile ${l.cover ? 'has-cover' : ''}`}>
             {l.cover && <img className="cover" src={imgUrl(l.cover)} alt="" loading="lazy" />}
-            <h3>
-              {l.name} <HiddenBadge isPublic={l.public} />
-            </h3>
+            <div className="tile-head">
+              <h3>{l.name}</h3>
+              <HiddenTag isPublic={l.public} />
+            </div>
             {l.address && <p className="muted small">{l.address}</p>}
-            <p>
-              {l.barOpen ? (
-                <span className="badge badge-free">{t('home_free_tables', { free: l.free, total: l.tables })}</span>
-              ) : (
-                <span className="badge badge-closed">{t('state_closed')}</span>
-              )}
-              {l.intents > 0 && <span className="muted small"> · {t('home_intents', { n: l.intents })}</span>}
-            </p>
+            <div className="tile-foot">
+              <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
+              {l.intents > 0 && <span className="muted">{t('home_intents', { n: l.intents })}</span>}
+            </div>
           </Link>
         ))}
       </div>

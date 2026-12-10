@@ -7,7 +7,7 @@ import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
 import { MAX_NEW_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
-import { Avatar, BackLink, Card, ErrorBox, HiddenBadge, Loading, Qr, StateBadge, tableLink } from '../components';
+import { Avatar, BackLink, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, StateBadge, tableLink } from '../components';
 import { fmtDateTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -29,9 +29,13 @@ export function ManagePage() {
         </Card>
       ) : (
         mine.map((l) => (
-          <Card key={l.id}>
-            <h3>{l.name}</h3>
+          <Card key={l.id} className="tile">
+            <div className="tile-head">
+              <h3>{l.name}</h3>
+              <HiddenTag isPublic={l.public} />
+            </div>
             {l.address && <p className="muted small">{l.address}</p>}
+            <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
             <div className="row">
               <Link className="btn btn-primary" to={`/admin/l/${l.id}`}>
                 {t('manage_setup')}
@@ -87,22 +91,18 @@ export function AdminHomePage() {
       ) : (
         <div className="grid">
           {mine.map((l) => (
-            <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link loc-card">
-              <span className="card-arrow" aria-hidden>
-                →
-              </span>
-              <h3>{l.name}</h3>
+            <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link tile">
+              <div className="tile-head">
+                <h3>{l.name}</h3>
+                <HiddenTag isPublic={l.public} />
+              </div>
               {l.address && <p className="muted small">{l.address}</p>}
-              <p className="loc-card-state">
-                {l.barOpen ? (
-                  <span className="badge badge-free">
-                    {t('ev_bar_open')} · {t('home_free_tables', { free: l.free, total: l.tables })}
-                  </span>
-                ) : (
-                  <span className="badge badge-closed">{t('state_closed')}</span>
-                )}
-                <HiddenBadge isPublic={l.public} />
-              </p>
+              <div className="tile-foot">
+                <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
+                <span className="card-arrow" aria-hidden>
+                  →
+                </span>
+              </div>
             </Link>
           ))}
         </div>
