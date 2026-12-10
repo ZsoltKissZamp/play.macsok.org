@@ -64,6 +64,7 @@ export const ERR_KEYS = [
   'err_official_wait',
   'err_official_state',
   'err_reason_required',
+  'err_bar_not_official',
   'err_type_exists',
   'err_unknown_table_type',
   'err_too_many_requests',

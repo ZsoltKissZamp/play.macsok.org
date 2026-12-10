@@ -425,6 +425,10 @@ A saját helyszín a jóváhagyásig nem nyilvános, így a fő kockázat a megh
 4. **Admin és levelek**: várólista, döntés, visszavonás, változott hivatalosak, négy levél 12 nyelven.
 5. **Dokumentáció**: README állapot, 10. és 12. pont kiegészítése.
 
+### 13.7b Pult a jóváhagyásig (2026-12-10)
+
+Nem hivatalos saját helyszínhez a helyszín-admin nem adhat pultost (`err_bar_not_official`): a pultot maga kezeli. Jóváhagyás után adhat; az admin bármikor adhat. Visszavonáskor a meglévő pultosok maradnak (az admin dönt róluk).
+
 ### 13.8 Döntések (2026-12-10: a javaslatok szerint)
 
 - Hivatalos helyszín után hozhat-e még egy saját helyszínt? **Javaslat: nem**, a további helyszínt az admin hozza létre.

@@ -1305,6 +1305,9 @@ describe('API', () => {
 
     // Not public, at most 10 tables.
     expect(await err(pali('PATCH', `/api/admin/locations/${id}`, { public: true }))).toBe('err_not_official');
+    // No bar staff until official: the owner works the bar (an admin could still add one).
+    expect(await err(pali('POST', `/api/admin/locations/${id}/bar-users`, { email: 'anna@x.hu' }))).toBe('err_bar_not_official');
+    expect((await pali<MeRes>('GET', '/api/me')).json.barOf).toEqual([id]);
     for (let i = 3; i <= 10; i++) await pali('POST', `/api/admin/locations/${id}/tables`, { name: `#${i}` });
     expect(await err(pali('POST', `/api/admin/locations/${id}/tables`, { name: '#11' }))).toBe('err_too_many_tables');
 
@@ -1341,6 +1344,7 @@ describe('API', () => {
     expect((await pali<Res>('PATCH', `/api/admin/locations/${id}`, { public: false })).json.location.public).toBe(false);
     expect((await pali<Res>('PATCH', `/api/admin/locations/${id}`, { public: true })).json.location.public).toBe(true);
     expect((await pali('POST', `/api/admin/locations/${id}/tables`, { name: '#11' })).status).toBe(200);
+    expect((await pali<Res>('POST', `/api/admin/locations/${id}/bar-users`, { email: 'anna@x.hu' })).json.barUsers.map((u) => u.name)).toEqual(['anna']);
 
     // A rename by the owner is shown to the admins until seen; the owner cannot delete an official one.
     await pali('PATCH', `/api/admin/locations/${id}`, { name: 'Pali Garázs Klub' });

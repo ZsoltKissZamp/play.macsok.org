@@ -494,7 +494,7 @@ export function AdminLocationPage() {
       <Card>
         <h2>{t('admin_bar_users')}</h2>
         {barUsers.length === 0 ? (
-          <p className="alert alert-warn">{t('admin_no_bar_users')}</p>
+          loc.official && <p className="alert alert-warn">{t('admin_no_bar_users')}</p>
         ) : (
           <ul className="list">
             {barUsers.map((u) => (
@@ -515,7 +515,11 @@ export function AdminLocationPage() {
             ))}
           </ul>
         )}
-        <EmailAdd name="barEmail" label={t('admin_bar_add')} busy={act.busy} onAdd={(email) => change('POST', '/bar-users', { email })} />
+        {admin || loc.official ? (
+          <EmailAdd name="barEmail" label={t('admin_bar_add')} busy={act.busy} onAdd={(email) => change('POST', '/bar-users', { email })} />
+        ) : (
+          <p className="muted small">{t('off_bar_hint')}</p>
+        )}
         {admin && (
           <Link className="btn btn-sm self-start" to="/admin/users">
             {t('admin_users')}

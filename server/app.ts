@@ -1631,6 +1631,8 @@ export function createApp(cfg: AppConfig): Hono {
   app.post('/api/admin/locations/:id/bar-users', async (c) => {
     const doc = await loadDoc(c.req.param('id'));
     const by = await needLocalAdmin(c, doc);
+    // Until a user's own location is official, its local admin works the bar alone (an admin may still add one).
+    if (!isAdmin(by) && !O.isOfficial(doc)) fail('err_bar_not_official');
     const target = await grantee((await body<{ email?: string }>(c)).email, 'err_bar_user');
     barTarget(doc, by, target);
     const u = await storage.updateUser(target.id, (x) => ({
