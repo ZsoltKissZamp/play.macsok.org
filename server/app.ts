@@ -33,6 +33,7 @@ import type { Tournament } from '../shared/engine/types';
 import * as E from '../shared/events';
 import { cleanJpeg } from '../shared/images';
 import * as L from '../shared/logic';
+import * as O from '../shared/official';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
 import { LOG_RETENTION_DAYS, TERMS_VERSION } from '../shared/legal';
 import { anonymizeEvent, anonymizeLocation, blocksDeletion } from '../shared/privacy';
@@ -46,6 +47,7 @@ import {
   MAX_IMAGE_BYTES,
   MAX_LOCATION_PHOTOS,
   MAX_NEW_TABLES,
+  OWN_MAX_TABLES,
   MAX_TABLE_PHOTOS,
   DEFAULT_SETTINGS,
   INTENT_MINUTES,
@@ -76,7 +78,7 @@ import {
   type User,
 } from '../shared/types';
 import { checkPassword, hashPassword, newKey, rateLimiter, Signer } from './auth';
-import { eventMailText, feedbackMailText, mailText, type EventMailKind, type Mailer } from './mail';
+import { eventMailText, feedbackMailText, locationMailText, mailText, officialRequestMailText, type EventMailKind, type Mailer } from './mail';
 import { authUrl, identify, newFlow, type GoogleConfig, type GoogleFlow } from './google';
 import type { Storage, StoredImage } from './storage';
 
@@ -287,8 +289,12 @@ export function createApp(cfg: AppConfig): Hono {
     return u;
   }
 
+  /** PLAN.md 13.: a verified user who is not banned (nor an admin: they have the admin form) makes one own location. */
+  const mayCreateOwn = (u: User, all: LocationDoc[]) => u.verified && u.status !== 'banned' && !isAdmin(u) && O.canCreateOwn(all, u.id);
+
   async function me(_c: Context, user: User | null): Promise<MeRes> {
-    const docs = await liveLocations();
+    const all = await storage.listLocations();
+    const docs = all.filter((d) => !d.deletedAt);
     const t = now();
     const mu: MeUser | null = user && {
       id: user.id,
@@ -309,6 +315,8 @@ export function createApp(cfg: AppConfig): Hono {
       activity: user ? L.activityOf(docs, user.id, t) : null,
       barOf: barLocations(user, docs),
       manageOf: managedLocations(user, docs),
+      ...(user && O.ownLocationOf(all, user.id) ? { ownLocationId: O.ownLocationOf(all, user.id)!.id } : {}),
+      canCreateLocation: !!user && mayCreateOwn(user, all),
       google: !!cfg.google,
       serverNow: t,
     };
@@ -1294,13 +1302,27 @@ export function createApp(cfg: AppConfig): Hono {
 
   // ---------------------------------------------------------------- admin
 
-  async function adminRes(doc: LocationDoc): Promise<AdminLocationRes> {
+  async function adminRes(doc: LocationDoc, viewer: User): Promise<AdminLocationRes> {
     const users = await storage.listUsers(undefined, 10_000);
     const brief = (u: User) => ({ id: u.id, name: u.name, email: u.email });
+    const owner = doc.createdBy ? users.find((u) => u.id === doc.createdBy) : undefined;
+    const o = doc.official;
     return {
       location: L.locationView(doc, now(), null, true),
       barUsers: users.filter((u) => roleOf(u) === 'bar' && u.barOf?.includes(doc.id)).map(brief),
       managers: users.filter((u) => !isAdmin(u) && u.managerOf?.includes(doc.id)).map(brief),
+      official: {
+        state: O.officialState(doc),
+        ...(o?.note ? { note: o.note } : {}),
+        ...(o?.requestedAt ? { requestedAt: o.requestedAt } : {}),
+        ...(o?.decidedAt ? { decidedAt: o.decidedAt } : {}),
+        ...(o?.reason ? { reason: o.reason } : {}),
+        ...(o?.changedAt ? { changedAt: o.changedAt } : {}),
+        ...(o?.state === 'rejected' ? { requestAgainAt: (o.decidedAt ?? 0) + O.REQUEST_AGAIN_AFTER } : {}),
+      },
+      ...(owner ? { owner: brief(owner) } : {}),
+      canDelete: isAdmin(viewer) || (doc.createdBy === viewer.id && !O.isOfficial(doc)),
+      ...(O.isOfficial(doc) ? {} : { maxTables: OWN_MAX_TABLES }),
       ...(doc.deletedAt ? { deletedAt: doc.deletedAt } : {}),
       serverNow: now(),
     };
@@ -1391,18 +1413,35 @@ export function createApp(cfg: AppConfig): Hono {
     await needAdmin(c);
     const t = now();
     const docs = await storage.listLocations();
+    const owners = new Map<Id, User>();
+    for (const d of docs) {
+      const u = d.createdBy && !owners.has(d.createdBy) ? await storage.getUser(d.createdBy) : null;
+      if (u) owners.set(u.id, u);
+    }
     return c.json(
       docs
         .sort((a, b) => Number(!!a.deletedAt) - Number(!!b.deletedAt) || a.name.localeCompare(b.name))
-        .map((d): AdminLocationSummary => ({ ...L.locationSummary(d, t, true), ...(d.deletedAt ? { deletedAt: d.deletedAt } : {}) })),
+        .map((d): AdminLocationSummary => {
+          const owner = d.createdBy ? owners.get(d.createdBy) : undefined;
+          return {
+            ...L.locationSummary(d, t, true),
+            ...(d.deletedAt ? { deletedAt: d.deletedAt } : {}),
+            official: O.officialState(d),
+            ...(d.official?.changedAt ? { changedAt: d.official.changedAt } : {}),
+            ...(owner ? { owner: { id: owner.id, name: owner.name, email: owner.email } } : {}),
+            ...(d.official?.state === 'pending' ? { requestedAt: d.official.requestedAt, note: d.official.note } : {}),
+          };
+        }),
     );
   });
 
   // Soft delete: the bar closes (running bookings end), the queue and the plans go, and the
   // location disappears for everyone but the admins. Not while it has events ahead.
   app.post('/api/admin/locations/:id/delete', async (c) => {
-    const admin = await needAdmin(c);
     const doc0 = await loadDoc(c.req.param('id'));
+    const admin = await needLocalAdmin(c, doc0);
+    // A local admin deletes only their own location, while it is not official (PLAN.md 13.2/8.).
+    if (!isAdmin(admin) && (doc0.createdBy !== admin.id || O.isOfficial(doc0))) fail('err_forbidden', 403);
     const t = now();
     const ahead = (await storage.listPlayEvents({ locationId: doc0.id, startsFrom: t - DAY })).filter(
       (ev) => ev.status === 'published' && ev.endsAt > t,
@@ -1427,19 +1466,19 @@ export function createApp(cfg: AppConfig): Hono {
         data: { reason: 'close' },
       });
     await log({ kind: 'location_delete', locationId: doc.id, by: admin.id, data: { name: doc.name } });
-    return c.json(await adminRes(doc));
+    return c.json(await adminRes(doc, admin));
   });
 
   app.post('/api/admin/locations/:id/restore', async (c) => {
     const admin = await needAdmin(c);
     const doc0 = await loadDoc(c.req.param('id'), true);
-    if (!doc0.deletedAt) return c.json(await adminRes(doc0));
+    if (!doc0.deletedAt) return c.json(await adminRes(doc0, admin));
     const { doc } = await update(doc0.id, (d) => {
       delete d.deletedAt;
       delete d.deletedBy;
     });
     await log({ kind: 'location_restore', locationId: doc.id, by: admin.id, data: { name: doc.name } });
-    return c.json(await adminRes(doc));
+    return c.json(await adminRes(doc, admin));
   });
 
   // A new location. Its bar may be given right away to a registered user, who gets the bar
@@ -1475,21 +1514,97 @@ export function createApp(cfg: AppConfig): Hono {
       const u = await storage.updateUser(barUser.id, (x) => ({ ...x, role: 'bar', barOf: [...new Set([...(x.barOf ?? []), doc.id])] }));
       await log({ kind: 'role', userId: barUser.id, by: admin.id, locationId: doc.id, data: { role: 'bar', barOf: u?.barOf } });
     }
-    return c.json(await adminRes(doc));
+    return c.json(await adminRes(doc, admin));
+  });
+
+  // PLAN.md 13.: a user makes their own location and is its local admin at once. Not official
+  // (hidden, its events by invitation, at most OWN_MAX_TABLES tables) until an admin approves it.
+  app.post('/api/locations', async (c) => {
+    const u = await needActive(c);
+    if (!u.verified) fail('err_not_verified', 403);
+    if (isAdmin(u)) fail('err_forbidden', 403);
+    const b = await body<{ name?: string; address?: string; tables?: number }>(c);
+    if (!isStr(b.name, 2, 100)) fail('err_bad_name');
+    const tableCount = b.tables ?? 1;
+    if (!Number.isInteger(tableCount) || tableCount < 0 || tableCount > OWN_MAX_TABLES) fail('err_too_many_tables');
+    if (!O.canCreateOwn(await storage.listLocations(), u.id)) fail('err_own_location_limit');
+    const t = now();
+    const doc: LocationDoc = {
+      id: randomUUID(),
+      name: b.name!.trim(),
+      address: isStr(b.address, 1, 200) ? b.address.trim() : '',
+      createdAt: t,
+      settings: { ...DEFAULT_SETTINGS },
+      public: false,
+      createdBy: u.id,
+      official: { state: 'none' },
+      barOpen: false,
+      barChangedAt: t,
+      tables: Array.from({ length: tableCount }, (_, i) => ({ id: randomUUID(), name: `#${i + 1}`, qrToken: newKey(9), active: true })),
+      bookings: [],
+      queue: [],
+      intents: [],
+    };
+    await storage.createLocation(doc);
+    const me2 = (await storage.updateUser(u.id, (x) => ({ ...x, managerOf: [...new Set([...(x.managerOf ?? []), doc.id])] }))) ?? u;
+    await log({ kind: 'location_create', locationId: doc.id, userId: u.id, by: u.id, data: { name: doc.name } });
+    return c.json(await adminRes(doc, me2));
+  });
+
+  // A local admin asks for the official approval; the admins get an email.
+  app.post('/api/admin/locations/:id/official-request', async (c) => {
+    const doc0 = await loadDoc(c.req.param('id'));
+    const by = await needLocalAdmin(c, doc0);
+    const note = O.officialText((await body<{ note?: unknown }>(c)).note);
+    const { doc } = await update(doc0.id, (d) => O.requestOfficial(d, by.id, note, now()));
+    await log({ kind: 'location_request', locationId: doc.id, by: by.id, data: note ? { note } : undefined });
+    const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/admin`);
+    for (const to of admins) {
+      try {
+        await mailer({ to, replyTo: by.email, ...m });
+      } catch (e) {
+        console.error('play: mail failed', e);
+      }
+    }
+    return c.json(await adminRes(doc, by));
+  });
+
+  // An admin decides: approve (public too, when asked), reject or revoke (with a reason), or
+  // ack a renamed official location. The maker gets an email in their language.
+  app.post('/api/admin/locations/:id/official', async (c) => {
+    const admin = await needAdmin(c);
+    const doc0 = await loadDoc(c.req.param('id'));
+    const b = await body<{ decision?: unknown; reason?: unknown; public?: unknown }>(c);
+    const decision = b.decision as O.OfficialDecision;
+    if (!['approve', 'reject', 'revoke', 'ack'].includes(decision)) fail('err_bad_request');
+    const reason = O.officialText(b.reason);
+    const { doc } = await update(doc0.id, (d) => O.decideOfficial(d, decision, admin.id, reason, now(), b.public === true));
+    if (decision === 'ack') return c.json(await adminRes(doc, admin));
+    const kind = ({ approve: 'location_approve', reject: 'location_reject', revoke: 'location_revoke' } as const)[decision];
+    await log({ kind, locationId: doc.id, by: admin.id, data: { name: doc.name, ...(reason ? { reason } : {}), ...(doc.public ? { public: true } : {}) } });
+    const owner = doc.createdBy ? await storage.getUser(doc.createdBy) : null;
+    if (owner && owner.status !== 'banned') {
+      const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/admin/l/${doc.id}` });
+      try {
+        await mailer({ to: owner.email, ...m });
+      } catch (e) {
+        console.error('play: mail failed', e);
+      }
+    }
+    return c.json(await adminRes(doc, admin));
   });
 
   app.get('/api/admin/locations/:id', async (c) => {
     const doc = await loadDoc(c.req.param('id'), true);
-    await needLocalAdmin(c, doc);
-    return c.json(await adminRes(doc));
+    return c.json(await adminRes(doc, await needLocalAdmin(c, doc)));
   });
 
   /** A change to a location's setup, by an admin or its local admin. */
-  async function adminChange(c: Context, fn: (doc: LocationDoc) => void) {
+  async function adminChange(c: Context, fn: (doc: LocationDoc, by: User) => void) {
     const doc0 = await loadDoc(c.req.param('id') ?? '');
-    await needLocalAdmin(c, doc0);
-    const { doc } = await update(doc0.id, fn);
-    return c.json(await adminRes(doc));
+    const by = await needLocalAdmin(c, doc0);
+    const { doc } = await update(doc0.id, (d) => fn(d, by));
+    return c.json(await adminRes(doc, by));
   }
 
   /** A registered user by e-mail, to be given something at a location: no admins, no banned ones. */
@@ -1518,7 +1633,7 @@ export function createApp(cfg: AppConfig): Hono {
       barOf: [...new Set([...(roleOf(x) === 'bar' ? (x.barOf ?? []) : []), doc.id])],
     }));
     await log({ kind: 'role', userId: target.id, by: by.id, locationId: doc.id, data: { role: 'bar', barOf: u?.barOf } });
-    return c.json(await adminRes(doc));
+    return c.json(await adminRes(doc, by));
   });
 
   // Taking the bar of the last location makes a plain user again.
@@ -1526,13 +1641,13 @@ export function createApp(cfg: AppConfig): Hono {
     const doc = await loadDoc(c.req.param('id'));
     const by = await needLocalAdmin(c, doc);
     const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
-    if (roleOf(target) !== 'bar' || !target.barOf?.includes(doc.id)) return c.json(await adminRes(doc));
+    if (roleOf(target) !== 'bar' || !target.barOf?.includes(doc.id)) return c.json(await adminRes(doc, by));
     barTarget(doc, by, target);
     const barOf = target.barOf.filter((x) => x !== doc.id);
     const role = barOf.length ? 'bar' : 'user';
     await storage.updateUser(target.id, (x) => ({ ...x, role, barOf: barOf.length ? barOf : undefined }));
     await log({ kind: 'role', userId: target.id, by: by.id, locationId: doc.id, data: { role, barOf: barOf.length ? barOf : undefined } });
-    return c.json(await adminRes(doc));
+    return c.json(await adminRes(doc, by));
   });
 
   // Local admins: only an admin gives and takes them.
@@ -1544,7 +1659,7 @@ export function createApp(cfg: AppConfig): Hono {
       await storage.updateUser(target.id, (x) => ({ ...x, managerOf: [...new Set([...(x.managerOf ?? []), doc.id])] }));
       await log({ kind: 'manager', userId: target.id, by: admin.id, locationId: doc.id, data: { action: 'add' } });
     }
-    return c.json(await adminRes(doc));
+    return c.json(await adminRes(doc, admin));
   });
 
   app.delete('/api/admin/locations/:id/managers/:uid', async (c) => {
@@ -1556,7 +1671,7 @@ export function createApp(cfg: AppConfig): Hono {
       await storage.updateUser(target.id, (x) => ({ ...x, managerOf: managerOf.length ? managerOf : undefined }));
       await log({ kind: 'manager', userId: target.id, by: admin.id, locationId: doc.id, data: { action: 'remove' } });
     }
-    return c.json(await adminRes(doc));
+    return c.json(await adminRes(doc, admin));
   });
 
   const SETTING_RANGES: Record<keyof Settings, [number, number]> = {
@@ -1578,11 +1693,16 @@ export function createApp(cfg: AppConfig): Hono {
       if (!range || !Number.isInteger(v) || v < range[0] || v > range[1]) fail('err_bad_request');
       settings[k as keyof Settings] = v;
     }
-    return adminChange(c, (d) => {
+    return adminChange(c, (d, by) => {
+      const before = `${d.name}\n${d.address}`;
       if (b.name !== undefined) d.name = b.name.trim();
       if (typeof b.address === 'string') d.address = b.address.trim().slice(0, 200);
-      if (typeof b.public === 'boolean') d.public = b.public;
+      if (typeof b.public === 'boolean') {
+        O.checkMayBePublic(d, b.public);
+        d.public = b.public;
+      }
       d.settings = { ...d.settings, ...settings };
+      if (!isAdmin(by) && before !== `${d.name}\n${d.address}`) O.noteOfficialChange(d, now());
     });
   });
 
@@ -1590,6 +1710,7 @@ export function createApp(cfg: AppConfig): Hono {
     const b = await body<{ name?: string }>(c);
     if (!isStr(b.name, 1, 60)) fail('err_bad_name');
     return adminChange(c, (d) => {
+      O.checkTableRoom(d);
       d.tables.push({ id: randomUUID(), name: b.name!.trim(), qrToken: newKey(9), active: true });
     });
   });

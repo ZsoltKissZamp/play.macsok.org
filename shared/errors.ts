@@ -57,6 +57,13 @@ export const ERR_KEYS = [
   'err_delete_confirm',
   'err_feedback_text',
   'err_too_many_feedback',
+  'err_own_location_limit',
+  'err_not_official',
+  'err_too_many_tables',
+  'err_official_incomplete',
+  'err_official_wait',
+  'err_official_state',
+  'err_reason_required',
   // The tournament engine (shared/engine):
   'err_all_paired',
   'err_bad_score',

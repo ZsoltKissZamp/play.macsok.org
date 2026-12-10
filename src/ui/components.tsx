@@ -58,6 +58,12 @@ export function HiddenTag({ isPublic }: { isPublic: boolean }) {
   return isPublic ? null : <Tag>🔒 {t('loc_not_public')}</Tag>;
 }
 
+/** A user's own location an admin has not approved yet (PLAN.md 13.). */
+export function UnofficialTag({ official }: { official: boolean }) {
+  const t = useT();
+  return official ? null : <Tag tone="warn">{t('off_badge')}</Tag>;
+}
+
 /** A location's bar: open with free tables (green dot), or closed (grey dot). */
 export function BarStatus({ open, free, total }: { open: boolean; free: number; total: number }) {
   const t = useT();

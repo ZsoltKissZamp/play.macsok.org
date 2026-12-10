@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, UserFilter, UserSort } from '../../../shared/api';
 import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
-import { MAX_NEW_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
-import { api } from '../../api';
+import { MAX_NEW_TABLES, MAX_OFFICIAL_TEXT, OWN_MAX_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
+import { api, refreshMe } from '../../api';
 import { useT, type Key } from '../../i18n';
-import { Avatar, BackLink, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, StateBadge, tableLink } from '../components';
+import { Avatar, BackLink, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, StateBadge, tableLink, UnofficialTag } from '../components';
 import { fmtDateTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -24,9 +24,11 @@ export function ManagePage() {
       {!locs.data ? (
         <Loading />
       ) : mine.length === 0 ? (
-        <Card>
-          <p>{t('manage_none')}</p>
-        </Card>
+        !me?.canCreateLocation && (
+          <Card>
+            <p>{t('manage_none')}</p>
+          </Card>
+        )
       ) : (
         mine.map((l) => (
           <Card key={l.id} className="tile">
@@ -35,6 +37,7 @@ export function ManagePage() {
               <HiddenTag isPublic={l.public} />
             </div>
             {l.address && <p className="muted small">{l.address}</p>}
+            {l.id === me?.ownLocationId && <p className="muted small">{t('own_yours')}</p>}
             <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
             <div className="row">
               <Link className="btn btn-primary" to={`/admin/l/${l.id}`}>
@@ -47,6 +50,83 @@ export function ManagePage() {
           </Card>
         ))
       )}
+      <OwnLocationCta />
+    </div>
+  );
+}
+
+/** PLAN.md 13.: a user who has no own location yet may make one. */
+export function OwnLocationCta() {
+  const t = useT();
+  const me = useMe();
+  if (!me?.canCreateLocation) return null;
+  return (
+    <Card>
+      <h3>{t('own_create')}</h3>
+      <p className="muted small">{t('own_create_text')}</p>
+      <Link className="btn self-start" to="/new-location">
+        + {t('own_create')}
+      </Link>
+    </Card>
+  );
+}
+
+/** A user's own location: name, address, tables; they are its local admin at once. */
+export function NewOwnLocationPage() {
+  const t = useT();
+  const me = useMe();
+  const nav = useNavigate();
+  const act = useAction();
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const [tables, setTables] = useState(1);
+  if (me && !me.user) return <Navigate to="/login?next=/new-location" replace />;
+  if (me?.ownLocationId) return <Navigate to={`/admin/l/${me.ownLocationId}`} replace />;
+  return (
+    <div className="stack narrow">
+      <h1>{t('own_create')}</h1>
+      <p className="muted">{t('own_create_text')}</p>
+      {me?.user && !me.user.verified && <p className="alert alert-warn">{t('err_not_verified')}</p>}
+      <Card>
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act
+              .run(() => api<AdminLocationRes>('POST', '/locations', { name, address, tables }))
+              .then(async (r) => {
+                if (!r) return;
+                await refreshMe().catch(() => undefined);
+                nav(`/admin/l/${r.location.id}`);
+              });
+          }}
+        >
+          <label>
+            {t('admin_name')}
+            <input name="name" value={name} required minLength={2} maxLength={100} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>
+            {t('admin_address')}
+            <input name="address" value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} />
+          </label>
+          <label>
+            {t('own_tables', { n: OWN_MAX_TABLES })}
+            <input
+              name="tables"
+              type="number"
+              min={1}
+              max={OWN_MAX_TABLES}
+              value={tables}
+              onChange={(e) => setTables(Math.max(1, Math.min(OWN_MAX_TABLES, Math.floor(Number(e.target.value) || 1))))}
+            />
+          </label>
+          <ErrorBox error={act.error} />
+          <button className="btn btn-primary" disabled={act.busy || !me?.canCreateLocation}>
+            {t('own_submit')}
+          </button>
+        </form>
+      </Card>
+      <BackLink to="/" />
     </div>
   );
 }
@@ -71,6 +151,8 @@ export function AdminHomePage() {
   if (user.role !== 'admin') return <ErrorBox error="err_forbidden" />;
   const mine = locs.data?.filter((l) => !l.deletedAt);
   const deleted = locs.data?.filter((l) => l.deletedAt) ?? [];
+  const pending = mine?.filter((l) => l.official === 'pending') ?? [];
+  const changed = mine?.filter((l) => l.changedAt) ?? [];
   return (
     <div className="stack">
       <div className="row between">
@@ -85,6 +167,44 @@ export function AdminHomePage() {
           </Link>
         </div>
       </div>
+      {pending.length > 0 && (
+        <Card className="card-accent">
+          <h2>{t('admin_pending_n', { n: pending.length })}</h2>
+          <ul className="list">
+            {pending.map((l) => (
+              <li key={l.id}>
+                <Link to={`/admin/l/${l.id}`}>
+                  <b>{l.name}</b>
+                </Link>{' '}
+                <span className="muted small">
+                  {l.address} · {t('admin_tables')}: {l.tables}
+                  {l.owner && ` · ${l.owner.name} <${l.owner.email}>`}
+                  {l.requestedAt && ` · ${fmtDateTime(t, l.requestedAt)}`}
+                </span>
+                {l.note && <p className="small pre">{l.note}</p>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {changed.length > 0 && (
+        <Card>
+          <h2>{t('admin_changed_n', { n: changed.length })}</h2>
+          <ul className="list">
+            {changed.map((l) => (
+              <li key={l.id}>
+                <Link to={`/admin/l/${l.id}`}>
+                  <b>{l.name}</b>
+                </Link>{' '}
+                <span className="muted small">
+                  {l.address}
+                  {l.owner && ` · ${l.owner.name}`} · {fmtDateTime(t, l.changedAt!)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <h2>{t('admin_locations')}</h2>
       {!mine ? (
         <Loading />
@@ -95,8 +215,10 @@ export function AdminHomePage() {
               <div className="tile-head">
                 <h3>{l.name}</h3>
                 <HiddenTag isPublic={l.public} />
+                <UnofficialTag official={l.official === 'approved'} />
               </div>
               {l.address && <p className="muted small">{l.address}</p>}
+              {l.owner && <p className="muted small">{t('off_owner', { name: l.owner.name })}</p>}
               <div className="tile-foot">
                 <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
                 <span className="card-arrow" aria-hidden>
@@ -193,11 +315,13 @@ export function AdminLocationPage() {
   const act = useAction();
   const [newTable, setNewTable] = useState('');
   const me = useMe();
+  const nav = useNavigate();
   // A local admin sees the same page, without the parts that are the admins' only.
   const admin = me?.user?.role === 'admin';
   if (res.error) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
-  const { location: loc, barUsers, managers } = res.data;
+  const { location: loc, barUsers, managers, official, owner, canDelete, maxTables } = res.data;
+  const tablesFull = maxTables !== undefined && loc.tables.length >= maxTables;
   const managerIds = new Set(managers.map((u) => u.id));
   const change = (method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
     act.run(() => api<AdminLocationRes>(method, `/admin/locations/${id}${path}`, body)).then((r) => {
@@ -228,7 +352,7 @@ export function AdminLocationPage() {
     <div className="stack">
       <div className="row between">
         <h1>
-          {loc.name} <HiddenBadge isPublic={loc.public} />
+          {loc.name} <HiddenBadge isPublic={loc.public} /> <UnofficialTag official={loc.official} />
         </h1>
         <div className="row">
           <Link className="btn btn-sm" to={`/admin/l/${id}/qr`}>
@@ -245,13 +369,27 @@ export function AdminLocationPage() {
       </div>
       <ErrorBox error={act.error} />
 
+      {(owner || official.state !== 'approved') && (
+        <OfficialBox official={official} ownerName={owner?.name} admin={admin} busy={act.busy} send={(path, body) => change('POST', path, body)} />
+      )}
+
       <Card>
         <h2>{t('admin_visibility')}</h2>
         <label className="check">
-          <input name="public" type="checkbox" checked={loc.public} disabled={act.busy} onChange={(e) => change('PATCH', '', { public: e.target.checked })} />
+          <input
+            name="public"
+            type="checkbox"
+            checked={loc.public}
+            disabled={act.busy || (!loc.official && !loc.public)}
+            onChange={(e) => change('PATCH', '', { public: e.target.checked })}
+          />
           {t('admin_public')}
         </label>
-        <p className={loc.public ? 'muted small' : 'alert alert-warn'}>{loc.public ? t('admin_public_on') : t('admin_public_off')}</p>
+        {!loc.official ? (
+          <p className="muted small">{t('off_public_locked')}</p>
+        ) : (
+          <p className={loc.public ? 'muted small' : 'alert alert-warn'}>{loc.public ? t('admin_public_on') : t('admin_public_off')}</p>
+        )}
       </Card>
 
       <Card>
@@ -308,10 +446,11 @@ export function AdminLocationPage() {
             {t('admin_table_name')}
             <input autoComplete="off" name="newTable" value={newTable} required onChange={(e) => setNewTable(e.target.value)} placeholder={`#${loc.tables.length + 1}`} />
           </label>
-          <button className="btn btn-primary" disabled={act.busy}>
+          <button className="btn btn-primary" disabled={act.busy || tablesFull}>
             {t('admin_add_table')}
           </button>
         </form>
+        {maxTables !== undefined && <p className="muted small">{t('off_tables_max', { n: maxTables })}</p>}
       </Card>
 
       <Card>
@@ -383,20 +522,126 @@ export function AdminLocationPage() {
 
       <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
 
-      {admin && (
+      {canDelete && (
         <Card>
           <h2>{t('admin_delete_title')}</h2>
-          <p className="muted small">{t('admin_delete_text')}</p>
+          <p className="muted small">{admin ? t('admin_delete_text') : t('own_delete_text')}</p>
           <button
             className="btn btn-danger self-start"
             disabled={act.busy}
-            onClick={() => confirm(t('admin_delete_confirm', { name: loc.name })) && change('POST', '/delete')}
+            onClick={() =>
+              confirm(t('admin_delete_confirm', { name: loc.name })) &&
+              change('POST', '/delete').then(async (r) => {
+                // Their own location: gone for them; back to the start, where a new one can be made.
+                if (r && !admin) {
+                  await refreshMe().catch(() => undefined);
+                  nav('/');
+                }
+              })
+            }
           >
             {t('admin_delete')}
           </button>
         </Card>
       )}
     </div>
+  );
+}
+
+/**
+ * PLAN.md 13.: where a location's official approval stands. Its local admin asks for it (with a
+ * message); an admin approves (public too, if ticked), rejects or revokes it with a reason.
+ */
+function OfficialBox({
+  official,
+  ownerName,
+  admin,
+  busy,
+  send,
+}: {
+  official: AdminLocationRes['official'];
+  ownerName?: string;
+  admin: boolean;
+  busy: boolean;
+  send: (path: string, body: unknown) => Promise<unknown>;
+}) {
+  const t = useT();
+  const [note, setNote] = useState('');
+  const [makePublic, setMakePublic] = useState(true);
+  const decide = (decision: 'approve' | 'reject' | 'revoke' | 'ack') => {
+    let reason: string | undefined;
+    if (decision === 'reject' || decision === 'revoke') {
+      reason = prompt(t('off_reason_prompt'))?.trim();
+      if (!reason) return;
+    }
+    void send('/official', { decision, reason, public: decision === 'approve' && makePublic });
+  };
+  const o = official;
+  const canAsk = o.state === 'none' || (o.state === 'rejected' && (!o.requestAgainAt || Date.now() >= o.requestAgainAt));
+  return (
+    <Card className={o.state === 'approved' ? undefined : 'card-accent'}>
+      <h2>{t('off_title')}</h2>
+      {ownerName && <p className="muted small">{t('off_owner', { name: ownerName })}</p>}
+      {o.state === 'approved' && <p>✓ {t('off_approved')}</p>}
+      {o.state === 'none' && <p>{t('off_none', { n: OWN_MAX_TABLES })}</p>}
+      {o.state === 'pending' && <p>{t('off_pending', { time: fmtDateTime(t, o.requestedAt ?? 0) })}</p>}
+      {o.state === 'rejected' && <p className="alert alert-warn">{t('off_rejected')}</p>}
+      {o.reason && o.state !== 'approved' && <p className="small pre">{t('off_reason', { reason: o.reason })}</p>}
+      {o.note && o.state === 'pending' && <p className="small pre muted">{o.note}</p>}
+      {o.state === 'rejected' && o.requestAgainAt && Date.now() < o.requestAgainAt && (
+        <p className="muted small">{t('off_again_at', { time: fmtDateTime(t, o.requestAgainAt) })}</p>
+      )}
+      {!admin && canAsk && (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send('/official-request', { note }).then((r) => r && setNote(''));
+          }}
+        >
+          <label>
+            {t('off_note')}
+            <textarea name="note" rows={3} maxLength={MAX_OFFICIAL_TEXT} value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button className="btn btn-primary self-start" disabled={busy}>
+            {t('off_request')}
+          </button>
+        </form>
+      )}
+      {admin && o.state !== 'approved' && (
+        <div className="stack">
+          <label className="check">
+            <input type="checkbox" checked={makePublic} onChange={(e) => setMakePublic(e.target.checked)} />
+            {t('off_approve_public')}
+          </label>
+          <div className="row">
+            <button className="btn btn-primary" disabled={busy} onClick={() => decide('approve')}>
+              {t('off_approve')}
+            </button>
+            {o.state === 'pending' && (
+              <button className="btn btn-danger-outline" disabled={busy} onClick={() => decide('reject')}>
+                {t('off_reject')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {admin && o.state === 'approved' && (
+        <div className="row">
+          {o.changedAt && (
+            <>
+              <span className="muted small">{t('off_changed', { time: fmtDateTime(t, o.changedAt) })}</span>
+              <button className="btn btn-sm" disabled={busy} onClick={() => decide('ack')}>
+                {t('off_ack')}
+              </button>
+            </>
+          )}
+          <button className="btn btn-sm btn-danger-outline" disabled={busy} onClick={() => decide('revoke')}>
+            {t('off_revoke')}
+          </button>
+        </div>
+      )}
+    </Card>
   );
 }
 

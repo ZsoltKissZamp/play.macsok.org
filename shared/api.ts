@@ -1,6 +1,6 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
 import type { Formation, ModeId, Tournament } from './engine/types';
-import type { FeedbackKind, MatchReport, ResultConfirm, Theme } from './types';
+import type { FeedbackKind, MatchReport, OfficialState, ResultConfirm, Theme } from './types';
 import type {
   BallState,
   BookingMinutes,
@@ -86,6 +86,8 @@ export interface LocationView {
   name: string;
   address: string;
   public: boolean;
+  /** Official (approved by an admin); a user's own location is not until then (PLAN.md 13.). */
+  official: boolean;
   barOpen: boolean;
   settings: Settings;
   tables: TableView[];
@@ -113,6 +115,14 @@ export interface LocationSummary {
 /** The admins' list: deleted locations too. */
 export interface AdminLocationSummary extends LocationSummary {
   deletedAt?: number;
+  official: OfficialState;
+  /** An official own location renamed (or moved) since an admin last looked. */
+  changedAt?: number;
+  /** A user's own location: who made it. */
+  owner?: { id: Id; name: string; email: string };
+  /** Waiting for approval: the request. */
+  requestedAt?: number;
+  note?: string;
 }
 
 export interface Activity {
@@ -148,6 +158,9 @@ export interface MeRes {
   barOf: Id[];
   /** Locations the user is the local admin of: their "Manage" button leads there. */
   manageOf: Id[];
+  /** The user's own location (PLAN.md 13.), and whether they may make one. */
+  ownLocationId?: Id;
+  canCreateLocation: boolean;
   /** "Continue with Google" is set up on this server. */
   google: boolean;
   serverNow: number;
@@ -204,6 +217,23 @@ export interface AdminLocationRes {
   barUsers: Array<{ id: Id; name: string; email: string }>;
   /** Its local admins. */
   managers: Array<{ id: Id; name: string; email: string }>;
+  /** Where its official approval stands (PLAN.md 13.). */
+  official: {
+    state: OfficialState;
+    note?: string;
+    requestedAt?: number;
+    decidedAt?: number;
+    reason?: string;
+    changedAt?: number;
+    /** A refused request can be sent again from then on. */
+    requestAgainAt?: number;
+  };
+  /** A user's own location: who made it. */
+  owner?: { id: Id; name: string; email: string };
+  /** The viewer may delete it: an admin, or its maker while it is not official. */
+  canDelete: boolean;
+  /** At most this many tables (a location that is not official has fewer). */
+  maxTables?: number;
   serverNow: number;
 }
 
@@ -313,6 +343,8 @@ export interface PlayEventView {
   locationId: Id;
   locationName: string;
   locationAddress: string;
+  /** The location is official; a user's own one not yet (PLAN.md 13.): the page says so. */
+  locationOfficial: boolean;
   type: EventType;
   name: string;
   description: string;

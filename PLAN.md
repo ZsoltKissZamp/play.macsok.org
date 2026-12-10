@@ -341,3 +341,95 @@ Csak a globális admin: helyszín létrehozása, törlése, visszaállítása; h
 5. **A publikus/nem publikus kapcsolót** a helyszín-admin is állíthatja.
 6. **Határok**: helyszín-admin nem nyúlhat adminhoz és (a saját helyszínén) helyszín-adminhoz, magát sem; tiltott felhasználó semmit nem kaphat; törölt helyszínen a helyszín-admin jogai szünetelnek. Minden változás naplózva.
 7. **Felület**: a helyszín-admin a fejlécben „Kezelés” gombot kap (több helyszínnél választó), amely a meglévő admin helyszín-oldalra visz; a globális részek (törlés, helyszín-adminok) csak az adminnak látszanak. A helyszín-admin a pultba is beléphet (a „Pult” gomb neki is megjelenik).
+
+## 13. Saját helyszín minden felhasználónak, hivatalos jóváhagyással (döntések, 2026-12-10) – kész
+
+**Cél.** Bármelyik regisztrált felhasználó létrehozhat magának egy helyszínt (pl. garázs, iroda, klub), és rögtön helyszín-adminként kezeli: asztalok, QR-matricák, pult, meghívásos események. Ahhoz, hogy a helyszín **hivatalos** legyen (publikus, mindenki látja a listában), egy globális admin jóváhagyása kell.
+
+**Alapelv.** A „hivatalos” egy új jelző a helyszínen, a „publikus” mellett: publikus csak hivatalos helyszín lehet. Amíg nincs jóváhagyás, a saját helyszín pontosan úgy működik, mint ma egy nem publikus helyszín (10/7.): csak a kezelői, a pultosai és a meghívottak látják, az eseményei meghívásosak. Így a spam és a visszaélés nem jut el a nyilvánossághoz, a felhasználó viszont nem vár semmire.
+
+### 13.1 Állapotok
+
+| Állapot | Ki látja | Publikus lehet? | Események |
+| --- | --- | --- | --- |
+| **Saját** (`none`) | kezelők, pultosok, meghívottak, adminok | nem | csak meghívásos |
+| **Jóváhagyásra vár** (`pending`) | mint fent; az adminoknál a várólistán | nem | csak meghívásos |
+| **Elutasítva** (`rejected`) | mint fent; a tulajdonos látja az indoklást | nem | csak meghívásos |
+| **Hivatalos** (`approved`) | a `public` kapcsoló szerint, mint ma | igen | nyílt vagy meghívásos |
+
+Átmenetek: `none → pending` (kérés) · `pending → approved | rejected` (admin) · `rejected → pending` (újrakérés) · `approved → none` (az admin visszavonja; a helyszín nem publikus lesz).
+
+### 13.2 Szabályok
+
+1. **Ki hozhat létre**: megerősített e-mail-című, nem tiltott felhasználó (pultos és helyszín-admin is). Az admin továbbra is az admin felületen hoz létre helyszínt, az azonnal hivatalos.
+2. **Egy fő, egy saját helyszín**: legfeljebb egy nem törölt helyszín, amelynek ő a létrehozója (`createdBy`), a hivatalos is beleszámít. Többet csak az admin adhat (ő hozza létre, és kinevezi helyszín-adminnak).
+3. **A létrehozó helyszín-admin lesz** (`managerOf` + `createdBy`), a 12. pont minden jogával: asztalok, matricák, képek, szabályok, napló, pultosok, kitiltás, események, pult. További helyszín-admint továbbra is csak a globális admin nevezhet ki.
+4. **Korlátok a jóváhagyásig**: legfeljebb 10 asztal (hivatalosként 30, mint ma); a `public` kapcsoló tiltva (`err_not_official`); az esemény hozzáférése mindig meghívásos (ez ma is így van a nem publikus helyszínen). A képek korlátja változatlan.
+5. **Jóváhagyás kérése**: a helyszín bármelyik kezelője kérheti, rövid üzenettel (mi ez a hely, ki üzemelteti). Feltétel: van neve, címe és legalább egy asztala. Elutasítás után 24 óra múlva kérhető újra.
+6. **Admin döntés**: jóváhagyás (opcionálisan rögtön publikussá is teszi, egy pipával), vagy elutasítás kötelező indoklással. A hivatalos státuszt később vissza is vonhatja indoklással: ekkor a helyszín nem publikus lesz, a nyílt események meghívásosként maradnak meg (ugyanúgy, mint amikor ma az admin kikapcsolja a publikus kapcsolót).
+7. **Módosítás jóváhagyás után**: név- és címváltoztatás nem veszi el a hivatalos státuszt, de naplózva van, és az adminok az Admin oldalon „Változott hivatalos helyszínek” alatt látják (utólagos ellenőrzés).
+8. **Törlés**: a tulajdonos törölheti a saját, nem hivatalos helyszínét (soft delete, ugyanazokkal a feltételekkel: közelgő közzétett esemény nélkül), és utána létrehozhat egy újat. Ha az admin törli (visszaélés miatt), az beleszámít a korlátba: ugyanaz a felhasználó nem hozhat létre újat, amíg az admin vissza nem állítja vagy véglegesen el nem dönti. A hivatalos helyszínt továbbra is csak az admin törölheti.
+9. **Meglévő helyszínek**: ahol a mező hiányzik, az hivatalosnak számít (mind admin hozta létre), adatmigráció nem kell.
+10. **Naplózás**: `location_create`, `location_request`, `location_approve`, `location_reject`, `location_revoke`, `location_delete` (a tulajdonosé is), név szerint.
+
+### 13.3 Adatmodell
+
+```ts
+// LocationDoc
+createdBy?: Id;                       // a saját helyszín létrehozója; admin által létrehozottnál hiányzik
+official?: {                          // hiányzik = hivatalos (régi és admin-helyszín)
+  state: 'none' | 'pending' | 'approved' | 'rejected';
+  note?: string;                      // a kérés üzenete
+  requestedAt?: number; requestedBy?: Id;
+  decidedAt?: number; decidedBy?: Id;
+  reason?: string;                    // elutasítás / visszavonás indoka
+};
+```
+
+Segédfüggvény a `shared/` alatt: `isOfficial(doc)` (`!doc.official || doc.official.state === 'approved'`), `ownLocationCount(docs, userId)`, `maxTables(doc)`. MySQL-ben nem kell új oszlop: a helyszín dokumentum JSON-ban van. A várólistához az admin a helyszíneket úgyis betölti.
+
+### 13.4 API
+
+| Végpont | Ki | Mit |
+| --- | --- | --- |
+| `POST /api/locations` | felhasználó | `{name, address, tables}` → saját helyszín, `official.state='none'`, `managerOf` bővül |
+| `POST /api/admin/locations/:id/official-request` | a helyszín kezelője | `{note}` → `pending`, levél az adminoknak |
+| `POST /api/admin/locations/:id/official` | admin | `{decision: 'approve' \| 'reject' \| 'revoke', reason?, public?}` → levél a tulajdonosnak |
+| `POST /api/admin/locations/:id/delete` | admin, **vagy** a tulajdonos nem hivatalos helyszínen | mint ma |
+| `PATCH /api/admin/locations/:id` | mint ma | `public: true` csak hivatalos helyszínen |
+| `GET /api/admin/locations?official=pending` | admin | a várólista (tulajdonos neve, e-mail-címe, létrehozás, asztalok, képek, események száma, üzenet) |
+
+A `/api/me` válaszába kerül: `ownLocationId?` és `canCreateLocation`, hogy a felület tudja, mit mutasson.
+
+### 13.5 Felület
+
+- **Helyszínek oldal alja és Profil**: „Saját helyszín létrehozása” gomb (ha még nincs), rövid magyarázattal: „Rögtön használhatod meghívásos eseményekre; nyilvános akkor lesz, ha egy admin jóváhagyja.” Űrlap: név, cím, asztalok száma (1–10).
+- **Létrehozás után** a meglévő helyszín-kezelő oldalra visz (a „Kezelés” gomb ettől kezdve megjelenik). Az oldal tetején állapotdoboz:
+  - Saját: „Nem hivatalos – csak te és a meghívottak látják” + „Hivatalos jóváhagyás kérése” (üzenetmezővel).
+  - Jóváhagyásra vár: dátum, a beküldött üzenet.
+  - Elutasítva: az indoklás + „Újra kérem” (24 óra után).
+  - Hivatalos: zöld jelvény; a publikus kapcsoló ettől kezdve aktív.
+- **„Nem hivatalos” címke** a helyszín és az eseményei oldalán, valamint a meghívó-plakáton, hogy a meghívott tudja, nem egy ellenőrzött klubról van szó.
+- **Admin oldal**: „Jóváhagyásra vár (n)” kártya a tetején (számláló a fejléc Admin gombján is). Soronként: helyszín, cím, tulajdonos, üzenet, asztalok és képek száma, link a helyszín oldalára; „Jóváhagyás” (+ „publikus is legyen” pipa) és „Elutasítás” (kötelező indoklás). Alatta „Változott hivatalos helyszínek” (13.2/7.).
+- **Levelek** (12 nyelven, a `server/mail.ts`-ben): `location_request` az adminoknak; `location_approved`, `location_rejected`, `location_revoked` a tulajdonosnak.
+
+### 13.6 Visszaélések ellen
+
+A saját helyszín a jóváhagyásig nem nyilvános, így a fő kockázat a meghívó-spam és a sértő név. Ez ellen: csak megerősített e-mail-cím; egy helyszín fejenként; az admin által törölt helyszín beleszámít a korlátba; a tiltott felhasználó saját helyszíne a tiltással együtt szünetel (a kezelő jogai a 12/6. szerint); a meglévő meghívási korlátok érvényesek; az admin bármelyik saját helyszínt átnevezheti, visszavonhatja, törölheti.
+
+### 13.7 Fázisok
+
+1. **Szabályok és adat**: `official`, `createdBy`, `isOfficial`, korlát, asztalkorlát, a `public` tiltása, átmenetek a `shared/` alatt; unit tesztek.
+2. **API**: a fenti végpontok, jogosultság (tulajdonos, kezelő, admin), napló, `/api/me` mezők; API tesztek (második helyszín elutasítva, 11. asztal elutasítva, publikus tiltva, jóváhagyás után engedve, admin-törlés beleszámít, tulajdonos-törlés nem).
+3. **Felület**: létrehozás, állapotdoboz, kérés, „Nem hivatalos” címke.
+4. **Admin és levelek**: várólista, döntés, visszavonás, változott hivatalosak, négy levél 12 nyelven.
+5. **Dokumentáció**: README állapot, 10. és 12. pont kiegészítése.
+
+### 13.8 Döntések (2026-12-10: a javaslatok szerint)
+
+- Hivatalos helyszín után hozhat-e még egy saját helyszínt? **Javaslat: nem**, a további helyszínt az admin hozza létre.
+- Ki kapcsolja publikusra a jóváhagyott helyszínt? **Javaslat:** az admin a jóváhagyáskor dönt (pipa), utána a helyszín-admin kapcsolja, mint ma.
+- Asztalkorlát a jóváhagyásig: **10** (elég egy garázsnak, de nem lehet vele tömegesen QR-t gyártani).
+- A tulajdonos kinevezhet-e további helyszín-admint? **Javaslat: nem** (marad az adminé, 12. pont); pultost igen.
+
+**Kész (2026-12-10):** szabályok a `shared/official.ts`-ben (tesztek: `shared/official.test.ts`), `LocationDoc.createdBy` és `official`, `POST /api/locations`, `…/official-request`, `…/official` (`approve` / `reject` / `revoke` / `ack`), a tulajdonos törölheti a nem hivatalos helyszínét, a `public` és a 10 asztal korlátja, levelek (`officialRequestMailText` magyarul az `ADMIN_EMAILS` címekre, `locationMailText` 12 nyelven a tulajdonosnak), napló (`location_create`, `location_request`, `location_approve`, `location_reject`, `location_revoke`). Felület: „Saját helyszín létrehozása” a Helyszínek és a Kezelés oldal alján (`/new-location`), „Hivatalos jóváhagyás” doboz a helyszín kezelőoldalán, „Nem hivatalos” címke a helyszín, az esemény oldalán és a plakáton, az Admin oldalon „Jóváhagyásra vár” és „Változott hivatalos helyszínek”. Eltérés a tervtől: a hivatalos helyszín asztalszáma nincs korlátozva (ma sincs; a 30 csak a létrehozáskor egyszerre készíthető asztalok száma).

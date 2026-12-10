@@ -153,6 +153,10 @@ export interface LocationDoc {
   /** Soft-deleted: gone for everyone but the admins (its QR codes, bar, events and photos too); an admin can restore it. */
   deletedAt?: number;
   deletedBy?: Id;
+  /** A user's own location (PLAN.md 13.): who made it. Missing on those an admin made. */
+  createdBy?: Id;
+  /** Its official approval (PLAN.md 13.). Missing: official (made by an admin, or before this existed). */
+  official?: OfficialInfo;
   /**
    * Tables held by published events (kept here, next to the bookings, so the booking rules see
    * them in the same transaction). Written by the server whenever an event changes.
@@ -169,6 +173,26 @@ export interface LocationDoc {
   bans?: LocationBan[];
   /** Logged-in users who opened a table's QR code or an event here: user id → last seen. */
   visitors?: Record<Id, number>;
+}
+
+/**
+ * none: a user's own location, not yet asked for. pending: waiting for an admin. rejected: turned
+ * down (the reason is kept). approved: official, may be public.
+ */
+export type OfficialState = 'none' | 'pending' | 'approved' | 'rejected';
+
+export interface OfficialInfo {
+  state: OfficialState;
+  /** The request's message (what the place is, who runs it). */
+  note?: string;
+  requestedAt?: number;
+  requestedBy?: Id;
+  decidedAt?: number;
+  decidedBy?: Id;
+  /** Why it was turned down, or taken back. */
+  reason?: string;
+  /** An official own location's name or address changed since an admin last looked (13.2/7.). */
+  changedAt?: number;
 }
 
 export interface LocationBan {
@@ -333,6 +357,10 @@ export const MAX_LOCATION_PHOTOS = 8;
 export const MAX_TABLE_PHOTOS = 4;
 /** At most this many tables can be made together with a new location. */
 export const MAX_NEW_TABLES = 30;
+/** A location that is not official has at most this many tables (PLAN.md 13.2/4.). */
+export const OWN_MAX_TABLES = 10;
+/** The request's message and an admin's reason: at most this long. */
+export const MAX_OFFICIAL_TEXT = 500;
 /** The largest image the server takes (the app makes them smaller before sending). */
 export const MAX_IMAGE_BYTES = 1024 * 1024;
 
@@ -410,6 +438,11 @@ export type EventKind =
   | 'google_link'
   | 'location_delete'
   | 'location_restore'
+  | 'location_create'
+  | 'location_request'
+  | 'location_approve'
+  | 'location_reject'
+  | 'location_revoke'
   | 'manager';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */

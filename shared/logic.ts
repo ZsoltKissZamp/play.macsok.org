@@ -8,6 +8,7 @@
 // clock starts only when the bar approves it, handing over the ball at the same time.
 import type { Activity, IntentView, LocationSummary, LocationView, MyBooking, TableState, TableView } from './api';
 import { fail } from './errors';
+import { isOfficial } from './official';
 import {
   DEFAULT_SETTINGS,
   RULES_VERSION,
@@ -243,6 +244,7 @@ export function locationView(doc: LocationDoc, now: number, viewerId: Id | null,
     name: doc.name,
     address: doc.address,
     public: doc.public,
+    official: isOfficial(doc),
     barOpen: doc.barOpen,
     settings: doc.settings,
     tables: doc.tables.filter((t) => staff || t.active).map((t) => tableView(doc, t, now, viewerId, staff)),

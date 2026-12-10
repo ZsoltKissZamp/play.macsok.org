@@ -6,7 +6,7 @@ import { api, refreshMe } from '../api';
 import { LANGS, setLang, useT, type Lang } from '../i18n';
 import { Avatar } from './components';
 import { useAction, useMe } from './hooks';
-import { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, QrSheetPage } from './pages/Admin';
+import { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, NewOwnLocationPage, QrSheetPage } from './pages/Admin';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
 import { BarListPage, BarPage, ConfirmLinkPage } from './pages/Bar';
 import { AdminFeedbackPage, FeedbackPage } from './pages/Feedback';
@@ -157,6 +157,7 @@ function Gate() {
         <Route path="/bar/:id/qr" element={<QrSheetPage bar />} />
         <Route path="/c/:token" element={<ConfirmLinkPage />} />
         <Route path="/manage" element={<ManagePage />} />
+        <Route path="/new-location" element={<NewOwnLocationPage />} />
         <Route path="/admin" element={<AdminHomePage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
         <Route path="/admin/l/:id" element={<AdminLocationPage />} />

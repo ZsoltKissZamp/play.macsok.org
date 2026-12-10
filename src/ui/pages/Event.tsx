@@ -16,7 +16,7 @@ import {
 } from '../../../shared/types';
 import { api, noteServerTime } from '../../api';
 import { useT, type Key, type T } from '../../i18n';
-import { BackLink, Card, ErrorBox, Loading, Qr, Tag } from '../components';
+import { BackLink, Card, ErrorBox, Loading, Qr, Tag, UnofficialTag } from '../components';
 import { fmtDateTime, fmtTime } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { modeLabel } from '../tournament';
@@ -241,7 +241,7 @@ export function EventPage() {
     <div className={ev.canManage ? 'stack ev-page' : 'stack narrow'}>
       <div>
         <p className="muted small">
-          {t(evTypeKey(ev.type))} · <Link to={`/l/${ev.locationId}`}>{ev.locationName}</Link>
+          {t(evTypeKey(ev.type))} · <Link to={`/l/${ev.locationId}`}>{ev.locationName}</Link> <UnofficialTag official={ev.locationOfficial} />
         </p>
         <h1>
           {ev.name} <StatusBadge status={ev.status} />
@@ -811,6 +811,7 @@ export function EventPosterPage() {
           {ev.locationName}
           {ev.locationAddress && ` · ${ev.locationAddress}`}
         </p>
+        {!ev.locationOfficial && <p className="poster-hint">{t('off_badge')}</p>}
         {ev.prizes && <p className="poster-prizes pre">{ev.prizes}</p>}
         {ev.fee && <p>{t('ev_fee')}: {ev.fee}</p>}
         <Qr value={eventLink(ev.id, invite)} size={320} />

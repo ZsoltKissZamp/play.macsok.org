@@ -1271,6 +1271,104 @@ describe('API', () => {
     expect((await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json).toEqual([]);
   });
 
+  it('own location: any verified user makes one, official only once an admin approves it (PLAN.md 13.)', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const pali = await s.player('pali');
+    const anna = await s.player('anna');
+    const anon = s.client();
+    const DAY = 24 * 60 * 60_000;
+    type Res = AdminLocationRes & { error?: string };
+    const err = async (p: Promise<{ json: unknown }>) => ((await p).json as { error?: string }).error;
+
+    expect((await pali<MeRes>('GET', '/api/me')).json).toMatchObject({ canCreateLocation: true });
+    expect((await pali<MeRes>('GET', '/api/me')).json.ownLocationId).toBeUndefined();
+    // Not verified, an admin (they have the admin form), nobody logged in: no.
+    const fresh = s.client();
+    await fresh('POST', '/api/auth/register', { name: 'friss', email: 'friss@x.hu', password: 'jelszo123', ...TERMS });
+    expect(await err(fresh('POST', '/api/locations', { name: 'X' }))).toBe('err_not_verified');
+    expect((await boss('POST', '/api/locations', { name: 'X' })).status).toBe(403);
+    expect((await anon('POST', '/api/locations', { name: 'X' })).status).toBe(401);
+
+    expect(await err(pali('POST', '/api/locations', { name: 'Pali garázs', tables: 11 }))).toBe('err_too_many_tables');
+    const made = await pali<Res>('POST', '/api/locations', { name: 'Pali garázs', tables: 2 });
+    expect(made.status).toBe(200);
+    const id = made.json.location.id;
+    expect(made.json).toMatchObject({ official: { state: 'none' }, owner: { name: 'pali' }, canDelete: true, maxTables: 10 });
+    expect(made.json.location).toMatchObject({ public: false, official: false });
+    expect(made.json.managers.map((u) => u.name)).toEqual(['pali']);
+    expect((await pali<MeRes>('GET', '/api/me')).json).toMatchObject({ ownLocationId: id, canCreateLocation: false, manageOf: [id] });
+    expect(await err(pali('POST', '/api/locations', { name: 'Még egy' }))).toBe('err_own_location_limit');
+    // Hidden from others until official.
+    expect((await anon<LocationSummary[]>('GET', '/api/locations')).json.map((l) => l.id)).not.toContain(id);
+    expect((await anna('GET', `/api/admin/locations/${id}`)).status).toBe(403);
+
+    // Not public, at most 10 tables.
+    expect(await err(pali('PATCH', `/api/admin/locations/${id}`, { public: true }))).toBe('err_not_official');
+    for (let i = 3; i <= 10; i++) await pali('POST', `/api/admin/locations/${id}/tables`, { name: `#${i}` });
+    expect(await err(pali('POST', `/api/admin/locations/${id}/tables`, { name: '#11' }))).toBe('err_too_many_tables');
+
+    // Asking: needs an address; the admins get an email, a reply goes to the asker.
+    expect(await err(pali('POST', `/api/admin/locations/${id}/official-request`, { note: 'Garázs' }))).toBe('err_official_incomplete');
+    await pali('PATCH', `/api/admin/locations/${id}`, { address: 'Fő utca 1.' });
+    expect((await anna('POST', `/api/admin/locations/${id}/official-request`, {})).status).toBe(403);
+    const n = s.mails.length;
+    const asked = await pali<Res>('POST', `/api/admin/locations/${id}/official-request`, { note: 'Csütörtökönként DYP' });
+    expect(asked.json.official).toMatchObject({ state: 'pending', note: 'Csütörtökönként DYP' });
+    expect(s.mails.slice(n)).toEqual([expect.objectContaining({ to: 'boss@x.hu', replyTo: 'pali@x.hu', subject: expect.stringContaining('Pali garázs') })]);
+    expect(await err(pali('POST', `/api/admin/locations/${id}/official-request`, {}))).toBe('err_official_state');
+    const listed = (await boss<AdminLocationSummary[]>('GET', '/api/admin/locations')).json.find((l) => l.id === id);
+    expect(listed).toMatchObject({ official: 'pending', note: 'Csütörtökönként DYP', owner: { name: 'pali', email: 'pali@x.hu' } });
+
+    // Only an admin decides; a refusal needs a reason and goes to the owner.
+    expect((await pali('POST', `/api/admin/locations/${id}/official`, { decision: 'approve' })).status).toBe(403);
+    expect(await err(boss('POST', `/api/admin/locations/${id}/official`, { decision: 'reject' }))).toBe('err_reason_required');
+    expect(await err(boss('POST', `/api/admin/locations/${id}/official`, { decision: 'maybe' }))).toBe('err_bad_request');
+    await boss('POST', `/api/admin/locations/${id}/official`, { decision: 'reject', reason: 'Kérlek, pontos címet.' });
+    expect(s.mails.at(-1)).toMatchObject({ to: 'pali@x.hu', text: expect.stringContaining('Kérlek, pontos címet.') });
+    const rejected = (await pali<Res>('GET', `/api/admin/locations/${id}`)).json.official;
+    expect(rejected).toMatchObject({ state: 'rejected', reason: 'Kérlek, pontos címet.' });
+    expect(await err(pali('POST', `/api/admin/locations/${id}/official-request`, {}))).toBe('err_official_wait');
+    s.tick(DAY);
+    expect((await pali<Res>('POST', `/api/admin/locations/${id}/official-request`, {})).json.official.state).toBe('pending');
+
+    // Approved and public at once: everyone sees it, the owner may switch it.
+    const ok = await boss<Res>('POST', `/api/admin/locations/${id}/official`, { decision: 'approve', public: true });
+    expect(ok.json).toMatchObject({ official: { state: 'approved' }, location: { public: true, official: true } });
+    expect(ok.json.maxTables).toBeUndefined();
+    expect(s.mails.at(-1)).toMatchObject({ to: 'pali@x.hu' });
+    expect((await anon<LocationSummary[]>('GET', '/api/locations')).json.map((l) => l.id)).toContain(id);
+    expect((await pali<Res>('PATCH', `/api/admin/locations/${id}`, { public: false })).json.location.public).toBe(false);
+    expect((await pali<Res>('PATCH', `/api/admin/locations/${id}`, { public: true })).json.location.public).toBe(true);
+    expect((await pali('POST', `/api/admin/locations/${id}/tables`, { name: '#11' })).status).toBe(200);
+
+    // A rename by the owner is shown to the admins until seen; the owner cannot delete an official one.
+    await pali('PATCH', `/api/admin/locations/${id}`, { name: 'Pali Garázs Klub' });
+    expect((await boss<AdminLocationSummary[]>('GET', '/api/admin/locations')).json.find((l) => l.id === id)?.changedAt).toBeDefined();
+    await boss('POST', `/api/admin/locations/${id}/official`, { decision: 'ack' });
+    expect((await boss<AdminLocationSummary[]>('GET', '/api/admin/locations')).json.find((l) => l.id === id)?.changedAt).toBeUndefined();
+    expect((await pali<Res>('GET', `/api/admin/locations/${id}`)).json.canDelete).toBe(false);
+    expect((await pali('POST', `/api/admin/locations/${id}/delete`)).status).toBe(403);
+
+    // Revoked: hidden again; then the owner deletes it and may make a new one.
+    expect(await err(boss('POST', `/api/admin/locations/${id}/official`, { decision: 'revoke' }))).toBe('err_reason_required');
+    const revoked = await boss<Res>('POST', `/api/admin/locations/${id}/official`, { decision: 'revoke', reason: 'Bezárt' });
+    expect(revoked.json).toMatchObject({ official: { state: 'none', reason: 'Bezárt' }, location: { public: false, official: false } });
+    expect((await anon<LocationSummary[]>('GET', '/api/locations')).json.map((l) => l.id)).not.toContain(id);
+    expect((await anna('POST', `/api/admin/locations/${id}/delete`)).status).toBe(403);
+    expect((await pali('POST', `/api/admin/locations/${id}/delete`)).status).toBe(200);
+    expect((await pali<MeRes>('GET', '/api/me')).json).toMatchObject({ canCreateLocation: true, manageOf: [] });
+    const second = await pali<Res>('POST', '/api/locations', { name: 'Új garázs' });
+    expect(second.json.location.tables.map((t) => t.name)).toEqual(['#1']);
+
+    // One an admin deletes still counts: no new one.
+    await boss('POST', `/api/admin/locations/${second.json.location.id}/delete`);
+    expect((await pali<MeRes>('GET', '/api/me')).json).toMatchObject({ canCreateLocation: false });
+    expect(await err(pali('POST', '/api/locations', { name: 'Harmadik' }))).toBe('err_own_location_limit');
+    const log = (await boss<Array<{ kind: string }>>('GET', `/api/admin/locations/${id}/events`)).json.map((e) => e.kind);
+    expect(log).toEqual(expect.arrayContaining(['location_create', 'location_request', 'location_reject', 'location_approve', 'location_revoke', 'location_delete']));
+  });
+
   it('the look: kept in the account, only known ones', async () => {
     const s = setup();
     const anna = await s.player('anna');

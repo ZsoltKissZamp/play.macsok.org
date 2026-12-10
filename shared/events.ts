@@ -18,6 +18,7 @@ import {
 } from './engine/types';
 import type { Rng } from './engine/util';
 import { fail } from './errors';
+import { isOfficial } from './official';
 import {
   CHECKIN_MIN,
   EVENT_MODES,
@@ -621,6 +622,7 @@ export function eventView(
     locationId: ev.locationId,
     locationName: loc.name,
     locationAddress: loc.address,
+    locationOfficial: isOfficial(loc),
     type: ev.type,
     name: ev.name,
     description: ev.description,

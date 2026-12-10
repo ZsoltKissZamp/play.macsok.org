@@ -4,7 +4,7 @@ import type { LocationView } from '../../../shared/api';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../shared/types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Gallery, HiddenBadge, Loading, StateBadge } from '../components';
+import { Card, ErrorBox, Gallery, HiddenBadge, Loading, UnofficialTag, StateBadge } from '../components';
 import { fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 import { EventList } from './Event';
@@ -26,7 +26,7 @@ export function LocationPage() {
     <div className="stack">
       <div>
         <h1>
-          {loc.name} <HiddenBadge isPublic={loc.public} />
+          {loc.name} <HiddenBadge isPublic={loc.public} /> <UnofficialTag official={loc.official} />
         </h1>
         {loc.address && <p className="muted">{loc.address}</p>}
       </div>
