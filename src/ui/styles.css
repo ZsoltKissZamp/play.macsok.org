@@ -613,3 +613,11 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .notice-box p { margin: 0; font-size: 14px; }
 .notice-box .row { justify-content: space-between; }
 .notice-links { gap: 14px; font-size: 14px; }
+
+/* ---------- "add to home screen" on iOS ---------- */
+.install-hint { gap: 6px; }
+.install-head { flex-wrap: nowrap; align-items: center; }
+.install-icon { border-radius: 9px; flex: none; }
+.install-close { margin-left: auto; }
+.install-steps { margin: 0; padding-left: 22px; line-height: 1.7; }
+.share-icon { vertical-align: -3px; color: var(--accent); }

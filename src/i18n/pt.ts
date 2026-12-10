@@ -800,4 +800,10 @@ export const pt: Record<Key, string> = {
   data_delete_email: 'O teu e-mail, para confirmar',
   data_delete_confirm: 'Eliminar a tua conta definitivamente?',
   data_deleted: 'A tua conta foi eliminada.',
+
+  // add to home screen (iOS)
+  install_title: 'Adiciona ao ecrã principal',
+  install_text: 'Assim abre como uma app, com um toque, sem barra de endereço.',
+  install_step1: 'Toca no botão Partilhar',
+  install_step2: 'Escolhe «Adicionar ao ecrã principal»',
 };

@@ -800,4 +800,10 @@ export const ro: Record<Key, string> = {
   data_delete_email: 'Adresa ta de e-mail, pentru confirmare',
   data_delete_confirm: 'Sigur îți ștergi definitiv contul?',
   data_deleted: 'Contul tău a fost șters.',
+
+  // add to home screen (iOS)
+  install_title: 'Adaug-o pe ecranul principal',
+  install_text: 'Așa se deschide ca o aplicație, dintr-o atingere, fără bara de adrese.',
+  install_step1: 'Atinge butonul Partajează',
+  install_step2: 'Alege „Adaugă pe ecranul principal”',
 };

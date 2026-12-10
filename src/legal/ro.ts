@@ -154,7 +154,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => ({
         ul: [
           'Cookie-ul „play_s”: te menține autentificat (180 de zile).',
           'Cookie-ul „play_g”: în timpul autentificării cu Google, cel mult 10 minute.',
-          'Stocare locală: limba aleasă, aspectul și faptul că ai închis mesajul de bun venit.',
+          'Stocare locală: limba aleasă, aspectul și faptul că ai închis mesajul de bun venit și sfatul despre ecranul principal.',
           'Fără analiză, fără reclame, fără urmărire de către terți.',
         ],
       },

@@ -154,7 +154,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => ({
         ul: [
           '“play_s” cookie: keeps you signed in (180 days).',
           '“play_g” cookie: during Google sign-in, at most 10 minutes.',
-          'Local storage: your chosen language, appearance, and that you closed the welcome notice.',
+          'Local storage: your chosen language, appearance, and that you closed the welcome notice and the home screen tip.',
           'No analytics, no advertising, no third-party tracking.',
         ],
       },

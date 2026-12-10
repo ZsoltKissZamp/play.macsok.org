@@ -92,7 +92,7 @@ export function LegalLinks() {
 
 const NOTICE_KEY = 'play_notice';
 
-function noticeSeen(): boolean {
+export function noticeSeen(): boolean {
   try {
     return Number(localStorage.getItem(NOTICE_KEY)) >= NOTICE_VERSION;
   } catch {

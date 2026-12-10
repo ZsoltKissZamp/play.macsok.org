@@ -800,4 +800,10 @@ export const sk: Record<Key, string> = {
   data_delete_email: 'Tvoj e-mail na potvrdenie',
   data_delete_confirm: 'Naozaj natrvalo zmazať účet?',
   data_deleted: 'Tvoj účet bol zmazaný.',
+
+  // add to home screen (iOS)
+  install_title: 'Pridaj si ju na plochu',
+  install_text: 'Potom sa otvorí ako aplikácia, jedným ťuknutím, bez panela s adresou.',
+  install_step1: 'Ťukni na tlačidlo Zdieľať',
+  install_step2: 'Vyber „Pridať na plochu“',
 };

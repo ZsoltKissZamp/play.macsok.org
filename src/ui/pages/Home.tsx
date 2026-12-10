@@ -10,6 +10,7 @@ import { useMe, usePoll } from '../hooks';
 import { EventList } from './Event';
 import { scannedRoute } from '../links';
 import { Scanner } from '../Scanner';
+import { InstallHint } from '../InstallHint';
 
 export function HomePage() {
   const t = useT();
@@ -28,6 +29,7 @@ export function HomePage() {
   };
   return (
     <div className="stack">
+      <InstallHint />
       {act?.booking && (
         <Card className="card-accent">
           <h2>{t('home_my_booking')}</h2>

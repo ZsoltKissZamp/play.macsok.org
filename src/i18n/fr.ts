@@ -800,4 +800,10 @@ export const fr: Record<Key, string> = {
   data_delete_email: 'Ton adresse e-mail, pour confirmer',
   data_delete_confirm: 'Supprimer définitivement ton compte ?',
   data_deleted: 'Ton compte a été supprimé.',
+
+  // add to home screen (iOS)
+  install_title: 'Ajoute-la à ton écran d’accueil',
+  install_text: 'Elle s’ouvre alors comme une app, d’un geste, sans barre d’adresse.',
+  install_step1: 'Touche le bouton Partager',
+  install_step2: 'Choisis « Sur l’écran d’accueil »',
 };

@@ -154,7 +154,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => ({
         ul: [
           '„play_s” süti: a bejelentkezésed (180 napig).',
           '„play_g” süti: a Google-belépés közben, legfeljebb 10 percig.',
-          'Helyi tárolás: a választott nyelv, a megjelenés, és hogy az üdvözlő tájékoztatót már bezártad.',
+          'Helyi tárolás: a választott nyelv, a megjelenés, és hogy az üdvözlő tájékoztatót és a főképernyő-tippet már bezártad.',
           'Nincs analitika, nincs reklám és nincs külső követés.',
         ],
       },

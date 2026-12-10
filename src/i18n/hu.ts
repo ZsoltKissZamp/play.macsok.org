@@ -811,6 +811,12 @@ export const hu = {
   data_delete_email: 'E-mail-címed a megerősítéshez',
   data_delete_confirm: 'Biztosan véglegesen törlöd a fiókodat?',
   data_deleted: 'A fiókodat töröltük.',
+
+  // add to home screen (iOS)
+  install_title: 'Tedd ki a főképernyőre',
+  install_text: 'Így appként, egy koppintással nyílik, címsor nélkül.',
+  install_step1: 'Koppints a Megosztás gombra',
+  install_step2: 'Válaszd a „Főképernyőhöz adás” pontot',
 };
 
 export type Key = keyof typeof hu;

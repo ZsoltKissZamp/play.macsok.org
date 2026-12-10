@@ -800,4 +800,10 @@ export const nl: Record<Key, string> = {
   data_delete_email: 'Je e-mailadres, ter bevestiging',
   data_delete_confirm: 'Je account definitief verwijderen?',
   data_deleted: 'Je account is verwijderd.',
+
+  // add to home screen (iOS)
+  install_title: 'Zet hem op je beginscherm',
+  install_text: 'Dan opent hij als een app, met één tik, zonder adresbalk.',
+  install_step1: 'Tik op de deelknop',
+  install_step2: 'Kies ‘Zet op beginscherm’',
 };

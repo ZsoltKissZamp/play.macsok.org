@@ -800,4 +800,10 @@ export const en: Record<Key, string> = {
   data_delete_email: 'Your email address, to confirm',
   data_delete_confirm: 'Delete your account for good?',
   data_deleted: 'Your account has been deleted.',
+
+  // add to home screen (iOS)
+  install_title: 'Add it to your home screen',
+  install_text: 'Then it opens like an app, in one tap, without the address bar.',
+  install_step1: 'Tap the Share button',
+  install_step2: 'Choose “Add to Home Screen”',
 };
