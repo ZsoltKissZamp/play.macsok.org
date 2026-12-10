@@ -11,21 +11,26 @@ export const MIN_AGE = 16;
 export const LOG_RETENTION_DAYS = 730;
 
 /**
- * Who runs the service. ⚠ The fields in [brackets] must be filled in before the pages go out:
- * the law asks for them (Romania: Law 365/2002 on e-commerce; GDPR art. 13).
+ * Who runs the service. The club is not registered yet: until it is, the pages say so instead of
+ * the legal form, seat, registration number and tax ID. Once registered, fill those in (the law
+ * asks for them: Romania, Law 365/2002 on e-commerce; GDPR art. 13) and set `registered`.
  */
 export const OPERATOR = {
   name: 'MACSOK – Marosvásárhelyi Csocsó Klub',
+  /** Registered as a legal person: the fields below are shown. */
+  registered: false,
+  /** The app is in its alpha test: mostly friends for now, but anyone is welcome. */
+  alpha: true,
   legalForm: '[jogi forma, pl. egyesület / asociație]',
   seat: '[székhely címe]',
   registration: '[nyilvántartási szám]',
   taxId: '[adószám / CUI]',
-  email: '[kapcsolati e-mail]',
+  email: 'info@macsok.org',
   website: 'https://macsok.org',
   /** Where the server and its database run. */
-  hosting: '[tárhelyszolgáltató neve, országa]',
+  hosting: 'berlinhosting.de',
   /** Who sends the emails (verification, password, events). */
-  mail: '[e-mail küldő szolgáltató neve]',
+  mail: 'berlinhosting.de (macsok.org domain)',
   /** The supervisory authority for complaints. */
   authority: 'ANSPDCP – Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal, www.dataprotection.ro',
   court: 'Marosvásárhely (Târgu Mureș)',
