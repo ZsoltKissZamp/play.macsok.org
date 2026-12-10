@@ -123,7 +123,7 @@ describe('events', () => {
     expect(E.eventView(ev, doc(), 'a', false, T0).me?.partnerId).toBeUndefined();
   });
 
-  it('drafts can be published, finished early, cancelled; not reopened', () => {
+  it('drafts can be published, finished early, cancelled; finished not reopened', () => {
     const d = doc();
     const ev = E.createEvent(E.parseEventInput(input(), d), d, 'org', T0, 'ev1');
     expect(E.holdOf(ev)).toBeNull();
@@ -135,6 +135,24 @@ describe('events', () => {
     expect(ev.endsAt).toBe(T0 + 200 * MIN);
     expect(E.holdOf(ev)).toBeNull();
     expect(errKey(() => E.setStatus(ev, 'published', T0))).toBe('err_event_closed');
+  });
+
+  it('a cancelled event can be reopened before its end, with its players and invite link', () => {
+    const d = doc();
+    const ev = E.createEvent(E.parseEventInput(input(), d), d, 'org', T0, 'ev1');
+    E.setStatus(ev, 'published', T0);
+    E.register(ev, user('a'), T0);
+    ev.inviteToken = 'secret';
+    E.setStatus(ev, 'cancelled', T0);
+    expect(E.holdOf(ev)).toBeNull();
+    expect(errKey(() => E.setStatus(ev, 'draft', T0))).toBe('err_event_closed');
+    E.setStatus(ev, 'published', T0 + MIN);
+    expect(ev).toMatchObject({ status: 'published', inviteToken: 'secret' });
+    expect(ev.participants.map((p) => p.userId)).toEqual(['a']);
+    expect(E.holdOf(ev)).not.toBeNull();
+    // Once over, it stays cancelled.
+    E.setStatus(ev, 'cancelled', T0);
+    expect(errKey(() => E.setStatus(ev, 'published', T0 + 400 * MIN))).toBe('err_event_invalid');
   });
 
   it('invitation-only: the invited and those with the link sign up; declining and inviting again', () => {

@@ -535,6 +535,8 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
   const status = (s: EventStatus, ask?: Key) => () => (!ask || confirm(t(ask))) && onSend('PATCH', '', { status: s });
   const open = ev.status === 'draft' || ev.status === 'published';
   const canUnpublish = ev.status === 'published' && ev.registered + ev.waitlist === 0;
+  const now = useNow(15000);
+  const canReopen = ev.status === 'cancelled' && now < ev.endsAt;
   return (
     <Card>
       <h2>{t('ev_manage')}</h2>
@@ -569,6 +571,14 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
               {t('ev_unpublish')}
             </button>
           )}
+        </div>
+      )}
+      {canReopen && (
+        <div className="manage-section">
+          <p className="muted small">{t('ev_reopen_hint')}</p>
+          <button className="btn btn-primary btn-wide" disabled={busy} onClick={status('published', 'ev_reopen_confirm')}>
+            {t('ev_reopen')}
+          </button>
         </div>
       )}
       <div className="manage-section">

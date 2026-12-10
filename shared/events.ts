@@ -127,12 +127,13 @@ const NEXT: Record<EventStatus, EventStatus[]> = {
   draft: ['published', 'cancelled'],
   published: ['finished', 'cancelled', 'draft'],
   finished: [],
-  cancelled: [],
+  // A cancel by mistake can be undone while the event is still ahead: the same event, link and QR.
+  cancelled: ['published'],
 };
 
 /**
  * Publish, unpublish (only while nobody signed up), finish (early: the tables are free from
- * now) or cancel.
+ * now), cancel, or reopen a cancelled event (published again, if it has not ended).
  */
 export function setStatus(ev: PlayEvent, status: EventStatus, now: number) {
   if (!NEXT[ev.status].includes(status)) fail('err_event_closed');
