@@ -8,9 +8,10 @@ const STORE_KEY = 'play_theme';
 const BAR: Record<Exclude<Theme, 'system'>, string> = {
   light: '#17201c',
   dark: '#0b0f0d',
-  garlando: '#0f2a57',
-  tornado: '#000000',
-  leonhart: '#0a0a0b',
+  garlando: '#123f8c',
+  leonhart: '#050806',
+  tornado: '#0a0a0a',
+  bonzini: '#1e3f8a',
 };
 
 const dark = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-color-scheme: dark)');

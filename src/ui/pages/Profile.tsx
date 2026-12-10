@@ -98,15 +98,16 @@ export function ProfilePage() {
 }
 
 /** The table makers' looks go by their names; the plain ones are translated. */
-const MAKERS: Partial<Record<Theme, string>> = { garlando: 'Garlando', tornado: 'Tornado', leonhart: 'Leonhart' };
+const MAKERS: Partial<Record<Theme, string>> = { garlando: 'Garlando', leonhart: 'Leonhart', tornado: 'Tornado', bonzini: 'Bonzini' };
 /** Each look's swatch: header, page, its colour (what the choice will look like). */
 const SWATCH: Record<Theme, [string, string, string]> = {
   system: ['#17201c', 'linear-gradient(135deg, #f4f5f2 50%, #111614 50%)', '#1f7a4d'],
   light: ['#17201c', '#f4f5f2', '#1f7a4d'],
   dark: ['#0b0f0d', '#111614', '#4cc38a'],
-  garlando: ['#0f2a57', '#eef2f8', '#1d4f9e'],
-  tornado: ['#000000', '#0e0e10', '#f0524a'],
-  leonhart: ['#0a0a0b', '#141517', '#f2b705'],
+  garlando: ['#123f8c', '#ffffff', '#c8102e'],
+  leonhart: ['#050806', '#0d2318', '#3ddc84'],
+  tornado: ['#0a0a0a', '#2a2c30', '#f5c400'],
+  bonzini: ['#1e3f8a', '#2b1e15', '#ff6a5e'],
 };
 
 /** The look: on this device at once, and in the account (so the other devices follow). */

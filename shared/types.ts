@@ -171,7 +171,7 @@ export interface LocationDoc {
  * How the app looks: the system's light or dark, either of them, or the colours of a table
  * maker (only colours: no names or marks of theirs on the page beyond the choice itself).
  */
-export const THEMES = ['system', 'light', 'dark', 'garlando', 'tornado', 'leonhart'] as const;
+export const THEMES = ['system', 'light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzini'] as const;
 export type Theme = (typeof THEMES)[number];
 
 export interface User {

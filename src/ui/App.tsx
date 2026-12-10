@@ -41,8 +41,8 @@ function Header() {
   const bars = me?.barOf ?? [];
   return (
     <header className="top no-print">
-      <Link to="/" className="brand">
-        MACSOK <span>Play</span>
+      <Link to="/" className="brand" aria-label={t('app_name')} title={t('app_name')}>
+        <BrandIcon />
       </Link>
       <nav>
         <NavLink to="/" end>
@@ -156,3 +156,16 @@ function Footer() {
     </footer>
   );
 }
+
+/** The app's icon (a table seen from above), in the look's table colour. */
+function BrandIcon() {
+  return (
+    <svg className="brand-icon" viewBox="0 0 64 64" width="36" height="36" aria-hidden>
+      <rect x="6" y="14" width="52" height="36" rx="5" className="brand-table" />
+      <path d="M32 14v36" className="brand-line" strokeWidth="2.5" />
+      <circle cx="32" cy="32" r="7" fill="none" className="brand-line" strokeWidth="2.5" />
+      <circle cx="41.5" cy="26" r="4" className="brand-ball" />
+    </svg>
+  );
+}
+
