@@ -452,6 +452,16 @@ export interface PlayEvent {
   matchReports?: MatchReport[];
   /** Whether a result needs both sides (default) or one entry; admins and local admins change it any time. */
   resultConfirm?: ResultConfirm;
+  /** A draft shown ahead (PLAN.md 18): players see it and may say they are interested. */
+  announced?: true;
+  /** Who is interested in an announced draft: signed up for them when it is published. */
+  interested?: EventInterest[];
+}
+
+export interface EventInterest {
+  userId: Id;
+  name: string;
+  at: number;
 }
 
 /**
@@ -550,6 +560,9 @@ export type EventKind =
   | 'role'
   | 'event_change'
   | 'event_join'
+  | 'event_interest'
+  | 'event_uninterest'
+  | 'event_announce'
   | 'event_leave'
   | 'event_invite'
   | 'event_remind'

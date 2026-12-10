@@ -1647,6 +1647,77 @@ describe('API', () => {
     const exp = (await tabla<{ account: { signupSource: { kind: string } } }>('GET', '/api/me/export')).json;
     expect(exp.account.signupSource).toMatchObject({ kind: 'table', locationId: made.id });
   });
+  it('announced drafts (PLAN.md 18.): interest, then signed up on publishing', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    type Res = { location: { id: string; tables: Array<{ id: string }> } };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json.location.id;
+    const anna = await s.player('anna');
+    const bea = await s.player('bea');
+    const cili = await s.player('cili');
+    const anon = s.client();
+    // Signed up and verified, but the house rules not accepted yet: cannot be signed up automatically.
+    const dani = s.client();
+    await dani('POST', '/api/auth/register', { name: 'dani', email: 'dani@x.hu', password: 'jelszo123', ...TERMS });
+    await dani('POST', '/api/auth/verify', { token: decodeURIComponent(s.mails.at(-1)!.text.match(/verify=([^\s]+)/)![1]) });
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const form = { locationId: id, type: 'tournament', name: 'Kupa', startsAt: t0 + 3 * 24 * 3600_000, endsAt: t0 + 3 * 24 * 3600_000 + 4 * 3600_000, tableIds: [], setupMin: 0, capacity: 2, teamForm: 'single', access: 'open' };
+    const ev = (await boss<PlayEventRes>('POST', '/api/events', form)).json.event;
+    const url = `/api/events/${ev.id}`;
+
+    // A plain draft: hidden, no interest.
+    expect((await anna('POST', `${url}/interest`)).status).toBe(404);
+    // Shown ahead: everyone sees it, players say they are interested.
+    expect((await anna('PATCH', url, { announced: true })).status).toBe(404);
+    expect((await boss<PlayEventRes>('PATCH', url, { announced: true })).json.event).toMatchObject({ status: 'draft', announced: true });
+    expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json).toMatchObject([{ id: ev.id, announced: true, interested: 0 }]);
+    expect((await anon<PlayEventRes>('GET', url)).json.event).toMatchObject({ interestOpen: true, interestedCount: 0 });
+    expect((await anon('POST', `${url}/interest`)).status).toBe(401);
+    expect((await anna('POST', `${url}/register`)).json).toMatchObject({ error: 'err_event_closed' });
+    for (const c of [anna, bea, dani, cili]) {
+      await c('POST', `${url}/interest`);
+      s.tick(1000);
+    }
+    await anna('POST', `${url}/interest`); // twice: once
+    const seen = (await bea<PlayEventRes>('GET', url)).json.event;
+    expect(seen).toMatchObject({ interestedCount: 4, myInterest: true, interested: ['anna', 'bea', 'dani', 'cili'] });
+    expect((await anon<PlayEventRes>('GET', url)).json.event.interested).toBeUndefined();
+    expect((await bea<PlayEventSummary[]>('GET', '/api/events')).json[0]).toMatchObject({ interested: 4, myInterest: true });
+    // Changing one's mind; and back.
+    expect((await cili<PlayEventRes>('DELETE', `${url}/interest`)).json.event).toMatchObject({ interestedCount: 3, myInterest: false });
+    await cili('POST', `${url}/interest`);
+
+    // Invitation only cannot be shown ahead.
+    const inv = (await boss<PlayEventRes>('POST', '/api/events', { ...form, name: 'Zárt', access: 'invite' })).json.event;
+    expect((await boss<{ error: string }>('PATCH', `/api/events/${inv.id}`, { announced: true })).json.error).toBe('err_event_invalid');
+
+    // Published: the interested are signed up in order (2 places, then the waiting list); dani is
+    // told to sign up himself.
+    s.mails.length = 0;
+    const pub = (await boss<PlayEventRes>('PATCH', url, { status: 'published' })).json.event;
+    expect(pub).toMatchObject({ status: 'published', announced: false, interestedCount: 0, registered: 2, waitlist: 1 });
+    const status = (c: typeof anna) => c<PlayEventRes>('GET', url).then((r) => r.json.event.me?.status);
+    expect(await status(anna)).toBe('registered');
+    expect(await status(bea)).toBe('registered');
+    expect(await status(cili)).toBe('waitlist');
+    expect(await status(dani)).toBeUndefined();
+    const subj = (who: string) => s.mails.filter((m) => m.to === `${who}@x.hu`).map((m) => m.subject);
+    expect(subj('anna')).toEqual(['Megnyílt, és bekerültél: Kupa – MACSOK Play']);
+    expect(subj('cili')).toEqual(['Megnyílt – várólistán vagy: Kupa – MACSOK Play']);
+    expect(subj('dani')).toEqual(['Megnyílt a jelentkezés: Kupa – MACSOK Play']);
+    const logs = (await boss<Array<{ kind: string; data?: { auto?: boolean } }>>('GET', `/api/admin/locations/${id}/events`)).json;
+    expect(logs.filter((e) => e.kind === 'event_join' && e.data?.auto)).toHaveLength(3);
+    expect(logs.some((e) => e.kind === 'event_interest')).toBe(true);
+    expect(logs.some((e) => e.kind === 'event_announce')).toBe(true);
+
+    // An announced draft called off: the interested hear of it.
+    const ev2 = (await boss<PlayEventRes>('POST', '/api/events', { ...form, name: 'Másik' })).json.event;
+    await boss('PATCH', `/api/events/${ev2.id}`, { announced: true });
+    await bea('POST', `/api/events/${ev2.id}/interest`);
+    s.mails.length = 0;
+    await boss('PATCH', `/api/events/${ev2.id}`, { status: 'cancelled' });
+    expect(s.mails.map((m) => m.to)).toEqual(['bea@x.hu']);
+  });
 });
 
 async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {

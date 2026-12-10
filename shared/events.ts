@@ -121,6 +121,11 @@ export function updateEvent(ev: PlayEvent, input: EventInput, now: number): Part
   if (ev.status === 'finished' || ev.status === 'cancelled') fail('err_event_closed');
   Object.assign(ev, input, { updatedAt: now });
   if (ev.teamForm !== 'doubles') for (const p of ev.participants) delete p.partnerId;
+  // Invitation only: not shown ahead, nobody to sign up from interest.
+  if (ev.access !== 'open') {
+    delete ev.announced;
+    delete ev.interested;
+  }
   return promote(ev);
 }
 
@@ -143,6 +148,76 @@ export function setStatus(ev: PlayEvent, status: EventStatus, now: number) {
   if (status === 'finished' && now < ev.endsAt) ev.endsAt = Math.max(now, ev.startsAt);
   ev.status = status;
   ev.updatedAt = now;
+}
+
+// ------------------------------------------------------------------ announced drafts (PLAN.md 18)
+
+/** At most this many interested in one draft. */
+export const MAX_INTERESTED = 500;
+
+/** A draft shown ahead: only an open event's (an invitation-only one stays hidden). */
+export function setAnnounced(ev: PlayEvent, on: boolean, now: number) {
+  if (ev.status !== 'draft') fail('err_event_closed');
+  if (on && ev.access !== 'open') fail('err_event_invalid');
+  if (on) ev.announced = true;
+  else delete ev.announced;
+  ev.updatedAt = now;
+}
+
+/** Players may say they are interested: an announced draft of an open event. */
+export const interestOpen = (ev: PlayEvent, now: number) => ev.status === 'draft' && !!ev.announced && ev.access === 'open' && now < ev.endsAt;
+
+/** "I'm interested": false if they already were. */
+export function addInterest(ev: PlayEvent, user: User, now: number): boolean {
+  if (!interestOpen(ev, now)) fail('err_event_closed');
+  if (user.status === 'banned') fail('err_banned', 403);
+  if (!user.verified) fail('err_not_verified', 403);
+  const list = ev.interested ?? [];
+  if (list.some((x) => x.userId === user.id)) return false;
+  if (list.length >= MAX_INTERESTED) fail('err_interest_full');
+  ev.interested = [...list, { userId: user.id, name: user.name, at: now }];
+  return true;
+}
+
+/** Not interested any more: false if they were not. */
+export function removeInterest(ev: PlayEvent, userId: Id): boolean {
+  if (ev.status !== 'draft') fail('err_event_closed');
+  const list = ev.interested ?? [];
+  if (!list.some((x) => x.userId === userId)) return false;
+  ev.interested = list.filter((x) => x.userId !== userId);
+  if (!ev.interested.length) delete ev.interested;
+  return true;
+}
+
+/**
+ * Just published: the interested are signed up, in the order they said so (beyond the limit:
+ * the waiting list). Those who cannot be (rules not accepted, banned at the location, …) are
+ * left to sign up themselves. The list of the interested is done with.
+ */
+export function signUpInterested(
+  ev: PlayEvent,
+  users: Map<Id, User>,
+  now: number,
+  barred: (userId: Id) => boolean,
+): { joined: Participant[]; skipped: Id[] } {
+  const joined: Participant[] = [];
+  const skipped: Id[] = [];
+  for (const x of [...(ev.interested ?? [])].sort((a, b) => a.at - b.at)) {
+    const u = users.get(x.userId);
+    if (!u) continue;
+    if (barred(u.id)) {
+      skipped.push(u.id);
+      continue;
+    }
+    try {
+      joined.push(register(ev, u, now));
+    } catch {
+      skipped.push(u.id);
+    }
+  }
+  delete ev.interested;
+  delete ev.announced;
+  return { joined, skipped };
 }
 
 // ------------------------------------------------------------------ the tables
@@ -601,6 +676,8 @@ export function eventSummary(ev: PlayEvent, loc: LocationDoc, viewerId: Id | nul
     capacity: ev.capacity,
     ...counts(ev),
     my: mine && (isActive(mine) || mine.status === 'invited' ? mine.status : undefined),
+    ...(ev.status === 'draft' && ev.announced ? { announced: true, interested: ev.interested?.length ?? 0 } : {}),
+    ...(viewerId && ev.interested?.some((x) => x.userId === viewerId) ? { myInterest: true } : {}),
     results: (ev.tournaments ?? []).filter((t) => t.status === 'finished').map((t) => ({ name: t.name, podium: podiumOf(t) })),
   };
 }
@@ -651,6 +728,12 @@ export function eventView(
     canManage,
     inviteToken: canManage ? ev.inviteToken : undefined,
     resultConfirm: resultConfirmOf(ev),
+    announced: ev.status === 'draft' && !!ev.announced,
+    interestOpen: interestOpen(ev, now),
+    interestedCount: ev.interested?.length ?? 0,
+    // Names, as with the participants: for logged-in viewers.
+    interested: viewerId ? (ev.interested ?? []).map((x) => x.name) : undefined,
+    myInterest: !!viewerId && !!ev.interested?.some((x) => x.userId === viewerId),
   };
 }
 

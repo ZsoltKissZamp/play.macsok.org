@@ -347,6 +347,11 @@ export interface PlayEventSummary {
   waitlist: number;
   /** The viewer's own status, if they signed up. */
   my?: ParticipantStatus;
+  /** An announced draft (PLAN.md 18), with how many are interested. */
+  announced?: true;
+  interested?: number;
+  /** The viewer is interested. */
+  myInterest?: true;
   /** The podium of each finished tournament (the archive shows it). */
   results: Array<{ name: string; podium: Placing[] }>;
 }
@@ -416,6 +421,14 @@ export interface PlayEventView {
   resultConfirm: ResultConfirm;
   /** Admins and the location's local admins: may switch resultConfirm. */
   canSetResultConfirm?: boolean;
+  /** A draft shown ahead (PLAN.md 18). */
+  announced: boolean;
+  /** Players may say "I'm interested" now. */
+  interestOpen: boolean;
+  interestedCount: number;
+  /** Their names, for logged-in viewers. */
+  interested?: string[];
+  myInterest: boolean;
 }
 
 export interface TournamentSummary {

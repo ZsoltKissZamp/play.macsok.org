@@ -126,7 +126,7 @@ export function mailText(lang: string | undefined, kind: 'verify' | 'reset', nam
 
 // ------------------------------------------------------------------ events
 
-export type EventMailKind = 'invite' | 'joined' | 'waitlist' | 'promoted' | 'changed' | 'cancelled' | 'reminder';
+export type EventMailKind = 'invite' | 'joined' | 'waitlist' | 'promoted' | 'changed' | 'cancelled' | 'reminder' | 'opened_in' | 'opened_waitlist' | 'opened';
 
 const LOCALES: Record<MailLang, string> = {
   hu: 'hu-HU',
@@ -155,6 +155,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Módosult: {event}', 'Az esemény időpontja módosult: {event}\nAz új időpont: {when}, {where}.'],
     cancelled: ['Elmarad: {event}', 'Sajnos az esemény elmarad: {event}\n({when}, {where}).'],
     reminder: ['Holnap: {event}', 'Emlékeztető: {event}\n{when}, {where}.\nHa mégsem tudsz jönni, lépj vissza, hogy a helyed másé lehessen.'],
+    opened_in: ['Megnyílt, és bekerültél: {event}', 'Megnyílt a jelentkezés egy eseményre, ami érdekelt, és automatikusan beírtunk: {event}\n{when}, {where}.\nHa mégsem tudsz jönni, lépj vissza az esemény oldalán.'],
+    opened_waitlist: ['Megnyílt – várólistán vagy: {event}', 'Megnyílt a jelentkezés egy eseményre, ami érdekelt, de betelt, ezért várólistára kerültél: {event}\n{when}, {where}.\nHa valaki visszalép, automatikusan bekerülsz.'],
+    opened: ['Megnyílt a jelentkezés: {event}', 'Megnyílt a jelentkezés egy eseményre, ami érdekelt: {event}\n{when}, {where}.\nAutomatikusan nem tudtunk beírni; jelentkezz az esemény oldalán.'],
   },
   ro: {
     hello: 'Salut {name}!',
@@ -166,6 +169,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Modificat: {event}', 'Ora evenimentului s-a schimbat: {event}\nNoua oră: {when}, {where}.'],
     cancelled: ['Anulat: {event}', 'Din păcate evenimentul este anulat: {event}\n({when}, {where}).'],
     reminder: ['Mâine: {event}', 'Reamintire: {event}\n{when}, {where}.\nDacă nu poți veni, retrage-te ca locul tău să ajungă la altcineva.'],
+    opened_in: ['S-a deschis și ești înscris: {event}', 'S-au deschis înscrierile la un eveniment care te interesa și te-am înscris automat: {event}\n{when}, {where}.\nDacă nu poți veni, retrage-te pe pagina evenimentului.'],
+    opened_waitlist: ['S-a deschis – ești pe lista de așteptare: {event}', 'S-au deschis înscrierile la un eveniment care te interesa, dar e plin, așa că ești pe lista de așteptare: {event}\n{when}, {where}.\nDacă cineva se retrage, intri automat.'],
+    opened: ['S-au deschis înscrierile: {event}', 'S-au deschis înscrierile la un eveniment care te interesa: {event}\n{when}, {where}.\nNu te-am putut înscrie automat; înscrie-te pe pagina evenimentului.'],
   },
   en: {
     hello: 'Hi {name},',
@@ -177,6 +183,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Changed: {event}', 'The time of the event has changed: {event}\nNew time: {when}, {where}.'],
     cancelled: ['Cancelled: {event}', 'Sorry, the event is cancelled: {event}\n({when}, {where}).'],
     reminder: ['Tomorrow: {event}', 'Reminder: {event}\n{when}, {where}.\nIf you cannot come, please leave so that someone else can have your place.'],
+    opened_in: ['Open, and you are in: {event}', 'Sign-up has opened for an event you were interested in, and you are signed up: {event}\n{when}, {where}.\nIf you cannot come, leave on the event page.'],
+    opened_waitlist: ['Open – you are on the waiting list: {event}', 'Sign-up has opened for an event you were interested in, but it is full, so you are on the waiting list: {event}\n{when}, {where}.\nIf someone leaves, you move up automatically.'],
+    opened: ['Sign-up is open: {event}', 'Sign-up has opened for an event you were interested in: {event}\n{when}, {where}.\nWe could not sign you up automatically; sign up on the event page.'],
   },
   de: {
     hello: 'Hallo {name},',
@@ -188,6 +197,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Geändert: {event}', 'Die Zeit der Veranstaltung hat sich geändert: {event}\nNeue Zeit: {when}, {where}.'],
     cancelled: ['Abgesagt: {event}', 'Leider ist die Veranstaltung abgesagt: {event}\n({when}, {where}).'],
     reminder: ['Morgen: {event}', 'Erinnerung: {event}\n{when}, {where}.\nWenn du nicht kommen kannst, melde dich bitte ab, damit jemand anderes deinen Platz bekommt.'],
+    opened_in: ['Geöffnet, du bist dabei: {event}', 'Die Anmeldung für eine Veranstaltung, die dich interessiert hat, ist offen, und du bist angemeldet: {event}\n{when}, {where}.\nWenn du nicht kommen kannst, melde dich auf der Seite der Veranstaltung ab.'],
+    opened_waitlist: ['Geöffnet – du stehst auf der Warteliste: {event}', 'Die Anmeldung für eine Veranstaltung, die dich interessiert hat, ist offen, aber sie ist voll: du stehst auf der Warteliste: {event}\n{when}, {where}.\nWenn jemand absagt, rückst du automatisch nach.'],
+    opened: ['Anmeldung offen: {event}', 'Die Anmeldung für eine Veranstaltung, die dich interessiert hat, ist offen: {event}\n{when}, {where}.\nWir konnten dich nicht automatisch anmelden; melde dich auf der Seite der Veranstaltung an.'],
   },
   es: {
     hello: '¡Hola, {name}!',
@@ -199,6 +211,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Cambio: {event}', 'La hora del evento ha cambiado: {event}\nNueva hora: {when}, {where}.'],
     cancelled: ['Cancelado: {event}', 'Lo sentimos, el evento se ha cancelado: {event}\n({when}, {where}).'],
     reminder: ['Mañana: {event}', 'Recordatorio: {event}\n{when}, {where}.\nSi no puedes ir, date de baja para que otra persona tenga tu plaza.'],
+    opened_in: ['Abierto, y estás dentro: {event}', 'Se han abierto las inscripciones de un evento que te interesaba y te hemos apuntado: {event}\n{when}, {where}.\nSi no puedes venir, date de baja en la página del evento.'],
+    opened_waitlist: ['Abierto – estás en la lista de espera: {event}', 'Se han abierto las inscripciones de un evento que te interesaba, pero está completo y estás en la lista de espera: {event}\n{when}, {where}.\nSi alguien se va, entras automáticamente.'],
+    opened: ['Inscripciones abiertas: {event}', 'Se han abierto las inscripciones de un evento que te interesaba: {event}\n{when}, {where}.\nNo hemos podido apuntarte automáticamente; apúntate en la página del evento.'],
   },
   fr: {
     hello: 'Salut {name},',
@@ -210,6 +225,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Modifié : {event}', 'L’horaire de l’événement a changé : {event}\nNouvel horaire : {when}, {where}.'],
     cancelled: ['Annulé : {event}', 'Désolé, l’événement est annulé : {event}\n({when}, {where}).'],
     reminder: ['Demain : {event}', 'Rappel : {event}\n{when}, {where}.\nSi tu ne peux pas venir, désinscris-toi pour que quelqu’un d’autre ait ta place.'],
+    opened_in: ['Ouvert, tu es inscrit : {event}', 'Les inscriptions sont ouvertes pour un événement qui t’intéressait, et tu es inscrit : {event}\n{when}, {where}.\nSi tu ne peux pas venir, désinscris-toi sur la page de l’événement.'],
+    opened_waitlist: ['Ouvert – tu es sur liste d’attente : {event}', 'Les inscriptions sont ouvertes pour un événement qui t’intéressait, mais il est complet : tu es sur liste d’attente : {event}\n{when}, {where}.\nSi quelqu’un se retire, tu passes automatiquement.'],
+    opened: ['Inscriptions ouvertes : {event}', 'Les inscriptions sont ouvertes pour un événement qui t’intéressait : {event}\n{when}, {where}.\nNous n’avons pas pu t’inscrire automatiquement ; inscris-toi sur la page de l’événement.'],
   },
   it: {
     hello: 'Ciao {name},',
@@ -221,6 +239,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Modificato: {event}', 'L’orario dell’evento è cambiato: {event}\nNuovo orario: {when}, {where}.'],
     cancelled: ['Annullato: {event}', 'Purtroppo l’evento è annullato: {event}\n({when}, {where}).'],
     reminder: ['Domani: {event}', 'Promemoria: {event}\n{when}, {where}.\nSe non puoi venire, ritirati perché il tuo posto vada a qualcun altro.'],
+    opened_in: ['Aperto, sei iscritto: {event}', 'Si sono aperte le iscrizioni a un evento che ti interessava e ti abbiamo iscritto: {event}\n{when}, {where}.\nSe non puoi venire, ritirati dalla pagina dell’evento.'],
+    opened_waitlist: ['Aperto – sei in lista d’attesa: {event}', 'Si sono aperte le iscrizioni a un evento che ti interessava, ma è al completo e sei in lista d’attesa: {event}\n{when}, {where}.\nSe qualcuno si ritira, entri automaticamente.'],
+    opened: ['Iscrizioni aperte: {event}', 'Si sono aperte le iscrizioni a un evento che ti interessava: {event}\n{when}, {where}.\nNon abbiamo potuto iscriverti automaticamente; iscriviti dalla pagina dell’evento.'],
   },
   pt: {
     hello: 'Olá {name},',
@@ -232,6 +253,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Alterado: {event}', 'A hora do evento mudou: {event}\nNova hora: {when}, {where}.'],
     cancelled: ['Cancelado: {event}', 'Lamentamos, o evento foi cancelado: {event}\n({when}, {where}).'],
     reminder: ['Amanhã: {event}', 'Lembrete: {event}\n{when}, {where}.\nSe não puderes ir, desiste para que outra pessoa fique com o teu lugar.'],
+    opened_in: ['Aberto, e estás inscrito: {event}', 'Abriram as inscrições num evento que te interessava e inscrevemos-te: {event}\n{when}, {where}.\nSe não puderes vir, sai na página do evento.'],
+    opened_waitlist: ['Aberto – estás na lista de espera: {event}', 'Abriram as inscrições num evento que te interessava, mas está cheio e estás na lista de espera: {event}\n{when}, {where}.\nSe alguém sair, entras automaticamente.'],
+    opened: ['Inscrições abertas: {event}', 'Abriram as inscrições num evento que te interessava: {event}\n{when}, {where}.\nNão te conseguimos inscrever automaticamente; inscreve-te na página do evento.'],
   },
   nl: {
     hello: 'Hoi {name},',
@@ -243,6 +267,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Gewijzigd: {event}', 'Het tijdstip van het evenement is gewijzigd: {event}\nNieuw tijdstip: {when}, {where}.'],
     cancelled: ['Geannuleerd: {event}', 'Helaas is het evenement geannuleerd: {event}\n({when}, {where}).'],
     reminder: ['Morgen: {event}', 'Herinnering: {event}\n{when}, {where}.\nKun je niet komen, meld je dan af zodat iemand anders je plek krijgt.'],
+    opened_in: ['Open, je bent ingeschreven: {event}', 'De inschrijving voor een evenement waarin je geïnteresseerd was is open, en je bent ingeschreven: {event}\n{when}, {where}.\nKun je niet komen, meld je dan af op de pagina van het evenement.'],
+    opened_waitlist: ['Open – je staat op de wachtlijst: {event}', 'De inschrijving voor een evenement waarin je geïnteresseerd was is open, maar het is vol: je staat op de wachtlijst: {event}\n{when}, {where}.\nAls iemand afzegt, schuif je automatisch door.'],
+    opened: ['Inschrijving open: {event}', 'De inschrijving voor een evenement waarin je geïnteresseerd was is open: {event}\n{when}, {where}.\nWe konden je niet automatisch inschrijven; schrijf je in op de pagina van het evenement.'],
   },
   pl: {
     hello: 'Cześć {name}!',
@@ -254,6 +281,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Zmiana: {event}', 'Termin wydarzenia się zmienił: {event}\nNowy termin: {when}, {where}.'],
     cancelled: ['Odwołane: {event}', 'Niestety wydarzenie zostało odwołane: {event}\n({when}, {where}).'],
     reminder: ['Jutro: {event}', 'Przypomnienie: {event}\n{when}, {where}.\nJeśli nie możesz przyjść, wypisz się, aby twoje miejsce dostał ktoś inny.'],
+    opened_in: ['Otwarte, jesteś zapisany: {event}', 'Otwarto zapisy na wydarzenie, którym byłeś zainteresowany, i zapisaliśmy cię: {event}\n{when}, {where}.\nJeśli nie możesz przyjść, wypisz się na stronie wydarzenia.'],
+    opened_waitlist: ['Otwarte – jesteś na liście rezerwowej: {event}', 'Otwarto zapisy na wydarzenie, którym byłeś zainteresowany, ale jest pełne: jesteś na liście rezerwowej: {event}\n{when}, {where}.\nJeśli ktoś zrezygnuje, wejdziesz automatycznie.'],
+    opened: ['Zapisy otwarte: {event}', 'Otwarto zapisy na wydarzenie, którym byłeś zainteresowany: {event}\n{when}, {where}.\nNie mogliśmy zapisać cię automatycznie; zapisz się na stronie wydarzenia.'],
   },
   cs: {
     hello: 'Ahoj {name},',
@@ -265,6 +295,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Změna: {event}', 'Čas akce se změnil: {event}\nNový čas: {when}, {where}.'],
     cancelled: ['Zrušeno: {event}', 'Bohužel je akce zrušena: {event}\n({when}, {where}).'],
     reminder: ['Zítra: {event}', 'Připomínka: {event}\n{when}, {where}.\nPokud nemůžeš přijít, odhlas se, aby tvé místo dostal někdo jiný.'],
+    opened_in: ['Otevřeno a jsi přihlášen: {event}', 'Otevřely se přihlášky na akci, která tě zajímala, a přihlásili jsme tě: {event}\n{when}, {where}.\nPokud nemůžeš přijít, odhlas se na stránce akce.'],
+    opened_waitlist: ['Otevřeno – jsi na čekací listině: {event}', 'Otevřely se přihlášky na akci, která tě zajímala, ale je plná, takže jsi na čekací listině: {event}\n{when}, {where}.\nKdyž se někdo odhlásí, postoupíš automaticky.'],
+    opened: ['Přihlášky otevřeny: {event}', 'Otevřely se přihlášky na akci, která tě zajímala: {event}\n{when}, {where}.\nAutomaticky jsme tě přihlásit nemohli; přihlas se na stránce akce.'],
   },
   sk: {
     hello: 'Ahoj {name},',
@@ -276,6 +309,9 @@ const EVENT_TEXTS: Record<MailLang, Record<EventMailKind, [string, string]> & { 
     changed: ['Zmena: {event}', 'Čas podujatia sa zmenil: {event}\nNový čas: {when}, {where}.'],
     cancelled: ['Zrušené: {event}', 'Žiaľ, podujatie je zrušené: {event}\n({when}, {where}).'],
     reminder: ['Zajtra: {event}', 'Pripomienka: {event}\n{when}, {where}.\nAk nemôžeš prísť, odhlás sa, aby tvoje miesto dostal niekto iný.'],
+    opened_in: ['Otvorené a si prihlásený: {event}', 'Otvorili sa prihlášky na podujatie, ktoré ťa zaujímalo, a prihlásili sme ťa: {event}\n{when}, {where}.\nAk nemôžeš prísť, odhlás sa na stránke podujatia.'],
+    opened_waitlist: ['Otvorené – si na čakacej listine: {event}', 'Otvorili sa prihlášky na podujatie, ktoré ťa zaujímalo, ale je plné, takže si na čakacej listine: {event}\n{when}, {where}.\nKeď sa niekto odhlási, postúpiš automaticky.'],
+    opened: ['Prihlášky otvorené: {event}', 'Otvorili sa prihlášky na podujatie, ktoré ťa zaujímalo: {event}\n{when}, {where}.\nAutomaticky sme ťa prihlásiť nemohli; prihlás sa na stránke podujatia.'],
   },
 };
 

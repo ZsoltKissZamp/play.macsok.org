@@ -659,7 +659,7 @@ export function createApp(cfg: AppConfig): Hono {
       storage.listFeedback({ userId: u.id, limit: 100_000 }),
       storage.listGames({ userId: u.id }),
     ]);
-    const mine = events.filter((ev) => ev.participants.some((p) => p.userId === u.id) || ev.tournaments?.some((t) => t.participants.some((p) => p.playerIds.includes(u.id))));
+    const mine = events.filter((ev) => ev.participants.some((p) => p.userId === u.id) || ev.interested?.some((x) => x.userId === u.id) || ev.tournaments?.some((t) => t.participants.some((p) => p.playerIds.includes(u.id))));
     const t = now();
     const data = {
       exportedAt: new Date(t).toISOString(),
@@ -695,6 +695,7 @@ export function createApp(cfg: AppConfig): Hono {
         startsAt: new Date(ev.startsAt).toISOString(),
         status: ev.status,
         participation: ev.participants.find((p) => p.userId === u.id) ?? null,
+        interestedAt: ev.interested?.find((x) => x.userId === u.id) ? new Date(ev.interested.find((x) => x.userId === u.id)!.at).toISOString() : null,
         resultsEntered: (ev.matchReports ?? []).filter((r) => r.userId === u.id),
       })),
       stats: computeUserStats(
@@ -2235,7 +2236,8 @@ export function createApp(cfg: AppConfig): Hono {
    */
   function canSeeEvent(u: User | null, ev: PlayEvent, doc: LocationDoc, token?: string | null): boolean {
     if (canManage(u, doc)) return true;
-    if (ev.status === 'draft') return false;
+    // A draft shown ahead (PLAN.md 18): like a published open event.
+    if (ev.status === 'draft') return !!ev.announced && ev.access === 'open' && doc.public;
     if (ev.access === 'open' && doc.public) return true;
     if (linkOk(ev, token)) return true;
     const p = u && u.status !== 'banned' ? ev.participants.find((x) => x.userId === u.id) : undefined;
@@ -2362,24 +2364,45 @@ export function createApp(cfg: AppConfig): Hono {
   /** The organizer's changes: the fields (the whole form) and/or the status. */
   app.patch('/api/events/:id', async (c) => {
     const { ev: old, doc, u } = await needManager(c);
-    const b = await body<Record<string, unknown> & { status?: string }>(c);
+    const b = await body<Record<string, unknown> & { status?: string; announced?: unknown }>(c);
     const input = b.name !== undefined ? E.parseEventInput(b, doc) : undefined;
     const status = b.status as PlayEvent['status'] | undefined;
     if (status !== undefined && !['draft', 'published', 'finished', 'cancelled'].includes(status)) fail('err_bad_request');
+    if (b.announced !== undefined && typeof b.announced !== 'boolean') fail('err_bad_request');
+    const announce = b.announced as boolean | undefined;
     const t = now();
-    const { ev, result: up } = await changeEvent(old.id, (ev) => {
+    // Published from an announced draft: the interested are signed up (PLAN.md 18).
+    const interested = new Map<Id, User>();
+    if (status === 'published' && old.status === 'draft')
+      for (const x of old.interested ?? []) {
+        const v = await storage.getUser(x.userId);
+        if (v) interested.set(v.id, v);
+      }
+    const { ev, result } = await changeEvent(old.id, (ev) => {
       const up = input ? E.updateEvent(ev, input, t) : [];
+      if (announce !== undefined && announce !== !!ev.announced) E.setAnnounced(ev, announce, t);
+      const wasDraft = ev.status === 'draft';
       if (status && status !== ev.status) E.setStatus(ev, status, t);
+      const auto = wasDraft && ev.status === 'published' ? E.signUpInterested(ev, interested, t, (id) => L.bannedHere(doc, id)) : null;
       const h = E.holdOf(ev);
       if (h) E.checkHoldFree(doc, h);
-      return up;
+      return { up, auto };
     });
+    const { up, auto } = result;
     await syncHold(ev);
-    await logEvent('event_change', ev, u.id, { change: status ?? 'edit', promoted: ids(up) });
+    if (announce !== undefined && announce !== !!old.announced) await logEvent('event_announce', ev, u.id, { on: announce });
+    if (input || status) await logEvent('event_change', ev, u.id, { change: status ?? 'edit', promoted: ids(up) });
+    if (auto) {
+      for (const p of auto.joined) await logEvent('event_join', ev, p.userId, { status: p.status, auto: true }, p.userId);
+      await mailEvent('opened_in', ev, ids(auto.joined.filter((p) => p.status === 'registered')));
+      await mailEvent('opened_waitlist', ev, ids(auto.joined.filter((p) => p.status === 'waitlist')));
+      await mailEvent('opened', ev, auto.skipped);
+    }
     // Tell the players what concerns them.
     const active = ids(ev.participants.filter(E.isActive));
     if (ev.status === 'cancelled' && old.status === 'published')
       await mailEvent('cancelled', ev, [...active, ...ids(ev.participants.filter((p) => p.status === 'invited'))]);
+    else if (ev.status === 'cancelled' && old.status === 'draft' && old.announced) await mailEvent('cancelled', ev, (old.interested ?? []).map((x) => x.userId));
     else if (ev.status === 'published' && old.status === 'published' && ev.startsAt !== old.startsAt)
       await mailEvent('changed', ev, active.filter((id) => !up.some((p) => p.userId === id)));
     await mailEvent('promoted', ev, ids(up));
@@ -2412,6 +2435,25 @@ export function createApp(cfg: AppConfig): Hono {
     await logEvent('event_join', ev, u.id, { status: p.status, link: withLink || undefined }, u.id);
     await mailEvent(p.status === 'waitlist' ? 'waitlist' : 'joined', ev, [u.id]);
     return c.json(await eventRes(ev.id, u, withLink));
+  });
+
+  /** "I'm interested" in an announced draft (PLAN.md 18): signed up when it is published. */
+  app.post('/api/events/:id/interest', async (c) => {
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needUser(c);
+    limit(actionLimit(u.id));
+    if (L.bannedHere(doc, u.id)) fail('err_banned_here', 403);
+    const { ev, result: added } = await changeEvent(old.id, (ev) => E.addInterest(ev, u, now()));
+    if (added) await logEvent('event_interest', ev, u.id, undefined, u.id);
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  app.delete('/api/events/:id/interest', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    const { ev, result: removed } = await changeEvent(old.id, (ev) => E.removeInterest(ev, u.id));
+    if (removed) await logEvent('event_uninterest', ev, u.id, undefined, u.id);
+    return c.json(await eventRes(ev.id, u));
   });
 
   app.delete('/api/events/:id/register', async (c) => {

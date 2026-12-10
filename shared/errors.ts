@@ -43,6 +43,7 @@ export const ERR_KEYS = [
   'err_event_closed',
   'err_event_invalid',
   'err_event_joined',
+  'err_interest_full',
   'err_partner',
   'err_no_tournament',
   'err_not_your_match',

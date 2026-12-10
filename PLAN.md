@@ -521,3 +521,16 @@ Döntések:
 
 **Kész (2026-12-10):** `shared/source.ts` (tesztek: `shared/source.test.ts`), `src/ui/source.ts`, a `POST /api/auth/register` `source` mezője, a `GET /api/auth/google/start` `src` paramétere (a Google-süti viszi tovább), `AdminUserView.source`, `GET /api/admin/signups?days=`.
 
+## 18. Előzetes esemény és „Érdekel” (2026-12-10) – kész
+
+Kérés: publikus piszkozatra „Érdekel”-t lehessen nyomni, és közzétételkor automatikusan jelentkezzen, aki érdeklődött.
+
+Döntések:
+- A szervező a piszkozatnál bekapcsolhatja: „Előzetesként mutatom” (`PlayEvent.announced`). Csak nyílt eseménynél (publikus helyszínen); ha az esemény meghívásossá válik, az előzetes és az érdeklődők törlődnek. Az előzetes látszik a listákban és a saját oldalán („Előzetes” címke, QR-kód és plakát), de nem zárolja az asztalokat.
+- „Érdekel”: regisztrált, megerősített, nem tiltott (a helyszínen sem) felhasználó, visszavonható; legfeljebb 500 érdeklődő. A számot mindenki látja, a neveket csak a bejelentkezettek.
+- Közzétételkor az érdeklődők az érdeklődés sorrendjében jelentkeznek (létszám felett várólista); aki nem jelentkezhet (pl. nem fogadta el a szabályzatot), levelet kap, hogy jelentkezzen maga. Levelek: „Megnyílt, és bekerültél”, „Megnyílt – várólistán vagy”, „Megnyílt a jelentkezés” (12 nyelven). Az érdeklődők listája ezután törlődik.
+- Lemondott előzetes: az érdeklődők levelet kapnak.
+- Napló: `event_interest`, `event_uninterest`, `event_announce`; az automatikus jelentkezés `event_join` `auto: true`-val. Fióktörléskor az érdeklődés törlődik; az adatexport tartalmazza.
+
+**Kész (2026-12-10):** szabályok a `shared/events.ts`-ben (`setAnnounced`, `addInterest`, `removeInterest`, `signUpInterested`), `POST`/`DELETE /api/events/:id/interest`, `PATCH /api/events/:id` `announced` mezője, felület az esemény oldalán és a listakártyán.
+

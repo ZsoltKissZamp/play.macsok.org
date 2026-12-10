@@ -36,9 +36,10 @@ export function fmtSpan(t: T, from: number, to: number) {
   return `${fmtDateTime(t, from)}–${sameDay ? fmtTime(t, to) : fmtDateTime(t, to)}`;
 }
 
-function StatusBadge({ status }: { status: EventStatus }) {
+function StatusBadge({ status, announced = false }: { status: EventStatus; announced?: boolean }) {
   const t = useT();
   if (status === 'published') return null;
+  if (status === 'draft' && announced) return <span className="badge badge-pending">{t('ev_announced')}</span>;
   const cls = status === 'cancelled' ? 'badge-locked' : status === 'draft' ? 'badge-pending' : 'badge-closed';
   return <span className={`badge ${cls}`}>{t(statusKey(status))}</span>;
 }
@@ -82,7 +83,7 @@ const archiveLink = (locationId?: string) => `/events/past${locationId ? `?l=${e
 function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
   const t = useT();
   const tag =
-    e.status === 'draft' ? <Tag tone="warn">{t(statusKey(e.status))}</Tag> : e.status === 'cancelled' ? <Tag tone="danger">{t(statusKey(e.status))}</Tag> : null;
+    e.status === 'draft' ? <Tag tone="warn">{t(e.announced ? 'ev_announced' : statusKey(e.status))}</Tag> : e.status === 'cancelled' ? <Tag tone="danger">{t(statusKey(e.status))}</Tag> : null;
   return (
     <Link to={`/e/${e.id}`} className="card card-link tile">
       <div className="tile-head">
@@ -105,7 +106,8 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
         </div>
       ) : (
         <div className="tile-foot">
-          <span className="muted">{countLine(t, e)}</span>
+          <span className="muted">{e.announced ? t('ev_interested_n', { n: e.interested ?? 0 }) : countLine(t, e)}</span>
+          {e.myInterest && <span className="tile-me tile-me-soft">★ {t('ev_interested_me')}</span>}
           {e.my && (
             <span className={e.my === 'registered' ? 'tile-me' : 'tile-me tile-me-soft'}>
               {e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : `✓ ${t('ev_me_in')}`}
@@ -244,7 +246,7 @@ export function EventPage() {
           {t(evTypeKey(ev.type))} · <Link to={`/l/${ev.locationId}`}>{ev.locationName}</Link> <UnofficialTag official={ev.locationOfficial} />
         </p>
         <h1>
-          {ev.name} <StatusBadge status={ev.status} />
+          {ev.name} <StatusBadge status={ev.status} announced={ev.announced} />
         </h1>
         <p>
           <b>{fmtSpan(t, ev.startsAt, ev.endsAt)}</b>
@@ -300,6 +302,7 @@ export function EventPage() {
           {ev.status === 'published' && (
             <Signup ev={ev} now={now} loginPath={path} busy={act.busy} onSend={send} loggedIn={!!user} invite={invite} />
           )}
+          {ev.announced && <Interest ev={ev} loginPath={path} loggedIn={!!user} busy={act.busy} onSend={send} />}
           <ErrorBox error={act.error} />
 
           {ev.myMatch && (
@@ -399,7 +402,7 @@ export function EventPage() {
           {!user && ev.registered + ev.waitlist > 0 && <p className="muted small">{t('ev_names_login')}</p>}
 
 
-          {ev.access === 'open' && ev.status !== 'draft' && ev.status !== 'cancelled' && (
+          {ev.access === 'open' && (ev.status !== 'draft' || ev.announced) && ev.status !== 'cancelled' && (
             <Card className="center">
               <Qr value={eventLink(ev.id)} size={180} />
               <p className="muted small">{t('ev_qr_text')}</p>
@@ -424,6 +427,39 @@ export function EventPage() {
 }
 
 type Send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
+
+/** An announced draft (PLAN.md 18): "I'm interested", signed up automatically when it opens. */
+function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEventView; loginPath: string; loggedIn: boolean; busy: boolean; onSend: Send }) {
+  const t = useT();
+  return (
+    <Card className="card-accent">
+      <h2>{t('ev_announced_title')}</h2>
+      <p className="muted small">{t('ev_announced_text')}</p>
+      <p>
+        <b>{t('ev_interested_n', { n: ev.interestedCount })}</b>
+        {ev.interested && ev.interested.length > 0 && <span className="muted small"> · {ev.interested.join(', ')}</span>}
+      </p>
+      {!loggedIn ? (
+        <Link className="btn btn-primary btn-big" to={`/login?next=${encodeURIComponent(loginPath)}`}>
+          {t('auth_login')}
+        </Link>
+      ) : ev.myInterest ? (
+        <>
+          <div className="alert alert-ok">★ {t('ev_interested_yes')}</div>
+          <button className="btn" disabled={busy} onClick={() => onSend('DELETE', '/interest')}>
+            {t('ev_interest_off')}
+          </button>
+        </>
+      ) : (
+        ev.interestOpen && (
+          <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/interest')}>
+            ★ {t('ev_interest')}
+          </button>
+        )
+      )}
+    </Card>
+  );
+}
 
 function Signup({
   ev,
@@ -555,7 +591,21 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
       {ev.status === 'draft' && (
         <div className="manage-section">
           <p className="muted small">{t('ev_draft_text')}</p>
-          <button className="btn btn-primary btn-wide" disabled={busy} onClick={status('published')}>
+          {ev.access === 'open' && (
+            <label className="check">
+              <input type="checkbox" checked={ev.announced} disabled={busy} onChange={(e) => onSend('PATCH', '', { announced: e.target.checked })} />
+              {t('ev_announce')}
+            </label>
+          )}
+          {ev.access === 'open' && <p className="muted small">{t(ev.announced ? 'ev_announce_on' : 'ev_announce_hint')}</p>}
+          {ev.announced && ev.interestedCount > 0 && <p className="small">{t('ev_publish_interested', { n: ev.interestedCount })}</p>}
+          <button
+            className="btn btn-primary btn-wide"
+            disabled={busy}
+            onClick={() =>
+              (!ev.interestedCount || confirm(t('ev_publish_interested', { n: ev.interestedCount }))) && onSend('PATCH', '', { status: 'published' })
+            }
+          >
             {t('ev_publish')}
           </button>
         </div>
