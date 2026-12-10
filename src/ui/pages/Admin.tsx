@@ -911,6 +911,7 @@ export function AdminUsersPage() {
   if (me?.user?.role !== 'admin') return <ErrorBox error="err_forbidden" />;
   return (
     <div className="stack">
+      <BackLink fallback="/admin" />
       <h1>{t('admin_users')}</h1>
       <p className="muted small">{t('admin_roles_text')}</p>
       <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
