@@ -1,11 +1,11 @@
 // Photos of a location and its tables: the bar and the admins add, order and remove them, and
 // decide whether visitors who are not logged in may see them.
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import type { LocationView } from '../../../shared/api';
 import { MAX_LOCATION_PHOTOS, MAX_TABLE_PHOTOS } from '../../../shared/types';
 import { ApiError, api } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Loading, PhotoButton } from '../components';
+import { BackLink, Card, ErrorBox, Loading, PhotoButton } from '../components';
 import { useAction, usePoll } from '../hooks';
 import { imgUrl, toJpeg } from '../images';
 
@@ -13,7 +13,6 @@ type Res = { location: LocationView; serverNow: number };
 
 export function PhotosPage() {
   const t = useT();
-  const nav = useNavigate();
   const { id = '' } = useParams();
   const res = usePoll(() => api<Res>('GET', `/locations/${encodeURIComponent(id)}/photos`), [id], 60000);
   const act = useAction();
@@ -58,9 +57,7 @@ export function PhotosPage() {
 
   return (
     <div className="stack">
-      <button className="btn btn-ghost btn-sm self-start" onClick={() => nav(-1)}>
-        ← {t('back')}
-      </button>
+      <BackLink fallback={`/l/${encodeURIComponent(id)}`} />
       <h1>{t('photos_title', { name: loc.name })}</h1>
       <ErrorBox error={act.error} params={act.params} />
 

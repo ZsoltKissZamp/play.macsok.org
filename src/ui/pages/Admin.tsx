@@ -7,7 +7,7 @@ import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
 import { MAX_NEW_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
-import { Avatar, Card, ErrorBox, HiddenBadge, Loading, Qr, StateBadge, tableLink } from '../components';
+import { Avatar, BackLink, Card, ErrorBox, HiddenBadge, Loading, Qr, StateBadge, tableLink } from '../components';
 import { fmtDateTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -210,9 +210,7 @@ export function AdminLocationPage() {
           <button className="btn btn-primary" disabled={act.busy} onClick={() => change('POST', '/restore')}>
             {t('admin_restore')}
           </button>
-          <Link className="btn btn-ghost" to="/admin">
-            ← {t('back')}
-          </Link>
+          <BackLink to="/admin" />
         </div>
         <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
       </div>
@@ -620,9 +618,7 @@ export function QrSheetPage({ bar = false }: { bar?: boolean }) {
     <div className="stack">
       {tables.length === 0 && <div className="alert alert-warn">{t('admin_qr_none')}</div>}
       <div className="row no-print">
-        <Link className="btn btn-sm" to={bar ? `/bar/${id}` : `/admin/l/${id}`}>
-          {t('back')}
-        </Link>
+        <BackLink to={bar ? `/bar/${id}` : `/admin/l/${id}`} />
         <button className="btn btn-sm btn-primary" onClick={() => print()}>
           {t('print')}
         </button>

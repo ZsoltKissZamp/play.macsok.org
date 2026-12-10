@@ -301,7 +301,7 @@ input, select, textarea, button { font: inherit; color: inherit; }
 .warn { color: var(--warn); }
 
 /* ---------- footer ---------- */
-.foot { max-width: 1100px; margin: 0 auto; padding: 0 16px 32px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+.foot { max-width: 1100px; margin: 0 auto; padding: 0 16px 32px; display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap; font-size: 14px; }
 .foot select { width: auto; padding: 6px 8px; font-size: 14px; }
 
 /* ---------- forms ---------- */
@@ -383,7 +383,7 @@ table.log { border-collapse: collapse; width: 100%; font-size: 14px; }
 table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .qr { display: block; }
 
-.stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 340px)); gap: 16px; }
 .sticker {
   border: 2px dashed #bbb; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px;
   background: #fff; color: #000; break-inside: avoid; text-align: center;
@@ -451,6 +451,7 @@ label.check input { width: auto; margin: 0; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
+.poster-page { max-width: 640px; margin: 0 auto; width: 100%; }
 .poster { max-width: 640px; margin: 0 auto; padding: 32px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; border: 2px solid #000; background: #fff; color: #000; }
 .poster .sticker-brand { font-size: 28px; }
 .poster-type { text-transform: uppercase; letter-spacing: .1em; margin: 0; }
@@ -648,7 +649,8 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .ev-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 .ev-main, .ev-side { min-width: 0; }
 @media (min-width: 980px) {
-  .ev-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); }
+  /* Only the organizer has the side column; everyone else keeps the one column, full width. */
+  .ev-cols-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); }
 }
 /* A participant: name, the "here" toggle, remove — always in the same columns. */
 .list li.ev-person { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 12px; }
@@ -695,3 +697,4 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .btn-link { background: none; border: 0; padding: 2px 0; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 14px; align-self: flex-start; }
 .btn-link:hover { color: var(--text); }
 .btn-link:disabled { opacity: .45; cursor: default; }
+.back-link { align-self: flex-start; padding-left: 4px; padding-right: 8px; }

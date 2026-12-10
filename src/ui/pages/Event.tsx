@@ -16,7 +16,7 @@ import {
 } from '../../../shared/types';
 import { api, noteServerTime } from '../../api';
 import { useT, type Key, type T } from '../../i18n';
-import { Card, ErrorBox, Loading, Qr } from '../components';
+import { BackLink, Card, ErrorBox, Loading, Qr } from '../components';
 import { fmtDateTime, fmtTime } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { modeLabel } from '../tournament';
@@ -177,9 +177,7 @@ export function EventArchivePage() {
   const back = locationId ? `/l/${encodeURIComponent(locationId)}` : '/';
   return (
     <div className="stack">
-      <Link to={back} className="small">
-        ← {t('back')}
-      </Link>
+      <BackLink to={back} />
       <h1>
         {t('ev_archive')}
         {locationId && items?.[0] && <span className="muted"> · {items[0].locationName}</span>}
@@ -252,7 +250,7 @@ export function EventPage() {
       {ev.status === 'cancelled' && <div className="alert alert-danger">{t('ev_cancelled_text')}</div>}
       {ev.status === 'published' && now >= ev.endsAt && <div className="alert alert-warn">{t('ev_over')}</div>}
 
-      <div className="ev-cols">
+      <div className={ev.canManage ? 'ev-cols ev-cols-2' : 'ev-cols'}>
         <div className="stack ev-main">
 
           <Card>
@@ -781,11 +779,9 @@ export function EventPosterPage() {
   // The invitation poster (organizers only): its QR code lets anyone with it sign up.
   const invite = params.get('invite') ? ev.inviteToken : undefined;
   return (
-    <div className="stack">
+    <div className="stack poster-page">
       <div className="row no-print">
-        <Link className="btn btn-sm" to={`/e/${ev.id}`}>
-          {t('back')}
-        </Link>
+        <BackLink to={`/e/${ev.id}`} />
         <button className="btn btn-sm btn-primary" onClick={() => print()}>
           {t('print')}
         </button>

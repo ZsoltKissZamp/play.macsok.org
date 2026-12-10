@@ -1,9 +1,30 @@
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { TableState } from '../../shared/api';
 import { useT } from '../i18n';
 import { stateKey } from './format';
 import { imgUrl } from './images';
+
+// The one "← Back" control every page uses. With `to` it links there; without it it goes back in
+// history, falling back to `fallback` when the page was opened directly (nothing to go back to).
+export function BackLink({ to, fallback = '/' }: { to?: string; fallback?: string }) {
+  const t = useT();
+  const nav = useNavigate();
+  const cls = 'btn btn-ghost btn-sm back-link no-print';
+  if (to)
+    return (
+      <Link className={cls} to={to}>
+        ← {t('back')}
+      </Link>
+    );
+  const hasHistory = (window.history.state?.idx ?? 0) > 0;
+  return (
+    <button type="button" className={cls} onClick={() => (hasHistory ? nav(-1) : nav(fallback))}>
+      ← {t('back')}
+    </button>
+  );
+}
 
 export function ErrorBox({ error, params }: { error: string | null | undefined; params?: Record<string, string | number> }) {
   const t = useT();
