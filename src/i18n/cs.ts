@@ -870,4 +870,6 @@ export const cs: Record<Key, string> = {
   admin_feedback_show_done: 'Zobrazit vyřízené',
   admin_feedback_deleted_user: 'Smazaný uživatel',
   admin_feedback_reply: 'Odpovědět e-mailem',
+  crash_text: 'Při zobrazení stránky došlo k chybě.',
+  crash_reload: 'Načíst znovu',
 };

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { LANGS, setLang, useT, type Lang } from '../../i18n';
 import { Avatar, Card, ErrorBox, PhotoButton } from '../components';
@@ -10,7 +10,6 @@ import { THEMES, type Theme } from '../../../shared/types';
 import { getTheme, setTheme } from '../theme';
 import type { Key } from '../../i18n';
 import { LOG_RETENTION_DAYS } from '../../../shared/legal';
-import { LegalLinks } from './Legal';
 
 export function ProfilePage() {
   const t = useT();
@@ -88,11 +87,6 @@ export function ProfilePage() {
             ))}
           </select>
         </label>
-        <p className="row">
-          <Link to="/rules">{t('rules_title')}</Link>
-          <LegalLinks />
-          <Link to="/feedback?from=%2Fprofile">💬 {t('fb_button')}</Link>
-        </p>
       </Card>
       <DataCard />
       <button className="btn btn-ghost" onClick={() => act.run(() => api('POST', '/auth/logout')).then(() => nav('/'))}>

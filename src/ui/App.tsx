@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { TERMS_VERSION } from '../../shared/legal';
 import { RULES_VERSION } from '../../shared/types';
@@ -31,10 +31,48 @@ export function App() {
   return (
     <HashRouter>
       <Header />
-      <main className="main">{ready ? <Gate /> : null}</main>
+      <main className="main">{ready ? <SafeGate /> : null}</main>
       <Footer />
       <FirstVisitNotice />
     </HashRouter>
+  );
+}
+
+/**
+ * A page that throws shows a message with a reload button, not a blank screen. Keyed by the
+ * path, so going to another page (or back) tries again.
+ */
+class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.error('play: page failed', e);
+  }
+  render() {
+    return this.state.failed ? <Crashed /> : this.props.children;
+  }
+}
+
+function Crashed() {
+  const t = useT();
+  return (
+    <div className="card narrow stack">
+      <p>{t('crash_text')}</p>
+      <button className="btn btn-primary self-start" onClick={() => location.reload()}>
+        {t('crash_reload')}
+      </button>
+    </div>
+  );
+}
+
+function SafeGate() {
+  const { pathname } = useLocation();
+  return (
+    <Boundary key={pathname}>
+      <Gate />
+    </Boundary>
   );
 }
 
@@ -71,7 +109,9 @@ function Header() {
             {user.avatarId && <Avatar id={user.avatarId} name={user.name} size={24} />}
             {user.name}
           </NavLink>
-        ) : <NavLink to="/login">{t('nav_login')}</NavLink>}
+        ) : (
+          <NavLink to="/login">{t('nav_login')}</NavLink>
+        )}
       </nav>
     </header>
   );
@@ -165,23 +205,21 @@ function FeedbackLink() {
 function Footer() {
   const t = useT();
   const me = useMe();
-  // Logged-in users have the language and rules on their profile page; the legal pages are always here.
-  if (me?.user)
-    return (
-      <footer className="foot no-print">
-        <FeedbackLink />
-        <LegalLinks />
-      </footer>
-    );
+  // The same links for everyone (here only, not repeated on the pages); the language for
+  // logged-in users is on their profile page.
   return (
     <footer className="foot no-print">
-      <select name="lang" aria-label={t('profile_lang')} value={t.lang} onChange={(e) => void setLang(e.target.value as Lang)}>
-        {LANGS.map((l) => (
-          <option key={l.code} value={l.code}>
-            {l.label}
-          </option>
-        ))}
-      </select>
+      {me?.user ? (
+        <FeedbackLink />
+      ) : (
+        <select name="lang" aria-label={t('profile_lang')} value={t.lang} onChange={(e) => void setLang(e.target.value as Lang)}>
+          {LANGS.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+      )}
       <Link to="/rules">{t('rules_title')}</Link>
       <LegalLinks />
       <a href="https://macsok.org">macsok.org</a>
@@ -200,4 +238,3 @@ function BrandIcon() {
     </svg>
   );
 }
-

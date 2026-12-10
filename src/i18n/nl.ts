@@ -870,4 +870,6 @@ export const nl: Record<Key, string> = {
   admin_feedback_show_done: 'Ook afgehandelde',
   admin_feedback_deleted_user: 'Verwijderde gebruiker',
   admin_feedback_reply: 'Antwoorden per e-mail',
+  crash_text: 'Er ging iets mis bij het tonen van deze pagina.',
+  crash_reload: 'Opnieuw laden',
 };

@@ -881,6 +881,8 @@ export const hu = {
   admin_feedback_show_done: 'Lezártak is',
   admin_feedback_deleted_user: 'Törölt felhasználó',
   admin_feedback_reply: 'Válasz e-mailben',
+  crash_text: 'Hiba történt az oldal megjelenítésekor.',
+  crash_reload: 'Újratöltés',
 };
 
 export type Key = keyof typeof hu;

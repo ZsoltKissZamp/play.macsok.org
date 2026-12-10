@@ -870,4 +870,6 @@ export const es: Record<Key, string> = {
   admin_feedback_show_done: 'Mostrar resueltos',
   admin_feedback_deleted_user: 'Usuario eliminado',
   admin_feedback_reply: 'Responder por correo',
+  crash_text: 'Algo salió mal al mostrar esta página.',
+  crash_reload: 'Recargar',
 };

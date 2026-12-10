@@ -870,4 +870,6 @@ export const ro: Record<Key, string> = {
   admin_feedback_show_done: 'Arată și cele rezolvate',
   admin_feedback_deleted_user: 'Utilizator șters',
   admin_feedback_reply: 'Răspunde prin e-mail',
+  crash_text: 'A apărut o eroare la afișarea paginii.',
+  crash_reload: 'Reîncarcă',
 };

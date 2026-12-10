@@ -870,4 +870,6 @@ export const sk: Record<Key, string> = {
   admin_feedback_show_done: 'Zobraziť vybavené',
   admin_feedback_deleted_user: 'Zmazaný používateľ',
   admin_feedback_reply: 'Odpovedať e-mailom',
+  crash_text: 'Pri zobrazení stránky nastala chyba.',
+  crash_reload: 'Načítať znova',
 };

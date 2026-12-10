@@ -7,7 +7,7 @@ import { LOG_RETENTION_DAYS, MIN_AGE, NOTICE_VERSION, OPERATOR, TERMS_VERSION } 
 import { api } from '../../api';
 import { useT, type Lang } from '../../i18n';
 import type { LegalSource, LegalTexts } from '../../legal/types';
-import { Card, ErrorBox } from '../components';
+import { BackLink, Card, ErrorBox } from '../components';
 import { useAction, useMe } from '../hooks';
 
 const SOURCES: Partial<Record<Lang, () => Promise<{ default: LegalSource }>>> = {
@@ -40,40 +40,43 @@ function Filled({ s }: { s: string }) {
 export function LegalPage({ doc }: { doc: 'terms' | 'privacy' }) {
   const t = useT();
   const { texts, fallback } = useLegal(t.lang);
-  useEffect(() => window.scrollTo(0, 0), [doc]);
+  // A block, not an arrow's value: whatever scrollTo returns (extensions replace it) must not
+  // become the effect's cleanup, which React would call as a function when the page closes.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [doc]);
   const d = texts?.[doc];
   return (
-    <Card className="narrow legal">
-      {fallback && <p className="muted small">{t('legal_lang_note')}</p>}
-      {d && (
-        <>
-          <h1>{d.title}</h1>
-          {d.sections.map((s) => (
-            <section key={s.h}>
-              <h2>{s.h}</h2>
-              {s.p?.map((x, i) => (
-                <p key={i}>
-                  <Filled s={x} />
-                </p>
-              ))}
-              {s.ul && (
-                <ul>
-                  {s.ul.map((x, i) => (
-                    <li key={i}>
-                      <Filled s={x} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
-        </>
-      )}
-      <p className="row">
-        {doc === 'terms' ? <Link to="/privacy">{t('legal_privacy')}</Link> : <Link to="/terms">{t('legal_terms')}</Link>}
-        <Link to="/rules">{t('rules_title')}</Link>
-      </p>
-    </Card>
+    <div className="stack narrow">
+      <BackLink />
+      <Card className="legal">
+        {fallback && <p className="muted small">{t('legal_lang_note')}</p>}
+        {d && (
+          <>
+            <h1>{d.title}</h1>
+            {d.sections.map((s) => (
+              <section key={s.h}>
+                <h2>{s.h}</h2>
+                {s.p?.map((x, i) => (
+                  <p key={i}>
+                    <Filled s={x} />
+                  </p>
+                ))}
+                {s.ul && (
+                  <ul>
+                    {s.ul.map((x, i) => (
+                      <li key={i}>
+                        <Filled s={x} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </>
+        )}
+      </Card>
+    </div>
   );
 }
 

@@ -870,4 +870,6 @@ export const en: Record<Key, string> = {
   admin_feedback_show_done: 'Show handled',
   admin_feedback_deleted_user: 'Deleted user',
   admin_feedback_reply: 'Reply by email',
+  crash_text: 'Something went wrong showing this page.',
+  crash_reload: 'Reload',
 };

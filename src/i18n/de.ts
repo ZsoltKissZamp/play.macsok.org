@@ -870,4 +870,6 @@ export const de: Record<Key, string> = {
   admin_feedback_show_done: 'Erledigte zeigen',
   admin_feedback_deleted_user: 'Gelöschter Benutzer',
   admin_feedback_reply: 'Per E-Mail antworten',
+  crash_text: 'Beim Anzeigen der Seite ist ein Fehler aufgetreten.',
+  crash_reload: 'Neu laden',
 };
