@@ -2,8 +2,10 @@
 // storage.updateLocation, so two people can never take the same table.
 import { randomInt, randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
+import { getConnInfo } from '@hono/node-server/conninfo';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { HTTPException } from 'hono/http-exception';
 import type {
   AdminLocationRes,
   AdminLocationSummary,
@@ -120,9 +122,28 @@ export function createApp(cfg: AppConfig): Hono {
   // Cookies are SameSite=Lax, and every change needs a JSON body, which a form on another
   // site cannot send: together that keeps other sites from acting for the user. The one form
   // taken is Google's answer, which only passes code and state on (see the Google section).
+  // The same security headers as public/.htaccess, for what this server answers itself (the API,
+  // and the built app where no web server stands in front).
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('Strict-Transport-Security', 'max-age=15552000');
+    c.header('X-Frame-Options', 'DENY');
+    c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    c.header('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
+    c.header('Cross-Origin-Opener-Policy', 'same-origin');
+    c.header('Cross-Origin-Resource-Policy', 'same-origin');
+    if (!c.res.headers.has('Content-Security-Policy'))
+      c.header(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; " +
+          "manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+      );
+    c.header('X-Content-Type-Options', 'nosniff');
+  });
   app.use('/api/*', async (c, next) => {
     const googleForm = c.req.method === 'POST' && c.req.path === '/api/auth/google/callback';
-    if (c.req.method !== 'GET' && !googleForm && !(c.req.header('content-type') ?? '').includes('application/json'))
+    // GET and HEAD read; every change needs a JSON body.
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && !googleForm && !(c.req.header('content-type') ?? '').includes('application/json'))
       return c.json({ error: 'err_bad_request' }, 415);
     c.header('Cache-Control', 'no-store');
     // Answers are what their Content-Type says: browsers must not guess (an upload posing as HTML).
@@ -130,6 +151,8 @@ export function createApp(cfg: AppConfig): Hono {
     await next();
   });
   app.onError((err, c) => {
+    // Hono's own refusals (a body over the limit: 413) keep their status; not a server error.
+    if (err instanceof HTTPException) return c.json({ error: 'err_bad_request' }, err.status);
     if (err instanceof Fail) return c.json({ error: err.key, ...(err.params ? { params: err.params } : {}) }, err.status as 400);
     console.error(err);
     return c.json({ error: 'err_server' }, 500);
@@ -137,11 +160,28 @@ export function createApp(cfg: AppConfig): Hono {
 
   // ---------------------------------------------------------------- helpers
 
-  const ip = (c: Context) => c.req.header('x-forwarded-for')?.split(',')[0].trim() ?? c.req.header('x-real-ip') ?? 'local';
+  /**
+   * The client's address, for the rate limits. The proxy in front (Plesk's nginx) appends the
+   * address it saw to X-Forwarded-For, so the last entry is the real one; the entries before it
+   * are whatever the client sent, and taking those would let anyone dodge the limits.
+   */
+  const ip = (c: Context) => {
+    const last = c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim();
+    if (last) return last;
+    try {
+      return getConnInfo(c).remote.address ?? 'local';
+    } catch {
+      return 'local'; // the tests call the app without a socket
+    }
+  };
   const limit = (ok: boolean) => ok || fail('err_rate_limit', 429);
   const cookieOpts = { httpOnly: true, secure: cfg.secureCookies, sameSite: 'Lax' as const, path: '/', maxAge: COOKIE_DAYS * 86400 };
-  /** ADMIN_EMAILS are admins whatever their stored role: nobody can lock them out. */
-  const isFixedAdmin = (u: User) => admins.has(u.email.toLowerCase());
+  /**
+   * ADMIN_EMAILS are admins whatever their stored role: nobody can lock them out. Only once the
+   * address is proven (verified, or Google): otherwise anyone could register an admin's address
+   * that has no account yet and be an admin at once.
+   */
+  const isFixedAdmin = (u: User) => u.verified && admins.has(u.email.toLowerCase());
   const roleOf = (u: User): Role => (isFixedAdmin(u) ? 'admin' : (u.role ?? 'user'));
   const isAdmin = (u: User) => roleOf(u) === 'admin';
   const log = (e: Omit<LogEvent, 'at'> & { at?: number }) => storage.log({ at: now(), ...e });
@@ -154,6 +194,11 @@ export function createApp(cfg: AppConfig): Hono {
   }
   async function needUser(c: Context): Promise<User> {
     return (await currentUser(c)) ?? fail('err_login_required', 401);
+  }
+  /** A logged-in user who is not banned. */
+  async function needActive(c: Context): Promise<User> {
+    const u = await needUser(c);
+    return u.status === 'banned' ? fail('err_banned', 403) : u;
   }
   const login = (c: Context, u: User) => setCookie(c, SESSION_COOKIE, signer.session(u.id, u.sessionVersion), cookieOpts);
 
@@ -462,6 +507,8 @@ export function createApp(cfg: AppConfig): Hono {
     const u = await needUser(c);
     const b = await body<{ name?: string; lang?: string }>(c);
     if (b.name !== undefined && !isStr(b.name, 2, 60)) fail('err_bad_name');
+    // A banned user keeps the language, but not a new name (shown to the bar and to players).
+    if (b.name !== undefined && b.name.trim() !== u.name && u.status === 'banned') fail('err_banned', 403);
     const next = await storage.updateUser(u.id, (x) => ({
       ...x,
       name: b.name !== undefined ? b.name.trim() : x.name,
@@ -560,7 +607,7 @@ export function createApp(cfg: AppConfig): Hono {
   });
 
   app.post('/api/me/avatar', async (c) => {
-    const u = await needUser(c);
+    const u = await needActive(c);
     limit(uploadLimit(u.id));
     const data = uploadedImage(await body<{ data?: unknown }>(c));
     const id = randomUUID();
@@ -726,7 +773,7 @@ export function createApp(cfg: AppConfig): Hono {
   });
 
   app.post('/api/t/:qr/report', async (c) => {
-    const u = await needUser(c);
+    const u = await needActive(c);
     limit(actionLimit(u.id));
     const b = await body<{ note?: string }>(c);
     if (!isStr(b.note, 1, 1000)) fail('err_bad_request');

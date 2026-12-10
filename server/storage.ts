@@ -74,6 +74,8 @@ export interface Storage {
 }
 
 const norm = (email: string) => email.trim().toLowerCase();
+/** A search word taken literally by LIKE (whose escape character is the backslash): % and _ are no wildcards. */
+const likeEscape = (s: string) => s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 // ------------------------------------------------------------------ memory
 
@@ -389,8 +391,8 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       const s = q?.trim();
       const [rows] = s
         ? await pool.query<Rows>('SELECT data FROM play_users WHERE name LIKE ? OR email LIKE ? ORDER BY created_at DESC LIMIT ?', [
-            `%${s}%`,
-            `%${s.toLowerCase()}%`,
+            `%${likeEscape(s)}%`,
+            `%${likeEscape(s.toLowerCase())}%`,
             limit,
           ])
         : await pool.query<Rows>('SELECT data FROM play_users ORDER BY created_at DESC LIMIT ?', [limit]);

@@ -928,6 +928,62 @@ describe('API', () => {
     const log = (await boss<Array<{ kind: string; data?: { action?: string } }>>('GET', `/api/admin/locations/${id}/events`)).json;
     expect(log.filter((e) => e.kind === 'manager').map((e) => e.data?.action)).toEqual(expect.arrayContaining(['add', 'remove']));
   });
+
+  it('security: an admin address is admin only once proven; limits by the real address; banned users stay quiet', async () => {
+    const s = setup({ adminEmails: ['boss@x.hu', 'ghost@x.hu'] });
+    // Someone registers an admin's address that has no account yet: no admin without the mail.
+    const ghost = s.client();
+    const me = await ghost<MeRes>('POST', '/api/auth/register', { name: 'Ghost', email: 'Ghost@x.hu', password: 'jelszo123' });
+    expect(me.json.user).toMatchObject({ verified: false, role: 'user' });
+    expect((await ghost('GET', '/api/admin/users')).status).toBe(403);
+    expect((await ghost('POST', '/api/admin/locations', { name: 'Feltört' })).status).toBe(403);
+    // The owner of the address verifies it: admin.
+    const token = decodeURIComponent(s.mails.at(-1)!.text.match(/verify=([^\s]+)/)![1]);
+    await ghost('POST', '/api/auth/verify', { token });
+    expect((await ghost<MeRes>('GET', '/api/me')).json.user?.role).toBe('admin');
+
+    // The rate limit goes by the address the proxy saw (the last X-Forwarded-For entry).
+    const forgot = (xff: string) =>
+      s.app.request('/api/auth/forgot', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': xff },
+        body: JSON.stringify({ email: `nobody${Math.random()}@x.hu` }),
+      });
+    const codes: number[] = [];
+    for (let i = 0; i < 22; i++) codes.push((await forgot(`10.0.0.${i}, 192.0.2.7`)).status);
+    expect(codes.slice(0, 20).every((x) => x === 200)).toBe(true);
+    expect(codes.slice(20)).toEqual([429, 429]);
+    expect((await forgot('192.0.2.8')).status).toBe(200);
+
+    // Too big a body: 413, not a server error.
+    const big = await s.app.request('/api/auth/forgot', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'x'.repeat(100_000) }),
+    });
+    expect(big.status).toBe(413);
+
+    // A banned user cannot post table reports to the bar, nor change their name or picture.
+    const boss = await s.player('boss');
+    const spam = await s.player('spam');
+    type Res = { location: { id: string; tables: Array<{ qrToken: string }> } };
+    const loc = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json.location;
+    const spamId = (await spam<MeRes>('GET', '/api/me')).json.user!.id;
+    await boss('POST', `/api/admin/users/${spamId}/ban`, { banned: true });
+    const again = s.client();
+    await again('POST', '/api/auth/login', { email: 'spam@x.hu', password: 'jelszo123' });
+    expect((await again('POST', `/api/t/${loc.tables[0].qrToken}/report`, { note: 'reklám' })).status).toBe(403);
+    expect((await again('PATCH', '/api/me', { name: 'Új név' })).status).toBe(403);
+    expect((await again('PATCH', '/api/me', { lang: 'en' })).status).toBe(200);
+    expect((await again('POST', '/api/me/avatar', { data: 'AAAA' })).status).toBe(403);
+    // Security headers on every answer; HEAD works like GET (monitoring).
+    const h = await s.app.request('/api/health', { method: 'HEAD' });
+    expect(h.status).toBe(200);
+    expect(h.headers.get('x-frame-options')).toBe('DENY');
+    expect(h.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(h.headers.get('strict-transport-security')).toContain('max-age=');
+    expect(h.headers.get('x-content-type-options')).toBe('nosniff');
+  });
 });
 
 async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {
