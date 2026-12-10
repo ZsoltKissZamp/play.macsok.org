@@ -20,6 +20,7 @@ import type {
   ReportView,
   TableRes,
   TournamentRes,
+  UserStatsRes,
 } from '../shared/api';
 import { Fail, fail } from '../shared/errors';
 import * as T from '../shared/engine/tournament';
@@ -27,6 +28,7 @@ import type { Tournament } from '../shared/engine/types';
 import * as E from '../shared/events';
 import { cleanJpeg } from '../shared/images';
 import * as L from '../shared/logic';
+import { computeUserStats, SESSION_KINDS } from '../shared/stats';
 import {
   ARCHIVE_PAGE,
   BOOKING_MINUTES,
@@ -42,6 +44,7 @@ import {
   RESULT_CONFIRMS,
   ROLES,
   RULES_VERSION,
+  THEMES,
   type Booking,
   type BookingMinutes,
   type EventKind,
@@ -56,6 +59,7 @@ import {
   type ResultConfirm,
   type Role,
   type Settings,
+  type Theme,
   type User,
 } from '../shared/types';
 import { checkPassword, hashPassword, newKey, rateLimiter, Signer } from './auth';
@@ -274,6 +278,7 @@ export function createApp(cfg: AppConfig): Hono {
       banned: user.status === 'banned',
       role: roleOf(user),
       lang: user.lang,
+      ...(user.theme ? { theme: user.theme } : {}),
       ...(user.avatarId ? { avatarId: user.avatarId } : {}),
     };
     return {
@@ -505,16 +510,55 @@ export function createApp(cfg: AppConfig): Hono {
 
   app.patch('/api/me', async (c) => {
     const u = await needUser(c);
-    const b = await body<{ name?: string; lang?: string }>(c);
+    const b = await body<{ name?: string; lang?: string; theme?: unknown }>(c);
     if (b.name !== undefined && !isStr(b.name, 2, 60)) fail('err_bad_name');
+    if (b.theme !== undefined && !THEMES.includes(b.theme as Theme)) fail('err_bad_request');
     // A banned user keeps the language, but not a new name (shown to the bar and to players).
     if (b.name !== undefined && b.name.trim() !== u.name && u.status === 'banned') fail('err_banned', 403);
     const next = await storage.updateUser(u.id, (x) => ({
       ...x,
       name: b.name !== undefined ? b.name.trim() : x.name,
       lang: isStr(b.lang, 2, 10) ? b.lang : x.lang,
+      theme: b.theme !== undefined ? (b.theme as Theme) : x.theme,
     }));
     return c.json(await me(c, next));
+  });
+
+  // ---------------------------------------------------------------- the player's own summary
+
+  /** Recent answers (a minute): the page asks again when the period changes or it is reopened. */
+  const statsCache = new Map<string, { at: number; res: UserStatsRes }>();
+
+  /** The player's own summary; ?from=<ms> limits it to a period (by start). Nobody else's. */
+  app.get('/api/me/stats', async (c) => {
+    const u = await needUser(c);
+    const raw = c.req.query('from');
+    const from = raw === undefined || raw === '' ? null : Number(raw);
+    if (from !== null && !(Number.isInteger(from) && from >= 0)) fail('err_bad_request');
+    const t = now();
+    const key = `${u.id}:${from ?? ''}`;
+    const hit = statsCache.get(key);
+    if (hit && t - hit.at < MIN) return c.json({ ...hit.res, serverNow: t });
+    limit(actionLimit(u.id));
+    const [log, events, docs] = await Promise.all([
+      storage.events({ userId: u.id, kinds: [...SESSION_KINDS], from: from ?? undefined, limit: 20_000 }),
+      // Events last at most a day: one starting a day before the period cannot be in it.
+      storage.listPlayEvents(from === null ? {} : { startsFrom: from - DAY }),
+      storage.listLocations(),
+    ]);
+    const byId = new Map(docs.map((d) => [d.id, d]));
+    const stats = computeUserStats(
+      u.id,
+      log,
+      events,
+      { location: (id) => byId.get(id)?.name, table: (l, tid) => byId.get(l)?.tables.find((x) => x.id === tid)?.name },
+      t,
+      from === null ? {} : { from },
+    );
+    const res: UserStatsRes = { stats, from, serverNow: t };
+    if (statsCache.size > 5000) statsCache.clear();
+    statsCache.set(key, { at: t, res });
+    return c.json(res);
   });
 
   app.post('/api/rules/accept', async (c) => {

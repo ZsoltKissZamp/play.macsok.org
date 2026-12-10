@@ -14,6 +14,7 @@ import { HomePage } from './pages/Home';
 import { LocationPage } from './pages/Location';
 import { PhotosPage } from './pages/Photos';
 import { ProfilePage } from './pages/Profile';
+import { StatsPage } from './pages/Stats';
 import { RulesPage } from './pages/Rules';
 import { TablePage } from './pages/Table';
 
@@ -93,6 +94,7 @@ function Gate() {
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/rules" element={<RulesPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/me/stats" element={<StatsPage />} />
         <Route path="/bar" element={<BarListPage />} />
         <Route path="/bar/:id" element={<BarPage />} />
         <Route path="/bar/:id/qr" element={<QrSheetPage bar />} />

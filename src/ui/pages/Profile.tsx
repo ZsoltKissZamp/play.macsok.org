@@ -5,6 +5,10 @@ import { LANGS, setLang, useT, type Lang } from '../../i18n';
 import { Avatar, Card, ErrorBox, PhotoButton } from '../components';
 import { toJpeg } from '../images';
 import { useAction, useMe } from '../hooks';
+import { StatsCard } from './Stats';
+import { THEMES, type Theme } from '../../../shared/types';
+import { getTheme, setTheme } from '../theme';
+import type { Key } from '../../i18n';
 
 export function ProfilePage() {
   const t = useT();
@@ -69,6 +73,8 @@ export function ProfilePage() {
           </div>
         </form>
       </Card>
+      <StatsCard />
+      <ThemeCard />
       <Card>
         <label>
           {t('profile_lang')}
@@ -88,5 +94,56 @@ export function ProfilePage() {
         {t('auth_logout')}
       </button>
     </div>
+  );
+}
+
+/** The table makers' looks go by their names; the plain ones are translated. */
+const MAKERS: Partial<Record<Theme, string>> = { garlando: 'Garlando', tornado: 'Tornado', leonhart: 'Leonhart' };
+/** Each look's swatch: header, page, its colour (what the choice will look like). */
+const SWATCH: Record<Theme, [string, string, string]> = {
+  system: ['#17201c', 'linear-gradient(135deg, #f4f5f2 50%, #111614 50%)', '#1f7a4d'],
+  light: ['#17201c', '#f4f5f2', '#1f7a4d'],
+  dark: ['#0b0f0d', '#111614', '#4cc38a'],
+  garlando: ['#0f2a57', '#eef2f8', '#1d4f9e'],
+  tornado: ['#000000', '#0e0e10', '#f0524a'],
+  leonhart: ['#0a0a0b', '#141517', '#f2b705'],
+};
+
+/** The look: on this device at once, and in the account (so the other devices follow). */
+function ThemeCard() {
+  const t = useT();
+  const [theme, setLocal] = useState<Theme>(getTheme());
+  const choose = (x: Theme) => {
+    setLocal(x);
+    setTheme(x);
+    void api('PATCH', '/me', { theme: x }).catch(() => undefined);
+  };
+  const label = (x: Theme) => MAKERS[x] ?? t(`theme_${x}` as Key);
+  return (
+    <Card>
+      <h2>{t('theme_title')}</h2>
+      <div className="theme-grid" role="radiogroup" aria-label={t('theme_title')}>
+        {THEMES.map((x) => {
+          const [bar, page, accent] = SWATCH[x];
+          return (
+            <button
+              key={x}
+              type="button"
+              role="radio"
+              aria-checked={theme === x}
+              className={`theme-option${theme === x ? ' on' : ''}`}
+              onClick={() => choose(x)}
+            >
+              <span className="theme-swatch" style={{ background: page }} aria-hidden>
+                <span style={{ background: bar }} />
+                <span style={{ background: accent }} />
+              </span>
+              {label(x)}
+            </button>
+          );
+        })}
+      </div>
+      <p className="muted small">{t('theme_hint')}</p>
+    </Card>
   );
 }

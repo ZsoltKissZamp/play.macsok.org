@@ -167,6 +167,13 @@ export interface LocationDoc {
   intents: Intent[];
 }
 
+/**
+ * How the app looks: the system's light or dark, either of them, or the colours of a table
+ * maker (only colours: no names or marks of theirs on the page beyond the choice itself).
+ */
+export const THEMES = ['system', 'light', 'dark', 'garlando', 'tornado', 'leonhart'] as const;
+export type Theme = (typeof THEMES)[number];
+
 export interface User {
   id: Id;
   email: string;
@@ -191,6 +198,8 @@ export interface User {
   /** Bumped to log the user out everywhere (password change, ban). */
   sessionVersion: number;
   lang?: string;
+  /** The look they chose (every device they log in on follows it). */
+  theme?: Theme;
   /** The profile picture (an image id); shown to logged-in users only. */
   avatarId?: Id;
   /** The Google account ("sub") the user logs in with, once they used it. */

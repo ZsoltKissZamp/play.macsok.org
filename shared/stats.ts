@@ -1,0 +1,161 @@
+// A player's own summary: tournament matches and goals (team goals: who scored is not kept),
+// places, events, and the time at the tables. Pure functions over the log and the event
+// documents; the server reads those and caches the answer for a short while.
+import type { TournamentPlace, UserStats } from './api';
+import { bracketPlaces, modeById } from './engine/modes';
+import { goals } from './engine/result';
+import { computeStandings } from './engine/standings';
+import type { Tournament } from './engine/types';
+import { isActive, sideOf } from './events';
+import type { Id, LogEvent, PlayEvent } from './types';
+
+const MIN = 60_000;
+/** The tournaments shown in the list (newest first); the counts cover all of them. */
+export const STATS_TOURNAMENT_LIST = 20;
+/** The most played tables shown. */
+export const STATS_TOP_TABLES = 3;
+
+/** The log entries a player's table time is made of. */
+export const SESSION_KINDS = ['approve', 'book', 'extend', 'end'] as const;
+
+export interface Period {
+  from?: number;
+  to?: number;
+}
+const inPeriod = (at: number, p: Period) => (p.from === undefined || at >= p.from) && (p.to === undefined || at < p.to);
+
+export interface TableSession {
+  bookingId: Id;
+  locationId: Id;
+  tableId: Id;
+  startsAt: number;
+  minutes: number;
+}
+
+/**
+ * The player's table sessions from the log: each approved booking (or an old direct one), as
+ * long as it lasted: until it was ended, otherwise its booked time with the extensions. One
+ * still running counts until now.
+ */
+export function sessionsOf(log: LogEvent[], userId: Id, now: number): TableSession[] {
+  const byBooking = new Map<Id, LogEvent[]>();
+  for (const e of log) {
+    if (e.userId !== userId || !e.bookingId || !(SESSION_KINDS as readonly string[]).includes(e.kind)) continue;
+    byBooking.set(e.bookingId, [...(byBooking.get(e.bookingId) ?? []), e]);
+  }
+  const out: TableSession[] = [];
+  for (const [bookingId, es] of byBooking) {
+    const start = es.filter((e) => e.kind === 'approve' || e.kind === 'book').sort((a, b) => a.at - b.at)[0];
+    if (!start?.locationId || !start.tableId) continue;
+    const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0);
+    const booked = num(start.data?.minutes) + es.filter((e) => e.kind === 'extend').reduce((s, e) => s + num(e.data?.minutes), 0);
+    const plannedEnd = start.at + booked * MIN;
+    const ended = es.filter((e) => e.kind === 'end' && e.at >= start.at).sort((a, b) => a.at - b.at)[0];
+    const end = Math.min(plannedEnd, ended?.at ?? plannedEnd, now);
+    out.push({ bookingId, locationId: start.locationId, tableId: start.tableId, startsAt: start.at, minutes: Math.max(0, Math.round((end - start.at) / MIN)) });
+  }
+  return out.sort((a, b) => b.startsAt - a.startsAt);
+}
+
+/** The player's place in a finished tournament, if it has one (not in groups). */
+export function placeOf(t: Tournament, userId: Id): number | null {
+  if (t.status !== 'finished') return null;
+  const mine = t.participants.find((p) => p.playerIds.includes(userId));
+  if (!mine) return null;
+  if (modeById(t.mode).bracket) return bracketPlaces(t).get(mine.id) ?? null;
+  const st = computeStandings(t);
+  if (new Set(st.map((r) => r.group ?? 0)).size > 1) return null;
+  return st.find((r) => r.participantId === mine.id)?.rank ?? null;
+}
+
+export interface StatsNames {
+  location: (id: Id) => string | undefined;
+  table: (locationId: Id, tableId: Id) => string | undefined;
+}
+
+/** Everything for the player's summary in a period (by the start of a session or an event). */
+export function computeUserStats(
+  userId: Id,
+  log: LogEvent[],
+  events: PlayEvent[],
+  names: StatsNames,
+  now: number,
+  period: Period = {},
+): UserStats {
+  const matches = { played: 0, won: 0, lost: 0, drawn: 0, goalsFor: 0, goalsAgainst: 0 };
+  const tournaments: TournamentPlace[] = [];
+  let joined = 0;
+  let attended = 0;
+
+  for (const ev of events) {
+    if (!inPeriod(ev.startsAt, period) || ev.status === 'draft' || ev.status === 'cancelled') continue;
+    const p = ev.participants.find((x) => x.userId === userId);
+    let played = false;
+    for (const t of ev.tournaments ?? []) {
+      if (!t.participants.some((x) => x.playerIds.includes(userId))) continue;
+      played = true;
+      for (const m of t.matches) {
+        if (m.status !== 'done' || m.bye || m.winner === null) continue;
+        const side = sideOf(t, m.id, userId);
+        if (side === null) continue;
+        const [a, b] = goals(m, t.settings);
+        matches.played++;
+        matches.goalsFor += side === 0 ? a : b;
+        matches.goalsAgainst += side === 0 ? b : a;
+        if (m.winner === 'draw') matches.drawn++;
+        else if (m.winner === side) matches.won++;
+        else matches.lost++;
+      }
+      tournaments.push({
+        eventId: ev.id,
+        eventName: ev.name,
+        tournamentId: t.id,
+        name: t.name,
+        at: ev.startsAt,
+        finished: t.status === 'finished',
+        place: placeOf(t, userId),
+        of: t.participants.length,
+      });
+    }
+    if ((p && (isActive(p) || p.checkedInAt)) || played) joined++;
+    if (p?.checkedInAt || played) attended++;
+  }
+  tournaments.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name));
+  const places = tournaments.map((t) => t.place).filter((x): x is number => x !== null);
+
+  const sessions = sessionsOf(log, userId, now).filter((s) => inPeriod(s.startsAt, period));
+  const byLoc = new Map<Id, { sessions: number; minutes: number }>();
+  const byTable = new Map<string, { locationId: Id; tableId: Id; sessions: number; minutes: number }>();
+  for (const s of sessions) {
+    const l = byLoc.get(s.locationId) ?? { sessions: 0, minutes: 0 };
+    byLoc.set(s.locationId, { sessions: l.sessions + 1, minutes: l.minutes + s.minutes });
+    const k = `${s.locationId}/${s.tableId}`;
+    const x = byTable.get(k) ?? { locationId: s.locationId, tableId: s.tableId, sessions: 0, minutes: 0 };
+    byTable.set(k, { ...x, sessions: x.sessions + 1, minutes: x.minutes + s.minutes });
+  }
+  const most = <T extends { sessions: number; minutes: number }>(a: T, b: T) => b.sessions - a.sessions || b.minutes - a.minutes;
+
+  return {
+    matches,
+    tournaments: {
+      played: tournaments.length,
+      wins: places.filter((x) => x === 1).length,
+      podiums: places.filter((x) => x <= 3).length,
+      best: places.length ? Math.min(...places) : null,
+      list: tournaments.slice(0, STATS_TOURNAMENT_LIST),
+    },
+    events: { joined, attended },
+    tables: {
+      sessions: sessions.length,
+      minutes: sessions.reduce((s, x) => s + x.minutes, 0),
+      locations: [...byLoc]
+        .map(([id, v]) => ({ id, name: names.location(id) ?? '?', ...v }))
+        .sort(most),
+      top: [...byTable.values()]
+        .sort(most)
+        .slice(0, STATS_TOP_TABLES)
+        .map((x) => ({ ...x, locationName: names.location(x.locationId) ?? '?', tableName: names.table(x.locationId, x.tableId) ?? '?' })),
+    },
+    lastPlayedAt: Math.max(0, sessions[0]?.startsAt ?? 0, tournaments[0]?.at ?? 0) || null,
+  };
+}

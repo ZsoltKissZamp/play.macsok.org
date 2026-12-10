@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes } from '../shared/api';
+import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes, UserStatsRes } from '../shared/api';
 import { RULES_VERSION } from '../shared/types';
 import { createHash } from 'node:crypto';
 import { createApp } from './app';
@@ -603,6 +603,23 @@ describe('API', () => {
     expect((await member<PlayEventSummary[]>('GET', '/api/events')).json.map((e) => e.id)).toEqual([ev.id]);
     s.tick(25 * 60 * 60_000);
     expect((await member<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
+
+    // Each player sees their own summary, and only theirs: the tournament is in it.
+    const mine = (await players[0]<UserStatsRes>('GET', '/api/me/stats')).json.stats;
+    expect(mine.tournaments).toMatchObject({ played: 1, list: [{ eventId: ev.id, tournamentId: tn.id, finished: true }] });
+    expect(mine.matches.played).toBeGreaterThan(0);
+    expect(mine.matches.won + mine.matches.lost + mine.matches.drawn).toBe(mine.matches.played);
+    expect(mine.events).toEqual({ joined: 1, attended: 1 });
+    // Asking for someone else's gets one's own (here: nothing).
+    const outsider = await s.player('zoli');
+    const theirs = (await outsider<UserStatsRes>('GET', `/api/me/stats?userId=${annaId}`)).json.stats;
+    expect(theirs).toMatchObject({ matches: { played: 0 }, tournaments: { played: 0 }, events: { joined: 0 } });
+    // A later period leaves it out; a bad one is refused; visitors have none.
+    const later = (await players[0]<UserStatsRes>('GET', `/api/me/stats?from=${ev.endsAt + 60 * 60_000}`)).json;
+    expect(later.stats.tournaments.played).toBe(0);
+    expect((await players[0]('GET', '/api/me/stats?from=-1')).status).toBe(400);
+    expect((await players[0]('GET', '/api/me/stats?from=abc')).status).toBe(400);
+    expect((await anon('GET', '/api/me/stats')).status).toBe(401);
   });
 
   it('pictures: profile pictures, photos of a location and its tables', async () => {
@@ -983,6 +1000,19 @@ describe('API', () => {
     expect(h.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     expect(h.headers.get('strict-transport-security')).toContain('max-age=');
     expect(h.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('the look: kept in the account, only known ones', async () => {
+    const s = setup();
+    const anna = await s.player('anna');
+    expect((await anna<MeRes>('GET', '/api/me')).json.user?.theme).toBeUndefined();
+    expect((await anna<MeRes>('PATCH', '/api/me', { theme: 'tornado' })).json.user?.theme).toBe('tornado');
+    expect((await anna('PATCH', '/api/me', { theme: 'pink' })).status).toBe(400);
+    // Other changes keep it.
+    expect((await anna<MeRes>('PATCH', '/api/me', { lang: 'en' })).json.user).toMatchObject({ theme: 'tornado', lang: 'en' });
+    // Another device of hers gets it at login.
+    const phone = s.client();
+    expect((await phone<MeRes>('POST', '/api/auth/login', { email: 'anna@x.hu', password: 'jelszo123' })).json.user?.theme).toBe('tornado');
   });
 });
 

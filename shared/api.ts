@@ -1,6 +1,6 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
 import type { Formation, ModeId, Tournament } from './engine/types';
-import type { MatchReport, ResultConfirm } from './types';
+import type { MatchReport, ResultConfirm, Theme } from './types';
 import type {
   BallState,
   BookingMinutes,
@@ -133,6 +133,7 @@ export interface MeUser {
   banned: boolean;
   role: Role;
   lang?: string;
+  theme?: Theme;
   avatarId?: Id;
 }
 
@@ -341,5 +342,45 @@ export interface TournamentRes {
 
 export interface PlayEventRes {
   event: PlayEventView;
+  serverNow: number;
+}
+
+// ------------------------------------------------------------------ the player's own summary
+
+/** A tournament the player played in, with their place once it is over. */
+export interface TournamentPlace {
+  eventId: Id;
+  eventName: string;
+  tournamentId: Id;
+  name: string;
+  at: number;
+  finished: boolean;
+  /** null: still running, or played in groups (no single order). */
+  place: number | null;
+  /** Teams or players in it. */
+  of: number;
+}
+
+/** GET /api/me/stats: only the player's own. Goals are the team's (who scored is not kept). */
+export interface UserStats {
+  /** Tournament matches with a result (byes not counted). */
+  matches: { played: number; won: number; lost: number; drawn: number; goalsFor: number; goalsAgainst: number };
+  tournaments: { played: number; wins: number; podiums: number; best: number | null; list: TournamentPlace[] };
+  /** Signed up (or played), and were there (checked in, or played). */
+  events: { joined: number; attended: number };
+  /** Approved bookings and the time played on them. */
+  tables: {
+    sessions: number;
+    minutes: number;
+    locations: Array<{ id: Id; name: string; sessions: number; minutes: number }>;
+    top: Array<{ locationId: Id; tableId: Id; locationName: string; tableName: string; sessions: number; minutes: number }>;
+  };
+  lastPlayedAt: number | null;
+}
+
+export interface UserStatsRes {
+  stats: UserStats;
+  /** The period asked for (none: all time). */
+  from: number | null;
   serverNow: number;
 }

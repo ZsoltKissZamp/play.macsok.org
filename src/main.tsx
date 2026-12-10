@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { getLang, loadLang } from './i18n';
 import { App } from './ui/App';
+import { initTheme } from './ui/theme';
 import './ui/styles.css';
 
 // Links from QR stickers and emails arrive as query parameters on the root (they work
@@ -21,6 +22,7 @@ const route = q.get('t')
 if (route) history.replaceState(null, '', `/#${route}`);
 
 document.documentElement.lang = getLang();
+initTheme();
 
 // Only the language in use is downloaded; render once it is here (or failed to arrive).
 void loadLang(getLang())

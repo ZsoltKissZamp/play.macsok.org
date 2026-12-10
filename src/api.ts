@@ -1,5 +1,6 @@
 // Talking to the server. Errors come back as translation keys.
 import type { MeRes } from '../shared/api';
+import { adoptTheme } from './ui/theme';
 
 export class ApiError extends Error {
   constructor(
@@ -47,6 +48,7 @@ const listeners = new Set<() => void>();
 
 export function setMe(m: MeRes) {
   me = m;
+  adoptTheme(m.user?.theme);
   noteServerTime(m.serverNow);
   listeners.forEach((f) => f());
 }
