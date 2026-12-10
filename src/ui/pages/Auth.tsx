@@ -4,6 +4,7 @@ import { api } from '../../api';
 import { useT } from '../../i18n';
 import { Card, ErrorBox } from '../components';
 import { useAction, useMe } from '../hooks';
+import { allChosen, LegalChecks, NO_CHOICE } from './Legal';
 
 /** Messenger, Facebook, Instagram…: Google refuses to log in inside their built-in browsers. */
 const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|; wv\)/.test(navigator.userAgent);
@@ -88,11 +89,12 @@ export function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [legal, setLegal] = useState(NO_CHOICE);
   const act = useAction();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void act
-      .run(() => api('POST', '/auth/register', { name, email, password, lang: t.lang }))
+      .run(() => api('POST', '/auth/register', { name, email, password, lang: t.lang, acceptTerms: legal.terms && legal.privacy, ageOk: legal.age }))
       .then((r) => r && nav(next, { replace: true })); // the rules gate comes first
   };
   return (
@@ -114,8 +116,9 @@ export function RegisterPage() {
           <input name="password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
           <span className="hint">{t('auth_password_hint')}</span>
         </label>
+        <LegalChecks value={legal} onChange={setLegal} />
         <ErrorBox error={act.error} />
-        <button className="btn btn-primary btn-big" disabled={act.busy}>
+        <button className="btn btn-primary btn-big" disabled={act.busy || !allChosen(legal)}>
           {t('auth_register')}
         </button>
       </form>

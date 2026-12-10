@@ -9,6 +9,8 @@ import { StatsCard } from './Stats';
 import { THEMES, type Theme } from '../../../shared/types';
 import { getTheme, setTheme } from '../theme';
 import type { Key } from '../../i18n';
+import { LOG_RETENTION_DAYS } from '../../../shared/legal';
+import { LegalLinks } from './Legal';
 
 export function ProfilePage() {
   const t = useT();
@@ -86,10 +88,12 @@ export function ProfilePage() {
             ))}
           </select>
         </label>
-        <p>
+        <p className="row">
           <Link to="/rules">{t('rules_title')}</Link>
+          <LegalLinks />
         </p>
       </Card>
+      <DataCard />
       <button className="btn btn-ghost" onClick={() => act.run(() => api('POST', '/auth/logout')).then(() => nav('/'))}>
         {t('auth_logout')}
       </button>
@@ -145,6 +149,72 @@ function ThemeCard() {
         })}
       </div>
       <p className="muted small">{t('theme_hint')}</p>
+    </Card>
+  );
+}
+
+/** The user's data: download all of it, or delete the account (GDPR art. 15, 17, 20). */
+function DataCard() {
+  const t = useT();
+  const me = useMe();
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [secret, setSecret] = useState('');
+  const act = useAction();
+  const user = me?.user;
+  if (!user) return null;
+  const submit = () => {
+    if (!confirm(t('data_delete_confirm'))) return;
+    void act
+      .run(() => api('DELETE', '/me', user.hasPassword ? { password: secret } : { email: secret }))
+      .then((r) => {
+        if (!r) return;
+        alert(t('data_deleted'));
+        nav('/', { replace: true });
+      });
+  };
+  return (
+    <Card>
+      <h2>{t('data_title')}</h2>
+      <p className="muted">{t('data_text')}</p>
+      <p className="row">
+        <a className="btn" href="/api/me/export" download>
+          {t('data_export')}
+        </a>
+        {!open && (
+          <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>
+            {t('data_delete')}
+          </button>
+        )}
+      </p>
+      {open && (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <p className="small">{t('data_delete_text', { years: Math.round(LOG_RETENTION_DAYS / 365) })}</p>
+          <label>
+            {user.hasPassword ? t('data_delete_password') : t('data_delete_email')}
+            {user.hasPassword ? (
+              <input name="password" type="password" autoComplete="current-password" required value={secret} onChange={(e) => setSecret(e.target.value)} />
+            ) : (
+              <input name="email" type="email" autoComplete="off" required value={secret} onChange={(e) => setSecret(e.target.value)} />
+            )}
+          </label>
+          <ErrorBox error={act.error} />
+          <div className="row">
+            <button className="btn btn-danger" disabled={act.busy || !secret}>
+              {t('data_delete')}
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => (setOpen(false), setSecret(''))}>
+              {t('cancel')}
+            </button>
+          </div>
+        </form>
+      )}
     </Card>
   );
 }

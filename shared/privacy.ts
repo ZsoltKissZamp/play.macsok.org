@@ -1,0 +1,57 @@
+// A user deletes their account: their name goes from everything that keeps a copy of it (the
+// bookings of the last days, queues, plans, events and their tournaments), so nothing points
+// at them any more. The log keeps only the bare id until the retention period ends.
+import { isPending, isRunning } from './logic';
+import type { Booking, Id, LocationDoc, PlayEvent } from './types';
+
+/** What stands in place of a deleted user's name. */
+export const DELETED_NAME = '—';
+
+/** A booking, its ball, or a request that has to be settled first (the bar needs the player). */
+export const blocksDeletion = (b: Booking, now: number) => b.ball === 'out' || isRunning(b, now) || isPending(b, now);
+
+/** Takes the user out of a location's queue and plans, and their name off its bookings. */
+export function anonymizeLocation(doc: LocationDoc, userId: Id): boolean {
+  let changed = false;
+  for (const b of doc.bookings)
+    if (b.userId === userId && b.userName !== DELETED_NAME) {
+      b.userName = DELETED_NAME;
+      changed = true;
+    }
+  const q = doc.queue.length;
+  const i = doc.intents.length;
+  doc.queue = doc.queue.filter((e) => e.userId !== userId);
+  doc.intents = doc.intents.filter((e) => e.userId !== userId);
+  return changed || q !== doc.queue.length || i !== doc.intents.length;
+}
+
+/**
+ * Their name off an event: the list, the tournaments (a pair's name has it as a part, "A & B"),
+ * and the results they entered. The results themselves stay (they belong to the others too).
+ */
+export function anonymizeEvent(ev: PlayEvent, userId: Id, oldName: string): boolean {
+  let changed = false;
+  for (const p of ev.participants)
+    if (p.userId === userId) {
+      p.name = DELETED_NAME;
+      delete p.partnerId;
+      changed = true;
+    }
+  for (const p of ev.participants)
+    if (p.partnerId === userId) {
+      delete p.partnerId;
+      changed = true;
+    }
+  for (const t of ev.tournaments ?? [])
+    for (const p of t.participants) {
+      if (!p.playerIds.includes(userId)) continue;
+      p.name = p.playerIds.length === 1 ? DELETED_NAME : p.name.split(oldName).join(DELETED_NAME);
+      changed = true;
+    }
+  for (const r of ev.matchReports ?? [])
+    if (r.userId === userId) {
+      r.name = DELETED_NAME;
+      changed = true;
+    }
+  return changed;
+}

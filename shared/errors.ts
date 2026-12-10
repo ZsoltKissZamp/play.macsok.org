@@ -50,6 +50,9 @@ export const ERR_KEYS = [
   'err_google',
   'err_location_events',
   'err_too_many_photos',
+  'err_terms',
+  'err_delete_active',
+  'err_delete_confirm',
   // The tournament engine (shared/engine):
   'err_all_paired',
   'err_bad_score',

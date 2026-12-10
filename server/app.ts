@@ -29,6 +29,8 @@ import * as E from '../shared/events';
 import { cleanJpeg } from '../shared/images';
 import * as L from '../shared/logic';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
+import { LOG_RETENTION_DAYS, TERMS_VERSION } from '../shared/legal';
+import { anonymizeEvent, anonymizeLocation, blocksDeletion } from '../shared/privacy';
 import {
   ARCHIVE_PAGE,
   BOOKING_MINUTES,
@@ -275,6 +277,8 @@ export function createApp(cfg: AppConfig): Hono {
       email: user.email,
       verified: user.verified,
       rulesVersion: user.rulesVersion,
+      termsVersion: user.termsVersion ?? 0,
+      hasPassword: !!user.passwordHash,
       banned: user.status === 'banned',
       role: roleOf(user),
       lang: user.lang,
@@ -340,7 +344,9 @@ export function createApp(cfg: AppConfig): Hono {
 
   app.post('/api/auth/register', async (c) => {
     limit(authLimit(ip(c)));
-    const b = await body<{ name?: string; email?: string; password?: string; lang?: string }>(c);
+    const b = await body<{ name?: string; email?: string; password?: string; lang?: string; acceptTerms?: unknown; ageOk?: unknown }>(c);
+    // The terms and the privacy notice, and the age: before anything is stored.
+    if (b.acceptTerms !== true || b.ageOk !== true) fail('err_terms');
     if (!isStr(b.name, 2, 60)) fail('err_bad_name');
     if (!isStr(b.email, 3, 200) || !EMAIL_RE.test(b.email!.trim())) fail('err_bad_email');
     if (typeof b.password !== 'string' || b.password.length < 8 || b.password.length > 200) fail('err_weak_password');
@@ -352,12 +358,15 @@ export function createApp(cfg: AppConfig): Hono {
       verified: false,
       createdAt: now(),
       rulesVersion: 0,
+      termsVersion: TERMS_VERSION,
+      termsAcceptedAt: now(),
       status: 'active',
       sessionVersion: 1,
       lang: isStr(b.lang, 2, 10) ? b.lang : undefined,
     };
     if (!(await storage.createUser(user))) fail('err_email_taken', 409);
     await log({ kind: 'register', userId: user.id, by: user.id });
+    await log({ kind: 'terms_accept', userId: user.id, by: user.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } });
     await sendMail(user, 'verify');
     login(c, user);
     return c.json(await me(c, user));
@@ -559,6 +568,104 @@ export function createApp(cfg: AppConfig): Hono {
     if (statsCache.size > 5000) statsCache.clear();
     statsCache.set(key, { at: t, res });
     return c.json(res);
+  });
+
+  // ---------------------------------------------------------------- terms, privacy, own data
+
+  /** The terms of use and the privacy notice (and the age), for those who signed up before them or with Google. */
+  app.post('/api/terms/accept', async (c) => {
+    const u = await needUser(c);
+    const b = await body<{ version?: unknown; ageOk?: unknown }>(c);
+    if (b.version !== TERMS_VERSION || b.ageOk !== true) fail('err_terms');
+    const next = await storage.updateUser(u.id, (x) => ({ ...x, termsVersion: TERMS_VERSION, termsAcceptedAt: now() }));
+    await log({ kind: 'terms_accept', userId: u.id, by: u.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } });
+    return c.json(await me(c, next));
+  });
+
+  /** Everything kept about the user, as a JSON file (GDPR art. 15 and 20). */
+  app.get('/api/me/export', async (c) => {
+    const u = await needUser(c);
+    limit(mailLimit(`export:${u.id}`));
+    const [log, events, docs] = await Promise.all([
+      storage.events({ userId: u.id, limit: 100_000 }),
+      storage.listPlayEvents(),
+      storage.listLocations(),
+    ]);
+    const mine = events.filter((ev) => ev.participants.some((p) => p.userId === u.id) || ev.tournaments?.some((t) => t.participants.some((p) => p.playerIds.includes(u.id))));
+    const t = now();
+    const data = {
+      exportedAt: new Date(t).toISOString(),
+      account: {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        verified: u.verified,
+        createdAt: new Date(u.createdAt).toISOString(),
+        role: roleOf(u),
+        language: u.lang ?? null,
+        theme: u.theme ?? null,
+        googleLinked: !!u.googleSub,
+        profilePicture: u.avatarId ? `${cfg.publicUrl}/api/img/${u.avatarId}` : null,
+        rulesVersion: u.rulesVersion,
+        rulesAcceptedAt: u.rulesAcceptedAt ? new Date(u.rulesAcceptedAt).toISOString() : null,
+        termsVersion: u.termsVersion ?? 0,
+        termsAcceptedAt: u.termsAcceptedAt ? new Date(u.termsAcceptedAt).toISOString() : null,
+        banned: u.status === 'banned',
+      },
+      current: docs.flatMap((d) => [
+        ...d.bookings.filter((b) => b.userId === u.id).map((b) => ({ kind: 'booking', location: d.name, ...b, confirmToken: undefined, confirmCode: undefined })),
+        ...d.queue.filter((q) => q.userId === u.id).map((q) => ({ kind: 'queue', location: d.name, ...q })),
+        ...d.intents.filter((i) => i.userId === u.id).map((i) => ({ kind: 'plan', location: d.name, ...i })),
+      ]),
+      events: mine.map((ev) => ({
+        id: ev.id,
+        name: ev.name,
+        location: docs.find((d) => d.id === ev.locationId)?.name,
+        startsAt: new Date(ev.startsAt).toISOString(),
+        status: ev.status,
+        participation: ev.participants.find((p) => p.userId === u.id) ?? null,
+        resultsEntered: (ev.matchReports ?? []).filter((r) => r.userId === u.id),
+      })),
+      stats: computeUserStats(
+        u.id,
+        log,
+        events,
+        { location: (id) => docs.find((d) => d.id === id)?.name, table: (l, tid) => docs.find((d) => d.id === l)?.tables.find((x) => x.id === tid)?.name },
+        t,
+      ),
+      log: log.map((e) => ({ ...e, at: new Date(e.at).toISOString() })),
+    };
+    c.header('Content-Disposition', `attachment; filename="macsok-play-${new Date(t).toISOString().slice(0, 10)}.json"`);
+    return c.json(data);
+  });
+
+  /**
+   * The user deletes their account (GDPR art. 17): with their password (or, without one, their
+   * email address). Not while a booking or a ball of theirs is open, nor when banned (the club
+   * may need it for the damage; they write to the club). Their name goes from everywhere; the
+   * log keeps the bare id until the retention period ends.
+   */
+  app.delete('/api/me', async (c) => {
+    const u = await needUser(c);
+    limit(authLimit(`delete:${u.id}`));
+    const b = await body<{ password?: unknown; email?: unknown }>(c);
+    const ok = u.passwordHash
+      ? typeof b.password === 'string' && (await checkPassword(b.password, u.passwordHash))
+      : typeof b.email === 'string' && b.email.trim().toLowerCase() === u.email.toLowerCase();
+    if (!ok) fail('err_delete_confirm', 403);
+    if (u.status === 'banned') fail('err_banned', 403);
+    const t = now();
+    const docs = await liveLocations();
+    if (docs.some((d) => d.bookings.some((x) => x.userId === u.id && blocksDeletion(x, t)))) fail('err_delete_active');
+    for (const d of docs) if (anonymizeLocation(structuredClone(d), u.id)) await update(d.id, (x) => void anonymizeLocation(x, u.id));
+    for (const ev of await storage.listPlayEvents())
+      if (anonymizeEvent(structuredClone(ev), u.id, u.name)) await storage.updatePlayEvent(ev.id, (x) => void anonymizeEvent(x, u.id, u.name));
+    if (u.avatarId) await storage.deleteImage(u.avatarId);
+    await log({ kind: 'account_delete', userId: u.id, by: u.id });
+    await storage.deleteUser(u.id);
+    statsCache.forEach((_, k) => k.startsWith(`${u.id}:`) && statsCache.delete(k));
+    deleteCookie(c, SESSION_COOKIE, { path: '/' });
+    return c.json(await me(c, null));
   });
 
   app.post('/api/rules/accept', async (c) => {
@@ -1816,7 +1923,9 @@ export function createApp(cfg: AppConfig): Hono {
       await log({ kind: 'event_remind', locationId: r.ev.locationId, by: 'system', data: { eventId: r.ev.id, name: r.ev.name } });
       reminded++;
     }
-    return c.json({ ok: true, reminded });
+    // The log is kept for the retention period (the privacy notice says so), then it goes.
+    const purged = await storage.purgeLog(t - LOG_RETENTION_DAYS * DAY);
+    return c.json({ ok: true, reminded, purged });
   });
 
   return app;

@@ -45,6 +45,8 @@ export interface Storage {
   getUserByEmail(email: string): Promise<User | null>;
   getUserByGoogle(sub: string): Promise<User | null>;
   updateUser(id: Id, fn: (u: User) => User): Promise<User | null>;
+  /** Removes the account for good (the user asked; their traces elsewhere are anonymised first). */
+  deleteUser(id: Id): Promise<void>;
   /** Newest first; `q` matches name or email. */
   listUsers(q?: string, limit?: number): Promise<User[]>;
 
@@ -65,6 +67,8 @@ export interface Storage {
   updatePlayEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R } | null>;
 
   log(e: LogEvent): Promise<void>;
+  /** Deletes the log before this time (the retention period); returns how many went. */
+  purgeLog(before: number): Promise<number>;
   /** Newest first. */
   events(q: EventQuery): Promise<LogEvent[]>;
 
@@ -163,6 +167,11 @@ export function memoryStorage(file?: string): Storage {
         save();
         return clone(next);
       }),
+    deleteUser: (id) =>
+      serial(() => {
+        users.delete(id);
+        save();
+      }),
     async listUsers(q, limit = 100) {
       const s = q?.trim().toLowerCase();
       return [...users.values()]
@@ -234,6 +243,14 @@ export function memoryStorage(file?: string): Storage {
       serial(() => {
         events.push(clone(e));
         save();
+      }),
+    purgeLog: (before) =>
+      serial(() => {
+        const n = events.length;
+        const kept = events.filter((e) => e.at >= before);
+        events.splice(0, events.length, ...kept);
+        save();
+        return n - kept.length;
       }),
     async events(q) {
       return events
@@ -387,6 +404,9 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         ]);
         return next;
       }),
+    async deleteUser(id) {
+      await pool.query('DELETE FROM play_users WHERE id = ?', [id]);
+    },
     async listUsers(q, limit = 100) {
       const s = q?.trim();
       const [rows] = s
@@ -478,6 +498,10 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         userId ?? null,
         JSON.stringify(rest),
       ]);
+    },
+    async purgeLog(before) {
+      const [r] = await pool.query<mysql.ResultSetHeader>('DELETE FROM play_events WHERE at < ?', [before]);
+      return r.affectedRows;
     },
     async events(q) {
       const where: string[] = [];

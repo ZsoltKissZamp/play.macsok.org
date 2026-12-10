@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { TERMS_VERSION } from '../../shared/legal';
 import { RULES_VERSION } from '../../shared/types';
 import { api, refreshMe } from '../api';
 import { LANGS, setLang, useT, type Lang } from '../i18n';
@@ -15,6 +16,7 @@ import { LocationPage } from './pages/Location';
 import { PhotosPage } from './pages/Photos';
 import { ProfilePage } from './pages/Profile';
 import { StatsPage } from './pages/Stats';
+import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from './pages/Legal';
 import { RulesPage } from './pages/Rules';
 import { TablePage } from './pages/Table';
 
@@ -30,6 +32,7 @@ export function App() {
       <Header />
       <main className="main">{ready ? <Gate /> : null}</main>
       <Footer />
+      <FirstVisitNotice />
     </HashRouter>
   );
 }
@@ -65,12 +68,13 @@ function Header() {
   );
 }
 
-/** Banners about the account, and the rules gate before anything a player does. */
+/** Banners about the account, and the terms and rules gates before anything a player does. */
 function Gate() {
   const me = useMe();
   const { pathname } = useLocation();
   const user = me?.user;
-  const free = /^\/(profile|verify|reset|bar|c\/|login|register|forgot)/.test(pathname);
+  const free = /^\/(profile|verify|reset|bar|c\/|login|register|forgot|terms|privacy|rules)/.test(pathname);
+  if (user && user.termsVersion < TERMS_VERSION && !free) return <TermsGate />;
   if (user && user.rulesVersion < RULES_VERSION && !free) return <RulesPage />;
   return (
     <>
@@ -93,6 +97,8 @@ function Gate() {
         <Route path="/reset" element={<ResetPage />} />
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/rules" element={<RulesPage />} />
+        <Route path="/terms" element={<LegalPage doc="terms" />} />
+        <Route path="/privacy" element={<LegalPage doc="privacy" />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/me/stats" element={<StatsPage />} />
         <Route path="/bar" element={<BarListPage />} />
@@ -140,8 +146,13 @@ function Banners() {
 function Footer() {
   const t = useT();
   const me = useMe();
-  // Logged-in users have the language and rules on their profile page.
-  if (me?.user) return null;
+  // Logged-in users have the language and rules on their profile page; the legal pages are always here.
+  if (me?.user)
+    return (
+      <footer className="foot no-print">
+        <LegalLinks />
+      </footer>
+    );
   return (
     <footer className="foot no-print">
       <select name="lang" aria-label={t('profile_lang')} value={t.lang} onChange={(e) => void setLang(e.target.value as Lang)}>
@@ -152,6 +163,7 @@ function Footer() {
         ))}
       </select>
       <Link to="/rules">{t('rules_title')}</Link>
+      <LegalLinks />
       <a href="https://macsok.org">macsok.org</a>
     </footer>
   );

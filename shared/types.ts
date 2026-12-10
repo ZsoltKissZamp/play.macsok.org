@@ -184,6 +184,9 @@ export interface User {
   /** The rules version the user accepted, 0 if none. */
   rulesVersion: number;
   rulesAcceptedAt?: number;
+  /** The terms of use and privacy notice they accepted (shared/legal TERMS_VERSION), and when. */
+  termsVersion?: number;
+  termsAcceptedAt?: number;
   status: 'active' | 'banned';
   /** Missing means 'user'. */
   role?: Role;
@@ -337,6 +340,8 @@ export interface EventHold {
 export type EventKind =
   | 'register'
   | 'rules_accept'
+  | 'terms_accept'
+  | 'account_delete'
   | 'book'
   | 'request'
   | 'approve'

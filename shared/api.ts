@@ -130,6 +130,10 @@ export interface MeUser {
   email: string;
   verified: boolean;
   rulesVersion: number;
+  /** The terms of use and privacy notice version accepted (0: not yet). */
+  termsVersion: number;
+  /** Has a password (else Google only): deleting the account asks for it, or for the email. */
+  hasPassword: boolean;
   banned: boolean;
   role: Role;
   lang?: string;

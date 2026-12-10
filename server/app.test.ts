@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes, UserStatsRes } from '../shared/api';
-import { RULES_VERSION } from '../shared/types';
+import { TERMS_VERSION } from '../shared/legal';
+import { INTENT_MINUTES, RULES_VERSION } from '../shared/types';
 import { createHash } from 'node:crypto';
 import { createApp } from './app';
 import type { Mail } from './mail';
 import { memoryStorage } from './storage';
 import { makeJpeg, toBase64 } from '../shared/test/jpeg';
+
+/** What signing up sends with the boxes ticked. */
+const TERMS = { acceptTerms: true, ageOk: true };
 
 function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
   let clock = Date.UTC(2026, 11, 7, 17, 0);
@@ -43,7 +47,7 @@ function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
 
   async function player(name: string) {
     const c = client();
-    await c('POST', '/api/auth/register', { name, email: `${name}@x.hu`, password: 'jelszo123' });
+    await c('POST', '/api/auth/register', { name, email: `${name}@x.hu`, password: 'jelszo123', ...TERMS });
     const token = decodeURIComponent(mails.at(-1)!.text.match(/verify=([^\s]+)/)![1]);
     await c('POST', '/api/auth/verify', { token });
     await c('POST', '/api/rules/accept', { version: RULES_VERSION });
@@ -57,7 +61,7 @@ function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
     return admin<AdminUserView & { error?: string }>('POST', `/api/admin/users/${u.id}/role`, { role, barOf });
   }
 
-  return { app, mails, client, player, setRole, tick: (ms: number) => (clock += ms) };
+  return { app, mails, storage, client, player, setRole, tick: (ms: number) => (clock += ms) };
 }
 
 describe('API', () => {
@@ -329,9 +333,9 @@ describe('API', () => {
   it('needs verification and the rules before booking; refuses non-JSON posts', async () => {
     const s = setup();
     const c = s.client();
-    await c('POST', '/api/auth/register', { name: 'Kati', email: 'kati@x.hu', password: 'jelszo123' });
+    await c('POST', '/api/auth/register', { name: 'Kati', email: 'kati@x.hu', password: 'jelszo123', ...TERMS });
     expect((await c<MeRes>('GET', '/api/me')).json.user?.verified).toBe(false);
-    expect((await c('POST', '/api/auth/register', { name: 'Kati2', email: 'KATI@x.hu', password: 'jelszo123' })).status).toBe(409);
+    expect((await c('POST', '/api/auth/register', { name: 'Kati2', email: 'KATI@x.hu', password: 'jelszo123', ...TERMS })).status).toBe(409);
     const form = await s.app.request('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
     expect(form.status).toBe(415);
   });
@@ -777,7 +781,7 @@ describe('API', () => {
 
     // Someone registered an address that is not theirs: the owner takes it over with Google.
     const squatter = s.client();
-    await squatter('POST', '/api/auth/register', { name: 'Ál', email: 'cili@x.hu', password: 'jelszo123' });
+    await squatter('POST', '/api/auth/register', { name: 'Ál', email: 'cili@x.hu', password: 'jelszo123', ...TERMS });
     const cili = s.client();
     await viaGoogle(cili, { sub: 'g-cili', email: 'cili@x.hu', name: 'Cili' });
     expect((await meOf(cili)).user).toMatchObject({ verified: true });
@@ -950,7 +954,7 @@ describe('API', () => {
     const s = setup({ adminEmails: ['boss@x.hu', 'ghost@x.hu'] });
     // Someone registers an admin's address that has no account yet: no admin without the mail.
     const ghost = s.client();
-    const me = await ghost<MeRes>('POST', '/api/auth/register', { name: 'Ghost', email: 'Ghost@x.hu', password: 'jelszo123' });
+    const me = await ghost<MeRes>('POST', '/api/auth/register', { name: 'Ghost', email: 'Ghost@x.hu', password: 'jelszo123', ...TERMS });
     expect(me.json.user).toMatchObject({ verified: false, role: 'user' });
     expect((await ghost('GET', '/api/admin/users')).status).toBe(403);
     expect((await ghost('POST', '/api/admin/locations', { name: 'Feltört' })).status).toBe(403);
@@ -1000,6 +1004,90 @@ describe('API', () => {
     expect(h.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     expect(h.headers.get('strict-transport-security')).toContain('max-age=');
     expect(h.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('the legal side: terms at sign-up and later, the data export, deleting the account, the log kept 2 years', async () => {
+    const s = setup();
+    const anon = s.client();
+    type Err = { error: string };
+    // Signing up needs both boxes.
+    const reg = { name: 'Xavér', email: 'x@x.hu', password: 'jelszo123' };
+    expect((await anon<Err>('POST', '/api/auth/register', reg)).json.error).toBe('err_terms');
+    expect((await anon<Err>('POST', '/api/auth/register', { ...reg, acceptTerms: true })).json.error).toBe('err_terms');
+    expect((await anon<Err>('POST', '/api/auth/register', { ...reg, acceptTerms: true, ageOk: 'yes' })).json.error).toBe('err_terms');
+    const anna = await s.player('anna');
+    expect((await anna<MeRes>('GET', '/api/me')).json.user).toMatchObject({ termsVersion: TERMS_VERSION, hasPassword: true });
+    // Accepting later (Google sign-ups, a new version): this version, with the age.
+    expect((await anon('POST', '/api/terms/accept', { version: TERMS_VERSION, ageOk: true })).status).toBe(401);
+    expect((await anna<Err>('POST', '/api/terms/accept', { version: TERMS_VERSION })).json.error).toBe('err_terms');
+    expect((await anna<Err>('POST', '/api/terms/accept', { version: TERMS_VERSION + 1, ageOk: true })).json.error).toBe('err_terms');
+    expect((await anna<MeRes>('POST', '/api/terms/accept', { version: TERMS_VERSION, ageOk: true })).json.user?.termsVersion).toBe(TERMS_VERSION);
+
+    // A location, a table, an event Anna signs up for.
+    const boss = await s.player('boss');
+    const bar = await s.player('pult');
+    type Res = { location: { id: string; tables: Array<{ id: string; qrToken: string }> } };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu', public: true })).json.location.id;
+    const tables = (await boss<Res>('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' })).json.location.tables;
+    await boss<Res>('POST', `/api/admin/locations/${id}/tables`, { name: 'A2' });
+    await bar('POST', `/api/bar/${id}/open`, { open: true });
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const ev = (
+      await bar<PlayEventRes>('POST', '/api/events', {
+        locationId: id, type: 'tournament', name: 'Kupa', startsAt: t0 + 30 * 86400_000, endsAt: t0 + 30 * 86400_000 + 3 * 3600_000,
+        tableIds: [tables[0].id], setupMin: 30, capacity: 8, teamForm: 'single', access: 'open',
+      })
+    ).json.event;
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    await anna('POST', `/api/events/${ev.id}/register`);
+
+    // The export: everything about her, as a file.
+    const exp = await anna<{ account: { email: string; termsVersion: number }; events: Array<{ name: string }>; log: Array<{ kind: string }> }>('GET', '/api/me/export');
+    expect(exp.status).toBe(200);
+    expect(exp.headers.get('content-disposition')).toMatch(/^attachment; filename="macsok-play-\d{4}-\d\d-\d\d\.json"$/);
+    expect(exp.json.account).toMatchObject({ email: 'anna@x.hu', termsVersion: TERMS_VERSION });
+    expect(exp.json.events.map((e) => e.name)).toEqual(['Kupa']);
+    expect(exp.json.log.map((e) => e.kind)).toContain('terms_accept');
+    expect((await anon('GET', '/api/me/export')).status).toBe(401);
+
+    // Deleting: the password first; not while a booking or a ball of hers is open.
+    expect((await anna<Err>('DELETE', '/api/me', { password: 'rossz-jelszo' })).json.error).toBe('err_delete_confirm');
+    expect((await anna('DELETE', '/api/me', { email: 'anna@x.hu' })).status).toBe(403);
+    const booked = await anna<TableRes>('POST', `/api/t/${tables[0].qrToken}/book`, { minutes: 30, conditionOk: true });
+    const code = booked.json.table.mine!.pending!.code;
+    expect((await anna<Err>('DELETE', '/api/me', { password: 'jelszo123' })).json.error).toBe('err_delete_active');
+    const bid = (await bar<BarRes>('GET', `/api/bar/${id}`)).json.location.tables[0].bookingId!;
+    await bar('POST', `/api/bar/${id}/bookings/${bid}/approve`, { code });
+    expect((await anna<Err>('DELETE', '/api/me', { password: 'jelszo123' })).json.error).toBe('err_delete_active');
+    s.tick(31 * 60_000); // over, but the ball is still out
+    expect((await anna<Err>('DELETE', '/api/me', { password: 'jelszo123' })).json.error).toBe('err_delete_active');
+    await bar('POST', `/api/bar/${id}/bookings/${bid}/ball`, { ball: 'back' });
+    expect((await anna('POST', `/api/locations/${id}/intents`, { at: s.tick(0) + 86400_000, minutes: INTENT_MINUTES[0] })).status).toBe(200);
+    const gone = await anna<MeRes>('DELETE', '/api/me', { password: 'jelszo123' });
+    expect(gone.status).toBe(200);
+    expect(gone.json.user).toBeNull();
+
+    // Logged out, cannot log in, the address is free again.
+    expect((await anna<MeRes>('GET', '/api/me')).json.user).toBeNull();
+    expect((await s.client()('POST', '/api/auth/login', { email: 'anna@x.hu', password: 'jelszo123' })).status).not.toBe(200);
+    // Her name is gone from the location and the event; the log keeps the bare id.
+    const doc = (await s.storage.listLocations()).find((d) => d.id === id)!;
+    expect(doc.bookings.find((b) => b.id === bid)?.userName).toBe('—');
+    expect(doc.intents).toEqual([]);
+    const seen = (await boss<PlayEventRes>('GET', `/api/events/${ev.id}`)).json.event;
+    expect(seen.participants?.map((p) => p.name)).toEqual(['—']);
+    const log = await s.storage.events({ limit: 1000 });
+    expect(log.map((e) => e.kind)).toContain('account_delete');
+    expect(JSON.stringify(log)).not.toContain('anna@x.hu');
+    expect((await anon<MeRes>('POST', '/api/auth/register', { name: 'Anna', email: 'anna@x.hu', password: 'jelszo123', ...TERMS })).status).toBe(200);
+
+    // After two years the cron deletes the old log.
+    const before = log.length;
+    expect(before).toBeGreaterThan(0);
+    s.tick(731 * 86400_000);
+    const cron = await anon<{ purged: number }>('GET', '/api/cron?key=cron-secret-cron-secret');
+    expect(cron.json.purged).toBeGreaterThanOrEqual(before);
+    expect((await s.storage.events({ limit: 1000 })).every((e) => e.at > s.tick(0) - 730 * 86400_000)).toBe(true);
   });
 
   it('the look: kept in the account, only known ones', async () => {

@@ -601,3 +601,15 @@ details.round > summary { cursor: pointer; padding: 6px 0; display: flex; gap: 8
 .theme-swatch { display: block; position: relative; height: 54px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
 .theme-swatch > span:first-child { position: absolute; left: 0; right: 0; top: 0; height: 14px; }
 .theme-swatch > span:last-child { position: absolute; left: 10px; bottom: 9px; width: 44px; height: 14px; border-radius: 4px; }
+
+/* ---------- the legal pages and the first-visit notice ---------- */
+.legal h2 { font-size: 17px; margin: 14px 0 4px; }
+.legal p, .legal li { line-height: 1.5; }
+.legal ul { padding-left: 20px; margin: 4px 0; }
+mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border-radius: 4px; padding: 0 3px; }
+.legal-checks .rule { font-size: 14px; padding: 8px; }
+.notice { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 12px; display: flex; justify-content: center; pointer-events: none; }
+.notice-box { pointer-events: auto; max-width: 640px; width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 24px rgba(0, 0, 0, .25); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.notice-box p { margin: 0; font-size: 14px; }
+.notice-box .row { justify-content: space-between; }
+.notice-links { gap: 14px; font-size: 14px; }
