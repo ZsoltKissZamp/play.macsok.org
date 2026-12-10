@@ -45,6 +45,10 @@ export const sk: Record<Key, string> = {
 
   home_scan_title: 'Naskenuj QR kód na stole',
   home_scan_text: 'Stôl si rezervuješ na mieste, jeho QR kódom. Vopred môžeš len dať vedieť, že prídeš.',
+  home_scan_button: 'Naskenovať QR kód',
+  home_scan_camera: 'Nasmeruj kameru na QR kód stola',
+  home_scan_not_ours: 'Toto nie je QR kód MACSOK Play. Naskenuj nálepku na stole.',
+  home_scan_no_camera: 'Kamera nie je dostupná. Povoľ ju v prehliadači alebo naskenuj nálepku fotoaparátom telefónu.',
   home_my_booking: 'Tvoja rezervácia',
   home_my_queue: 'Si v rade',
   home_my_intent: 'Dal si vedieť, že prídeš',

@@ -45,6 +45,10 @@ export const pt: Record<Key, string> = {
 
   home_scan_title: 'Lê o código QR da mesa',
   home_scan_text: 'A mesa reserva-se no local, com o seu código QR. Com antecedência só podes avisar que vens.',
+  home_scan_button: 'Ler código QR',
+  home_scan_camera: 'Aponta a câmara para o código QR da mesa',
+  home_scan_not_ours: 'Este não é um código QR do MACSOK Play. Lê o autocolante na mesa.',
+  home_scan_no_camera: 'A câmara não está disponível. Permite-a no navegador ou lê o autocolante com a câmara do telemóvel.',
   home_my_booking: 'A tua reserva',
   home_my_queue: 'Estás na fila',
   home_my_intent: 'Avisaste que vens',

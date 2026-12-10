@@ -45,6 +45,10 @@ export const ro: Record<Key, string> = {
 
   home_scan_title: 'Scanează codul QR de pe masă',
   home_scan_text: 'Masa se rezervă pe loc, cu codul QR de pe ea. Dinainte poți doar să anunți că vii.',
+  home_scan_button: 'Scanează codul QR',
+  home_scan_camera: 'Ține codul QR al mesei în fața camerei',
+  home_scan_not_ours: 'Acesta nu este un cod QR MACSOK Play. Scanează autocolantul de pe masă.',
+  home_scan_no_camera: 'Camera nu este disponibilă. Permite-o în browser sau scanează autocolantul cu camera telefonului.',
   home_my_booking: 'Rezervarea ta',
   home_my_queue: 'Ești la coadă',
   home_my_intent: 'Ai anunțat că vii',

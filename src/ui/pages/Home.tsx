@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
 import { useT } from '../../i18n';
@@ -7,12 +8,24 @@ import { imgUrl } from '../images';
 import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
 import { EventList } from './Event';
+import { scannedRoute } from '../links';
+import { Scanner } from '../Scanner';
 
 export function HomePage() {
   const t = useT();
   const me = useMe();
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [me?.user?.id], 15000);
   const act = me?.activity;
+  const nav = useNavigate();
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  /** A scanned code: one of ours opens its page (a table, an event…), anything else is said so. */
+  const scanned = (text: string) => {
+    const route = scannedRoute(text);
+    if (!route) return setScanError('home_scan_not_ours');
+    setScanning(false);
+    nav(route);
+  };
   return (
     <div className="stack">
       {act?.booking && (
@@ -56,6 +69,16 @@ export function HomePage() {
           <div>
             <h2>{t('home_scan_title')}</h2>
             <p className="muted">{t('home_scan_text')}</p>
+            <button
+              type="button"
+              className="btn btn-primary scan-btn"
+              onClick={() => {
+                setScanError(null);
+                setScanning(true);
+              }}
+            >
+              <span aria-hidden>▣</span> {t('home_scan_button')}
+            </button>
             {!me?.user && (
               <p>
                 {t('home_welcome')}{' '}
@@ -64,6 +87,16 @@ export function HomePage() {
             )}
           </div>
         </Card>
+      )}
+
+      {scanning && (
+        <Scanner
+          title={t('home_scan_camera')}
+          noCameraText={t('home_scan_no_camera')}
+          error={scanError}
+          onText={scanned}
+          onClose={() => setScanning(false)}
+        />
       )}
 
       <EventList />

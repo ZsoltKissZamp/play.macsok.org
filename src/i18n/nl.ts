@@ -45,6 +45,10 @@ export const nl: Record<Key, string> = {
 
   home_scan_title: 'Scan de QR-code op de tafel',
   home_scan_text: 'Je reserveert een tafel ter plekke, met de QR-code erop. Vooraf kun je alleen laten weten dat je komt.',
+  home_scan_button: 'QR-code scannen',
+  home_scan_camera: 'Houd de QR-code van de tafel voor de camera',
+  home_scan_not_ours: 'Dit is geen MACSOK Play-QR-code. Scan de sticker op de tafel.',
+  home_scan_no_camera: 'De camera is niet beschikbaar. Sta hem toe in de browser of scan de sticker met de camera van je telefoon.',
   home_my_booking: 'Jouw reservering',
   home_my_queue: 'Je staat in de rij',
   home_my_intent: 'Je hebt gemeld dat je komt',

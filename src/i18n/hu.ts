@@ -48,6 +48,10 @@ export const hu = {
   // home
   home_scan_title: 'Szkenneld be az asztal QR-kódját',
   home_scan_text: 'Asztalt a helyszínen, az asztalon lévő QR-kóddal foglalhatsz. Előre csak jelezheted, hogy jössz.',
+  home_scan_button: 'QR-kód beolvasása',
+  home_scan_camera: 'Tartsd a kamera elé az asztal QR-kódját',
+  home_scan_not_ours: 'Ez nem egy MACSOK Play QR-kód. Az asztalon lévő matricát olvasd be.',
+  home_scan_no_camera: 'A kamera nem érhető el. Engedélyezd a böngészőben, vagy olvasd be a matricát a telefon saját kamerájával.',
   home_my_booking: 'Foglalásod',
   home_my_queue: 'Sorban állsz',
   home_my_intent: 'Jelezted, hogy jössz',

@@ -348,6 +348,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 /* ---------- home ---------- */
 .scan { flex-direction: row; align-items: center; gap: 16px; }
 .scan-icon { font-size: 48px; color: var(--accent); line-height: 1; }
+.scan-btn { margin: 12px 0 4px; }
 
 /* ---------- the ticket shown at the bar ---------- */
 .ticket { text-align: center; background: var(--side); color: var(--side-strong); padding: 22px 16px; gap: 4px; }

@@ -45,6 +45,10 @@ export const pl: Record<Key, string> = {
 
   home_scan_title: 'Zeskanuj kod QR na stole',
   home_scan_text: 'Stół rezerwujesz na miejscu, kodem QR na nim. Z wyprzedzeniem możesz tylko zgłosić, że przyjdziesz.',
+  home_scan_button: 'Zeskanuj kod QR',
+  home_scan_camera: 'Skieruj kamerę na kod QR stołu',
+  home_scan_not_ours: 'To nie jest kod QR MACSOK Play. Zeskanuj naklejkę na stole.',
+  home_scan_no_camera: 'Kamera jest niedostępna. Zezwól na nią w przeglądarce albo zeskanuj naklejkę aparatem telefonu.',
   home_my_booking: 'Twoja rezerwacja',
   home_my_queue: 'Jesteś w kolejce',
   home_my_intent: 'Zgłosiłeś, że przyjdziesz',

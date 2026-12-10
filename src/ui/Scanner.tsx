@@ -1,4 +1,4 @@
-// The bar's QR scanner: the back camera, read with the browser's own BarcodeDetector where
+// The QR scanner (the bar's, and the players' on the home page): the back camera, read with the browser's own BarcodeDetector where
 // there is one (Chrome on Android), otherwise with jsQR (loaded only when needed, e.g. Safari).
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
@@ -32,7 +32,21 @@ async function makeReader(): Promise<(video: HTMLVideoElement, canvas: HTMLCanva
 }
 
 /** Full-screen camera; calls onText with the first QR code it reads. */
-export function Scanner({ onText, onClose, error }: { onText: (text: string) => void; onClose: () => void; error?: string | null }) {
+export function Scanner({
+  onText,
+  onClose,
+  error,
+  title,
+  noCameraText,
+}: {
+  onText: (text: string) => void;
+  onClose: () => void;
+  error?: string | null;
+  /** What to hold up to the camera (default: the bar's text). */
+  title?: string;
+  /** What to do without a camera (default: the bar's way, with the player's code). */
+  noCameraText?: string;
+}) {
   const t = useT();
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -81,9 +95,9 @@ export function Scanner({ onText, onClose, error }: { onText: (text: string) => 
   return (
     <div className="modal scanner" role="dialog" aria-modal>
       <Card className="narrow">
-        <h2>{t('bar_scan_title')}</h2>
+        <h2>{title ?? t('bar_scan_title')}</h2>
         {noCamera ? (
-          <div className="alert alert-warn">{t('bar_scan_no_camera')}</div>
+          <div className="alert alert-warn">{noCameraText ?? t('bar_scan_no_camera')}</div>
         ) : (
           <div className="scanner-view">
             <video ref={video} playsInline muted />
