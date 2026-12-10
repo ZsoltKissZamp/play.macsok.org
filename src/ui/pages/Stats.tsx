@@ -5,7 +5,7 @@ import { Link, Navigate } from 'react-router-dom';
 import type { UserStats, UserStatsRes } from '../../../shared/api';
 import { api } from '../../api';
 import { useT, type T } from '../../i18n';
-import { Card, ErrorBox, Loading } from '../components';
+import { BackLink, Card, ErrorBox, Loading } from '../components';
 import { useMe, usePoll } from '../hooks';
 
 type Period = 'all' | 'year' | '30d';
@@ -91,6 +91,7 @@ export function StatsPage() {
   ];
   return (
     <div className="stack narrow">
+      <BackLink fallback="/profile" />
       <div className="row between">
         <div>
           <h1>{t('st_title')}</h1>
