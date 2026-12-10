@@ -748,3 +748,4 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .table-details p { margin: 0.15rem 0; }
 .equip-row { display: grid; grid-template-columns: 1fr 5rem auto; gap: 0.5rem; align-items: end; }
 .card-inset { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 0.75rem; }
+.contents { display: contents; }

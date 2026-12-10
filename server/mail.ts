@@ -456,3 +456,24 @@ export function locationMailText(
     text: `${fill(EVENT_TEXTS[l].hello)}\n\n${fill(body)}${why}\n\n${t.open}\n${i.link}\n\n${TEXTS[l].sign}`,
   };
 }
+
+/** A local admin asks for a new table type: to the admins, in Hungarian. */
+export function tableTypeRequestMailText(
+  r: { label: string; location: string; note?: string },
+  from: { name: string; email: string },
+  link: string,
+): { subject: string; text: string } {
+  return {
+    subject: `MACSOK Play: új asztaltípus kérése – ${r.label}`,
+    text: [
+      `${from.name} <${from.email}> új asztaltípust kér a katalógusba.`,
+      '',
+      `Típus: ${r.label}`,
+      `Helyszín: ${r.location}`,
+      ...(r.note ? ['', r.note] : []),
+      '',
+      `Jóváhagyás vagy elutasítás az Admin oldalon: ${link}`,
+      'Erre a levélre válaszolva a kérőnek írsz.',
+    ].join('\n'),
+  };
+}

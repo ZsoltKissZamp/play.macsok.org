@@ -64,6 +64,9 @@ export const ERR_KEYS = [
   'err_official_wait',
   'err_official_state',
   'err_reason_required',
+  'err_type_exists',
+  'err_unknown_table_type',
+  'err_too_many_requests',
   // The tournament engine (shared/engine):
   'err_all_paired',
   'err_bad_score',

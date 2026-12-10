@@ -6,7 +6,7 @@
 // append-only.
 import { readFileSync, writeFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
-import type { EventKind, Feedback, Id, LocationDoc, LogEvent, PlayEvent, User } from '../shared/types';
+import type { EventKind, Feedback, Id, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../shared/types';
 import { upgradeDoc } from '../shared/logic';
 
 export interface EventQuery {
@@ -82,6 +82,11 @@ export interface Storage {
   listFeedback(q?: { userId?: Id; limit?: number }): Promise<Feedback[]>;
   updateFeedback(id: Id, fn: (f: Feedback) => Feedback): Promise<Feedback | null>;
   deleteFeedback(id: Id): Promise<void>;
+
+  /** The table type catalog's own entries (the built-in ones are in shared/tableTypes.ts) and the requests. */
+  listTableTypes(): Promise<TableType[]>;
+  putTableType(t: TableType): Promise<void>;
+  deleteTableType(id: Id): Promise<void>;
 }
 
 const norm = (email: string) => email.trim().toLowerCase();
@@ -96,6 +101,7 @@ export function memoryStorage(file?: string): Storage {
   let events: LogEvent[] = [];
   let playEvents = new Map<Id, PlayEvent>();
   let feedback = new Map<Id, Feedback>();
+  let tableTypes = new Map<Id, TableType>();
   // Pictures go to a file of their own, written only when they change.
   const imageFile = file && `${file.replace(/\.json$/, '')}-images.json`;
   let images = new Map<Id, StoredImage>();
@@ -118,12 +124,14 @@ export function memoryStorage(file?: string): Storage {
         events: LogEvent[];
         playEvents?: PlayEvent[];
         feedback?: Feedback[];
+        tableTypes?: TableType[];
       };
       users = new Map(d.users.map((u) => [u.id, u]));
       locations = new Map(d.locations.map((l) => [l.id, upgradeDoc(l)]));
       events = d.events;
       playEvents = new Map((d.playEvents ?? []).map((e) => [e.id, e]));
       feedback = new Map((d.feedback ?? []).map((f) => [f.id, f]));
+      tableTypes = new Map((d.tableTypes ?? []).map((x) => [x.id, x]));
     } catch {
       /* new file */
     }
@@ -138,6 +146,7 @@ export function memoryStorage(file?: string): Storage {
         events,
         playEvents: [...playEvents.values()],
         feedback: [...feedback.values()],
+        tableTypes: [...tableTypes.values()],
       }),
     );
   const clone = <T>(x: T): T => structuredClone(x);
@@ -315,6 +324,19 @@ export function memoryStorage(file?: string): Storage {
       serial(() => {
         if (feedback.delete(id)) save();
       }),
+
+    async listTableTypes() {
+      return [...tableTypes.values()].sort((a, b) => a.createdAt - b.createdAt).map(clone);
+    },
+    putTableType: (t) =>
+      serial(() => {
+        tableTypes.set(t.id, clone(t));
+        save();
+      }),
+    deleteTableType: (id) =>
+      serial(() => {
+        if (tableTypes.delete(id)) save();
+      }),
   };
 }
 
@@ -384,6 +406,13 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     data TEXT NOT NULL,
     INDEX (created_at),
     INDEX (user_id, created_at)
+  ) DEFAULT CHARSET=utf8mb4`);
+
+  // The table type catalog (PLAN.md 15.): a handful of rows.
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_table_types (
+    id VARCHAR(64) NOT NULL PRIMARY KEY,
+    created_at BIGINT NOT NULL,
+    data TEXT NOT NULL
   ) DEFAULT CHARSET=utf8mb4`);
 
   type Rows = mysql.RowDataPacket[];
@@ -615,6 +644,20 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         await conn.query('UPDATE play_feedback SET data = ? WHERE id = ?', [JSON.stringify(next), id]);
         return next;
       }),
+    async listTableTypes() {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_table_types ORDER BY created_at');
+      return rows.map((r) => JSON.parse(r.data as string) as TableType);
+    },
+    async putTableType(t) {
+      await pool.query('INSERT INTO play_table_types (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)', [
+        t.id,
+        t.createdAt,
+        JSON.stringify(t),
+      ]);
+    },
+    async deleteTableType(id) {
+      await pool.query('DELETE FROM play_table_types WHERE id = ?', [id]);
+    },
     async deleteFeedback(id) {
       await pool.query('DELETE FROM play_feedback WHERE id = ?', [id]);
     },

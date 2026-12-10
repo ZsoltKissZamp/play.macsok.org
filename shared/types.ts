@@ -92,6 +92,28 @@ export interface EquipmentItem {
   count: number;
 }
 
+/**
+ * A table type in the catalog (PLAN.md 15.), per sport. The built-in ones are in the code; the rest
+ * a local admin asked for and an admin approved (or an admin added).
+ */
+export interface TableType {
+  id: Id;
+  /** Missing: foosball (the first entries were all foosball). */
+  sport?: Sport;
+  brand: string;
+  /** Empty: the brand only ("Bonzini"). */
+  model: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: number;
+  requestedBy?: Id;
+  /** The location it was asked for. */
+  locationId?: Id;
+  note?: string;
+  decidedAt?: number;
+  decidedBy?: Id;
+  reason?: string;
+}
+
 /** A table's details: how long they may be. */
 export const TABLE_INFO_LIMITS = { model: 80, note: 300, items: 10, itemName: 60, count: 99 } as const;
 
@@ -463,6 +485,7 @@ export type EventKind =
   | 'location_approve'
   | 'location_reject'
   | 'location_revoke'
+  | 'table_type'
   | 'manager';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */

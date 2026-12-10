@@ -2,10 +2,9 @@
 // see everything; a location's local admin sees its own page, without the admins' parts.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { AdminFeedbackView, AdminLocationRes, TableView, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, UserFilter, UserSort } from '../../../shared/api';
+import type { AdminFeedbackView, AdminLocationRes, TableTypesRes, TableTypeView, TableView, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, UserFilter, UserSort } from '../../../shared/api';
 import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
 import { MAX_NEW_TABLES, MAX_OFFICIAL_TEXT, OWN_MAX_TABLES, ROLES, SPORTS, TABLE_INFO_LIMITS, type EquipmentItem, type Role, type Settings, type Sport } from '../../../shared/types';
-import { MODEL_SUGGESTIONS } from '../../../shared/tableInfo';
 import { api, refreshMe } from '../../api';
 import { useT, type Key } from '../../i18n';
 import { Avatar, BackLink, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, SportCounts, SportLabel, StateBadge, tableLink, UnofficialTag } from '../components';
@@ -207,6 +206,7 @@ export function AdminHomePage() {
           </ul>
         </Card>
       )}
+      <AdminTableTypes />
       <h2>{t('admin_locations')}</h2>
       {!mine ? (
         <Loading />
@@ -314,6 +314,7 @@ export function AdminLocationPage() {
   const t = useT();
   const { id = '' } = useParams();
   const res = usePoll(() => api<AdminLocationRes>('GET', `/admin/locations/${id}`), [id], 0);
+  const types = usePoll(() => api<TableTypesRes>('GET', '/table-types'), [id], 0);
   const act = useAction();
   const [newTable, setNewTable] = useState('');
   const [newSport, setNewSport] = useState<Sport>('foosball');
@@ -450,6 +451,9 @@ export function AdminLocationPage() {
               {editing === tb.id && (
                 <TableInfoForm
                   table={tb}
+                  catalog={types.data?.catalog}
+                  locationId={id}
+                  onTypes={types.set}
                   busy={act.busy}
                   onCancel={() => setEditing(null)}
                   onSave={(info) => change('PATCH', `/tables/${tb.id}`, info).then((r) => r && setEditing(null))}
@@ -479,6 +483,13 @@ export function AdminLocationPage() {
         </form>
         {maxTables !== undefined && <p className="muted small">{t('off_tables_max', { n: maxTables })}</p>}
       </Card>
+
+      {!admin && !!types.data?.requests.length && (
+        <Card>
+          <h2>{t('tt_mine')}</h2>
+          <TypeRequestList items={types.data.requests} />
+        </Card>
+      )}
 
       <Card>
         <h2>{t('admin_bar_users')}</h2>
@@ -575,6 +586,177 @@ export function AdminLocationPage() {
   );
 }
 
+/**
+ * A table type that is not in the catalog: a local admin asks for it (an admin adds it at once).
+ * Not a form of its own: it sits inside the table's form.
+ */
+function TypeRequestForm({
+  sport: sport0,
+  locationId,
+  onDone,
+  onCancel,
+}: {
+  sport: Sport;
+  locationId?: string;
+  onDone: (r: TableTypesRes) => void;
+  onCancel?: () => void;
+}) {
+  const t = useT();
+  const act = useAction();
+  const [sport, setSport] = useState<Sport>(sport0);
+  const [brand, setBrand] = useState('');
+  const [model, setModel] = useState('');
+  const [note, setNote] = useState('');
+  const send = () =>
+    void act.run(() => api<TableTypesRes>('POST', '/table-types', { sport, brand, model, note, locationId })).then((r) => {
+      if (!r) return;
+      setBrand('');
+      setModel('');
+      setNote('');
+      onDone(r);
+    });
+  return (
+    <div className="stack card-inset">
+      <h3>{t('tt_request')}</h3>
+      <label>
+        {t('tbl_sport')}
+        <SportSelect value={sport} onChange={setSport} />
+      </label>
+      <label>
+        {t('tt_brand')}
+        <input value={brand} maxLength={40} onChange={(e) => setBrand(e.target.value)} />
+      </label>
+      <label>
+        {t('tt_model')}
+        <input value={model} maxLength={40} onChange={(e) => setModel(e.target.value)} />
+      </label>
+      {locationId && (
+        <label>
+          {t('tt_note')}
+          <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      )}
+      <ErrorBox error={act.error} />
+      <div className="row">
+        <button type="button" className="btn btn-primary" disabled={act.busy || brand.trim().length < 2} onClick={send}>
+          {locationId ? t('tt_send') : t('tt_admin_add')}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn" onClick={onCancel}>
+            {t('cancel')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const TT_STATUS = { pending: 'tt_pending', approved: 'tt_approved', rejected: 'tt_rejected' } as const;
+
+/** Requests: the asker's own, or (with the buttons) the admins' list. */
+function TypeRequestList({ items, onDecide }: { items: TableTypeView[]; onDecide?: (x: TableTypeView, d: 'approve' | 'reject' | 'remove') => void }) {
+  const t = useT();
+  return (
+    <ul className="list">
+      {items.map((x) => (
+        <li key={x.id} className="stack">
+          <div className="row between">
+            <span>
+              <SportLabel sport={x.sport} /> · <b>{x.label}</b>{' '}
+              <span className={`badge ${x.status === 'rejected' ? 'badge-locked' : x.status === 'pending' ? 'badge-pending' : 'badge-free'}`}>
+                {t(TT_STATUS[x.status])}
+              </span>
+              <br />
+              <span className="muted small">
+                {[x.requester && `${x.requester.name} <${x.requester.email}>`, x.locationName, fmtDateTime(t, x.createdAt)].filter(Boolean).join(' · ')}
+              </span>
+            </span>
+            {onDecide && (
+              <span className="row">
+                {x.status === 'pending' ? (
+                  <>
+                    <button className="btn btn-sm btn-primary" onClick={() => onDecide(x, 'approve')}>
+                      {t('off_approve')}
+                    </button>
+                    <button className="btn btn-sm btn-danger-outline" onClick={() => onDecide(x, 'reject')}>
+                      {t('off_reject')}
+                    </button>
+                  </>
+                ) : (
+                  x.status === 'approved' && (
+                    <button className="btn btn-sm btn-ghost" onClick={() => onDecide(x, 'remove')}>
+                      {t('admin_remove')}
+                    </button>
+                  )
+                )}
+              </span>
+            )}
+          </div>
+          {x.note && <p className="small pre muted">{x.note}</p>}
+          {x.reason && <p className="small pre">{t('off_reason', { reason: x.reason })}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The admins' part: the requests to decide, the catalog by sport, a type added at once. */
+function AdminTableTypes() {
+  const t = useT();
+  const res = usePoll(() => api<TableTypesRes>('GET', '/table-types'), [], 0);
+  const act = useAction();
+  const [adding, setAdding] = useState(false);
+  if (!res.data) return null;
+  const pending = res.data.requests.filter((x) => x.status === 'pending');
+  const decide = (x: TableTypeView, d: 'approve' | 'reject' | 'remove') => {
+    if (d === 'remove') {
+      if (!confirm(t('tt_remove_confirm', { label: x.label }))) return;
+      return void act.run(() => api<TableTypesRes>('DELETE', `/admin/table-types/${x.id}`)).then((r) => r && res.set(r));
+    }
+    let reason: string | undefined;
+    if (d === 'reject') {
+      reason = prompt(t('tt_reason_prompt'))?.trim();
+      if (!reason) return;
+    }
+    void act.run(() => api<TableTypesRes>('POST', `/admin/table-types/${x.id}`, { decision: d, reason })).then((r) => r && res.set(r));
+  };
+  return (
+    <Card className={pending.length ? 'card-accent' : undefined}>
+      <h2>{t('tt_admin_title')}</h2>
+      <ErrorBox error={act.error} />
+      {pending.length > 0 && (
+        <>
+          <h3>{t('tt_admin_pending', { n: pending.length })}</h3>
+          <TypeRequestList items={pending} onDecide={decide} />
+        </>
+      )}
+      <dl className="facts">
+        {SPORTS.map((sp) => (
+          <div key={sp} className="contents">
+            <dt>
+              <SportLabel sport={sp} />
+            </dt>
+            <dd>{res.data!.catalog[sp].join(', ') || '–'}</dd>
+          </div>
+        ))}
+      </dl>
+      {res.data.requests.some((x) => x.status === 'approved') && (
+        <details>
+          <summary className="muted">{t('tt_admin_added')}</summary>
+          <TypeRequestList items={res.data.requests.filter((x) => x.status === 'approved')} onDecide={decide} />
+        </details>
+      )}
+      {adding ? (
+        <TypeRequestForm sport="foosball" onDone={(r) => res.set(r)} onCancel={() => setAdding(false)} />
+      ) : (
+        <button className="btn btn-sm self-start" onClick={() => setAdding(true)}>
+          + {t('tt_admin_add')}
+        </button>
+      )}
+    </Card>
+  );
+}
+
 function SportSelect({ value, onChange }: { value: Sport; onChange: (s: Sport) => void }) {
   const t = useT();
   return (
@@ -591,11 +773,17 @@ function SportSelect({ value, onChange }: { value: Sport; onChange: (s: Sport) =
 /** A table's details: sport, make and model (with suggestions), the equipment that goes with it, a note. */
 function TableInfoForm({
   table,
+  catalog,
+  locationId,
+  onTypes,
   busy,
   onSave,
   onCancel,
 }: {
   table: TableView;
+  catalog?: TableTypesRes['catalog'];
+  locationId: string;
+  onTypes: (r: TableTypesRes) => void;
   busy: boolean;
   onSave: (info: { sport: Sport; model: string; equipment: EquipmentItem[]; note: string }) => unknown;
   onCancel: () => void;
@@ -606,7 +794,8 @@ function TableInfoForm({
   const [items, setItems] = useState<EquipmentItem[]>(table.equipment ?? []);
   const [note, setNote] = useState(table.note ?? '');
   const setItem = (i: number, x: Partial<EquipmentItem>) => setItems(items.map((it, j) => (j === i ? { ...it, ...x } : it)));
-  const listId = `models-${table.id}`;
+  const [asking, setAsking] = useState(false);
+  const labels = catalog?.[sport] ?? [];
   return (
     <form
       className="stack card-inset"
@@ -617,17 +806,49 @@ function TableInfoForm({
     >
       <label>
         {t('tbl_sport')}
-        <SportSelect value={sport} onChange={setSport} />
+        <SportSelect
+          value={sport}
+          onChange={(x) => {
+            setSport(x);
+            // Another sport's make does not fit.
+            if (x !== sport) setModel('');
+          }}
+        />
       </label>
       <label>
         {t('tbl_model')}
-        <input name="model" list={listId} value={model} maxLength={TABLE_INFO_LIMITS.model} placeholder={t('tbl_model_ph')} onChange={(e) => setModel(e.target.value)} />
-        <datalist id={listId}>
-          {MODEL_SUGGESTIONS[sport].map((m) => (
-            <option key={m} value={m} />
+        <select name="model" value={model} onChange={(e) => setModel(e.target.value)}>
+          <option value="">{t('tt_none_selected')}</option>
+          {model && !labels.includes(model) && (
+            <option value={model}>
+              {model} {t('tt_not_listed')}
+            </option>
+          )}
+          {labels.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
           ))}
-        </datalist>
+        </select>
       </label>
+      {!asking ? (
+        <p className="muted small">
+          {t('tt_request_hint')}{' '}
+          <button type="button" className="btn-link" onClick={() => setAsking(true)}>
+            {t('tt_request')}
+          </button>
+        </p>
+      ) : (
+        <TypeRequestForm
+          sport={sport}
+          locationId={locationId}
+          onDone={(r) => {
+            onTypes(r);
+            setAsking(false);
+          }}
+          onCancel={() => setAsking(false)}
+        />
+      )}
       <fieldset className="stack">
         <legend>{t('tbl_equipment')}</legend>
         <p className="muted small">{t('tbl_equipment_hint')}</p>

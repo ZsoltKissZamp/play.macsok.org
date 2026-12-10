@@ -5,17 +5,6 @@ import { SPORTS, TABLE_INFO_LIMITS as LIM, type EquipmentItem, type Sport, type 
 /** Every table before sports existed is a foosball table. */
 export const sportOf = (t: Pick<Table, 'sport'>): Sport => t.sport ?? 'foosball';
 
-/** Suggested makes, per sport: the form offers them, any other text is fine too. */
-export const MODEL_SUGGESTIONS: Record<Sport, string[]> = {
-  foosball: ['Garlando', 'Leonhart', 'Bonzini', 'Tornado', 'Lehmacher', 'Ullrich', 'Jupiter', 'Roberto Sport'],
-  table_tennis: ['Butterfly', 'Cornilleau', 'Joola', 'Stiga', 'Donic', 'Kettler', 'Tibhar', 'DHS'],
-  teqball: ['Teqball Smart', 'Teqball Elite', 'Teqball Lite'],
-  billiards: ['Brunswick', 'Dynamic', 'Diamond', 'Wiraka', 'Rasson'],
-  darts: ['Winmau', 'Unicorn', 'Target', 'Harrows', 'Granboard'],
-  air_hockey: ['Dynamo', 'Sportcraft'],
-  other: [],
-};
-
 const text = (v: unknown, max: number): string | undefined => {
   if (v === undefined || v === null) return undefined;
   if (typeof v !== 'string') fail('err_bad_request');

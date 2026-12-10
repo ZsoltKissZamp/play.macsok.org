@@ -466,3 +466,25 @@ export interface UserStatsRes {
   from: number | null;
   serverNow: number;
 }
+
+/** The table type catalog (PLAN.md 15.): the labels to choose from, and the viewer's requests. */
+export interface TableTypesRes {
+  catalog: Record<Sport, string[]>;
+  /** The viewer's own requests (for an admin: every entry not built in). */
+  requests: TableTypeView[];
+}
+
+export interface TableTypeView {
+  id: Id;
+  sport: Sport;
+  label: string;
+  brand: string;
+  model: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: number;
+  note?: string;
+  reason?: string;
+  locationName?: string;
+  /** For the admins: who asked. */
+  requester?: { name: string; email: string };
+}

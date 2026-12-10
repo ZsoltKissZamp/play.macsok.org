@@ -34,10 +34,10 @@ describe('table details', () => {
 
   it('writes the details; empty clears them', () => {
     const t = table();
-    applyTableInfo(t, parseTableInfo({ sport: 'table_tennis', model: 'Butterfly', note: 'Kint', equipment: [{ name: 'labda', count: 6 }] }));
-    expect(t).toMatchObject({ sport: 'table_tennis', model: 'Butterfly', note: 'Kint', equipment: [{ name: 'labda', count: 6 }] });
+    applyTableInfo(t, parseTableInfo({ sport: 'foosball', model: 'Bonzini', note: 'Kint', equipment: [{ name: 'labda', count: 6 }] }));
+    expect(t).toMatchObject({ sport: 'foosball', model: 'Bonzini', note: 'Kint', equipment: [{ name: 'labda', count: 6 }] });
     applyTableInfo(t, parseTableInfo({ model: '', note: '', equipment: [] }));
-    expect(t).toEqual(table({ sport: 'table_tennis' }));
+    expect(t).toEqual(table({ sport: 'foosball' }));
   });
 
   it('counts the active tables by sport', () => {

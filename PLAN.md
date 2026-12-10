@@ -440,3 +440,9 @@ A saját helyszín a jóváhagyásig nem nyilvános, így a fő kockázat a megh
 
 **2. kör – ötletek:** sportágra szűrés a helyszínlistán; sportághoz igazított szövegek („eszköz kiadva” a „labda kiadva” helyett, darts: „nyilak”); esemény és verseny sportága (az esemény asztalaiból), a DYP csak csocsónál; ping-pong szettek (11 pont) ellenőrzése a motorban.
 
+## 15. Asztaltípus-katalógus (2026-12-10) – kész
+
+Az asztal típusa (`Table.model`) nem szabad szöveg, hanem a sportág katalógusából választható. **Beépített** (nem törölhető, `shared/tableTypes.ts`): csocsó – Garlando, Bonzini, Tornado, Leonhart; ping-pong – Butterfly; teqball – Teqball; biliárd – Brunswick; darts – Winmau; léghoki – Dynamo. **Kérés:** ha nincs a listában, a helyszín-admin az asztal „Részletek” űrlapjáról kéri (sportág, márka, modell, megjegyzés; `POST /api/table-types` a helyszínével; legfeljebb 5 függő kérés), az adminok levelet kapnak. **Admin:** az Admin oldal „Asztaltípusok” kártyáján jóváhagyja vagy indoklással elutasítja (`POST /api/admin/table-types/:id`), maga is felvehet típust, és kiveheti a hozzáadottakat (`DELETE`; a beállított asztalok megtartják a címkét). Tárolás: `play_table_types` (MySQL) / `tableTypes` a JSON-fájlban. Az asztal mentésekor a szerver ellenőrzi, hogy a típus a sportág katalógusában van-e (a meglévő, változatlan címke maradhat). A kérő a döntést a helyszín oldalán látja („Kért asztaltípusok”, az indoklással); levelet nem kap.
+
+A helyszín-admin törlése csak soft delete (az adatok megmaradnak, csak admin állíthatja vissza; teszt: „a local admin's delete is only a soft delete”).
+
