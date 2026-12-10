@@ -34,6 +34,7 @@ import * as E from '../shared/events';
 import { cleanJpeg } from '../shared/images';
 import * as L from '../shared/logic';
 import * as O from '../shared/official';
+import { applyTableInfo, parseTableInfo } from '../shared/tableInfo';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
 import { LOG_RETENTION_DAYS, TERMS_VERSION } from '../shared/legal';
 import { anonymizeEvent, anonymizeLocation, blocksDeletion } from '../shared/privacy';
@@ -1707,21 +1708,26 @@ export function createApp(cfg: AppConfig): Hono {
   });
 
   app.post('/api/admin/locations/:id/tables', async (c) => {
-    const b = await body<{ name?: string }>(c);
+    const b = await body<Record<string, unknown> & { name?: string }>(c);
     if (!isStr(b.name, 1, 60)) fail('err_bad_name');
+    const info = parseTableInfo(b);
     return adminChange(c, (d) => {
       O.checkTableRoom(d);
-      d.tables.push({ id: randomUUID(), name: b.name!.trim(), qrToken: newKey(9), active: true });
+      const t = { id: randomUUID(), name: b.name!.trim(), qrToken: newKey(9), active: true };
+      applyTableInfo(t, info);
+      d.tables.push(t);
     });
   });
 
   app.patch('/api/admin/locations/:id/tables/:tid', async (c) => {
-    const b = await body<{ name?: string; active?: boolean }>(c);
+    const b = await body<Record<string, unknown> & { name?: string; active?: boolean }>(c);
     if (b.name !== undefined && !isStr(b.name, 1, 60)) fail('err_bad_name');
+    const info = parseTableInfo(b);
     return adminChange(c, (d) => {
       const t = L.tableOf(d, c.req.param('tid'));
       if (b.name !== undefined) t.name = b.name.trim();
       if (typeof b.active === 'boolean') t.active = b.active;
+      applyTableInfo(t, info);
     });
   });
 

@@ -9,6 +9,7 @@
 import type { Activity, IntentView, LocationSummary, LocationView, MyBooking, TableState, TableView } from './api';
 import { fail } from './errors';
 import { isOfficial } from './official';
+import { sportCounts, sportOf } from './tableInfo';
 import {
   DEFAULT_SETTINGS,
   RULES_VERSION,
@@ -171,7 +172,10 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
   const { offer, lapsed } = offerState(doc, table, now);
   const gone = new Set(lapsed.map((e) => e.id));
   const waiting = queueOf(doc, table.id, now).filter((e) => !gone.has(e.id));
-  const v: TableView = { id: table.id, name: table.name, state, queue: waiting.length };
+  const v: TableView = { id: table.id, name: table.name, state, sport: sportOf(table), queue: waiting.length };
+  if (table.model) v.model = table.model;
+  if (table.equipment?.length) v.equipment = table.equipment.map((x) => ({ ...x }));
+  if (table.note) v.note = table.note;
   if (table.photos?.length && photosShown(doc, staff || !!viewerId)) v.photos = [...table.photos];
   if (lock) {
     v.lockReason = lock.reason;
@@ -272,6 +276,7 @@ export function locationSummary(doc: LocationDoc, now: number, loggedIn = false)
     tables: tables.length,
     free: tables.filter((t) => tableState(doc, t, now) === 'free').length,
     intents: doc.intents.filter((i) => intentEnd(i) > now).length,
+    sports: sportCounts(doc.tables),
     ...(cover ? { cover } : {}),
   };
 }

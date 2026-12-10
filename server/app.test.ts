@@ -1369,6 +1369,50 @@ describe('API', () => {
     expect(log).toEqual(expect.arrayContaining(['location_create', 'location_request', 'location_reject', 'location_approve', 'location_revoke', 'location_delete']));
   });
 
+  it('table details: sport, make, equipment, note; shown to players, set by the location staff', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    const made = await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 });
+    const id = made.json.location.id;
+    const tid = made.json.location.tables[0].id;
+    expect(made.json.location.tables[0].sport).toBe('foosball');
+    const set = await boss<AdminLocationRes>('PATCH', `/api/admin/locations/${id}/tables/${tid}`, {
+      model: 'Garlando Pro Champion',
+      equipment: [
+        { name: 'Garlando Pro labda', count: 2 },
+        { name: 'Garlando New labda', count: 1 },
+      ],
+      note: 'A bal kapus rúd laza.',
+    });
+    expect(set.json.location.tables[0]).toMatchObject({ sport: 'foosball', model: 'Garlando Pro Champion', note: 'A bal kapus rúd laza.' });
+    expect((await boss('PATCH', `/api/admin/locations/${id}/tables/${tid}`, { sport: 'chess' })).status).toBe(400);
+    expect((await anna('PATCH', `/api/admin/locations/${id}/tables/${tid}`, { model: 'X' })).status).toBe(403);
+    await boss('POST', `/api/admin/locations/${id}/tables`, { name: 'Ping-pong', sport: 'table_tennis', model: 'Butterfly', equipment: [{ name: 'labda', count: 6 }] });
+
+    // Everyone sees them, on the location and on the table's page.
+    const view = (await s.client()<{ location: LocationView }>('GET', `/api/locations/${id}`)).json.location;
+    expect(view.tables.map((t) => [t.name, t.sport, t.model])).toEqual([
+      ['#1', 'foosball', 'Garlando Pro Champion'],
+      ['Ping-pong', 'table_tennis', 'Butterfly'],
+    ]);
+    expect(view.tables[0].equipment).toEqual([
+      { name: 'Garlando Pro labda', count: 2 },
+      { name: 'Garlando New labda', count: 1 },
+    ]);
+    const qr = (await boss<AdminLocationRes>('GET', `/api/admin/locations/${id}`)).json.location.tables[0].qrToken;
+    expect((await anna<TableRes>('GET', `/api/t/${qr}`)).json.table).toMatchObject({ model: 'Garlando Pro Champion', note: 'A bal kapus rúd laza.' });
+    const listed = (await s.client()<LocationSummary[]>('GET', '/api/locations')).json.find((l) => l.id === id);
+    expect(listed?.sports).toEqual([
+      { sport: 'foosball', count: 1 },
+      { sport: 'table_tennis', count: 1 },
+    ]);
+    // Cleared with empty values.
+    const cleared = await boss<AdminLocationRes>('PATCH', `/api/admin/locations/${id}/tables/${tid}`, { model: '', equipment: [], note: '' });
+    expect(cleared.json.location.tables[0]).not.toHaveProperty('model');
+    expect(cleared.json.location.tables[0]).not.toHaveProperty('equipment');
+  });
+
   it('the look: kept in the account, only known ones', async () => {
     const s = setup();
     const anna = await s.player('anna');

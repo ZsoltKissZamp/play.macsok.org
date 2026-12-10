@@ -5,7 +5,7 @@ import type { TableRes } from '../../../shared/api';
 import { BOOKING_MINUTES, type BookingMinutes } from '../../../shared/types';
 import { api, noteServerTime } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Gallery, Loading, Qr, StateBadge, confirmLink } from '../components';
+import { Card, ErrorBox, Gallery, Loading, Qr, StateBadge, TableDetails, confirmLink } from '../components';
 import { fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 
@@ -51,6 +51,7 @@ export function TablePage() {
         </div>
         <StateBadge state={table.state} />
       </div>
+      <TableDetails table={table} />
       {table.photos && <Gallery ids={table.photos} alt={table.name} small />}
 
       {table.myRejected && (

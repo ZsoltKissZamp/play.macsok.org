@@ -73,7 +73,27 @@ export interface Table {
   unlockedAt?: number;
   /** Image ids (GET /api/img/:id), the first one shown first. */
   photos?: Id[];
+  /** What is played on it; missing: foosball (every table before this existed). */
+  sport?: Sport;
+  /** Make and model, e.g. "Garlando Pro Champion". */
+  model?: string;
+  /** What the bar hands out with it: balls, bats, darts… */
+  equipment?: EquipmentItem[];
+  /** Anything players should know ("the left goalie rod is a bit loose"). */
+  note?: string;
 }
+
+/** The games a table (or board, or court) can be for. */
+export const SPORTS = ['foosball', 'table_tennis', 'teqball', 'billiards', 'darts', 'air_hockey', 'other'] as const;
+export type Sport = (typeof SPORTS)[number];
+
+export interface EquipmentItem {
+  name: string;
+  count: number;
+}
+
+/** A table's details: how long they may be. */
+export const TABLE_INFO_LIMITS = { model: 80, note: 300, items: 10, itemName: 60, count: 99 } as const;
 
 export type BallState = 'none' | 'out' | 'back' | 'lost';
 export type EndedBy = 'user' | 'bar' | 'admin' | 'close' | 'lock';

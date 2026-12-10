@@ -743,3 +743,8 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .status::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
 .status-open { color: var(--ok); }
 .status-closed { color: var(--muted); }
+
+/* A table's details: sport, make, equipment, note. */
+.table-details p { margin: 0.15rem 0; }
+.equip-row { display: grid; grid-template-columns: 1fr 5rem auto; gap: 0.5rem; align-items: end; }
+.card-inset { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 0.75rem; }

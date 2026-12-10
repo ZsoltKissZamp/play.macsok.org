@@ -2,12 +2,13 @@
 // see everything; a location's local admin sees its own page, without the admins' parts.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, UserFilter, UserSort } from '../../../shared/api';
+import type { AdminFeedbackView, AdminLocationRes, TableView, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, UserFilter, UserSort } from '../../../shared/api';
 import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
-import { MAX_NEW_TABLES, MAX_OFFICIAL_TEXT, OWN_MAX_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
+import { MAX_NEW_TABLES, MAX_OFFICIAL_TEXT, OWN_MAX_TABLES, ROLES, SPORTS, TABLE_INFO_LIMITS, type EquipmentItem, type Role, type Settings, type Sport } from '../../../shared/types';
+import { MODEL_SUGGESTIONS } from '../../../shared/tableInfo';
 import { api, refreshMe } from '../../api';
 import { useT, type Key } from '../../i18n';
-import { Avatar, BackLink, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, StateBadge, tableLink, UnofficialTag } from '../components';
+import { Avatar, BackLink, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, SportCounts, SportLabel, StateBadge, tableLink, UnofficialTag } from '../components';
 import { fmtDateTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -37,6 +38,7 @@ export function ManagePage() {
               <HiddenTag isPublic={l.public} />
             </div>
             {l.address && <p className="muted small">{l.address}</p>}
+            <SportCounts sports={l.sports} />
             {l.id === me?.ownLocationId && <p className="muted small">{t('own_yours')}</p>}
             <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
             <div className="row">
@@ -314,6 +316,8 @@ export function AdminLocationPage() {
   const res = usePoll(() => api<AdminLocationRes>('GET', `/admin/locations/${id}`), [id], 0);
   const act = useAction();
   const [newTable, setNewTable] = useState('');
+  const [newSport, setNewSport] = useState<Sport>('foosball');
+  const [editing, setEditing] = useState<string | null>(null);
   const me = useMe();
   const nav = useNavigate();
   // A local admin sees the same page, without the parts that are the admins' only.
@@ -407,31 +411,50 @@ export function AdminLocationPage() {
         <h2>{t('admin_tables')}</h2>
         <ul className="list">
           {loc.tables.map((tb) => (
-            <li key={tb.id} className="row between">
-              <span>
-                <b>{tb.name}</b> {tb.active ? <StateBadge state={tb.state} /> : <span className="badge">{t('admin_inactive')}</span>}
-                {tb.lockReason && <span className="muted small"> {t(lockKey(tb.lockReason))}</span>}
-              </span>
-              <span className="row">
-                <button
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => {
-                    const name = prompt(t('admin_table_name'), tb.name);
-                    if (name?.trim()) void change('PATCH', `/tables/${tb.id}`, { name: name.trim() });
-                  }}
-                >
-                  {t('admin_rename')}
-                </button>
-                <button className="btn btn-sm btn-ghost" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
-                  {tb.active ? t('admin_deactivate') : t('admin_activate')}
-                </button>
-                <button
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => confirm(t('admin_new_qr_confirm')) && change('POST', `/tables/${tb.id}/qr`)}
-                >
-                  {t('admin_new_qr')}
-                </button>
-              </span>
+            <li key={tb.id} className="stack">
+              <div className="row between">
+                <span>
+                  <b>{tb.name}</b> {tb.active ? <StateBadge state={tb.state} /> : <span className="badge">{t('admin_inactive')}</span>}
+                  {tb.lockReason && <span className="muted small"> {t(lockKey(tb.lockReason))}</span>}
+                  <br />
+                  <span className="muted small">
+                    <SportLabel sport={tb.sport} />
+                    {tb.model && ` · ${tb.model}`}
+                    {tb.equipment && ` · ${tb.equipment.map((x) => `${x.count}× ${x.name}`).join(', ')}`}
+                  </span>
+                </span>
+                <span className="row">
+                  <button className="btn btn-sm btn-ghost" aria-expanded={editing === tb.id} onClick={() => setEditing(editing === tb.id ? null : tb.id)}>
+                    {t('tbl_details')}
+                  </button>
+                  <button
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => {
+                      const name = prompt(t('admin_table_name'), tb.name);
+                      if (name?.trim()) void change('PATCH', `/tables/${tb.id}`, { name: name.trim() });
+                    }}
+                  >
+                    {t('admin_rename')}
+                  </button>
+                  <button className="btn btn-sm btn-ghost" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
+                    {tb.active ? t('admin_deactivate') : t('admin_activate')}
+                  </button>
+                  <button
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => confirm(t('admin_new_qr_confirm')) && change('POST', `/tables/${tb.id}/qr`)}
+                  >
+                    {t('admin_new_qr')}
+                  </button>
+                </span>
+              </div>
+              {editing === tb.id && (
+                <TableInfoForm
+                  table={tb}
+                  busy={act.busy}
+                  onCancel={() => setEditing(null)}
+                  onSave={(info) => change('PATCH', `/tables/${tb.id}`, info).then((r) => r && setEditing(null))}
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -439,12 +462,16 @@ export function AdminLocationPage() {
           className="form-row"
           onSubmit={(e) => {
             e.preventDefault();
-            void change('POST', '/tables', { name: newTable }).then(() => setNewTable(''));
+            void change('POST', '/tables', { name: newTable, sport: newSport }).then(() => setNewTable(''));
           }}
         >
           <label>
             {t('admin_table_name')}
             <input autoComplete="off" name="newTable" value={newTable} required onChange={(e) => setNewTable(e.target.value)} placeholder={`#${loc.tables.length + 1}`} />
+          </label>
+          <label>
+            {t('tbl_sport')}
+            <SportSelect value={newSport} onChange={setNewSport} />
           </label>
           <button className="btn btn-primary" disabled={act.busy || tablesFull}>
             {t('admin_add_table')}
@@ -545,6 +572,105 @@ export function AdminLocationPage() {
         </Card>
       )}
     </div>
+  );
+}
+
+function SportSelect({ value, onChange }: { value: Sport; onChange: (s: Sport) => void }) {
+  const t = useT();
+  return (
+    <select name="sport" value={value} onChange={(e) => onChange(e.target.value as Sport)}>
+      {SPORTS.map((x) => (
+        <option key={x} value={x}>
+          {t(`sport_${x}`)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** A table's details: sport, make and model (with suggestions), the equipment that goes with it, a note. */
+function TableInfoForm({
+  table,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  table: TableView;
+  busy: boolean;
+  onSave: (info: { sport: Sport; model: string; equipment: EquipmentItem[]; note: string }) => unknown;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const [sport, setSport] = useState<Sport>(table.sport);
+  const [model, setModel] = useState(table.model ?? '');
+  const [items, setItems] = useState<EquipmentItem[]>(table.equipment ?? []);
+  const [note, setNote] = useState(table.note ?? '');
+  const setItem = (i: number, x: Partial<EquipmentItem>) => setItems(items.map((it, j) => (j === i ? { ...it, ...x } : it)));
+  const listId = `models-${table.id}`;
+  return (
+    <form
+      className="stack card-inset"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void onSave({ sport, model, note, equipment: items.filter((x) => x.name.trim()).map((x) => ({ name: x.name.trim(), count: x.count })) });
+      }}
+    >
+      <label>
+        {t('tbl_sport')}
+        <SportSelect value={sport} onChange={setSport} />
+      </label>
+      <label>
+        {t('tbl_model')}
+        <input name="model" list={listId} value={model} maxLength={TABLE_INFO_LIMITS.model} placeholder={t('tbl_model_ph')} onChange={(e) => setModel(e.target.value)} />
+        <datalist id={listId}>
+          {MODEL_SUGGESTIONS[sport].map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
+      </label>
+      <fieldset className="stack">
+        <legend>{t('tbl_equipment')}</legend>
+        <p className="muted small">{t('tbl_equipment_hint')}</p>
+        {items.map((it, i) => (
+          <div key={i} className="equip-row">
+            <label>
+              {t('tbl_item_name')}
+              <input value={it.name} maxLength={TABLE_INFO_LIMITS.itemName} placeholder={t('tbl_item_ph')} onChange={(e) => setItem(i, { name: e.target.value })} />
+            </label>
+            <label>
+              {t('tbl_count')}
+              <input
+                type="number"
+                min={1}
+                max={TABLE_INFO_LIMITS.count}
+                value={it.count}
+                onChange={(e) => setItem(i, { count: Math.max(1, Math.min(TABLE_INFO_LIMITS.count, Math.floor(Number(e.target.value) || 1))) })}
+              />
+            </label>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setItems(items.filter((_, j) => j !== i))}>
+              {t('admin_remove')}
+            </button>
+          </div>
+        ))}
+        {items.length < TABLE_INFO_LIMITS.items && (
+          <button type="button" className="btn btn-sm self-start" onClick={() => setItems([...items, { name: '', count: 1 }])}>
+            + {t('tbl_add_item')}
+          </button>
+        )}
+      </fieldset>
+      <label>
+        {t('tbl_note')}
+        <textarea name="note" rows={2} maxLength={TABLE_INFO_LIMITS.note} placeholder={t('tbl_note_ph')} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <div className="row">
+        <button className="btn btn-primary" disabled={busy}>
+          {t('save')}
+        </button>
+        <button type="button" className="btn" onClick={onCancel}>
+          {t('cancel')}
+        </button>
+      </div>
+    </form>
   );
 }
 

@@ -4,7 +4,7 @@ import type { LocationView } from '../../../shared/api';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../shared/types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Gallery, HiddenBadge, Loading, UnofficialTag, StateBadge } from '../components';
+import { Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../components';
 import { fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 import { EventList } from './Event';
@@ -55,6 +55,7 @@ export function LocationPage() {
               {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
               {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
             </p>
+            <TableDetails table={tb} />
             {tb.photos && <Gallery ids={tb.photos} alt={tb.name} small />}
           </Card>
         ))}

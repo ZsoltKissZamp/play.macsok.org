@@ -433,3 +433,10 @@ A saját helyszín a jóváhagyásig nem nyilvános, így a fő kockázat a megh
 - A tulajdonos kinevezhet-e további helyszín-admint? **Javaslat: nem** (marad az adminé, 12. pont); pultost igen.
 
 **Kész (2026-12-10):** szabályok a `shared/official.ts`-ben (tesztek: `shared/official.test.ts`), `LocationDoc.createdBy` és `official`, `POST /api/locations`, `…/official-request`, `…/official` (`approve` / `reject` / `revoke` / `ack`), a tulajdonos törölheti a nem hivatalos helyszínét, a `public` és a 10 asztal korlátja, levelek (`officialRequestMailText` magyarul az `ADMIN_EMAILS` címekre, `locationMailText` 12 nyelven a tulajdonosnak), napló (`location_create`, `location_request`, `location_approve`, `location_reject`, `location_revoke`). Felület: „Saját helyszín létrehozása” a Helyszínek és a Kezelés oldal alján (`/new-location`), „Hivatalos jóváhagyás” doboz a helyszín kezelőoldalán, „Nem hivatalos” címke a helyszín, az esemény oldalán és a plakáton, az Admin oldalon „Jóváhagyásra vár” és „Változott hivatalos helyszínek”. Eltérés a tervtől: a hivatalos helyszín asztalszáma nincs korlátozva (ma sincs; a 30 csak a létrehozáskor egyszerre készíthető asztalok száma).
+
+## 14. Sportágak és asztal-adatok (2026-12-10)
+
+**1. kör – kész:** `Table.sport` (`SPORTS`: foosball, table_tennis, teqball, billiards, darts, air_hockey, other; hiányzó = csocsó), `model`, `equipment` (`{name, count}`, legfeljebb 10 tétel), `note`; szabályok a `shared/tableInfo.ts`-ben (márkajavaslatok sportáganként), a `PATCH/POST …/tables` fogadja; a `TableView` és a `LocationSummary.sports` mutatja. A foglalás, a pult és a versenyek változatlanok.
+
+**2. kör – ötletek:** sportágra szűrés a helyszínlistán; sportághoz igazított szövegek („eszköz kiadva” a „labda kiadva” helyett, darts: „nyilak”); esemény és verseny sportága (az esemény asztalaiból), a DYP csak csocsónál; ping-pong szettek (11 pont) ellenőrzése a motorban.
+

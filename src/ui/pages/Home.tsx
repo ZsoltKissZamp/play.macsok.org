@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { BarStatus, Card, ErrorBox, HiddenTag, Loading } from '../components';
+import { BarStatus, Card, ErrorBox, HiddenTag, Loading, SportCounts } from '../components';
 import { imgUrl } from '../images';
 import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
@@ -117,6 +117,7 @@ export function HomePage() {
               <HiddenTag isPublic={l.public} />
             </div>
             {l.address && <p className="muted small">{l.address}</p>}
+            <SportCounts sports={l.sports} />
             <div className="tile-foot">
               <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
               {l.intents > 0 && <span className="muted">{t('home_intents', { n: l.intents })}</span>}

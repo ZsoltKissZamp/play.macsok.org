@@ -1,6 +1,6 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
 import type { Formation, ModeId, Tournament } from './engine/types';
-import type { FeedbackKind, MatchReport, OfficialState, ResultConfirm, Theme } from './types';
+import type { EquipmentItem, FeedbackKind, MatchReport, OfficialState, ResultConfirm, Sport, Theme } from './types';
 import type {
   BallState,
   BookingMinutes,
@@ -38,6 +38,10 @@ export interface TableView {
   id: Id;
   name: string;
   state: TableState;
+  sport: Sport;
+  model?: string;
+  equipment?: EquipmentItem[];
+  note?: string;
   lockReason?: LockReason;
   lockNote?: string;
   /** A timed lock lifts at this time. */
@@ -108,6 +112,8 @@ export interface LocationSummary {
   tables: number;
   free: number;
   intents: number;
+  /** Its active tables by sport, the most first. */
+  sports: Array<{ sport: Sport; count: number }>;
   /** The first photo, when the viewer may see it. */
   cover?: Id;
 }
