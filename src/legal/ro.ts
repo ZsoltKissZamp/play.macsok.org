@@ -108,8 +108,9 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
             'Acceptări: când au fost acceptate regulamentul și acești termeni, cu adresa IP de atunci.',
             'Rezervări: ce masă, când, pe ce durată, prelungirile, predarea și returnarea mingii, defecțiunile semnalate și deciziile barului.',
             'Sosiri planificate, liste de așteptare.',
+            'Vizite: la ce locație ai deschis, autentificat, codul QR al unei mese sau un eveniment și când ultima dată.',
             'Evenimente: înscriere, listă de așteptare, prezență, partener, meciurile jucate în turnee și rezultatele introduse de tine.',
-            'În caz de blocare, motivul acesteia.',
+            'În caz de blocare (în toată aplicația sau la o locație), motivul acesteia.',
           ],
         },
         {
@@ -127,7 +128,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
             'Barul îți vede numele și poza de profil când îți aprobă rezervarea.',
             'Jucătorii autentificați îți văd numele la sosirile planificate, printre participanții la evenimente și în turnee.',
             'Statisticile tale le vezi doar tu.',
-            'Administratorii locației și administratorii operatorului văd jurnalul propriei locații.',
+            'Administratorii locației și administratorii operatorului văd jurnalul propriei locații; administratorul locației vede și numele și poza de profil ale celor care au fost acolo (nu și adresa de e-mail), ca să-i poată bloca la locație.',
           ],
         },
         {

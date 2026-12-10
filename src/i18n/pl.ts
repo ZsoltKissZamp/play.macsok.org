@@ -808,4 +808,19 @@ export const pl: Record<Key, string> = {
   install_text: 'Wtedy otwiera się jak aplikacja, jednym dotknięciem, bez paska adresu.',
   install_step1: 'Stuknij przycisk Udostępnij',
   install_step2: 'Wybierz „Do ekranu początkowego”',
+
+  // a location's users and bans
+  err_banned_here: 'Masz zakaz w tym lokalu.',
+  err_ban_note: 'Podaj powód zakazu (co najmniej 3 znaki).',
+  ev_loc_ban: 'Zakaz w lokalu',
+  ev_loc_unban: 'Zakaz w lokalu zdjęty',
+  manage_setup: 'Ustawienia',
+  loc_users_title: 'Użytkownicy',
+  loc_users_text: 'Ci, którzy tu byli: otworzyli kod QR stołu lub wydarzenie stąd, rezerwowali, zapowiedzieli przyjście lub się zapisali. Tu możesz im dać zakaz tylko w tym lokalu, z podaniem powodu.',
+  loc_users_none: 'Nikt tu jeszcze nie był.',
+  loc_users_seen: 'Ostatnio tutaj: {date}',
+  loc_banned: 'Zakaz',
+  loc_banned_at: 'Zakaz: {name}',
+  loc_ban_note: 'Dlaczego dajesz {name} zakaz w tym lokalu? (Ta osoba tego nie widzi, główny admin tak.)',
+  loc_unban_confirm: 'Zdjąć zakaz dla {name} w tym lokalu?',
 };

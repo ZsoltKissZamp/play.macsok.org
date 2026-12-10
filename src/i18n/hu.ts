@@ -819,6 +819,21 @@ export const hu = {
   install_text: 'Így appként, egy koppintással nyílik, címsor nélkül.',
   install_step1: 'Koppints a Megosztás gombra',
   install_step2: 'Válaszd a „Főképernyőhöz adás” pontot',
+
+  // a location's users and bans
+  err_banned_here: 'Ezen a helyszínen ki vagy tiltva.',
+  err_ban_note: 'Írd meg a tiltás okát (legalább 3 karakter).',
+  ev_loc_ban: 'Kitiltva a helyszínről',
+  ev_loc_unban: 'Helyszíni tiltás feloldva',
+  manage_setup: 'Beállítások',
+  loc_users_title: 'Felhasználók',
+  loc_users_text: 'Akik jártak itt: megnyitották egy asztal QR-kódját vagy egy itteni eseményt, foglaltak, jelezték, hogy jönnek, vagy jelentkeztek. Innen csak erről a helyszínről tilthatod ki őket, okkal.',
+  loc_users_none: 'Még senki nem járt itt.',
+  loc_users_seen: 'Utoljára itt: {date}',
+  loc_banned: 'Kitiltva',
+  loc_banned_at: 'Kitiltva: {name}',
+  loc_ban_note: 'Miért tiltod ki {name} felhasználót erről a helyszínről? (Ő nem látja, a fő admin igen.)',
+  loc_unban_confirm: 'Feloldod {name} tiltását ezen a helyszínen?',
 };
 
 export type Key = keyof typeof hu;

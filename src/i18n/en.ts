@@ -808,4 +808,19 @@ export const en: Record<Key, string> = {
   install_text: 'Then it opens like an app, in one tap, without the address bar.',
   install_step1: 'Tap the Share button',
   install_step2: 'Choose “Add to Home Screen”',
+
+  // a location's users and bans
+  err_banned_here: 'You are barred at this location.',
+  err_ban_note: 'Write the reason for the ban (at least 3 characters).',
+  ev_loc_ban: 'Barred at the location',
+  ev_loc_unban: 'Location ban lifted',
+  manage_setup: 'Settings',
+  loc_users_title: 'Users',
+  loc_users_text: 'People who have been here: opened a table’s QR code or an event here, booked, said they were coming, or signed up. Here you can only bar them from this location, with a reason.',
+  loc_users_none: 'Nobody has been here yet.',
+  loc_users_seen: 'Last here: {date}',
+  loc_banned: 'Barred',
+  loc_banned_at: 'Barred: {name}',
+  loc_ban_note: 'Why are you barring {name} from this location? (They don’t see it; the main admin does.)',
+  loc_unban_confirm: 'Lift the ban on {name} at this location?',
 };

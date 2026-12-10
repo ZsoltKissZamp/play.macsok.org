@@ -108,8 +108,9 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
             'Elfogadások: a szabályzat és ezek a feltételek mikor lettek elfogadva, az akkori IP-címmel.',
             'Foglalások: melyik asztalt, mikor, mennyi időre foglaltad, a hosszabbítások, a labda kiadása és visszahozása, a jelzett hibák, és a pult döntései.',
             'Tervezett érkezések, várólisták.',
+            'Látogatások: melyik helyszínen nyitottál meg bejelentkezve asztal QR-kódot vagy eseményt, és mikor utoljára.',
             'Események: jelentkezés, várólista, megjelenés, páros, a tornákon játszott meccsek és az általad beírt eredmények.',
-            'Tiltás esetén annak oka.',
+            'Tiltás esetén (az egész appra vagy egy helyszínre) annak oka.',
           ],
         },
         {
@@ -127,7 +128,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
             'A pult a nevedet és a profilképedet látja, amikor jóváhagyja a foglalásodat.',
             'A bejelentkezett játékosok a nevedet látják a tervezett érkezéseknél, az események résztvevői között és a tornákon.',
             'A statisztikádat csak te látod.',
-            'A helyszín adminisztrátorai és az üzemeltető adminjai a saját helyszínük naplóját látják.',
+            'A helyszín adminisztrátorai és az üzemeltető adminjai a saját helyszínük naplóját látják; a helyszín adminja azoknak a nevét és profilképét is, akik nála jártak (e-mail-címet nem), hogy a helyszínről kitilthassa őket.',
           ],
         },
         {

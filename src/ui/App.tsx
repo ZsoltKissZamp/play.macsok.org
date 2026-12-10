@@ -41,7 +41,9 @@ function Header() {
   const t = useT();
   const me = useMe();
   const user = me?.user;
-  const bars = me?.barOf ?? [];
+  const manages = me?.manageOf ?? [];
+  const localAdmin = user?.role !== 'admin' && manages.length > 0;
+  const barsOnly = (me?.barOf ?? []).filter((id) => !localAdmin || !manages.includes(id));
   return (
     <header className="top no-print">
       <Link to="/" className="brand" aria-label={t('app_name')} title={t('app_name')}>
@@ -51,11 +53,9 @@ function Header() {
         <NavLink to="/" end>
           {t('nav_locations')}
         </NavLink>
-        {/* Only for bar users: straight to their bar, or a choice when they work several. */}
-        {bars.length > 0 && <NavLink to={bars.length === 1 ? `/bar/${bars[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
-        {user?.role !== 'admin' && (me?.manageOf.length ?? 0) > 0 && (
-          <NavLink to={me!.manageOf.length === 1 ? `/admin/l/${me!.manageOf[0]}` : '/manage'}>{t('nav_manage')}</NavLink>
-        )}
+        {/* Bar users: straight to their bar, or a choice. A local admin's bars are on their Admin page. */}
+        {barsOnly.length > 0 && <NavLink to={barsOnly.length === 1 ? `/bar/${barsOnly[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
+        {localAdmin && <NavLink to="/manage">{t('nav_admin')}</NavLink>}
         {user?.role === 'admin' && <NavLink to="/admin">{t('nav_admin')}</NavLink>}
         {user ? (
           <NavLink to="/profile" className="nav-me">

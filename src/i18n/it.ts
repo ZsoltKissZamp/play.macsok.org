@@ -808,4 +808,19 @@ export const it: Record<Key, string> = {
   install_text: 'Così si apre come un’app, con un tocco, senza barra degli indirizzi.',
   install_step1: 'Tocca il pulsante Condividi',
   install_step2: 'Scegli «Aggiungi alla schermata Home»',
+
+  // a location's users and bans
+  err_banned_here: 'Sei bloccato in questo locale.',
+  err_ban_note: 'Scrivi il motivo del blocco (almeno 3 caratteri).',
+  ev_loc_ban: 'Bloccato nel locale',
+  ev_loc_unban: 'Blocco nel locale revocato',
+  manage_setup: 'Impostazioni',
+  loc_users_title: 'Utenti',
+  loc_users_text: 'Chi è stato qui: ha aperto il codice QR di un tavolo o un evento di qui, ha prenotato, ha detto che veniva o si è iscritto. Qui puoi solo bloccarli in questo locale, con un motivo.',
+  loc_users_none: 'Qui non è ancora stato nessuno.',
+  loc_users_seen: 'Ultima volta qui: {date}',
+  loc_banned: 'Bloccato',
+  loc_banned_at: 'Bloccato: {name}',
+  loc_ban_note: 'Perché blocchi {name} in questo locale? (Non lo vede, l’admin principale sì.)',
+  loc_unban_confirm: 'Revocare il blocco di {name} in questo locale?',
 };

@@ -108,8 +108,9 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
             'Acceptances: when the house rules and these terms were accepted, with the IP address at the time.',
             'Bookings: which table, when and for how long, extensions, handing out and returning the ball, reported damage, and the bar’s decisions.',
             'Planned arrivals and queues.',
+            'Visits: at which location you opened a table’s QR code or an event while signed in, and when last.',
             'Events: sign-ups, waiting list, attendance, partner, the tournament matches you played and the results you entered.',
-            'If you are banned, the reason.',
+            'If you are banned (from the whole app or from a location), the reason.',
           ],
         },
         {
@@ -127,7 +128,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
             'The bar sees your name and profile picture when approving your booking.',
             'Signed-in players see your name in planned arrivals, among event participants and in tournaments.',
             'Your stats are seen only by you.',
-            'Venue admins and the operator’s admins see the log of their own venue.',
+            'Venue admins and the operator’s admins see the log of their own venue; a venue admin also sees the names and profile pictures (not the email addresses) of those who have been there, so they can bar them from the venue.',
           ],
         },
         {

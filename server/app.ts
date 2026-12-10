@@ -10,6 +10,7 @@ import type {
   AdminLocationRes,
   AdminLocationSummary,
   AdminUserView,
+  LocationUserView,
   BarRes,
   ConfirmView,
   EventView,
@@ -95,6 +96,10 @@ const GOOGLE_COOKIE = 'play_g';
 const COOKIE_DAYS = 180;
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
+/** What a player does at a location that shows they have been there (not what is done to them by staff). */
+const VISIT_KINDS = ['book', 'request', 'request_cancel', 'extend', 'queue_join', 'intent', 'report', 'event_join', 'match_result'] as const satisfies readonly EventKind[];
+/** How often a visit to a location is written down (per person). */
+const VISIT_EVERY = 6 * 60 * MIN;
 
 const isStr = (x: unknown, min = 1, max = 200): x is string =>
   typeof x === 'string' && x.trim().length >= min && x.trim().length <= max;
@@ -321,6 +326,7 @@ export function createApp(cfg: AppConfig): Hono {
     return {
       location: { id: doc.id, name: doc.name, barOpen: doc.barOpen, settings: doc.settings },
       table: L.tableView(doc, L.tableOf(doc, tableId), t, userId),
+      ...(userId && L.bannedHere(doc, userId) ? { bannedHere: true } : {}),
       serverNow: t,
     };
   }
@@ -616,6 +622,8 @@ export function createApp(cfg: AppConfig): Hono {
         ...d.bookings.filter((b) => b.userId === u.id).map((b) => ({ kind: 'booking', location: d.name, ...b, confirmToken: undefined, confirmCode: undefined })),
         ...d.queue.filter((q) => q.userId === u.id).map((q) => ({ kind: 'queue', location: d.name, ...q })),
         ...d.intents.filter((i) => i.userId === u.id).map((i) => ({ kind: 'plan', location: d.name, ...i })),
+        ...(d.visitors?.[u.id] ? [{ kind: 'visit', location: d.name, lastSeen: new Date(d.visitors[u.id]).toISOString() }] : []),
+        ...(d.bans ?? []).filter((b) => b.userId === u.id).map((b) => ({ kind: 'location_ban', location: d.name, note: b.note, at: new Date(b.at).toISOString() })),
       ]),
       events: mine.map((ev) => ({
         id: ev.id,
@@ -858,6 +866,7 @@ export function createApp(cfg: AppConfig): Hono {
   app.get('/api/t/:qr', async (c) => {
     const u = await currentUser(c);
     const { doc, tableId } = await tableByQr(c.req.param('qr'), u);
+    if (u) await noteVisit(doc.id, u.id);
     return c.json(tableRes(doc, tableId, u?.id ?? null));
   });
 
@@ -1179,6 +1188,86 @@ export function createApp(cfg: AppConfig): Hono {
     };
   }
 
+  /** A logged-in user opened something at a location: noted, at most every few hours per person. */
+  const visitNoted = new Map<string, number>();
+  async function noteVisit(locationId: Id, userId: Id) {
+    const key = `${locationId}:${userId}`;
+    const t = now();
+    if (t - (visitNoted.get(key) ?? 0) < VISIT_EVERY) return;
+    visitNoted.set(key, t);
+    if (visitNoted.size > 50_000) visitNoted.clear();
+    await update(locationId, (d) => {
+      if (t - (d.visitors?.[userId] ?? 0) < VISIT_EVERY) return;
+      d.visitors = { ...d.visitors, [userId]: t };
+    }).catch(() => undefined);
+  }
+
+  /**
+   * Who has been at a location, and when last: opened a table's QR code or an event there (noted
+   * since this was added), and before that the log (bookings, plans, the bar's decisions) and the
+   * events held there.
+   */
+  async function visitorsOf(doc: LocationDoc): Promise<Map<Id, number>> {
+    const seen = new Map<Id, number>(Object.entries(doc.visitors ?? {}));
+    const note = (id: Id | undefined, at: number) => id && at > (seen.get(id) ?? 0) && seen.set(id, at);
+    for (const e of await storage.events({ locationId: doc.id, kinds: [...VISIT_KINDS], limit: 100_000 })) note(e.userId, e.at);
+    for (const ev of await storage.listPlayEvents({ locationId: doc.id }))
+      for (const p of ev.participants) note(p.userId, Math.min(ev.startsAt, now()));
+    for (const b of doc.bans ?? []) note(b.userId, b.at);
+    return seen;
+  }
+
+  app.get('/api/admin/locations/:id/users', async (c) => {
+    const doc = await loadDoc(c.req.param('id'), true);
+    const by = await needLocalAdmin(c, doc);
+    const seen = await visitorsOf(doc);
+    const users = await storage.listUsers(undefined, 10_000);
+    const names = new Map(users.map((u) => [u.id, u.name]));
+    const q = (c.req.query('q') ?? '').trim().toLocaleLowerCase();
+    const list = users
+      .filter((u) => seen.has(u.id) && (!q || u.name.toLocaleLowerCase().includes(q)))
+      .map((u): LocationUserView => {
+        const ban = doc.bans?.find((b) => b.userId === u.id);
+        return {
+          id: u.id,
+          name: u.name,
+          ...(u.avatarId ? { avatarId: u.avatarId } : {}),
+          lastSeen: seen.get(u.id)!,
+          ...(ban ? { bannedHere: { note: ban.note, at: ban.at, byName: names.get(ban.by) } } : {}),
+          bannedEverywhere: u.status === 'banned',
+          locked: isAdmin(u) || !!u.managerOf?.includes(doc.id) || u.id === by.id,
+        };
+      })
+      .sort((a, b) => Number(!!b.bannedHere) - Number(!!a.bannedHere) || b.lastSeen - a.lastSeen);
+    return c.json(list);
+  });
+
+  /** The local admin bars someone who has been here (with the reason), or lets them back. */
+  app.post('/api/admin/locations/:id/users/:uid/ban', async (c) => {
+    const doc0 = await loadDoc(c.req.param('id'), true);
+    const by = await needLocalAdmin(c, doc0);
+    const b = await body<{ banned?: unknown; note?: unknown }>(c);
+    if (typeof b.banned !== 'boolean') fail('err_bad_request');
+    const note = isStr(b.note, 3, 500) ? b.note.trim() : '';
+    if (b.banned && !note) fail('err_ban_note');
+    const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
+    if (isAdmin(target) || target.managerOf?.includes(doc0.id) || target.id === by.id) fail('err_role_locked', 403);
+    if (!(await visitorsOf(doc0)).has(target.id)) fail('err_not_found', 404);
+    const t = now();
+    await update(doc0.id, (d) => {
+      d.bans = (d.bans ?? []).filter((x) => x.userId !== target.id);
+      if (b.banned) {
+        d.bans.push({ userId: target.id, note, by: by.id, at: t });
+        // Off the queue and the plans here; a running booking ends as usual (the bar sees it).
+        d.queue = d.queue.filter((x) => x.userId !== target.id);
+        d.intents = d.intents.filter((x) => x.userId !== target.id);
+      }
+      if (!d.bans.length) delete d.bans;
+    });
+    await log({ kind: b.banned ? 'loc_ban' : 'loc_unban', locationId: doc0.id, userId: target.id, by: by.id, data: b.banned ? { note } : undefined });
+    return c.json({ ok: true });
+  });
+
   // Every location, the soft-deleted ones too (marked).
   app.get('/api/admin/locations', async (c) => {
     await needAdmin(c);
@@ -1426,7 +1515,7 @@ export function createApp(cfg: AppConfig): Hono {
     return c.json(out);
   });
 
-  const userView = (u: User): AdminUserView => ({
+  const userView = (u: User, locationBans: AdminUserView['locationBans'] = []): AdminUserView => ({
     id: u.id,
     name: u.name,
     email: u.email,
@@ -1439,6 +1528,7 @@ export function createApp(cfg: AppConfig): Hono {
     managerOf: u.managerOf ?? [],
     fixedAdmin: isFixedAdmin(u),
     ...(u.avatarId ? { avatarId: u.avatarId } : {}),
+    locationBans,
   });
 
   /** An admin changing another user: never themselves, never an ADMIN_EMAILS admin. */
@@ -1450,8 +1540,10 @@ export function createApp(cfg: AppConfig): Hono {
 
   app.get('/api/admin/users', async (c) => {
     await needAdmin(c);
-    const users = await storage.listUsers(c.req.query('q'), 200);
-    return c.json(users.map(userView));
+    const [users, docs] = await Promise.all([storage.listUsers(c.req.query('q'), 200), liveLocations()]);
+    const bansOf = (id: Id) =>
+      docs.flatMap((d) => (d.bans ?? []).filter((b) => b.userId === id).map((b) => ({ locationId: d.id, locationName: d.name, note: b.note })));
+    return c.json(users.map((u) => userView(u, bansOf(u.id))));
   });
 
   // Roles: a plain user, a bar user (for the given locations), or an admin.
@@ -1630,6 +1722,7 @@ export function createApp(cfg: AppConfig): Hono {
 
   app.get('/api/events/:id', async (c) => {
     const { ev, u } = await loadEvent(c);
+    if (u) await noteVisit(ev.locationId, u.id);
     return c.json(await eventRes(ev.id, u, linkOk(ev, c.req.query('i'))));
   });
 
@@ -1692,6 +1785,7 @@ export function createApp(cfg: AppConfig): Hono {
     const u = await needUser(c);
     limit(actionLimit(u.id));
     const withLink = linkOk(old, b.invite);
+    if (L.bannedHere(await loadDoc(old.locationId, true), u.id)) fail('err_banned_here', 403);
     const { ev, result: p } = await changeEvent(old.id, (ev) => E.register(ev, u, now(), withLink && linkOk(ev, b.invite)));
     await logEvent('event_join', ev, u.id, { status: p.status, link: withLink || undefined }, u.id);
     await mailEvent(p.status === 'waitlist' ? 'waitlist' : 'joined', ev, [u.id]);
@@ -1756,8 +1850,9 @@ export function createApp(cfg: AppConfig): Hono {
       else notFound.push(e.trim());
     }
     const t = now();
+    const here = await loadDoc(old.locationId, true);
     const { ev, result: added } = await changeEvent(old.id, (ev) =>
-      users.filter((x) => x.status !== 'banned').filter((x) => E.invite(ev, x, u.id, t)),
+      users.filter((x) => x.status !== 'banned' && !L.bannedHere(here, x.id)).filter((x) => E.invite(ev, x, u.id, t)),
     );
     for (const x of added) await logEvent('event_invite', ev, u.id, undefined, x.id);
     await mailEvent('invite', ev, added.map((x) => x.id), u.name);
@@ -1795,6 +1890,7 @@ export function createApp(cfg: AppConfig): Hono {
     const { ev: old, u } = await needManager(c);
     const b = await body<{ userId?: string }>(c);
     const who = (isStr(b.userId, 1, 64) && (await storage.getUser(b.userId))) || fail('err_not_found', 404);
+    if (L.bannedHere(await loadDoc(old.locationId, true), who.id)) fail('err_banned_here', 403);
     const { ev } = await changeEvent(old.id, (ev) => E.addWalkIn(ev, who, now()));
     await logEvent('event_join', ev, u.id, { walkIn: true }, who.id);
     return c.json(await eventRes(old.id, u));

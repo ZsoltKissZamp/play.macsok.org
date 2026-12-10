@@ -89,6 +89,11 @@ export function TablePage() {
             </Link>
           )}
         </Card>
+      ) : res.data.bannedHere ? (
+        <Card>
+          <Status res={res.data} />
+          <div className="alert alert-danger">{t('err_banned_here')}</div>
+        </Card>
       ) : !user ? (
         <Card>
           <Status res={res.data} />

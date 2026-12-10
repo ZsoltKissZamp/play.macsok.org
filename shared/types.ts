@@ -165,6 +165,17 @@ export interface LocationDoc {
   bookings: Booking[];
   queue: QueueEntry[];
   intents: Intent[];
+  /** Barred here by the local admin (or an admin): no booking, queue, plan or event here. */
+  bans?: LocationBan[];
+  /** Logged-in users who opened a table's QR code or an event here: user id → last seen. */
+  visitors?: Record<Id, number>;
+}
+
+export interface LocationBan {
+  userId: Id;
+  note: string;
+  by: Id;
+  at: number;
 }
 
 /**
@@ -342,6 +353,8 @@ export type EventKind =
   | 'rules_accept'
   | 'terms_accept'
   | 'account_delete'
+  | 'loc_ban'
+  | 'loc_unban'
   | 'book'
   | 'request'
   | 'approve'

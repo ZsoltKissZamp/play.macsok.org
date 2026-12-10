@@ -808,4 +808,19 @@ export const fr: Record<Key, string> = {
   install_text: 'Elle s’ouvre alors comme une app, d’un geste, sans barre d’adresse.',
   install_step1: 'Touche le bouton Partager',
   install_step2: 'Choisis « Sur l’écran d’accueil »',
+
+  // a location's users and bans
+  err_banned_here: 'Tu es interdit dans ce lieu.',
+  err_ban_note: 'Indique le motif de l’interdiction (au moins 3 caractères).',
+  ev_loc_ban: 'Interdit dans le lieu',
+  ev_loc_unban: 'Interdiction levée dans le lieu',
+  manage_setup: 'Réglages',
+  loc_users_title: 'Utilisateurs',
+  loc_users_text: 'Ceux qui sont passés ici : ont ouvert le QR code d’une table ou un événement d’ici, réservé, annoncé leur venue ou se sont inscrits. Ici, tu peux seulement les interdire dans ce lieu, avec un motif.',
+  loc_users_none: 'Personne n’est encore passé ici.',
+  loc_users_seen: 'Dernier passage : {date}',
+  loc_banned: 'Interdit',
+  loc_banned_at: 'Interdit : {name}',
+  loc_ban_note: 'Pourquoi interdis-tu {name} dans ce lieu ? (La personne ne le voit pas, l’admin principal oui.)',
+  loc_unban_confirm: 'Lever l’interdiction de {name} dans ce lieu ?',
 };

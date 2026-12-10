@@ -808,4 +808,19 @@ export const nl: Record<Key, string> = {
   install_text: 'Dan opent hij als een app, met één tik, zonder adresbalk.',
   install_step1: 'Tik op de deelknop',
   install_step2: 'Kies ‘Zet op beginscherm’',
+
+  // a location's users and bans
+  err_banned_here: 'Je bent op deze locatie geblokkeerd.',
+  err_ban_note: 'Schrijf de reden van de blokkade (minstens 3 tekens).',
+  ev_loc_ban: 'Geblokkeerd op de locatie',
+  ev_loc_unban: 'Locatieblokkade opgeheven',
+  manage_setup: 'Instellingen',
+  loc_users_title: 'Gebruikers',
+  loc_users_text: 'Wie hier is geweest: de QR-code van een tafel of een evenement hier geopend, geboekt, laten weten te komen of zich aangemeld. Hier kun je ze alleen voor deze locatie blokkeren, met een reden.',
+  loc_users_none: 'Hier is nog niemand geweest.',
+  loc_users_seen: 'Laatst hier: {date}',
+  loc_banned: 'Geblokkeerd',
+  loc_banned_at: 'Geblokkeerd: {name}',
+  loc_ban_note: 'Waarom blokkeer je {name} op deze locatie? (Diegene ziet het niet, de hoofdbeheerder wel.)',
+  loc_unban_confirm: 'Blokkade van {name} op deze locatie opheffen?',
 };

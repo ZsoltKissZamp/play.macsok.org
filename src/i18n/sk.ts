@@ -808,4 +808,19 @@ export const sk: Record<Key, string> = {
   install_text: 'Potom sa otvorí ako aplikácia, jedným ťuknutím, bez panela s adresou.',
   install_step1: 'Ťukni na tlačidlo Zdieľať',
   install_step2: 'Vyber „Pridať na plochu“',
+
+  // a location's users and bans
+  err_banned_here: 'Na tomto mieste máš zákaz.',
+  err_ban_note: 'Napíš dôvod zákazu (aspoň 3 znaky).',
+  ev_loc_ban: 'Zákaz na mieste',
+  ev_loc_unban: 'Zákaz na mieste zrušený',
+  manage_setup: 'Nastavenia',
+  loc_users_title: 'Používatelia',
+  loc_users_text: 'Kto tu bol: otvoril QR kód stola alebo tunajšie podujatie, rezervoval, ohlásil príchod alebo sa prihlásil. Tu im môžeš dať zákaz len na tomto mieste, s dôvodom.',
+  loc_users_none: 'Ešte tu nikto nebol.',
+  loc_users_seen: 'Naposledy tu: {date}',
+  loc_banned: 'Zákaz',
+  loc_banned_at: 'Zákaz: {name}',
+  loc_ban_note: 'Prečo dávaš {name} zákaz na tomto mieste? (Neuvidí to, hlavný admin áno.)',
+  loc_unban_confirm: 'Zrušiť zákaz pre {name} na tomto mieste?',
 };

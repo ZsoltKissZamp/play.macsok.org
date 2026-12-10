@@ -808,4 +808,19 @@ export const cs: Record<Key, string> = {
   install_text: 'Pak se otevře jako aplikace, jedním klepnutím, bez adresního řádku.',
   install_step1: 'Klepni na tlačítko Sdílet',
   install_step2: 'Vyber „Přidat na plochu“',
+
+  // a location's users and bans
+  err_banned_here: 'Na tomto místě máš zákaz.',
+  err_ban_note: 'Napiš důvod zákazu (aspoň 3 znaky).',
+  ev_loc_ban: 'Zákaz na místě',
+  ev_loc_unban: 'Zákaz na místě zrušen',
+  manage_setup: 'Nastavení',
+  loc_users_title: 'Uživatelé',
+  loc_users_text: 'Kdo tu byl: otevřel QR kód stolu nebo zdejší akci, rezervoval, ohlásil příchod nebo se přihlásil. Tady jim můžeš dát zákaz jen na tomto místě, s důvodem.',
+  loc_users_none: 'Ještě tu nikdo nebyl.',
+  loc_users_seen: 'Naposledy tu: {date}',
+  loc_banned: 'Zákaz',
+  loc_banned_at: 'Zákaz: {name}',
+  loc_ban_note: 'Proč dáváš {name} zákaz na tomto místě? (Neuvidí to, hlavní admin ano.)',
+  loc_unban_confirm: 'Zrušit zákaz pro {name} na tomto místě?',
 };

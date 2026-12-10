@@ -14,6 +14,8 @@ export const ERR_KEYS = [
   'err_not_verified',
   'err_rules',
   'err_banned',
+  'err_banned_here',
+  'err_ban_note',
   'err_bar_closed',
   'err_table_locked',
   'err_table_busy',

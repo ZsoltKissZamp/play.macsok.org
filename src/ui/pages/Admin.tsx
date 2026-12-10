@@ -2,7 +2,7 @@
 // see everything; a location's local admin sees its own page, without the admins' parts.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary } from '../../../shared/api';
+import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView } from '../../../shared/api';
 import { MAX_NEW_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
@@ -10,13 +10,13 @@ import { Avatar, Card, ErrorBox, HiddenBadge, Loading, Qr, StateBadge, tableLink
 import { fmtDateTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 
-/** A local admin's "Manage" button: straight to their location, or a choice of them. */
+/** A local admin's "Admin" button: their locations, each with its setup and its bar. */
 export function ManagePage() {
   const t = useT();
   const me = useMe();
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
   const mine = (locs.data ?? []).filter((l) => me?.manageOf.includes(l.id));
-  if (mine.length === 1) return <Navigate to={`/admin/l/${mine[0].id}`} replace />;
+  if (me && !me.user) return <Navigate to="/login?next=/manage" replace />;
   return (
     <div className="stack narrow">
       <h1>{t('manage_choose')}</h1>
@@ -28,10 +28,18 @@ export function ManagePage() {
         </Card>
       ) : (
         mine.map((l) => (
-          <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link">
+          <Card key={l.id}>
             <h3>{l.name}</h3>
-            <p className="muted small">{l.address}</p>
-          </Link>
+            {l.address && <p className="muted small">{l.address}</p>}
+            <div className="row">
+              <Link className="btn btn-primary" to={`/admin/l/${l.id}`}>
+                {t('manage_setup')}
+              </Link>
+              <Link className="btn" to={`/bar/${l.id}`}>
+                {t('nav_bar')} →
+              </Link>
+            </div>
+          </Card>
         ))
       )}
     </div>
@@ -351,6 +359,8 @@ export function AdminLocationPage() {
         <SettingsForm key={JSON.stringify(loc.settings)} settings={loc.settings} busy={act.busy} onSave={(s) => change('PATCH', '', { settings: s })} />
       </Card>
 
+      <LocationUsers id={id} />
+
       <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
 
       {admin && (
@@ -367,6 +377,67 @@ export function AdminLocationPage() {
         </Card>
       )}
     </div>
+  );
+}
+
+/**
+ * Who has been here (opened a table's QR code or an event, booked, planned, signed up): the local
+ * admin can bar them from this location, with the reason, or let them back. Names and pictures only.
+ */
+function LocationUsers({ id }: { id: string }) {
+  const t = useT();
+  const [q, setQ] = useState('');
+  const users = usePoll(() => api<LocationUserView[]>('GET', `/admin/locations/${id}/users?q=${encodeURIComponent(q)}`), [id, q], 0);
+  const act = useAction();
+  const ban = (u: LocationUserView, banned: boolean) => {
+    let note: string | null = '';
+    if (banned) {
+      note = prompt(t('loc_ban_note', { name: u.name }));
+      if (note === null) return;
+      if (note.trim().length < 3) return alert(t('err_ban_note'));
+    } else if (!confirm(t('loc_unban_confirm', { name: u.name }))) return;
+    void act.run(() => api('POST', `/admin/locations/${id}/users/${u.id}/ban`, { banned, note })).then((r) => r && users.reload());
+  };
+  return (
+    <Card>
+      <h2>{t('loc_users_title')}</h2>
+      <p className="muted small">{t('loc_users_text')}</p>
+      <input name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <ErrorBox error={users.error ?? act.error} />
+      {users.data && users.data.length === 0 && <p className="muted small">{t('loc_users_none')}</p>}
+      <ul className="list">
+        {users.data?.map((u) => (
+          <li key={u.id} className="loc-user">
+            <Avatar id={u.avatarId} name={u.name} size={36} />
+            <div className="loc-user-who">
+              <b>{u.name}</b>
+              <div className="muted small">{t('loc_users_seen', { date: fmtDateTime(t, u.lastSeen) })}</div>
+              {u.bannedHere && (
+                <div className="small loc-user-ban">
+                  <span className="badge badge-busy">{t('loc_banned')}</span> {u.bannedHere.note}
+                  <span className="muted">
+                    {' '}
+                    · {fmtDateTime(t, u.bannedHere.at)}
+                    {u.bannedHere.byName && ` · ${u.bannedHere.byName}`}
+                  </span>
+                </div>
+              )}
+              {u.bannedEverywhere && <span className="badge badge-locked">{t('admin_banned')}</span>}
+            </div>
+            {!u.locked &&
+              (u.bannedHere ? (
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => ban(u, false)}>
+                  {t('admin_unban')}
+                </button>
+              ) : (
+                <button className="btn btn-sm btn-danger-outline" disabled={act.busy} onClick={() => ban(u, true)}>
+                  {t('admin_ban')}
+                </button>
+              ))}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -636,6 +707,11 @@ export function AdminUsersPage() {
                       {u.banNote && `: ${u.banNote}`}
                     </span>
                   )}
+                  {u.locationBans.map((b) => (
+                    <Link key={b.locationId} to={`/admin/l/${b.locationId}`} className="badge badge-busy" title={b.note}>
+                      {t('loc_banned_at', { name: b.locationName })}
+                    </Link>
+                  ))}
                   {!locked &&
                     (u.banned ? (
                       <button

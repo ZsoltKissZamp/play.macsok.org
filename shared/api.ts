@@ -156,6 +156,8 @@ export interface MeRes {
 export interface TableRes {
   location: { id: Id; name: string; barOpen: boolean; settings: Settings };
   table: TableView;
+  /** The viewer is barred at this location (by its local admin). */
+  bannedHere?: boolean;
   serverNow: number;
 }
 
@@ -226,6 +228,25 @@ export interface AdminUserView {
   /** An admin from the server's ADMIN_EMAILS: the role cannot be changed here. */
   fixedAdmin: boolean;
   avatarId?: Id;
+  /** Barred at these locations by their local admin. */
+  locationBans: Array<{ locationId: Id; locationName: string; note: string }>;
+}
+
+/**
+ * Someone who has been at a location (opened a table's QR code or an event, booked, planned,
+ * signed up), as its local admin sees them: the name and picture only, no email.
+ */
+export interface LocationUserView {
+  id: Id;
+  name: string;
+  avatarId?: Id;
+  lastSeen: number;
+  /** Barred here, why and by whom. */
+  bannedHere?: { note: string; at: number; byName?: string };
+  /** Banned in the whole app by an admin. */
+  bannedEverywhere: boolean;
+  /** An admin, a local admin of the location, or oneself: cannot be barred here. */
+  locked: boolean;
 }
 
 // ------------------------------------------------------------------ events (gatherings)

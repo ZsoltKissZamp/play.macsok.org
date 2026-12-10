@@ -808,4 +808,19 @@ export const ro: Record<Key, string> = {
   install_text: 'Așa se deschide ca o aplicație, dintr-o atingere, fără bara de adrese.',
   install_step1: 'Atinge butonul Partajează',
   install_step2: 'Alege „Adaugă pe ecranul principal”',
+
+  // a location's users and bans
+  err_banned_here: 'Ești blocat la această locație.',
+  err_ban_note: 'Scrie motivul blocării (cel puțin 3 caractere).',
+  ev_loc_ban: 'Blocat la locație',
+  ev_loc_unban: 'Blocare la locație ridicată',
+  manage_setup: 'Setări',
+  loc_users_title: 'Utilizatori',
+  loc_users_text: 'Cei care au fost aici: au deschis codul QR al unei mese sau un eveniment de aici, au rezervat, au anunțat că vin sau s-au înscris. De aici îi poți bloca doar la această locație, cu motiv.',
+  loc_users_none: 'Încă nu a fost nimeni aici.',
+  loc_users_seen: 'Ultima dată aici: {date}',
+  loc_banned: 'Blocat',
+  loc_banned_at: 'Blocat: {name}',
+  loc_ban_note: 'De ce îl blochezi pe {name} la această locație? (El nu vede, administratorul principal da.)',
+  loc_unban_confirm: 'Ridici blocarea lui {name} la această locație?',
 };

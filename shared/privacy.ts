@@ -22,7 +22,13 @@ export function anonymizeLocation(doc: LocationDoc, userId: Id): boolean {
   const i = doc.intents.length;
   doc.queue = doc.queue.filter((e) => e.userId !== userId);
   doc.intents = doc.intents.filter((e) => e.userId !== userId);
-  return changed || q !== doc.queue.length || i !== doc.intents.length;
+  if (doc.visitors && userId in doc.visitors) {
+    delete doc.visitors[userId];
+    changed = true;
+  }
+  const bans = doc.bans?.length ?? 0;
+  if (bans) doc.bans = doc.bans!.filter((b) => b.userId !== userId);
+  return changed || q !== doc.queue.length || i !== doc.intents.length || bans !== (doc.bans?.length ?? 0);
 }
 
 /**

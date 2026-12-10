@@ -310,9 +310,13 @@ export function activityOf(docs: LocationDoc[], userId: Id, now: number): Activi
 
 // ------------------------------------------------------------------ player actions
 
-/** May this user take or queue for a table at all? */
-export function checkPlayer(user: User, activity: Activity) {
+/** Barred at this location by its local admin. */
+export const bannedHere = (doc: LocationDoc, userId: Id) => !!doc.bans?.some((b) => b.userId === userId);
+
+/** May this user take or queue for a table at all (here, when a location is given)? */
+export function checkPlayer(user: User, activity: Activity, doc?: LocationDoc) {
   if (user.status === 'banned') fail('err_banned', 403);
+  if (doc && bannedHere(doc, user.id)) fail('err_banned_here', 403);
   if (!user.verified) fail('err_not_verified', 403);
   if (user.rulesVersion < RULES_VERSION) fail('err_rules', 403);
   if (activity.overdueBalls > 0) fail('err_ball_overdue', 403);
@@ -341,7 +345,7 @@ export interface BookRequest {
 export function book(doc: LocationDoc, tableId: Id, user: User, activity: Activity, req: BookRequest, now: number, id: Id): Booking {
   const table = tableOf(doc, tableId);
   checkTableOpen(doc, table, now);
-  checkPlayer(user, activity);
+  checkPlayer(user, activity, doc);
   const held = holdingBooking(doc, tableId, now);
   if (held) fail(held.userId === user.id ? 'err_has_booking' : isPending(held, now) ? 'err_table_pending' : 'err_table_busy');
   if (activity.booking) fail('err_has_booking');
@@ -411,7 +415,7 @@ export function endOwn(doc: LocationDoc, tableId: Id, userId: Id, now: number): 
 export function joinQueue(doc: LocationDoc, tableId: Id, user: User, activity: Activity, now: number, id: Id): QueueEntry {
   const table = tableOf(doc, tableId);
   checkTableOpen(doc, table, now);
-  checkPlayer(user, activity);
+  checkPlayer(user, activity, doc);
   if (activity.booking) fail('err_has_booking');
   // Places whose turn has passed are gone: whoever comes back joins at the end.
   const lapsed = new Set(offerState(doc, table, now).lapsed.map((e) => e.id));
@@ -437,6 +441,7 @@ export function leaveQueue(doc: LocationDoc, userId: Id): boolean {
 
 export function addIntent(doc: LocationDoc, user: User, at: number, minutes: IntentMinutes, now: number, id: Id): Intent {
   if (user.status === 'banned') fail('err_banned', 403);
+  if (bannedHere(doc, user.id)) fail('err_banned_here', 403);
   if (!user.verified) fail('err_not_verified', 403);
   if (user.rulesVersion < RULES_VERSION) fail('err_rules', 403);
   if (!Number.isFinite(at) || at < now - 15 * MIN || at > now + 7 * 24 * 60 * MIN) fail('err_intent_time');
@@ -479,7 +484,7 @@ export function approve(doc: LocationDoc, bookingId: Id, user: User, activity: A
   const b = openRequest(doc, bookingId, now);
   if (code !== undefined && code !== b.confirmCode) fail('err_bad_confirm');
   checkTableOpen(doc, tableOf(doc, b.tableId), now);
-  checkPlayer(user, activity);
+  checkPlayer(user, activity, doc);
   checkBeforeEvent(doc, b.tableId, now + (b.minutes ?? 30) * MIN, now);
   b.status = 'active';
   b.approvedAt = now;

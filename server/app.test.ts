@@ -1090,6 +1090,84 @@ describe('API', () => {
     expect((await s.storage.events({ limit: 1000 })).every((e) => e.at > s.tick(0) - 730 * 86400_000)).toBe(true);
   });
 
+  it('local admins: their locations, the users who have been there, barring them there only', async () => {
+    const s = setup();
+    type Err = { error: string };
+    type Res = { location: { id: string; tables: Array<{ id: string; qrToken: string }> } };
+    const boss = await s.player('boss');
+    const helga = await s.player('helga');
+    const pisti = await s.player('pisti');
+    const zoli = await s.player('zoli');
+    const anna = await s.player('anna');
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', public: true })).json.location.id;
+    const qr = (await boss<Res>('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' })).json.location.tables[0].qrToken;
+    const other = (await boss<Res>('POST', '/api/admin/locations', { name: 'Másik', public: true })).json.location.id;
+    await boss('POST', `/api/admin/locations/${id}/managers`, { email: 'helga@x.hu' });
+    await boss('POST', `/api/bar/${id}/open`, { open: true });
+    expect((await helga<MeRes>('GET', '/api/me')).json.manageOf).toEqual([id]);
+
+    // The local admin runs her location, but makes no new one and sees no app-wide user list.
+    expect((await helga('PATCH', `/api/admin/locations/${id}`, { address: 'Fő tér 2' })).status).toBe(200);
+    expect((await helga('POST', '/api/admin/locations', { name: 'Új' })).status).toBe(403);
+    expect((await helga('GET', '/api/admin/users')).status).toBe(403);
+    expect((await helga('GET', `/api/admin/locations/${other}/users`)).status).toBe(403);
+    expect((await pisti('GET', `/api/admin/locations/${id}/users`)).status).toBe(403);
+
+    // Who has been here: Pisti opened a table's QR code, Anna signed up for an event here; Zoli never came.
+    await pisti('GET', `/api/t/${qr}`);
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const ev = (
+      await boss<PlayEventRes>('POST', '/api/events', {
+        locationId: id, type: 'tournament', name: 'Kupa', startsAt: t0 + 7 * 86400_000, endsAt: t0 + 7 * 86400_000 + 3 * 3600_000,
+        tableIds: [], setupMin: 0, capacity: 8, teamForm: 'single', access: 'open',
+      })
+    ).json.event;
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    await anna('POST', `/api/events/${ev.id}/register`);
+    type U = { id: string; name: string; email?: string; locked: boolean; bannedHere?: { note: string; byName?: string } };
+    const list = (await helga<U[]>('GET', `/api/admin/locations/${id}/users`)).json;
+    expect(list.map((u) => u.name).sort()).toEqual(['anna', 'pisti']);
+    expect(list.every((u) => u.email === undefined)).toBe(true);
+    const pistiId = list.find((u) => u.name === 'pisti')!.id;
+    const zoliId = (await zoli<MeRes>('GET', '/api/me')).json.user!.id;
+    const bossId = (await boss<MeRes>('GET', '/api/me')).json.user!.id;
+    const helgaId = (await helga<MeRes>('GET', '/api/me')).json.user!.id;
+
+    // Barring: only those who have been here, with a reason; not admins, not herself.
+    const ban = (who: string, body: unknown) => helga<Err>('POST', `/api/admin/locations/${id}/users/${who}/ban`, body);
+    expect((await ban(zoliId, { banned: true, note: 'nem járt itt' })).status).toBe(404);
+    expect((await ban(pistiId, { banned: true })).json.error).toBe('err_ban_note');
+    expect((await ban(pistiId, { banned: true, note: ' x ' })).json.error).toBe('err_ban_note');
+    expect((await ban(bossId, { banned: true, note: 'admin' })).status).toBe(403);
+    expect((await ban(helgaId, { banned: true, note: 'saját' })).status).toBe(403);
+    await pisti('POST', `/api/locations/${id}/intents`, { at: s.tick(0) + 3600_000, minutes: 60 });
+    expect((await ban(pistiId, { banned: true, note: 'rángatta a rudakat' })).status).toBe(200);
+    const after = (await helga<U[]>('GET', `/api/admin/locations/${id}/users`)).json;
+    expect(after[0]).toMatchObject({ name: 'pisti', bannedHere: { note: 'rángatta a rudakat', byName: 'helga' } });
+
+    // Barred here: no booking, queue, plan or event here; his plan is gone. Elsewhere he plays on.
+    expect((await pisti<TableRes>('GET', `/api/t/${qr}`)).json.bannedHere).toBe(true);
+    expect((await anna<TableRes>('GET', `/api/t/${qr}`)).json.bannedHere).toBeUndefined();
+    expect((await pisti<Err>('POST', `/api/t/${qr}/book`, { minutes: 30, conditionOk: true })).json.error).toBe('err_banned_here');
+    expect((await pisti<Err>('POST', `/api/t/${qr}/queue`)).json.error).toBe('err_banned_here');
+    expect((await pisti<Err>('POST', `/api/locations/${id}/intents`, { at: s.tick(0) + 3600_000, minutes: 60 })).json.error).toBe('err_banned_here');
+    expect((await pisti<Err>('POST', `/api/events/${ev.id}/register`)).json.error).toBe('err_banned_here');
+    expect((await boss<Err>('POST', `/api/events/${ev.id}/participants`, { userId: pistiId })).json.error).toBe('err_banned_here');
+    expect((await s.storage.listLocations()).find((d) => d.id === id)!.intents).toEqual([]);
+    expect((await pisti('POST', `/api/locations/${other}/intents`, { at: s.tick(0) + 3600_000, minutes: 60 })).status).toBe(200);
+    expect((await pisti<MeRes>('GET', '/api/me')).json.user?.banned).toBe(false);
+    // The admin sees it in the app-wide list; the log has it; his export too.
+    const users = (await boss<AdminUserView[]>('GET', '/api/admin/users')).json;
+    expect(users.find((u) => u.id === pistiId)!.locationBans).toEqual([{ locationId: id, locationName: 'Klub', note: 'rángatta a rudakat' }]);
+    expect((await s.storage.events({ locationId: id, kinds: ['loc_ban'] })).length).toBe(1);
+    const exp = (await pisti<{ current: Array<{ kind: string }> }>('GET', '/api/me/export')).json;
+    expect(exp.current.map((x) => x.kind)).toEqual(expect.arrayContaining(['visit', 'location_ban']));
+
+    // Let back: he books again.
+    expect((await ban(pistiId, { banned: false })).status).toBe(200);
+    expect((await pisti<TableRes>('POST', `/api/t/${qr}/book`, { minutes: 30, conditionOk: true })).json.table.state).toBe('pending');
+  });
+
   it('the look: kept in the account, only known ones', async () => {
     const s = setup();
     const anna = await s.player('anna');

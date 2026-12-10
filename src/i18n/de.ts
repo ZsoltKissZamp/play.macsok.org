@@ -808,4 +808,19 @@ export const de: Record<Key, string> = {
   install_text: 'Dann öffnet es sich wie eine App, mit einem Tipp, ohne Adressleiste.',
   install_step1: 'Tippe auf „Teilen“',
   install_step2: 'Wähle „Zum Home-Bildschirm“',
+
+  // a location's users and bans
+  err_banned_here: 'Du bist an diesem Ort gesperrt.',
+  err_ban_note: 'Gib den Grund für die Sperre an (mindestens 3 Zeichen).',
+  ev_loc_ban: 'Am Ort gesperrt',
+  ev_loc_unban: 'Ortssperre aufgehoben',
+  manage_setup: 'Einstellungen',
+  loc_users_title: 'Nutzer',
+  loc_users_text: 'Wer hier war: den QR-Code eines Tisches oder ein Event hier geöffnet, gebucht, sein Kommen angekündigt oder sich angemeldet hat. Hier kannst du sie nur für diesen Ort sperren, mit Grund.',
+  loc_users_none: 'Hier war noch niemand.',
+  loc_users_seen: 'Zuletzt hier: {date}',
+  loc_banned: 'Gesperrt',
+  loc_banned_at: 'Gesperrt: {name}',
+  loc_ban_note: 'Warum sperrst du {name} für diesen Ort? (Die Person sieht es nicht, der Haupt-Admin schon.)',
+  loc_unban_confirm: 'Sperre von {name} an diesem Ort aufheben?',
 };
