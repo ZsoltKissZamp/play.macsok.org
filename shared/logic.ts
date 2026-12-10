@@ -15,6 +15,7 @@ import {
   RULES_VERSION,
   type Booking,
   type BookingMinutes,
+  type GameFormat,
   type EventHold,
   type Id,
   type Intent,
@@ -190,6 +191,15 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
   const soon = nextHold(doc, table.id, now);
   if (soon && soon.from - now <= EVENT_SOON) v.eventSoon = { eventId: soon.eventId, name: soon.name, at: soon.from };
   if (b) v.endsAt = b.endsAt;
+  if (b?.game && viewerId)
+    v.game = {
+      format: b.game.format,
+      booker: b.userName,
+      mine: b.userId === viewerId,
+      joined: b.game.players.some((p) => p.userId === viewerId),
+      players: b.game.players.length,
+      inPlay: isRunning(b, now),
+    };
   if (offer) v.offerUntil = offer.until;
   if (viewerId) {
     if (b && b.userId === viewerId) v.mine = myBooking(doc, b, now);
@@ -235,6 +245,7 @@ function myBooking(doc: LocationDoc, b: Booking, now: number): MyBooking {
     ball: b.ball,
     extendFrom: b.endsAt - doc.settings.extendWindowMin * MIN,
     maxEndsAt: Math.min(b.startsAt + doc.settings.maxTotalMin * MIN, h?.from ?? Infinity),
+    ...(b.joiners?.length ? { joiners: b.joiners.map((j) => j.userName) } : {}),
   };
 }
 
@@ -256,7 +267,15 @@ export function locationView(doc: LocationDoc, now: number, viewerId: Id | null,
       .filter((i) => intentEnd(i) > now)
       .sort((a, b) => a.at - b.at)
       .map(
-        (i): IntentView => ({ id: i.id, userName: i.userName, at: i.at, minutes: i.minutes, mine: i.userId === viewerId }),
+        (i): IntentView => ({
+          id: i.id,
+          userName: i.userName,
+          at: i.at,
+          minutes: i.minutes,
+          mine: i.userId === viewerId,
+          joiners: (i.joiners ?? []).map((j) => j.userName),
+          joined: !!viewerId && !!i.joiners?.some((j) => j.userId === viewerId),
+        }),
       ),
     photos: shown ? [...(doc.photos ?? [])] : [],
     photosPublic: !!doc.photosPublic,
@@ -343,6 +362,8 @@ export interface BookRequest {
   token: string;
   /** Makes a random four-digit code; asked again until it differs from the other requests'. */
   newCode: () => string;
+  /** A game for the stats, in this format (PLAN.md 16.2). */
+  game?: GameFormat;
 }
 
 /**
@@ -378,6 +399,10 @@ export function book(doc: LocationDoc, tableId: Id, user: User, activity: Activi
     conditionNote: req.conditionNote,
     ball: 'none',
   };
+  // A game for the stats (PLAN.md 16.2), and who said they would join the player's plan here.
+  if (req.game) b.game = { format: req.game, players: [{ key: `u:${user.id}`, userId: user.id, name: user.name, at: now }] };
+  const joiners = doc.intents.find((i) => i.userId === user.id)?.joiners;
+  if (joiners?.length) b.joiners = joiners.map((j) => ({ ...j }));
   doc.bookings.push(b);
   // The player's own queue places and plans here are done with; so are the queue places
   // whose turn has passed.

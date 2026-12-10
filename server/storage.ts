@@ -6,7 +6,8 @@
 // append-only.
 import { readFileSync, writeFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
-import type { EventKind, Feedback, Id, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../shared/types';
+import { clearLocalNames } from '../shared/games';
+import type { EventKind, Feedback, Game, Id, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../shared/types';
 import { upgradeDoc } from '../shared/logic';
 
 export interface EventQuery {
@@ -87,6 +88,21 @@ export interface Storage {
   listTableTypes(): Promise<TableType[]>;
   putTableType(t: TableType): Promise<void>;
   deleteTableType(id: Id): Promise<void>;
+
+  /** Games played at bookings (PLAN.md 16.), newest first. */
+  createGame(g: Game): Promise<void>;
+  getGame(id: Id): Promise<Game | null>;
+  updateGame<R>(id: Id, fn: (g: Game) => R): Promise<{ game: Game; result: R } | null>;
+  listGames(q: GameQuery): Promise<Game[]>;
+  /** The local players' nicknames go from games before this time; returns how many changed. */
+  clearLocalNames(before: number): Promise<number>;
+}
+
+export interface GameQuery {
+  userId?: Id;
+  bookingId?: Id;
+  from?: number;
+  limit?: number;
 }
 
 const norm = (email: string) => email.trim().toLowerCase();
@@ -102,6 +118,7 @@ export function memoryStorage(file?: string): Storage {
   let playEvents = new Map<Id, PlayEvent>();
   let feedback = new Map<Id, Feedback>();
   let tableTypes = new Map<Id, TableType>();
+  let games = new Map<Id, Game>();
   // Pictures go to a file of their own, written only when they change.
   const imageFile = file && `${file.replace(/\.json$/, '')}-images.json`;
   let images = new Map<Id, StoredImage>();
@@ -125,6 +142,7 @@ export function memoryStorage(file?: string): Storage {
         playEvents?: PlayEvent[];
         feedback?: Feedback[];
         tableTypes?: TableType[];
+        games?: Game[];
       };
       users = new Map(d.users.map((u) => [u.id, u]));
       locations = new Map(d.locations.map((l) => [l.id, upgradeDoc(l)]));
@@ -132,6 +150,7 @@ export function memoryStorage(file?: string): Storage {
       playEvents = new Map((d.playEvents ?? []).map((e) => [e.id, e]));
       feedback = new Map((d.feedback ?? []).map((f) => [f.id, f]));
       tableTypes = new Map((d.tableTypes ?? []).map((x) => [x.id, x]));
+      games = new Map((d.games ?? []).map((x) => [x.id, x]));
     } catch {
       /* new file */
     }
@@ -147,6 +166,7 @@ export function memoryStorage(file?: string): Storage {
         playEvents: [...playEvents.values()],
         feedback: [...feedback.values()],
         tableTypes: [...tableTypes.values()],
+        games: [...games.values()],
       }),
     );
   const clone = <T>(x: T): T => structuredClone(x);
@@ -337,6 +357,40 @@ export function memoryStorage(file?: string): Storage {
       serial(() => {
         if (tableTypes.delete(id)) save();
       }),
+
+    createGame: (g) =>
+      serial(() => {
+        games.set(g.id, clone(g));
+        save();
+      }),
+    async getGame(id) {
+      const g = games.get(id);
+      return g ? clone(g) : null;
+    },
+    updateGame: (id, fn) =>
+      serial(() => {
+        const g = games.get(id);
+        if (!g) return null;
+        const next = clone(g);
+        const result = fn(next);
+        games.set(id, clone(next));
+        save();
+        return { game: clone(next), result };
+      }),
+    async listGames(q) {
+      return [...games.values()]
+        .filter((g) => (!q.userId || g.userIds.includes(q.userId)) && (!q.bookingId || g.bookingId === q.bookingId) && (q.from === undefined || g.at >= q.from))
+        .sort((a, b) => b.at - a.at)
+        .slice(0, q.limit ?? 10_000)
+        .map(clone);
+    },
+    clearLocalNames: (before) =>
+      serial(() => {
+        let n = 0;
+        for (const g of games.values()) if (g.at < before && clearLocalNames(g)) n++;
+        if (n) save();
+        return n;
+      }),
   };
 }
 
@@ -408,6 +462,20 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     INDEX (user_id, created_at)
   ) DEFAULT CHARSET=utf8mb4`);
 
+  // Games played at bookings (PLAN.md 16.). user_ids: ",id1,id2," for finding a player's games;
+  // has_locals: a nickname still to clear after LOCAL_NAME_DAYS.
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_games (
+    id VARCHAR(64) NOT NULL PRIMARY KEY,
+    booking_id VARCHAR(64) NOT NULL,
+    at BIGINT NOT NULL,
+    user_ids TEXT NOT NULL,
+    has_locals TINYINT NOT NULL DEFAULT 0,
+    data TEXT NOT NULL,
+    INDEX (booking_id),
+    INDEX (at),
+    INDEX (has_locals, at)
+  ) DEFAULT CHARSET=utf8mb4`);
+
   // The table type catalog (PLAN.md 15.): a handful of rows.
   await pool.query(`CREATE TABLE IF NOT EXISTS play_table_types (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -416,6 +484,8 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
   ) DEFAULT CHARSET=utf8mb4`);
 
   type Rows = mysql.RowDataPacket[];
+  const gameUsers = (g: Game) => `,${g.userIds.join(',')},`;
+  const hasLocals = (g: Game) => (g.sides.some((s) => s.some((p) => p.local && p.name)) ? 1 : 0);
   const evOf = (r: mysql.RowDataPacket) => JSON.parse(r.data as string) as PlayEvent;
   const userOf = (r: mysql.RowDataPacket) => JSON.parse(r.data as string) as User;
   const inTransaction = async <R>(fn: (conn: mysql.PoolConnection) => Promise<R>): Promise<R> => {
@@ -644,6 +714,54 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         await conn.query('UPDATE play_feedback SET data = ? WHERE id = ?', [JSON.stringify(next), id]);
         return next;
       }),
+    async createGame(g) {
+      await pool.query('INSERT INTO play_games (id, booking_id, at, user_ids, has_locals, data) VALUES (?, ?, ?, ?, ?, ?)', [
+        g.id,
+        g.bookingId,
+        g.at,
+        gameUsers(g),
+        hasLocals(g),
+        JSON.stringify(g),
+      ]);
+    },
+    async getGame(id) {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_games WHERE id = ?', [id]);
+      return rows[0] ? (JSON.parse(rows[0].data as string) as Game) : null;
+    },
+    updateGame: (id, fn) =>
+      inTransaction(async (conn) => {
+        const [rows] = await conn.query<Rows>('SELECT data FROM play_games WHERE id = ? FOR UPDATE', [id]);
+        if (!rows[0]) return null;
+        const game = JSON.parse(rows[0].data as string) as Game;
+        const result = fn(game);
+        await conn.query('UPDATE play_games SET user_ids = ?, has_locals = ?, data = ? WHERE id = ?', [gameUsers(game), hasLocals(game), JSON.stringify(game), id]);
+        return { game, result };
+      }),
+    async listGames(q) {
+      const where: string[] = [];
+      const args: unknown[] = [];
+      if (q.userId) where.push('user_ids LIKE ?'), args.push(`%,${likeEscape(q.userId)},%`);
+      if (q.bookingId) where.push('booking_id = ?'), args.push(q.bookingId);
+      if (q.from !== undefined) where.push('at >= ?'), args.push(q.from);
+      const [rows] = await pool.query<Rows>(
+        `SELECT data FROM play_games ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY at DESC LIMIT ?`,
+        [...args, q.limit ?? 10_000],
+      );
+      return rows.map((r) => JSON.parse(r.data as string) as Game);
+    },
+    async clearLocalNames(before) {
+      const [rows] = await pool.query<Rows>('SELECT id FROM play_games WHERE has_locals = 1 AND at < ?', [before]);
+      let n = 0;
+      for (const r of rows)
+        await inTransaction(async (conn) => {
+          const [x] = await conn.query<Rows>('SELECT data FROM play_games WHERE id = ? FOR UPDATE', [r.id]);
+          if (!x[0]) return;
+          const g = JSON.parse(x[0].data as string) as Game;
+          if (clearLocalNames(g)) n++;
+          await conn.query('UPDATE play_games SET has_locals = 0, data = ? WHERE id = ?', [JSON.stringify(g), r.id]);
+        });
+      return n;
+    },
     async listTableTypes() {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_table_types ORDER BY created_at');
       return rows.map((r) => JSON.parse(r.data as string) as TableType);

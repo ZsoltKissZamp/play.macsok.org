@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TableTypesRes, TournamentRes, UserStatsRes } from '../shared/api';
+import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TableTypesRes, GameRes, GameRowView, MyGamesRes, TournamentRes, UserStatsRes } from '../shared/api';
 import { TERMS_VERSION } from '../shared/legal';
 import { INTENT_MINUTES, RULES_VERSION } from '../shared/types';
 import { createHash } from 'node:crypto';
@@ -1500,6 +1500,94 @@ describe('API', () => {
     const back = await boss<AdminLocationRes>('POST', `/api/admin/locations/${loc.id}/restore`);
     expect(back.json.deletedAt).toBeUndefined();
     expect((await pali<AdminLocationRes>('GET', `/api/admin/locations/${loc.id}`)).json.location.name).toBe('Pali garázs');
+  });
+
+  it('playing together (PLAN.md 16.): joining a plan, the game for the stats, local players, confirming', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const made = await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 });
+    const locId = made.json.location.id;
+    const qr = made.json.location.tables[0].qrToken;
+    await boss('POST', `/api/bar/${locId}/open`, { open: true });
+    const anna = await s.player('anna');
+    const bela = await s.player('bela');
+    const cili = await s.player('cili');
+    const dani = await s.player('dani');
+    const anon = s.client();
+    type Loc = { location: LocationView };
+
+    // Anna plans to come; Béla and Cili would join. Not one's own, not anonymous.
+    const at = Date.UTC(2026, 11, 7, 18, 0);
+    const planned = await anna<Loc>('POST', `/api/locations/${locId}/intents`, { at, minutes: 60 });
+    const intentId = planned.json.location.intents[0].id;
+    expect((await anna<{ error: string }>('POST', `/api/locations/${locId}/intents/${intentId}/join`)).json.error).toBe('err_intent_own');
+    expect((await anon('POST', `/api/locations/${locId}/intents/${intentId}/join`)).status).toBe(401);
+    await bela('POST', `/api/locations/${locId}/intents/${intentId}/join`);
+    const joined = await cili<Loc>('POST', `/api/locations/${locId}/intents/${intentId}/join`);
+    expect(joined.json.location.intents[0]).toMatchObject({ joiners: ['bela', 'cili'], joined: true, mine: false });
+    await cili('DELETE', `/api/locations/${locId}/intents/${intentId}/join`);
+    expect((await anna<Loc>('GET', `/api/locations/${locId}`)).json.location.intents[0]).toMatchObject({ joiners: ['bela'], joined: false, mine: true });
+
+    // Anna books for a DYP game; her plan's joiners come along.
+    expect((await anna('POST', `/api/t/${qr}/book`, { minutes: 60, conditionOk: true, game: 'chess' })).status).toBe(400);
+    const booked = await anna<TableRes>('POST', `/api/t/${qr}/book`, { minutes: 60, conditionOk: true, game: 'dyp' });
+    expect(booked.json.table.mine?.joiners).toEqual(['bela']);
+    expect(booked.json.table.game).toMatchObject({ format: 'dyp', mine: true, inPlay: false });
+    // Nobody joins before the ball is out.
+    expect((await bela<{ error: string }>('POST', `/api/t/${qr}/game/join`)).json.error).toBe('err_no_game');
+    await boss('POST', `/api/bar/${locId}/confirm/${booked.json.table.mine!.pending!.token}`, { approve: true });
+
+    // Those at the table say "I'm in"; Anna adds a local player; only she manages the list.
+    expect((await bela<TableRes>('GET', `/api/t/${qr}`)).json.table.game).toMatchObject({ booker: 'anna', joined: false, inPlay: true });
+    let g = (await bela<GameRes>('POST', `/api/t/${qr}/game/join`)).json;
+    expect(g.players.find((p) => p.name === 'bela')).toMatchObject({ joinedPlan: true, me: true });
+    await cili('POST', `/api/t/${qr}/game/join`);
+    expect((await bela('POST', `/api/t/${qr}/game/locals`, { name: 'Feri' })).status).toBe(400);
+    g = (await anna<GameRes>('POST', `/api/t/${qr}/game/locals`, { name: 'Feri' })).json;
+    expect(g.players.map((p) => [p.name, p.local])).toEqual([
+      ['anna', false],
+      ['bela', false],
+      ['cili', false],
+      ['Feri', true],
+    ]);
+    const key = (name: string) => g.players.find((p) => p.name === name)!.key;
+
+    // A DYP game: Anna & Feri against Béla & Cili; Béla confirms.
+    expect((await anna('POST', `/api/t/${qr}/game/results`, { sides: [[key('anna')], [key('bela')]], score: [10, 5] })).status).toBe(400);
+    g = (await anna<GameRes>('POST', `/api/t/${qr}/game/results`, { sides: [[key('anna'), key('Feri')], [key('bela'), key('cili')]], score: [10, 6] })).json;
+    expect(g.games[0]).toMatchObject({ status: 'pending', canConfirm: false, canDelete: true });
+    expect((await dani('POST', `/api/games/${g.games[0].id}/confirm`, { ok: true })).status).toBe(403);
+    const mine = (await bela<MyGamesRes>('GET', '/api/me/games')).json;
+    expect(mine.toConfirm).toMatchObject([{ id: g.games[0].id, locationName: 'Klub', tableName: '#1', canConfirm: true }]);
+    expect((await bela<GameRowView>('POST', `/api/games/${g.games[0].id}/confirm`, { ok: true })).json.status).toBe('confirmed');
+
+    // Against the local player alone: counts at once, not as a win.
+    s.tick(60_000);
+    await anna('PATCH', `/api/t/${qr}/game`, { format: 'singles' });
+    g = (await anna<GameRes>('POST', `/api/t/${qr}/game/results`, { sides: [[key('anna')], [key('Feri')]], score: [10, 1] })).json;
+    expect(g.games[0]).toMatchObject({ status: 'final', winLoss: false });
+    s.tick(60_000);
+    // Cili enters one against Béla, then takes it back.
+    g = (await cili<GameRes>('POST', `/api/t/${qr}/game/results`, { sides: [[key('cili')], [key('bela')]], score: [3, 10] })).json;
+    expect((await bela('DELETE', `/api/games/${g.games[0].id}`)).status).toBe(400);
+    expect((await cili('DELETE', `/api/games/${g.games[0].id}`)).status).toBe(200);
+    // Not a player of the game: no result.
+    expect((await dani('POST', `/api/t/${qr}/game/results`, { sides: [[key('anna')], [key('bela')]], score: [10, 0] })).status).toBe(403);
+
+    // The stats: the local player's results count for nobody.
+    const st = async (c: typeof anna) => (await c<UserStatsRes>('GET', '/api/me/stats')).json.stats.casual;
+    expect(await st(anna)).toEqual({ played: 2, won: 1, lost: 0, drawn: 0, goalsFor: 20, goalsAgainst: 7 });
+    expect(await st(bela)).toEqual({ played: 1, won: 0, lost: 1, drawn: 0, goalsFor: 6, goalsAgainst: 10 });
+    expect(await st(cili)).toEqual({ played: 1, won: 0, lost: 1, drawn: 0, goalsFor: 6, goalsAgainst: 10 });
+
+    // After 30 days the local nickname goes; a deleted account's name goes from the games.
+    s.tick(31 * 24 * 60 * 60_000);
+    await s.client()('GET', '/api/cron?key=cron-secret-cron-secret');
+    const games = await s.storage.listGames({ userId: 'x' }).then(() => s.storage.listGames({}));
+    expect(games.flatMap((x) => [...x.sides[0], ...x.sides[1]]).filter((p) => p.local).map((p) => p.name)).toEqual(['', '']);
+    await bela('DELETE', '/api/me', { password: 'jelszo123' });
+    const after = await s.storage.listGames({});
+    expect(after.flatMap((x) => [...x.sides[0], ...x.sides[1]]).some((p) => p.name === 'bela')).toBe(false);
   });
 
   it('the look: kept in the account, only known ones', async () => {

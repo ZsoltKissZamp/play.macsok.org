@@ -1,6 +1,6 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
 import type { Formation, ModeId, Tournament } from './engine/types';
-import type { EquipmentItem, FeedbackKind, MatchReport, OfficialState, ResultConfirm, Sport, Theme } from './types';
+import type { EquipmentItem, FeedbackKind, GameFormat, MatchReport, OfficialState, ResultConfirm, Sport, Theme } from './types';
 import type {
   BallState,
   BookingMinutes,
@@ -32,6 +32,8 @@ export interface MyBooking {
   extendFrom: number;
   /** The latest end time extensions can reach. */
   maxEndsAt: number;
+  /** Who said they would join the player's plan (PLAN.md 16.1). */
+  joiners?: string[];
 }
 
 export interface TableView {
@@ -42,6 +44,8 @@ export interface TableView {
   model?: string;
   equipment?: EquipmentItem[];
   note?: string;
+  /** The booking on it plays a game for the stats (logged-in viewers): PLAN.md 16.3. */
+  game?: { format: GameFormat; booker: string; mine: boolean; joined: boolean; players: number; inPlay: boolean };
   lockReason?: LockReason;
   lockNote?: string;
   /** A timed lock lifts at this time. */
@@ -83,6 +87,9 @@ export interface IntentView {
   at: number;
   minutes: IntentMinutes;
   mine: boolean;
+  /** Who would join it (PLAN.md 16.1), and whether the viewer is one of them. */
+  joiners: string[];
+  joined: boolean;
 }
 
 export interface LocationView {
@@ -457,6 +464,8 @@ export interface UserStats {
     locations: Array<{ id: Id; name: string; sessions: number; minutes: number }>;
     top: Array<{ locationId: Id; tableId: Id; locationName: string; tableName: string; sessions: number; minutes: number }>;
   };
+  /** Games at bookings (PLAN.md 16.4): wins, losses and draws only against a registered side. */
+  casual: { played: number; won: number; lost: number; drawn: number; goalsFor: number; goalsAgainst: number };
   lastPlayedAt: number | null;
 }
 
@@ -487,4 +496,53 @@ export interface TableTypeView {
   locationName?: string;
   /** For the admins: who asked. */
   requester?: { name: string; email: string };
+}
+
+// ------------------------------------------------------------------ games at bookings (PLAN.md 16.)
+
+export interface GamePlayerView {
+  key: string;
+  name: string;
+  local: boolean;
+  /** Said they would join the booker's plan. */
+  joinedPlan: boolean;
+  me: boolean;
+}
+
+export interface GameRowView {
+  id: Id;
+  at: number;
+  format: GameFormat;
+  sides: [Array<{ key: string; name: string; local: boolean; me: boolean }>, Array<{ key: string; name: string; local: boolean; me: boolean }>];
+  score: [number, number];
+  status: 'pending' | 'confirmed' | 'disputed' | 'final';
+  winLoss: boolean;
+  /** The viewer is on the other side: they confirm or dispute it. */
+  canConfirm: boolean;
+  /** Whoever entered it may take it back while it waits. */
+  canDelete: boolean;
+  locationName?: string;
+  tableName?: string;
+}
+
+/** The game at a booking, for its booker and its players (and who may still join). */
+export interface GameRes {
+  format: GameFormat;
+  isBooker: boolean;
+  booker: string;
+  /** The viewer is one of the players. */
+  joined: boolean;
+  players: GamePlayerView[];
+  games: GameRowView[];
+  /** The usual target, for the form. */
+  target: number;
+  maxPlayers: number;
+  serverNow: number;
+}
+
+/** The viewer's games: those waiting for their confirmation, and the latest ones. */
+export interface MyGamesRes {
+  toConfirm: GameRowView[];
+  recent: GameRowView[];
+  serverNow: number;
 }

@@ -74,20 +74,34 @@ export function LocationPage() {
         {loc.intents.length === 0 && <p className="muted">{t('loc_no_intents')}</p>}
         <ul className="list">
           {loc.intents.map((i) => (
-            <li key={i.id} className="row between">
-              <span>
-                <b>{i.userName}</b> {i.mine && <span className="muted">{t('loc_intent_mine')}</span>}
-              </span>
-              <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at), length: fmtLength(t, i.minutes) })}</span>
-              {i.mine && (
-                <button
-                  className="btn btn-sm"
-                  disabled={act.busy}
-                  onClick={() => act.run(() => api<Res>('DELETE', `/locations/${id}/intents/${i.id}`)).then((r) => r && res.set(r))}
-                >
-                  {t('loc_intent_remove')}
-                </button>
-              )}
+            <li key={i.id} className="stack">
+              <div className="row between">
+                <span>
+                  <b>{i.userName}</b> {i.mine && <span className="muted">{t('loc_intent_mine')}</span>}
+                </span>
+                <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at), length: fmtLength(t, i.minutes) })}</span>
+                {i.mine ? (
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() => act.run(() => api<Res>('DELETE', `/locations/${id}/intents/${i.id}`)).then((r) => r && res.set(r))}
+                  >
+                    {t('loc_intent_remove')}
+                  </button>
+                ) : (
+                  <button
+                    className={`btn btn-sm ${i.joined ? '' : 'btn-primary'}`}
+                    disabled={act.busy}
+                    aria-pressed={i.joined}
+                    onClick={() =>
+                      act.run(() => api<Res>(i.joined ? 'DELETE' : 'POST', `/locations/${id}/intents/${i.id}/join`)).then((r) => r && res.set(r))
+                    }
+                  >
+                    {i.joined ? t('loc_join_leave') : t('loc_join')}
+                  </button>
+                )}
+              </div>
+              {i.joiners.length > 0 && <p className="muted small">{t('loc_joiners', { names: i.joiners.join(', ') })}</p>}
             </li>
           ))}
         </ul>

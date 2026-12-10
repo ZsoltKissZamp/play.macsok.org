@@ -450,3 +450,60 @@ Az asztal típusa (`Table.model`) nem szabad szöveg, hanem a sportág katalógu
 
 A helyszín-admin törlése csak soft delete (az adatok megmaradnak, csak admin állíthatja vissza; teszt: „a local admin's delete is only a soft delete”).
 
+
+## 16. Közös játék foglaláskor: csatlakozás, statisztikás játék, lokális játékos (2026-12-10) – kész
+
+**Cél.** A sima felhasználók ne csak asztalt foglaljanak, hanem együtt is játsszanak, és a játékaik (nem csak a versenymeccsek) bekerüljenek a statisztikájukba.
+
+### 16.1 Csatlakozás egy „Jövök” szándékhoz
+
+- A helyszín „Ki jön?” listájában minden szándék mellett **„Csatlakoznék”** gomb (belépett, nem tiltott, a helyszínen nem kitiltott felhasználónak; a sajátjánál nem).
+- A szándék alatt látszik, kik csatlakoznának (csak belépve, mint ma a lista). A csatlakozás visszavonható; a szándék lejártával vagy törlésével megszűnik.
+- Semmit nem foglal le; legfeljebb 7 csatlakozó szándékonként. Új adat: `Intent.joiners: {userId, userName, at}[]`.
+
+### 16.2 Foglaláskor: statisztikás játék és formátum
+
+- A foglalási kérésnél (és utána a futó foglalásnál is) pipa: **„Statisztikás játék”**, és ha be van pipálva, formátum: **egyéni (1–1)**, **páros (2–2)** vagy **DYP** (sorsolt párok, játékonként újrasorsolva).
+- Új adat a foglaláson: `Booking.game?: { format: 'singles' | 'doubles' | 'dyp' }`.
+
+### 16.3 Játék indítása a labda átvétele után
+
+- Amikor a pult jóváhagyta a foglalást (labda kiadva), a foglaló asztal-oldalán megjelenik a **„Játék”** kártya.
+- **Ki játszhat:**
+  - **regisztrált játékos**, aki **ott van**: beszkenneli ugyanannak az asztalnak a QR-kódját, és megnyomja a „Beszállok” gombot. A szándékhoz csatlakozók külön kiemelve látszanak („Csatlakozott hozzád”). Így senkit nem lehet a tudta nélkül statisztikába írni;
+  - **lokális játékos**: a foglaló beír egy becenevet. Nem fiók, mindenhol „lokális” jelvénnyel látszik, és az értékeit sehova nem számoljuk.
+- **Felállás:** egyéni/páros esetén a foglaló állítja össze a két oldalt; DYP-nél az app sorsol a jelenlévőkből, és minden játék után újrasorsol (aki kimaradt, az a következőben elsőbbséget kap).
+- **Eredmény:** gólok oldalanként (pl. 10–7). Beírhatja a foglaló vagy bármelyik regisztrált résztvevő.
+
+### 16.4 Mi számít a statisztikába
+
+- A **regisztrált** játékosoknak: lejátszott játék, győzelem / vereség / döntetlen, rúgott és kapott gól (csapatgól, mint a versenyeknél), külön „Szabad játékok” blokkban a statisztika oldalon (a versenymeccsektől elkülönítve), és az összesítő „utoljára játszott” is ebből frissül.
+- A **lokális** játékosnak semmi nem számít, és sehol nem jelenik meg listában (csak az adott játék sorában).
+- **Megerősítés** (eldöntendő, 16.7/1.): ha az ellenfél oldalon van regisztrált játékos, ő megerősíti vagy vitatja; vitatott játék nem számít.
+
+### 16.5 Adat és tárolás
+
+- Új tároló: `play_games` (MySQL) / `games` a JSON-fájlban, mert a foglalások pár óra után kitisztulnak a helyszín dokumentumából, a játékoknak meg kell maradniuk.
+- `Game = { id, locationId, tableId, bookingId, format, at, sides: [Player[], Player[]], score: [n, n], reportedBy, confirmedBy?, disputed? }`, ahol `Player = { userId } | { local: string }`.
+- Napló: `game_start`, `game_result`, `game_confirm`, `intent_join`.
+
+### 16.6 Adatvédelem
+
+- A lokális becenév harmadik személy adata: csak a játék soránál látszik, és 30 nap után „Lokális játékos”-ra cseréljük (a cron).
+- Fióktörléskor a játékaiban a neve helyére „Törölt játékos” kerül; a többiek statisztikája megmarad.
+
+### 16.7 Eldöntendő (javaslattal)
+
+1. **Ki erősíti meg az eredményt?** Javaslat: ha az ellenfél oldalon van regisztrált játékos, ő; ha csak lokális ellenfél van, a játék számít, de csak „lejátszott” és gól, győzelemként / vereségként nem (különben egy lokális „ellenféllel” győzelmeket lehetne gyártani).
+2. **Jelenlét:** a regisztrált játékos maga szkenneli be az asztal QR-kódját és „Beszállok” (javaslat), vagy elég, ha a foglaló kiválasztja a csatlakozók közül?
+3. **Pontszám:** szabad gólszám, vagy a helyszín beállítása szerinti célig (pl. 5 / 10 gól)? Javaslat: szabad, alapértelmezett cél 10.
+
+### 16.8 Fázisok
+
+1. Csatlakozás a szándékhoz (adat, végpontok, „Ki jön?” lista).
+2. Foglalás: statisztikás játék és formátum.
+3. Játék: „Beszállok”, lokális játékos, felállás, DYP-sorsolás, eredmény, megerősítés; `play_games`.
+4. Statisztika: „Szabad játékok” blokk; adatvédelmi takarítás; fióktörlés.
+5. Fordítások (12 nyelv), README.
+
+**Kész (2026-12-10):** szabályok a `shared/games.ts`-ben (tesztek: `shared/games.test.ts`), játékok külön tárolva (`play_games` tábla, fejlesztéskor a JSON-fájlban), végpontok: `…/intents/:id/join`, `/api/t/:qr/game` (`GET`/`PATCH`, `join`, `locals`, `players/:key`, `results`), `/api/games/:id/confirm`, `DELETE /api/games/:id`, `/api/me/games`. A statisztika új „Szabad játékok” kártyája; a lokális becenevek 30 nap után törlődnek (cron); fióktörléskor a játékok névtelenítve maradnak, az adatexport tartalmazza őket. Felület: csatlakozás a helyszín szándéklistájában, a foglalásnál „Statisztikás játék” + formátum, az asztal oldalán a játékkártya (beszállás, lokális játékos, új játék, DYP-sorsolás, eredmény), a kezdőlapon a megerősítésre váró játékok.

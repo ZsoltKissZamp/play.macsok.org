@@ -18,6 +18,23 @@ export function anonymizeLocation(doc: LocationDoc, userId: Id): boolean {
       b.userName = DELETED_NAME;
       changed = true;
     }
+  // Joined someone's plan or game (PLAN.md 16.): out of it.
+  for (const b of doc.bookings) {
+    if (b.joiners?.some((j) => j.userId === userId)) {
+      b.joiners = b.joiners.filter((j) => j.userId !== userId);
+      changed = true;
+    }
+    for (const p of b.game?.players ?? [])
+      if (p.userId === userId && p.name !== DELETED_NAME) {
+        p.name = DELETED_NAME;
+        changed = true;
+      }
+  }
+  for (const i of doc.intents)
+    if (i.joiners?.some((j) => j.userId === userId)) {
+      i.joiners = i.joiners.filter((j) => j.userId !== userId);
+      changed = true;
+    }
   const q = doc.queue.length;
   const i = doc.intents.length;
   doc.queue = doc.queue.filter((e) => e.userId !== userId);

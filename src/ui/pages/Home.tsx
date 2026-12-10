@@ -9,6 +9,7 @@ import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
 import { EventList } from './Event';
 import { OwnLocationCta } from './Admin';
+import { GamesToConfirm } from './Game';
 import { scannedRoute } from '../links';
 import { Scanner } from '../Scanner';
 import { InstallHint } from '../InstallHint';
@@ -63,6 +64,8 @@ export function HomePage() {
           </p>
         </Card>
       )}
+
+      {me?.user && <GamesToConfirm />}
 
       {!act?.booking && (
         <Card className="scan">

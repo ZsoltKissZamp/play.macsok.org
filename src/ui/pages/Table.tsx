@@ -2,12 +2,13 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { TableRes } from '../../../shared/api';
-import { BOOKING_MINUTES, type BookingMinutes } from '../../../shared/types';
+import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../shared/types';
 import { api, noteServerTime } from '../../api';
 import { useT } from '../../i18n';
 import { Card, ErrorBox, Gallery, Loading, Qr, StateBadge, TableDetails, confirmLink } from '../components';
 import { fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
+import { GameCard, GameChoice, GameStarter } from './Game';
 
 export function TablePage() {
   const t = useT();
@@ -109,13 +110,32 @@ export function TablePage() {
           ) : (
             <h2>{t('t_free_title')}</h2>
           )}
-          <BookFlow busy={act.busy} until={table.eventSoon?.at} onBook={(minutes, conditionOk, note) => doAction('POST', 'book', { minutes, conditionOk, note })} />
+          <BookFlow
+            busy={act.busy}
+            until={table.eventSoon?.at}
+            onBook={(minutes, conditionOk, note, game) => doAction('POST', 'book', { minutes, conditionOk, note, ...(game ? { game } : {}) })}
+          />
         </Card>
       ) : (
         <Card>
           <Status res={res.data} />
           <QueueBox res={res.data} busy={act.busy} onAction={doAction} />
         </Card>
+      )}
+
+      {/* PLAN.md 16.: the game for the stats; its booker may start one later too. */}
+      {user && table.game && (table.game.mine || table.game.inPlay) && <GameCard qr={qr} table={table} onTable={res.set} />}
+      {table.mine && !table.mine.pending && !table.game && (
+        <GameStarter
+          busy={act.busy}
+          onStart={(format) =>
+            act.run(async () => {
+              const r = await api<TableRes>('PATCH', `${path}/game`, { format });
+              res.set(r);
+              return r;
+            })
+          }
+        />
       )}
 
       <ErrorBox error={act.error} />
@@ -183,12 +203,13 @@ function BookFlow({
   busy: boolean;
   /** An event takes the table then: longer bookings cannot be asked for. */
   until?: number;
-  onBook: (m: BookingMinutes, ok: boolean, note?: string) => void;
+  onBook: (m: BookingMinutes, ok: boolean, note?: string, game?: GameFormat) => void;
 }) {
   const t = useT();
   const now = useNow(15000);
   const [condition, setCondition] = useState<'ask' | 'ok' | 'bad'>('ask');
   const [note, setNote] = useState('');
+  const [game, setGame] = useState<GameFormat | null>(null);
   if (condition === 'ask')
     return (
       <div className="stack">
@@ -212,6 +233,7 @@ function BookFlow({
           <textarea name="note" value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} />
         </label>
       )}
+      <GameChoice format={game} onChange={setGame} />
       <h3>{t('t_choose_length')}</h3>
       <div className="row">
         {BOOKING_MINUTES.map((m) => (
@@ -219,7 +241,7 @@ function BookFlow({
             key={m}
             className="btn btn-primary btn-big"
             disabled={busy || (condition === 'bad' && !note.trim()) || (until !== undefined && now + m * 60_000 > until)}
-            onClick={() => onBook(m, condition === 'ok', condition === 'bad' ? note.trim() : undefined)}
+            onClick={() => onBook(m, condition === 'ok', condition === 'bad' ? note.trim() : undefined, game ?? undefined)}
           >
             {t('t_book', { length: fmtLength(t, m) })}
           </button>

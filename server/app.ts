@@ -9,6 +9,9 @@ import { HTTPException } from 'hono/http-exception';
 import type {
   AdminLocationRes,
   AdminLocationSummary,
+  GameRes,
+  GameRowView,
+  MyGamesRes,
   TableTypesRes,
   TableTypeView,
   AdminFeedbackView,
@@ -36,11 +39,12 @@ import * as E from '../shared/events';
 import { cleanJpeg } from '../shared/images';
 import * as L from '../shared/logic';
 import * as O from '../shared/official';
+import * as G from '../shared/games';
 import { applyTableInfo, parseTableInfo, sportOf, type TableInfoInput } from '../shared/tableInfo';
 import * as TT from '../shared/tableTypes';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
 import { LOG_RETENTION_DAYS, TERMS_VERSION } from '../shared/legal';
-import { anonymizeEvent, anonymizeLocation, blocksDeletion } from '../shared/privacy';
+import { anonymizeEvent, anonymizeLocation, blocksDeletion, DELETED_NAME } from '../shared/privacy';
 import {
   ARCHIVE_PAGE,
   FEEDBACK_KINDS,
@@ -67,6 +71,9 @@ import {
   type EventKind,
   type Feedback,
   type FeedbackKind,
+  type Game,
+  type GameFormat,
+  GAME_FORMATS,
   type Id,
   type IntentMinutes,
   type LocationDoc,
@@ -583,11 +590,12 @@ export function createApp(cfg: AppConfig): Hono {
     const hit = statsCache.get(key);
     if (hit && t - hit.at < MIN) return c.json({ ...hit.res, serverNow: t });
     limit(actionLimit(u.id));
-    const [log, events, docs] = await Promise.all([
+    const [log, events, docs, games] = await Promise.all([
       storage.events({ userId: u.id, kinds: [...SESSION_KINDS], from: from ?? undefined, limit: 20_000 }),
       // Events last at most a day: one starting a day before the period cannot be in it.
       storage.listPlayEvents(from === null ? {} : { startsFrom: from - DAY }),
       storage.listLocations(),
+      storage.listGames({ userId: u.id, from: from ?? undefined }),
     ]);
     const byId = new Map(docs.map((d) => [d.id, d]));
     const stats = computeUserStats(
@@ -597,6 +605,7 @@ export function createApp(cfg: AppConfig): Hono {
       { location: (id) => byId.get(id)?.name, table: (l, tid) => byId.get(l)?.tables.find((x) => x.id === tid)?.name },
       t,
       from === null ? {} : { from },
+      games,
     );
     const res: UserStatsRes = { stats, from, serverNow: t };
     if (statsCache.size > 5000) statsCache.clear();
@@ -620,11 +629,12 @@ export function createApp(cfg: AppConfig): Hono {
   app.get('/api/me/export', async (c) => {
     const u = await needUser(c);
     limit(mailLimit(`export:${u.id}`));
-    const [log, events, docs, feedback] = await Promise.all([
+    const [log, events, docs, feedback, games] = await Promise.all([
       storage.events({ userId: u.id, limit: 100_000 }),
       storage.listPlayEvents(),
       storage.listLocations(),
       storage.listFeedback({ userId: u.id, limit: 100_000 }),
+      storage.listGames({ userId: u.id }),
     ]);
     const mine = events.filter((ev) => ev.participants.some((p) => p.userId === u.id) || ev.tournaments?.some((t) => t.participants.some((p) => p.playerIds.includes(u.id))));
     const t = now();
@@ -669,7 +679,17 @@ export function createApp(cfg: AppConfig): Hono {
         events,
         { location: (id) => docs.find((d) => d.id === id)?.name, table: (l, tid) => docs.find((d) => d.id === l)?.tables.find((x) => x.id === tid)?.name },
         t,
+        {},
+        games,
       ),
+      games: games.map((g) => ({
+        at: new Date(g.at).toISOString(),
+        location: docs.find((d) => d.id === g.locationId)?.name,
+        format: g.format,
+        sides: g.sides.map((s) => s.map((p) => (p.local ? `${p.name || '?'} (local)` : p.name))),
+        score: g.score,
+        status: g.status,
+      })),
       feedback: feedback.map((f) => ({
         kind: f.kind,
         text: f.text,
@@ -706,6 +726,7 @@ export function createApp(cfg: AppConfig): Hono {
     for (const d of docs) if (anonymizeLocation(structuredClone(d), u.id)) await update(d.id, (x) => void anonymizeLocation(x, u.id));
     for (const ev of await storage.listPlayEvents())
       if (anonymizeEvent(structuredClone(ev), u.id, u.name)) await storage.updatePlayEvent(ev.id, (x) => void anonymizeEvent(x, u.id, u.name));
+    for (const g of await storage.listGames({ userId: u.id })) await storage.updateGame(g.id, (x) => G.anonymizeGame(x, u.id, DELETED_NAME));
     if (u.avatarId) await storage.deleteImage(u.avatarId);
     for (const f of await storage.listFeedback({ userId: u.id, limit: 100_000 })) await dropFeedback(f);
     await log({ kind: 'account_delete', userId: u.id, by: u.id });
@@ -763,6 +784,24 @@ export function createApp(cfg: AppConfig): Hono {
       if (other.id !== id && other.intents.some((i) => i.userId === u.id))
         await update(other.id, (d) => void (d.intents = d.intents.filter((i) => i.userId !== u.id)));
     await log({ kind: 'intent', locationId: id, userId: u.id, by: u.id, data: { at: result.at, minutes: result.minutes } });
+    return c.json({ location: L.locationView(doc, now(), u.id), serverNow: now() });
+  });
+
+  // PLAN.md 16.1: others say they would join a plan; nothing is held by it.
+  app.post('/api/locations/:id/intents/:intentId/join', async (c) => {
+    const u = await needUser(c);
+    limit(actionLimit(u.id));
+    const id = c.req.param('id');
+    if (!canSee(u, await loadDoc(id))) fail('err_not_found', 404);
+    const { doc } = await update(id, (d) => G.joinIntent(d, u, c.req.param('intentId'), now()));
+    await log({ kind: 'intent_join', locationId: id, userId: u.id, by: u.id });
+    return c.json({ location: L.locationView(doc, now(), u.id), serverNow: now() });
+  });
+
+  app.delete('/api/locations/:id/intents/:intentId/join', async (c) => {
+    const u = await needUser(c);
+    const { doc, result } = await update(c.req.param('id'), (d) => G.leaveIntent(d, u.id, c.req.param('intentId')));
+    if (result) await log({ kind: 'intent_leave', locationId: doc.id, userId: u.id, by: u.id });
     return c.json({ location: L.locationView(doc, now(), u.id), serverNow: now() });
   });
 
@@ -1003,8 +1042,9 @@ export function createApp(cfg: AppConfig): Hono {
   });
 
   app.post('/api/t/:qr/book', async (c) => {
-    const b = await body<{ minutes?: number; conditionOk?: boolean; note?: string }>(c);
+    const b = await body<{ minutes?: number; conditionOk?: boolean; note?: string; game?: unknown }>(c);
     if (!BOOKING_MINUTES.includes(b.minutes as BookingMinutes) || typeof b.conditionOk !== 'boolean') fail('err_bad_request');
+    if (b.game !== undefined && b.game !== null && !GAME_FORMATS.includes(b.game as GameFormat)) fail('err_bad_request');
     const note = isStr(b.note, 1, 1000) ? b.note.trim() : undefined;
     const req: L.BookRequest = {
       minutes: b.minutes as BookingMinutes,
@@ -1012,10 +1052,11 @@ export function createApp(cfg: AppConfig): Hono {
       conditionNote: note,
       token: newKey(16),
       newCode: () => String(randomInt(10_000)).padStart(4, '0'),
+      ...(b.game ? { game: b.game as GameFormat } : {}),
     };
     const r = await playerAction(c, (d, tableId, user, act, t) => L.book(d, tableId, user, act, req, t, randomUUID()));
     const base = { locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id };
-    await log({ ...base, kind: 'request', data: { minutes: b.minutes, conditionOk: b.conditionOk } });
+    await log({ ...base, kind: 'request', data: { minutes: b.minutes, conditionOk: b.conditionOk, ...(b.game ? { game: b.game } : {}) } });
     if (!b.conditionOk || note) await log({ ...base, kind: 'report', data: { note: note ?? '', atBooking: true } });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
@@ -1047,6 +1088,156 @@ export function createApp(cfg: AppConfig): Hono {
     const r = await playerAction(c, (d, tableId, user, _a, t) => L.endOwn(d, tableId, user.id, t));
     await log({ kind: 'end', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
+  });
+
+  // ---------------------------------------------------------------- the game at a booking (PLAN.md 16.)
+
+  /** The booking holding the table (asked for or running). */
+  const heldOn = (d: LocationDoc, tableId: Id, t: number) => L.holdingBooking(d, tableId, t);
+
+  function gameRow(g: Game, viewerId: Id, names?: { location?: string; table?: string }): GameRowView {
+    const side = (ps: Game['sides'][0]) => ps.map((p) => ({ key: p.key, name: p.name, local: !!p.local, me: !!viewerId && p.userId === viewerId }));
+    return {
+      id: g.id,
+      at: g.at,
+      format: g.format,
+      sides: [side(g.sides[0]), side(g.sides[1])],
+      score: g.score,
+      status: g.status,
+      winLoss: g.winLoss,
+      canConfirm: g.status === 'pending' && G.confirmers(g).includes(viewerId),
+      canDelete: g.status === 'pending' && g.reportedBy === viewerId,
+      ...(names?.location ? { locationName: names.location } : {}),
+      ...(names?.table ? { tableName: names.table } : {}),
+    };
+  }
+
+  async function gameRes(b: Booking, viewer: User): Promise<GameRes> {
+    const g = b.game!;
+    const joinedPlan = new Set((b.joiners ?? []).map((j) => j.userId));
+    const games = await storage.listGames({ bookingId: b.id, limit: 200 });
+    return {
+      format: g.format,
+      isBooker: b.userId === viewer.id,
+      booker: b.userName,
+      joined: g.players.some((p) => p.userId === viewer.id),
+      players: g.players.map((p) => ({ key: p.key, name: p.name, local: !!p.local, joinedPlan: !!p.userId && joinedPlan.has(p.userId), me: p.userId === viewer.id })),
+      games: games.map((x) => gameRow(x, viewer.id)),
+      target: G.DEFAULT_TARGET,
+      maxPlayers: G.MAX_GAME_PLAYERS,
+      serverNow: now(),
+    };
+  }
+
+  /** A change to the game at the table's booking; `booker`: only its booker may. */
+  async function gameAction<R>(c: Context, booker: boolean, fn: (d: LocationDoc, b: Booking | undefined, u: User, t: number) => R) {
+    const u = await needActive(c);
+    limit(actionLimit(u.id));
+    const { doc, tableId } = await tableByQr(c.req.param('qr') ?? '', u);
+    const t = now();
+    const r = await update(doc.id, (d) => {
+      const b = heldOn(d, tableId, t);
+      if (booker && (!b || b.userId !== u.id)) fail('err_not_yours');
+      return { b, out: fn(d, b, u, t) };
+    });
+    return { u, tableId, doc: r.doc, b: r.result.b, out: r.result.out };
+  }
+
+  app.get('/api/t/:qr/game', async (c) => {
+    const u = await needActive(c);
+    const { doc, tableId } = await tableByQr(c.req.param('qr'), u);
+    const b = heldOn(doc, tableId, now());
+    if (!b?.game) fail('err_no_game', 404);
+    return c.json(await gameRes(b!, u));
+  });
+
+  // The booker turns the game on or off, or changes its format (while asked for or running).
+  app.patch('/api/t/:qr/game', async (c) => {
+    const b0 = await body<{ format?: unknown }>(c);
+    const format = b0.format === null ? null : (b0.format as GameFormat);
+    if (format !== null && !GAME_FORMATS.includes(format)) fail('err_bad_request');
+    const r = await gameAction(c, true, (_d, b, _u, t) => G.setGame(b!, format, t));
+    return c.json(tableRes(r.doc, r.tableId, r.u.id));
+  });
+
+  // A registered player who is at the table: "I'm in" (they opened its QR code).
+  app.post('/api/t/:qr/game/join', async (c) => {
+    const r = await gameAction(c, false, (d, b, u, t) => G.joinGame(d, b, u, t));
+    await log({ kind: 'game_join', locationId: r.doc.id, tableId: r.tableId, userId: r.u.id, by: r.u.id, bookingId: r.b?.id });
+    return c.json(await gameRes(r.b!, r.u));
+  });
+
+  app.delete('/api/t/:qr/game/join', async (c) => {
+    const r = await gameAction(c, false, (_d, b, u, t) => G.leaveGame(b, u.id, t));
+    return c.json(await gameRes(r.b!, r.u));
+  });
+
+  app.post('/api/t/:qr/game/locals', async (c) => {
+    const name = (await body<{ name?: unknown }>(c)).name;
+    const r = await gameAction(c, true, (_d, b, _u, t) => G.addLocal(b, name, t, randomUUID()));
+    return c.json(await gameRes(r.b!, r.u));
+  });
+
+  app.delete('/api/t/:qr/game/players/:key', async (c) => {
+    const r = await gameAction(c, true, (_d, b, _u, t) => G.removePlayer(b, c.req.param('key'), t));
+    return c.json(await gameRes(r.b!, r.u));
+  });
+
+  // A result: by the booker or a registered player of the game; the other side's registered player confirms.
+  app.post('/api/t/:qr/game/results', async (c) => {
+    const input = G.parseResult(await body<{ sides?: unknown; score?: unknown }>(c));
+    const r = await gameAction(c, false, (d, b, u, t) => G.recordResult(d, b, u.id, input, t, randomUUID()));
+    await storage.createGame(r.out);
+    await log({
+      kind: 'game_result',
+      locationId: r.doc.id,
+      tableId: r.tableId,
+      by: r.u.id,
+      bookingId: r.b?.id,
+      data: { gameId: r.out.id, score: r.out.score, status: r.out.status },
+    });
+    return c.json(await gameRes(r.b!, r.u));
+  });
+
+  // The other side agrees, or not (then it does not count).
+  app.post('/api/games/:id/confirm', async (c) => {
+    const u = await needActive(c);
+    const ok = (await body<{ ok?: unknown }>(c)).ok;
+    if (typeof ok !== 'boolean') fail('err_bad_request');
+    const r = (await storage.updateGame(c.req.param('id'), (g) => G.confirmGame(g, u.id, ok as boolean, now()))) ?? fail('err_not_found', 404);
+    await log({ kind: 'game_confirm', locationId: r.game.locationId, tableId: r.game.tableId, by: u.id, bookingId: r.game.bookingId, data: { gameId: r.game.id, ok } });
+    for (const id of r.game.userIds) statsCache.forEach((_, k) => k.startsWith(`${id}:`) && statsCache.delete(k));
+    return c.json(gameRow(r.game, u.id));
+  });
+
+  // Whoever entered a result takes it back while it waits.
+  app.delete('/api/games/:id', async (c) => {
+    const u = await needActive(c);
+    const g = (await storage.getGame(c.req.param('id'))) ?? fail('err_not_found', 404);
+    if (g.reportedBy !== u.id || g.status !== 'pending') fail('err_game_state');
+    await storage.updateGame(g.id, (x) => {
+      if (x.status !== 'pending') fail('err_game_state');
+      x.status = 'disputed';
+      x.decidedBy = u.id;
+      x.decidedAt = now();
+    });
+    return c.json({ ok: true });
+  });
+
+  /** The viewer's games: the ones waiting for their confirmation, and the latest. */
+  app.get('/api/me/games', async (c) => {
+    const u = await needUser(c);
+    const [list, docs] = await Promise.all([storage.listGames({ userId: u.id, limit: 100 }), storage.listLocations()]);
+    const names = (g: Game) => {
+      const d = docs.find((x) => x.id === g.locationId);
+      return { location: d?.name, table: d?.tables.find((x) => x.id === g.tableId)?.name };
+    };
+    const res: MyGamesRes = {
+      toConfirm: list.filter((g) => g.status === 'pending' && G.confirmers(g).includes(u.id)).map((g) => gameRow(g, u.id, names(g))),
+      recent: list.slice(0, 20).map((g) => gameRow(g, u.id, names(g))),
+      serverNow: now(),
+    };
+    return c.json(res);
   });
 
   app.post('/api/t/:qr/queue', async (c) => {
@@ -2398,9 +2589,11 @@ export function createApp(cfg: AppConfig): Hono {
     }
     // The log is kept for the retention period (the privacy notice says so), then it goes.
     const purged = await storage.purgeLog(t - LOG_RETENTION_DAYS * DAY);
+    // The local players' nicknames go after LOCAL_NAME_DAYS (the privacy notice).
+    const locals = await storage.clearLocalNames(t - G.LOCAL_NAME_DAYS * DAY);
     // Feedback goes after the same time.
     for (const f of await storage.listFeedback({ limit: 100_000 })) if (f.createdAt < t - LOG_RETENTION_DAYS * DAY) await dropFeedback(f);
-    return c.json({ ok: true, reminded, purged });
+    return c.json({ ok: true, reminded, purged, locals });
   });
 
   return app;

@@ -749,3 +749,8 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .equip-row { display: grid; grid-template-columns: 1fr 5rem auto; gap: 0.5rem; align-items: end; }
 .card-inset { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 0.75rem; }
 .contents { display: contents; }
+
+/* Games at bookings (PLAN.md 16.). */
+.gm-me { font-weight: 600; }
+.gm-score { margin: 0 0.4rem; }
+.gm-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }

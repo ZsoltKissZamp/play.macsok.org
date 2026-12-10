@@ -57,7 +57,7 @@ function Headline({ s }: { s: UserStats }) {
   );
 }
 
-const isEmpty = (s: UserStats) => !s.matches.played && !s.tournaments.played && !s.tables.sessions && !s.events.joined;
+const isEmpty = (s: UserStats) => !s.matches.played && !s.casual.played && !s.tournaments.played && !s.tables.sessions && !s.events.joined;
 
 /** On the profile page: the main numbers of all time, and the way to the rest. */
 export function StatsCard() {
@@ -139,6 +139,25 @@ export function StatsPage() {
               <dd>{(s.matches.goalsFor - s.matches.goalsAgainst > 0 ? '+' : '') + (s.matches.goalsFor - s.matches.goalsAgainst)}</dd>
             </dl>
             <p className="muted small">{t('st_team_goals_hint')}</p>
+          </Card>
+
+          <Card>
+            <h2>{t('st_casual_title')}</h2>
+            <dl className="facts">
+              <dt>{t('st_casual_played')}</dt>
+              <dd>{s.casual.played}</dd>
+              <dt>{t('st_won')}</dt>
+              <dd>{s.casual.won}</dd>
+              <dt>{t('st_drawn')}</dt>
+              <dd>{s.casual.drawn}</dd>
+              <dt>{t('st_lost')}</dt>
+              <dd>{s.casual.lost}</dd>
+              <dt>{t('st_goals_for')}</dt>
+              <dd>{s.casual.goalsFor}</dd>
+              <dt>{t('st_goals_against')}</dt>
+              <dd>{s.casual.goalsAgainst}</dd>
+            </dl>
+            <p className="muted small">{t('st_casual_hint')}</p>
           </Card>
 
           <Card>

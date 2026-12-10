@@ -158,6 +158,63 @@ export interface Booking {
   ball: BallState;
   ballOutAt?: number;
   ballBackAt?: number;
+  /** A game for the stats (PLAN.md 16.): its format and who is in it. */
+  game?: GameSession;
+  /** Those who said they would join the player's plan ("Jövök"), kept from it at booking. */
+  joiners?: IntentJoiner[];
+}
+
+export const GAME_FORMATS = ['singles', 'doubles', 'dyp'] as const;
+export type GameFormat = (typeof GAME_FORMATS)[number];
+
+/**
+ * Who plays at a booking: the booker, registered players who said "I'm in" at the table, and
+ * local players (a nickname, no account; nothing of theirs counts anywhere).
+ */
+export interface GamePlayer {
+  /** "u:<userId>" or "l:<id>". */
+  key: string;
+  userId?: Id;
+  name: string;
+  local?: true;
+  at: number;
+}
+
+export interface GameSession {
+  format: GameFormat;
+  players: GamePlayer[];
+}
+
+/** One player of a recorded game. */
+export interface GameSidePlayer {
+  key: string;
+  userId?: Id;
+  name: string;
+  local?: true;
+}
+
+/**
+ * A game played at a booking (PLAN.md 16.). pending: the other side's registered player has not
+ * confirmed yet. confirmed / disputed: they did, or did not agree. final: nobody could confirm (only
+ * local players against the one who entered it): it counts, but not as a win or a loss.
+ */
+export interface Game {
+  id: Id;
+  locationId: Id;
+  tableId: Id;
+  bookingId: Id;
+  format: GameFormat;
+  at: number;
+  sides: [GameSidePlayer[], GameSidePlayer[]];
+  score: [number, number];
+  reportedBy: Id;
+  status: 'pending' | 'confirmed' | 'disputed' | 'final';
+  /** Counts as a win / loss / draw (not with only local players as the opponents). */
+  winLoss: boolean;
+  decidedBy?: Id;
+  decidedAt?: number;
+  /** The registered players: for finding a player's games. */
+  userIds: Id[];
 }
 
 export interface QueueEntry {
@@ -177,6 +234,14 @@ export interface Intent {
   at: number;
   minutes: IntentMinutes;
   createdAt: number;
+  /** Others who would join (PLAN.md 16.1). */
+  joiners?: IntentJoiner[];
+}
+
+export interface IntentJoiner {
+  userId: Id;
+  userName: string;
+  at: number;
 }
 
 /** One location, with everything that changes during the day. Kept as one document. */
@@ -486,6 +551,11 @@ export type EventKind =
   | 'location_reject'
   | 'location_revoke'
   | 'table_type'
+  | 'intent_join'
+  | 'intent_leave'
+  | 'game_join'
+  | 'game_result'
+  | 'game_confirm'
   | 'manager';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */

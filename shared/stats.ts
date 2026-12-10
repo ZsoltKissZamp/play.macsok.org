@@ -7,7 +7,8 @@ import { goals } from './engine/result';
 import { computeStandings } from './engine/standings';
 import type { Tournament } from './engine/types';
 import { isActive, sideOf } from './events';
-import type { Id, LogEvent, PlayEvent } from './types';
+import { casualStats } from './games';
+import type { Game, Id, LogEvent, PlayEvent } from './types';
 
 const MIN = 60_000;
 /** The tournaments shown in the list (newest first); the counts cover all of them. */
@@ -81,6 +82,8 @@ export function computeUserStats(
   names: StatsNames,
   now: number,
   period: Period = {},
+  /** The player's games at bookings (PLAN.md 16.4). */
+  games: Game[] = [],
 ): UserStats {
   const matches = { played: 0, won: 0, lost: 0, drawn: 0, goalsFor: 0, goalsAgainst: 0 };
   const tournaments: TournamentPlace[] = [];
@@ -133,6 +136,10 @@ export function computeUserStats(
     const x = byTable.get(k) ?? { locationId: s.locationId, tableId: s.tableId, sessions: 0, minutes: 0 };
     byTable.set(k, { ...x, sessions: x.sessions + 1, minutes: x.minutes + s.minutes });
   }
+  const casual = casualStats(
+    games.filter((g) => inPeriod(g.at, period)),
+    userId,
+  );
   const most = <T extends { sessions: number; minutes: number }>(a: T, b: T) => b.sessions - a.sessions || b.minutes - a.minutes;
 
   return {
@@ -156,6 +163,7 @@ export function computeUserStats(
         .slice(0, STATS_TOP_TABLES)
         .map((x) => ({ ...x, locationName: names.location(x.locationId) ?? '?', tableName: names.table(x.locationId, x.tableId) ?? '?' })),
     },
-    lastPlayedAt: Math.max(0, sessions[0]?.startsAt ?? 0, tournaments[0]?.at ?? 0) || null,
+    casual: { played: casual.played, won: casual.won, lost: casual.lost, drawn: casual.drawn, goalsFor: casual.goalsFor, goalsAgainst: casual.goalsAgainst },
+    lastPlayedAt: Math.max(0, sessions[0]?.startsAt ?? 0, tournaments[0]?.at ?? 0, casual.lastAt ?? 0) || null,
   };
 }
