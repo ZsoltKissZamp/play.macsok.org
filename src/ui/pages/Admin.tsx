@@ -78,17 +78,13 @@ export function AdminHomePage() {
       ) : (
         <div className="grid">
           {mine.map((l) => (
-            <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link">
-              <h3 className="row between">
-                <span>
-                  {l.name} <HiddenBadge isPublic={l.public} />
-                </span>
-                <span className="card-arrow" aria-hidden>
-                  →
-                </span>
-              </h3>
+            <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link loc-card">
+              <span className="card-arrow" aria-hidden>
+                →
+              </span>
+              <h3>{l.name}</h3>
               {l.address && <p className="muted small">{l.address}</p>}
-              <p>
+              <p className="loc-card-state">
                 {l.barOpen ? (
                   <span className="badge badge-free">
                     {t('ev_bar_open')} · {t('home_free_tables', { free: l.free, total: l.tables })}
@@ -96,6 +92,7 @@ export function AdminHomePage() {
                 ) : (
                   <span className="badge badge-closed">{t('state_closed')}</span>
                 )}
+                <HiddenBadge isPublic={l.public} />
               </p>
             </Link>
           ))}

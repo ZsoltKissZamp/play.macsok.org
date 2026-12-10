@@ -671,5 +671,10 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .loc-user-who { min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; overflow-wrap: anywhere; }
 .loc-user-ban { margin-top: 2px; }
 .card-arrow { color: var(--muted); font-weight: 400; }
+/* An admin's location card: the name alone on top (room left for the arrow), the states together at the bottom. */
+.loc-card { position: relative; }
+.loc-card h3 { margin: 0; padding-right: 28px; overflow-wrap: anywhere; }
+.loc-card .card-arrow { position: absolute; top: 16px; right: 16px; font-size: 18px; line-height: 1; }
+.loc-card-state { margin: auto 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .card-link:hover .card-arrow { color: var(--accent); }
 .table-actions { justify-content: flex-end; }
