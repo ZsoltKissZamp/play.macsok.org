@@ -34,6 +34,7 @@ import {
   type MatchReport,
   type Participant,
   type PlayEvent,
+  type ResultConfirm,
   type TeamForm,
   type User,
 } from './types';
@@ -413,11 +414,15 @@ export function disputedMatches(ev: PlayEvent, tid: Id): Id[] {
 
 export type ReportOutcome = 'recorded' | 'confirmed' | 'disputed';
 
+/** The event's rule for players' results (both sides by default). */
+export const resultConfirmOf = (ev: PlayEvent): ResultConfirm => ev.resultConfirm ?? 'both';
+
 /**
  * Someone enters a match result. Staff: it counts, and settles any dispute. A player (only
- * their own match, while it can be changed): the first entry counts; the other side's same
- * score confirms it, another score makes it disputed (the first one stays until staff decide).
- * A side may correct its entry until the other side answered.
+ * their own match, while it can be changed), by the event's rule:
+ *  both:   the entry waits until the other side enters the same score (then it counts); another
+ *          score makes it disputed, for staff. A side may correct its entry until the other answers.
+ *  single: the first entry counts, and players cannot change it afterwards.
  */
 export function reportResult(
   ev: PlayEvent,
@@ -447,21 +452,48 @@ export function reportResult(
     return 'recorded';
   }
   if (old.some((r) => r.side === null)) fail('err_result_confirmed');
-  const theirs = old.filter((r) => r.side !== side).at(-1);
-  if (theirs && old.some((r) => r.side === side) && sameSets(theirs.sets, old.filter((r) => r.side === side).at(-1)!.sets))
-    fail('err_result_confirmed'); // both agreed: only staff change it now
-  if (!theirs) {
-    // First entry (or this side's correction before the other answered).
+  if (resultConfirmOf(ev) === 'single') {
+    // One entry is enough: whoever is first decides, staff correct it.
+    if (old.length || m.status === 'done') fail('err_result_confirmed');
     record();
-    ev.matchReports = [...others, ...old.filter((r) => r.side !== side), report];
+    ev.matchReports = [...others, report];
     return 'recorded';
   }
+  const theirs = old.filter((r) => r.side !== side).at(-1);
+  const mine = old.filter((r) => r.side === side).at(-1);
+  if (theirs && mine && sameSets(theirs.sets, mine.sets)) fail('err_result_confirmed'); // both agreed: only staff change it now
   ev.matchReports = [...others, ...old.filter((r) => r.side !== side), report];
-  if (sameSets(theirs.sets, sets)) {
-    if (m.status !== 'done' || !sameSets(m.sets, sets)) record();
-    return 'confirmed';
+  if (!theirs) return 'recorded'; // waits for the other side
+  if (!sameSets(theirs.sets, sets)) return 'disputed';
+  if (m.status !== 'done' || !sameSets(m.sets, sets)) record();
+  return 'confirmed';
+}
+
+/**
+ * Admins and local admins switch the rule any time (the event, its link and QR code stay).
+ * Switching to single: entries still waiting for the other side count from now on.
+ */
+export function setResultConfirm(ev: PlayEvent, mode: ResultConfirm, now: number): number {
+  if (resultConfirmOf(ev) === mode) return 0;
+  ev.resultConfirm = mode;
+  ev.updatedAt = now;
+  if (mode !== 'single' || (ev.status !== 'published' && ev.status !== 'finished')) return 0;
+  let applied = 0;
+  for (const t0 of ev.tournaments ?? []) {
+    if (t0.status !== 'running') continue;
+    const waiting = new Set(disputedMatches(ev, t0.id));
+    for (const m0 of [...t0.matches].sort((a, b) => a.round - b.round)) {
+      const rs = reportsOf(ev, t0.id, m0.id);
+      if (!rs.length || waiting.has(m0.id) || rs.some((r) => r.side === null)) continue;
+      const t = tournamentOf(ev, t0.id);
+      const m = t.matches.find((x) => x.id === m0.id);
+      const last = rs.at(-1)!;
+      if (!m || m.status === 'done' || !canEditMatch(t, m) || !evaluateSets(last.sets, t.settings).ok) continue;
+      changeTournament(ev, t.id, (x) => recordResult(x, m.id, last.sets), now);
+      applied++;
+    }
   }
-  return 'disputed';
+  return applied;
 }
 
 /** Staff take a result back: the match is open again, its entries are gone. */
@@ -615,6 +647,7 @@ export function eventView(
     me: viewerId ? participantViews(ev, true).find((p) => p.userId === viewerId) : undefined,
     canManage,
     inviteToken: canManage ? ev.inviteToken : undefined,
+    resultConfirm: resultConfirmOf(ev),
   };
 }
 

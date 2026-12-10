@@ -37,6 +37,7 @@ import {
   LOCK_MINUTES,
   LOCK_REASONS,
   REJECT_REASONS,
+  RESULT_CONFIRMS,
   ROLES,
   RULES_VERSION,
   type Booking,
@@ -50,6 +51,7 @@ import {
   type Participant,
   type PlayEvent,
   type RejectReason,
+  type ResultConfirm,
   type Role,
   type Settings,
   type User,
@@ -1360,8 +1362,13 @@ export function createApp(cfg: AppConfig): Hono {
   async function eventRes(id: Id, u: User | null, withLink = false): Promise<PlayEventRes> {
     const ev = (await storage.getPlayEvent(id)) ?? fail('err_not_found', 404);
     const doc = await loadDoc(ev.locationId);
-    return { event: E.eventView(ev, doc, u?.id ?? null, canManage(u, doc), now(), withLink), serverNow: now() };
+    const view = E.eventView(ev, doc, u?.id ?? null, canManage(u, doc), now(), withLink);
+    return { event: { ...view, canSetResultConfirm: canSetResultConfirm(u, doc) }, serverNow: now() };
   }
+
+  /** Admins and the location's local admins decide how players' results count. */
+  const canSetResultConfirm = (u: User | null, doc: LocationDoc) =>
+    !!u && u.status !== 'banned' && (isAdmin(u) || managedLocations(u, [doc]).length > 0);
 
   const logEvent = (kind: EventKind, ev: PlayEvent, by: Id, data?: Record<string, unknown>, userId?: Id) =>
     log({ kind, locationId: ev.locationId, userId, by, data: { eventId: ev.id, name: ev.name, ...data } });
@@ -1463,6 +1470,20 @@ export function createApp(cfg: AppConfig): Hono {
     else if (ev.status === 'published' && old.status === 'published' && ev.startsAt !== old.startsAt)
       await mailEvent('changed', ev, active.filter((id) => !up.some((p) => p.userId === id)));
     await mailEvent('promoted', ev, ids(up));
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  /**
+   * Whether players' results need both sides or one entry. Any time, even while playing: the
+   * event, its link and its QR code stay as they are.
+   */
+  app.post('/api/events/:id/result-confirm', async (c) => {
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needLocalAdmin(c, doc);
+    const b = await body<{ mode?: unknown }>(c);
+    const mode = RESULT_CONFIRMS.includes(b.mode as ResultConfirm) ? (b.mode as ResultConfirm) : fail('err_bad_request');
+    const { ev, result: applied } = await changeEvent(old.id, (ev) => E.setResultConfirm(ev, mode, now()));
+    if (E.resultConfirmOf(old) !== mode) await logEvent('event_change', ev, u.id, { change: 'result_confirm', mode, applied });
     return c.json(await eventRes(ev.id, u));
   });
 
@@ -1591,6 +1612,7 @@ export function createApp(cfg: AppConfig): Hono {
       canManage: canManage(u, doc),
       reports: E.reportsOf(ev, tid).map((r) => ({ matchId: r.matchId, side: r.side, name: r.name, sets: r.sets, at: r.at, staff: r.side === null })),
       disputes: E.disputedMatches(ev, tid),
+      resultConfirm: E.resultConfirmOf(ev),
       version: ev.updatedAt,
       serverNow: now(),
     };

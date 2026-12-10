@@ -210,7 +210,7 @@ describe('events', () => {
     expect(errKey(() => E.tournamentOf(ev, tn.id))).toBe('err_no_tournament');
   });
 
-  it('results: players enter their own match, the other side confirms or disputes, staff decide', () => {
+  it('results (both sides): an entry waits for the other side, which confirms or disputes; staff decide', () => {
     const d = doc();
     const ev = published(d, { capacity: null });
     for (const x of ['a', 'b', 'c', 'd']) E.register(ev, user(x), T0);
@@ -227,9 +227,9 @@ describe('events', () => {
     const name = (x: string) => ({ id: x, name: x.toUpperCase() });
 
     expect(errKey(() => E.reportResult(ev, tn.id, m.id, name('b'), win(0), false, T0))).toBe('err_not_your_match');
-    // A enters a win: it counts at once.
+    // A enters a win: it waits for C.
     expect(E.reportResult(ev, tn.id, m.id, name('a'), win(sa!), false, T0)).toBe('recorded');
-    expect(E.tournamentOf(ev, tn.id).matches.find((x) => x.id === m.id)!.status).toBe('done');
+    expect(E.tournamentOf(ev, tn.id).matches.find((x) => x.id === m.id)!.status).toBe('pending');
     // A may correct before C answers.
     expect(E.reportResult(ev, tn.id, m.id, name('a'), [{ a: 7, b: 5 }].map((s) => (sa === 0 ? s : { a: s.b, b: s.a })), false, T0)).toBe('recorded');
     // C says otherwise: disputed; the next round waits.
@@ -245,7 +245,9 @@ describe('events', () => {
     const m2 = tn.matches.find((x) => x.id !== m.id)!;
     const sb = E.sideOf(tn, m2.id, 'b')!;
     expect(E.reportResult(ev, tn.id, m2.id, name('b'), win(sb), false, T0)).toBe('recorded');
+    expect(E.myMatch(ev, d, 'd')).toMatchObject({ matchId: m2.id }); // D still has to confirm
     expect(E.reportResult(ev, tn.id, m2.id, name('d'), win(sb), false, T0)).toBe('confirmed');
+    expect(E.tournamentOf(ev, tn.id).matches.find((x) => x.id === m2.id)!.status).toBe('done');
     expect(errKey(() => E.reportResult(ev, tn.id, m2.id, name('d'), win(sb === 0 ? 1 : 0), false, T0))).toBe('err_result_confirmed');
     expect(E.myMatch(ev, d, 'a')).toBeUndefined(); // round 1 is over for A
 
@@ -253,6 +255,48 @@ describe('events', () => {
     E.clearMatch(ev, tn.id, m2.id, T0);
     expect(E.reportsOf(ev, tn.id, m2.id)).toEqual([]);
     expect(E.myMatch(ev, d, 'b')).toMatchObject({ matchId: m2.id, opponent: 'D' });
+  });
+
+  it('results (one entry is enough), and switching the rule any time', () => {
+    const d = doc();
+    const ev = published(d, { capacity: null });
+    for (const x of ['a', 'b', 'c', 'd']) E.register(ev, user(x), T0);
+    ev.inviteToken = 'tok';
+    const tn = E.addTournament(
+      ev,
+      E.parseTournamentInput({ mode: 'swiss', formation: 'single', playerIds: ['a', 'b', 'c', 'd'], tableIds: ['t1', 't2'], options: { seeding: 'order' } }, ev, d),
+      T0,
+    );
+    const name = (x: string) => ({ id: x, name: x.toUpperCase() });
+    const win = (side: 0 | 1) => (side === 0 ? [{ a: 7, b: 3 }] : [{ a: 3, b: 7 }]);
+    const status = (mid: string) => E.tournamentOf(ev, tn.id).matches.find((x) => x.id === mid)!.status;
+    const m = tn.matches.find((x) => E.sideOf(tn, x.id, 'a') !== null)!;
+    const m2 = tn.matches.find((x) => x.id !== m.id)!;
+    expect(E.eventView(ev, d, 'a', false, T0).resultConfirm).toBe('both');
+
+    // Under the default rule B's entry waits…
+    const sb = E.sideOf(tn, m2.id, 'b')!;
+    E.reportResult(ev, tn.id, m2.id, name('b'), win(sb), false, T0);
+    expect(status(m2.id)).toBe('pending');
+    // …and counts once the rule becomes "one entry"; nothing else about the event changes.
+    expect(E.setResultConfirm(ev, 'single', T0 + 1)).toBe(1);
+    expect(status(m2.id)).toBe('done');
+    expect(ev.inviteToken).toBe('tok');
+    expect(errKey(() => E.reportResult(ev, tn.id, m2.id, name('d'), win(sb === 0 ? 1 : 0), false, T0))).toBe('err_result_confirmed');
+
+    // One entry is enough, and final for players.
+    const sa = E.sideOf(tn, m.id, 'a')!;
+    expect(E.reportResult(ev, tn.id, m.id, name('c'), win(sa), false, T0)).toBe('recorded');
+    expect(status(m.id)).toBe('done');
+    expect(errKey(() => E.reportResult(ev, tn.id, m.id, name('a'), win(sa === 0 ? 1 : 0), false, T0))).toBe('err_result_confirmed');
+    expect(errKey(() => E.reportResult(ev, tn.id, m.id, name('c'), win(sa === 0 ? 1 : 0), false, T0))).toBe('err_result_confirmed');
+    // Staff can still change it.
+    expect(E.reportResult(ev, tn.id, m.id, name('org'), win(sa === 0 ? 1 : 0), true, T0)).toBe('recorded');
+
+    // Back to both sides: no-op when unchanged.
+    expect(E.setResultConfirm(ev, 'both', T0 + 2)).toBe(0);
+    expect(E.resultConfirmOf(ev)).toBe('both');
+    expect(E.setResultConfirm(ev, 'both', T0 + 3)).toBe(0);
   });
 
   it('two events cannot hold the same table at once', () => {

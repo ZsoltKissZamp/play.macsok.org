@@ -83,7 +83,8 @@ export function TournamentPage() {
   if (res.error === 'err_login_required' && !res.data) return <PastLogin next={`/e/${id}/t/${tid}`} />;
   if (res.error && !res.data) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
-  const { tournament: tn, event, tables, canManage, reports, disputes } = res.data;
+  const { tournament: tn, event, tables, canManage, reports, disputes, resultConfirm } = res.data;
+  const single = resultConfirm === 'single';
   const mode = modeById(tn.mode);
   const userId = me?.user?.id;
   const tableName = (x: string | null) => tables.find((y) => y.id === x)?.name ?? '?';
@@ -96,9 +97,10 @@ export function TournamentPage() {
     const i = m.sides.findIndex((s) => s.participantIds.some((x) => mine.has(x)));
     return i === 0 || i === 1 ? i : null;
   };
-  /** Staff decided, or both sides agree: players cannot change it any more. */
+  /** Staff decided, both sides agree, or (one entry is enough) someone entered it: players cannot change it any more. */
   const settled = (m: Match) => {
     if (reports.some((r) => r.matchId === m.id && r.staff)) return true;
+    if (single && (m.status === 'done' || reports.some((r) => r.matchId === m.id))) return true;
     const a = lastOf(reports, m.id, 0);
     const b = lastOf(reports, m.id, 1);
     return !!a && !!b && fmtSets(a.sets) === fmtSets(b.sets);
@@ -118,8 +120,9 @@ export function TournamentPage() {
     }
     const staff = rs.find((r) => r.staff);
     if (staff) return <p className="match-note">{t('tn_entered_by', { name: staff.name })}</p>;
-    if (settled(m)) return <p className="match-note ok">✓ {t('tn_confirmed')}</p>;
     const only = rs.at(-1)!;
+    if (single && !lastOf(reports, m.id, only.side === 0 ? 1 : 0)) return <p className="match-note">{t('tn_entered_by', { name: only.name })}</p>;
+    if (settled(m)) return <p className="match-note ok">✓ {t('tn_confirmed')}</p>;
     return <p className="match-note">{t('tn_awaiting', { name: only.name })}</p>;
   };
   const save = (matchId: string, sets: SetScore[]) =>
@@ -156,6 +159,7 @@ export function TournamentPage() {
           </p>
           <h1>{tn.name}</h1>
           <p className="muted small">{tournamentSummary(t, tn)}</p>
+          <p className="muted small">{t(single ? 'rc_single_short' : 'rc_both_short')}</p>
         </div>
         <div className="row">
           {running ? (

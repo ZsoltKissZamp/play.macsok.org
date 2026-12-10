@@ -502,6 +502,14 @@ describe('API', () => {
       })
     ).json.event;
     await bar('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    // How results count: admins and local admins switch it, bar staff only see it; the event and its link stay.
+    const link = (await bar<PlayEventRes>('POST', `/api/events/${ev.id}/invite-link`)).json.event.inviteToken;
+    expect((await bar<PlayEventRes>('GET', `/api/events/${ev.id}`)).json.event).toMatchObject({ resultConfirm: 'both', canSetResultConfirm: false });
+    expect((await bar('POST', `/api/events/${ev.id}/result-confirm`, { mode: 'single' })).status).toBe(403);
+    expect((await boss('POST', `/api/events/${ev.id}/result-confirm`, { mode: 'nope' })).status).toBe(400);
+    const switched = (await boss<PlayEventRes>('POST', `/api/events/${ev.id}/result-confirm`, { mode: 'single' })).json.event;
+    expect(switched).toMatchObject({ id: ev.id, resultConfirm: 'single', canSetResultConfirm: true, inviteToken: link });
+    await boss('POST', `/api/events/${ev.id}/result-confirm`, { mode: 'both' });
     const names = ['anna', 'bea', 'cili'];
     const players = [];
     for (const n of names) {

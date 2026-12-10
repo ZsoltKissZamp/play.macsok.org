@@ -556,7 +556,48 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
           {t('ev_to_bar')}
         </Link>
       </div>
+      <ResultConfirmBox ev={ev} busy={busy} onSend={onSend} />
     </Card>
+  );
+}
+
+/**
+ * How players' results count: both sides, or one entry. Admins and local admins switch it any
+ * time; the event stays the same (its link and QR code too). Other organizers see the rule.
+ */
+function ResultConfirmBox({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend: Send }) {
+  const t = useT();
+  const set = (mode: PlayEventView['resultConfirm']) => () =>
+    mode !== ev.resultConfirm &&
+    (mode === 'both' || confirm(t('rc_single_confirm'))) &&
+    onSend('POST', '/result-confirm', { mode });
+  return (
+    <div className="stack">
+      <h3>{t('rc_title')}</h3>
+      {ev.canSetResultConfirm ? (
+        <>
+          <div className="row">
+            {(['both', 'single'] as const).map((mode) => (
+              <button
+                key={mode}
+                className={`btn btn-sm ${ev.resultConfirm === mode ? 'btn-primary' : ''}`}
+                aria-pressed={ev.resultConfirm === mode}
+                disabled={busy}
+                onClick={set(mode)}
+              >
+                {t(mode === 'both' ? 'rc_both' : 'rc_single')}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">{t(ev.resultConfirm === 'both' ? 'rc_both_hint' : 'rc_single_hint')}</p>
+          <p className="muted small">{t('rc_any_time')}</p>
+        </>
+      ) : (
+        <p className="muted small">
+          <b>{t(ev.resultConfirm === 'both' ? 'rc_both' : 'rc_single')}</b> – {t(ev.resultConfirm === 'both' ? 'rc_both_hint' : 'rc_single_hint')}
+        </p>
+      )}
+    </div>
   );
 }
 

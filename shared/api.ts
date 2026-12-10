@@ -1,6 +1,6 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
 import type { Formation, ModeId, Tournament } from './engine/types';
-import type { MatchReport } from './types';
+import type { MatchReport, ResultConfirm } from './types';
 import type {
   BallState,
   BookingMinutes,
@@ -303,6 +303,10 @@ export interface PlayEventView {
   invited: boolean;
   /** For organizers: the secret of the invitation link (/?e=<id>&i=<token>). */
   inviteToken?: string;
+  /** Whether players' results need both sides or one entry. */
+  resultConfirm: ResultConfirm;
+  /** Admins and the location's local admins: may switch resultConfirm. */
+  canSetResultConfirm?: boolean;
 }
 
 export interface TournamentSummary {
@@ -328,6 +332,8 @@ export interface TournamentRes {
   reports: Array<Pick<MatchReport, 'matchId' | 'side' | 'name' | 'sets' | 'at'> & { staff: boolean }>;
   /** Matches whose two sides entered different results. */
   disputes: Id[];
+  /** The event's rule for players' results. */
+  resultConfirm: ResultConfirm;
   /** Changes with every change of the event: polling sends it back and gets `unchanged`. */
   version: number;
   serverNow: number;

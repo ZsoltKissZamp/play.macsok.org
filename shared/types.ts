@@ -225,6 +225,14 @@ export type EventMode = (typeof EVENT_MODES)[number];
 export type EventStatus = 'draft' | 'published' | 'finished' | 'cancelled';
 /** open: any registered user may sign up. invite: only the invited (always on a hidden location). */
 export type EventAccess = 'open' | 'invite';
+/**
+ * How a player's result counts. both: only once the other side enters the same score (until
+ * then it waits; another score is a dispute for staff). single: the first entry counts and is
+ * final for players (staff can still change it).
+ */
+export const RESULT_CONFIRMS = ['both', 'single'] as const;
+export type ResultConfirm = (typeof RESULT_CONFIRMS)[number];
+
 /** invited: asked by the organizer, not yet answered. left: left or declined. removed: taken off by the organizer. */
 export type ParticipantStatus = 'invited' | 'registered' | 'waitlist' | 'left' | 'removed';
 
@@ -275,6 +283,8 @@ export interface PlayEvent {
   tournaments?: Tournament[];
   /** Who entered which result (players for their own match, or staff), for confirmation and disputes. */
   matchReports?: MatchReport[];
+  /** Whether a result needs both sides (default) or one entry; admins and local admins change it any time. */
+  resultConfirm?: ResultConfirm;
 }
 
 /**
