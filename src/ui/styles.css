@@ -322,6 +322,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn-danger-text { color: var(--danger); }
+.btn-danger-outline { background: transparent; border-color: var(--danger); color: var(--danger); }
 .btn-sm { padding: 6px 10px; font-size: 14px; }
 .btn-big { padding: 16px 20px; font-size: 18px; flex: 1 1 auto; min-height: 56px; }
 
@@ -419,7 +421,26 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
 .code-input { font-size: 32px; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* ---------- admin: users and roles ---------- */
-.role-editor { gap: 6px; min-width: 180px; }
+/* One user per card: who, role, ban. Side by side on a wide screen, stacked on a phone. */
+.user-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.user-card {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px;
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 12px 16px; align-items: start;
+}
+.user-who { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.user-head { display: flex; gap: 10px; align-items: flex-start; min-width: 0; width: 100%; }
+.user-id { min-width: 0; }
+.user-email { overflow-wrap: anywhere; }
+.user-avatar-remove { padding-left: 0; margin-left: 50px; }
+.user-role { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.user-role > .badge { align-self: flex-start; }
+.user-ban { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+@media (max-width: 640px) {
+  .user-card { grid-template-columns: minmax(0, 1fr); }
+  .user-ban { align-items: flex-start; border-top: 1px solid var(--line); padding-top: 10px; }
+  .user-ban:empty { display: none; }
+}
+.role-editor { gap: 6px; min-width: 0; }
 .role-editor fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 0; gap: 4px; }
 label.check { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 400; }
 label.check input { width: auto; margin: 0; }
@@ -621,3 +642,26 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .install-close { margin-left: auto; }
 .install-steps { margin: 0; padding-left: 22px; line-height: 1.7; }
 .share-icon { vertical-align: -3px; color: var(--accent); }
+
+/* ---------- the event page ---------- */
+.ev-page { max-width: 1100px; margin: 0 auto; width: 100%; }
+.ev-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.ev-main, .ev-side { min-width: 0; }
+@media (min-width: 980px) {
+  .ev-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); }
+}
+/* A participant: name, the "here" toggle, remove — always in the same columns. */
+.list li.ev-person { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 12px; }
+.ev-person-name { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.here-toggle { grid-column: 2; flex-direction: row; align-items: center; gap: 8px; font-weight: 550; font-size: 15px; padding: 6px 12px 6px 8px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; user-select: none; }
+.here-toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--ok); }
+.here-toggle:has(input:checked) { background: var(--ok-soft); border-color: var(--ok); color: var(--ok-text); }
+.ev-person-remove { grid-column: 3; margin-left: 8px; }
+@media (max-width: 420px) {
+  .list li.ev-person { grid-template-columns: minmax(0, 1fr) auto; }
+  .ev-person-name { grid-column: 1 / -1; }
+  .here-toggle { grid-column: 1; justify-self: start; }
+  .ev-person-remove { grid-column: 2; }
+}
+.danger-zone { border-top: 1px solid var(--line); padding-top: 10px; display: flex; justify-content: flex-end; }
+.rc-any { font-weight: 400; }

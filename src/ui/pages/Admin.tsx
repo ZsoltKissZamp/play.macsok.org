@@ -575,27 +575,26 @@ export function AdminUsersPage() {
       <p className="muted small">{t('admin_roles_text')}</p>
       <input name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <ErrorBox error={users.error ?? act.error} />
-      <table className="log users">
-        <tbody>
+      <ul className="user-list">
           {users.data?.map((u) => {
             const locked = u.fixedAdmin || u.id === me.user!.id;
             return (
-              <tr key={u.id}>
-                <td>
-                  <div className="row">
+              <li key={u.id} className="user-card">
+                <div className="user-who">
+                  <div className="user-head">
                     <Avatar id={u.avatarId} name={u.name} size={40} />
-                    <div>
+                    <div className="user-id">
                       <b>{u.name}</b>
-                      <div className="muted small">{u.email}</div>
+                      <div className="muted small user-email">{u.email}</div>
                       <div className="muted small">
-                        {fmtDateTime(t, u.createdAt)}
+                        {t('admin_registered', { date: fmtDateTime(t, u.createdAt) })}
                         {!u.verified && ` · ${t('admin_unverified')}`}
                       </div>
                     </div>
                   </div>
                   {u.avatarId && (
                     <button
-                      className="btn btn-sm btn-ghost"
+                      className="btn btn-sm btn-ghost user-avatar-remove"
                       disabled={act.busy}
                       onClick={() =>
                         confirm(t('admin_avatar_remove_confirm', { name: u.name })) &&
@@ -605,8 +604,8 @@ export function AdminUsersPage() {
                       {t('admin_avatar_remove')}
                     </button>
                   )}
-                </td>
-                <td>
+                </div>
+                <div className="user-role">
                   {u.managerOf.length > 0 && (
                     <div className="small">
                       {t('role_manager')}:{' '}
@@ -629,8 +628,8 @@ export function AdminUsersPage() {
                       }
                     />
                   )}
-                </td>
-                <td>
+                </div>
+                <div className="user-ban">
                   {u.banned && (
                     <span className="badge badge-locked">
                       {t('admin_banned')}
@@ -648,7 +647,7 @@ export function AdminUsersPage() {
                       </button>
                     ) : (
                       <button
-                        className="btn btn-sm btn-danger"
+                        className="btn btn-sm btn-danger-outline"
                         disabled={act.busy}
                         onClick={() => {
                           const note = prompt(t('admin_ban_note'));
@@ -659,12 +658,11 @@ export function AdminUsersPage() {
                         {t('admin_ban')}
                       </button>
                     ))}
-                </td>
-              </tr>
+                </div>
+              </li>
             );
           })}
-        </tbody>
-      </table>
+      </ul>
     </div>
   );
 }

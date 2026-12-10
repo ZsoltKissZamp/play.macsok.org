@@ -236,7 +236,7 @@ export function EventPage() {
   const user = me?.user;
 
   return (
-    <div className="stack narrow">
+    <div className={ev.canManage ? 'stack ev-page' : 'stack narrow'}>
       <div>
         <p className="muted small">
           {t(evTypeKey(ev.type))} · <Link to={`/l/${ev.locationId}`}>{ev.locationName}</Link>
@@ -252,161 +252,171 @@ export function EventPage() {
       {ev.status === 'cancelled' && <div className="alert alert-danger">{t('ev_cancelled_text')}</div>}
       {ev.status === 'published' && now >= ev.endsAt && <div className="alert alert-warn">{t('ev_over')}</div>}
 
-      <Card>
-        {ev.description && <p className="pre">{ev.description}</p>}
-        <dl className="facts">
-          {ev.prizes && (
-            <>
-              <dt>{t('ev_prizes')}</dt>
-              <dd className="pre">{ev.prizes}</dd>
-            </>
-          )}
-          {ev.fee && (
-            <>
-              <dt>{t('ev_fee')}</dt>
-              <dd>{ev.fee}</dd>
-            </>
-          )}
-          <dt>{t('ev_team_form')}</dt>
-          <dd>{t(teamKey(ev.teamForm))}</dd>
-          {ev.mode && (
-            <>
-              <dt>{t('ev_mode')}</dt>
-              <dd>{t(modeKey(ev.mode))}</dd>
-            </>
-          )}
-          {ev.tables.length > 0 && (
-            <>
-              <dt>{t('ev_tables')}</dt>
-              <dd>{ev.tables.map((x) => x.name).join(', ')}</dd>
-            </>
-          )}
-          <dt>{t('ev_players')}</dt>
-          <dd>{countLine(t, ev)}</dd>
+      <div className="ev-cols">
+        <div className="stack ev-main">
+
+          <Card>
+            {ev.description && <p className="pre">{ev.description}</p>}
+            <dl className="facts">
+              {ev.prizes && (
+                <>
+                  <dt>{t('ev_prizes')}</dt>
+                  <dd className="pre">{ev.prizes}</dd>
+                </>
+              )}
+              {ev.fee && (
+                <>
+                  <dt>{t('ev_fee')}</dt>
+                  <dd>{ev.fee}</dd>
+                </>
+              )}
+              <dt>{t('ev_team_form')}</dt>
+              <dd>{t(teamKey(ev.teamForm))}</dd>
+              {ev.mode && (
+                <>
+                  <dt>{t('ev_mode')}</dt>
+                  <dd>{t(modeKey(ev.mode))}</dd>
+                </>
+              )}
+              {ev.tables.length > 0 && (
+                <>
+                  <dt>{t('ev_tables')}</dt>
+                  <dd>{ev.tables.map((x) => x.name).join(', ')}</dd>
+                </>
+              )}
+              <dt>{t('ev_players')}</dt>
+              <dd>{countLine(t, ev)}</dd>
+              {ev.status === 'published' && (
+                <>
+                  <dt>{t('ev_reg_until')}</dt>
+                  <dd>{fmtDateTime(t, ev.registrationEndsAt)}</dd>
+                </>
+              )}
+            </dl>
+          </Card>
+
           {ev.status === 'published' && (
-            <>
-              <dt>{t('ev_reg_until')}</dt>
-              <dd>{fmtDateTime(t, ev.registrationEndsAt)}</dd>
-            </>
+            <Signup ev={ev} now={now} loginPath={path} busy={act.busy} onSend={send} loggedIn={!!user} invite={invite} />
           )}
-        </dl>
-      </Card>
+          <ErrorBox error={act.error} />
 
-      {ev.status === 'published' && (
-        <Signup ev={ev} now={now} loginPath={path} busy={act.busy} onSend={send} loggedIn={!!user} invite={invite} />
-      )}
-      <ErrorBox error={act.error} />
-
-      {ev.myMatch && (
-        <Card className="card-accent">
-          <p className="muted small">
-            {t('tn_my_match')} · {ev.myMatch.tournamentName}
-          </p>
-          <h2>{ev.myMatch.tableName ? t('tn_my_match_table', { table: ev.myMatch.tableName }) : t('tn_my_match_wait')}</h2>
-          <p>{t('ev_my_match_vs', { name: ev.myMatch.opponent })}</p>
-          <Link className="btn btn-primary btn-big" to={`/e/${ev.id}/t/${ev.myMatch.tournamentId}`}>
-            {t('ev_my_match_open')}
-          </Link>
-        </Card>
-      )}
-
-      {(ev.tournaments.length > 0 || (ev.canManage && (ev.status === 'published' || ev.status === 'finished'))) && (
-        <Card>
-          <div className="row between">
-            <h2>{t('ev_tournaments')}</h2>
-            {ev.canManage && (ev.status === 'published' || ev.status === 'finished') && (
-              <Link className="btn btn-sm btn-primary" to={`/e/${ev.id}/tournament/new`}>
-                {t('ev_tournament_new')}
+          {ev.myMatch && (
+            <Card className="card-accent">
+              <p className="muted small">
+                {t('tn_my_match')} · {ev.myMatch.tournamentName}
+              </p>
+              <h2>{ev.myMatch.tableName ? t('tn_my_match_table', { table: ev.myMatch.tableName }) : t('tn_my_match_wait')}</h2>
+              <p>{t('ev_my_match_vs', { name: ev.myMatch.opponent })}</p>
+              <Link className="btn btn-primary btn-big" to={`/e/${ev.id}/t/${ev.myMatch.tournamentId}`}>
+                {t('ev_my_match_open')}
               </Link>
-            )}
-          </div>
-          {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}
-          <ul className="list">
-            {ev.tournaments.map((x) => (
-              <li key={x.id} className="row between">
-                <Link to={`/e/${ev.id}/t/${x.id}`}>
-                  <b>{x.name}</b>
-                </Link>
-                <span className="muted small">
-                  {modeLabel(t, x.mode)} · {x.status === 'finished' ? t('tn_finished') : t('tn_round_n', { n: x.round })}
-                </span>
-                {x.podium.length > 0 && (
-                  <span className="small full">
-                    <Podium podium={x.podium} />
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+            </Card>
+          )}
 
-      {ev.participants && ev.participants.length > 0 && (
-        <Card>
-          <div className="row between">
-            <h2>{t('ev_participants')}</h2>
-            {(ev.checkInOpen || ev.checkedIn > 0) && (
-              <span className="badge badge-ok">{t('ev_here_n', { n: ev.checkedIn, total: ev.registered + ev.waitlist })}</span>
-            )}
-          </div>
-          <ol className="list">
-            {ev.participants.map((p) => (
-              <li key={p.userId} className="row between">
-                <span>
-                  <b>{p.name}</b>
-                  {p.partnerName && (
-                    <span className="muted">
-                      {' '}
-                      + {p.partnerName}
-                      {!p.partnerConfirmed && ` (${t('ev_partner_unconfirmed')})`}
+          {(ev.tournaments.length > 0 || (ev.canManage && (ev.status === 'published' || ev.status === 'finished'))) && (
+            <Card>
+              <div className="row between">
+                <h2>{t('ev_tournaments')}</h2>
+                {ev.canManage && (ev.status === 'published' || ev.status === 'finished') && (
+                  <Link className="btn btn-sm btn-primary" to={`/e/${ev.id}/tournament/new`}>
+                    {t('ev_tournament_new')}
+                  </Link>
+                )}
+              </div>
+              {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}
+              <ul className="list">
+                {ev.tournaments.map((x) => (
+                  <li key={x.id} className="row between">
+                    <Link to={`/e/${ev.id}/t/${x.id}`}>
+                      <b>{x.name}</b>
+                    </Link>
+                    <span className="muted small">
+                      {modeLabel(t, x.mode)} · {x.status === 'finished' ? t('tn_finished') : t('tn_round_n', { n: x.round })}
                     </span>
-                  )}
-                  {p.status === 'waitlist' && <span className="badge badge-pending">{t('ev_waitlist_pos', { n: p.position ?? 0 })}</span>}
-                  {p.status === 'invited' && <span className="badge badge-closed">{t('ev_status_invited')}</span>}
-                  {p.checkedIn && !ev.canManage && <span className="badge badge-ok">{t('ev_here')}</span>}
-                </span>
-                {ev.canManage && ev.status === 'published' && p.status !== 'invited' && (
-                  <label className="check">
-                    <input name="checkedIn"
-                      type="checkbox"
-                      checked={p.checkedIn}
-                      disabled={act.busy}
-                      onChange={(e) => send('POST', `/participants/${p.userId}/checkin`, { checkedIn: e.target.checked })}
-                    />
-                    {t('ev_here')}
-                  </label>
-                )}
-                {ev.canManage && ev.status !== 'finished' && ev.status !== 'cancelled' && (
-                  <button
-                    className="btn btn-sm btn-ghost"
-                    disabled={act.busy}
-                    onClick={() => confirm(t('ev_remove_confirm', { name: p.name })) && send('DELETE', `/participants/${p.userId}`)}
-                  >
-                    {t('ev_remove')}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ol>
-        </Card>
-      )}
-      {!user && ev.registered + ev.waitlist > 0 && <p className="muted small">{t('ev_names_login')}</p>}
+                    {x.podium.length > 0 && (
+                      <span className="small full">
+                        <Podium podium={x.podium} />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
-      {ev.canManage && <Manage ev={ev} busy={act.busy} onSend={send} />}
-      {ev.canManage && ev.status === 'published' && <WalkInBox ev={ev} onChange={(r) => res.set(r)} />}
-      {ev.canManage && ev.status === 'published' && <InviteBox ev={ev} onChange={(r) => res.set(r)} />}
+          {ev.participants && ev.participants.length > 0 && (
+            <Card>
+              <div className="row between">
+                <h2>{t('ev_participants')}</h2>
+                {(ev.checkInOpen || ev.checkedIn > 0) && (
+                  <span className="badge badge-ok">{t('ev_here_n', { n: ev.checkedIn, total: ev.registered + ev.waitlist })}</span>
+                )}
+              </div>
+              <ol className="list">
+                {ev.participants.map((p) => (
+                  <li key={p.userId} className="ev-person">
+                    <span className="ev-person-name">
+                      <b>{p.name}</b>
+                      {p.partnerName && (
+                        <span className="muted">
+                          {' '}
+                          + {p.partnerName}
+                          {!p.partnerConfirmed && ` (${t('ev_partner_unconfirmed')})`}
+                        </span>
+                      )}
+                      {p.status === 'waitlist' && <span className="badge badge-pending">{t('ev_waitlist_pos', { n: p.position ?? 0 })}</span>}
+                      {p.status === 'invited' && <span className="badge badge-closed">{t('ev_status_invited')}</span>}
+                      {p.checkedIn && !ev.canManage && <span className="badge badge-ok">{t('ev_here')}</span>}
+                    </span>
+                    {ev.canManage && ev.status === 'published' && p.status !== 'invited' && (
+                      <label className="here-toggle">
+                        <input
+                          name="checkedIn"
+                          type="checkbox"
+                          checked={p.checkedIn}
+                          disabled={act.busy}
+                          onChange={(e) => send('POST', `/participants/${p.userId}/checkin`, { checkedIn: e.target.checked })}
+                        />
+                        {t('ev_here')}
+                      </label>
+                    )}
+                    {ev.canManage && ev.status !== 'finished' && ev.status !== 'cancelled' && (
+                      <button
+                        className="btn btn-sm btn-ghost btn-danger-text ev-person-remove"
+                        disabled={act.busy}
+                        onClick={() => confirm(t('ev_remove_confirm', { name: p.name })) && send('DELETE', `/participants/${p.userId}`)}
+                      >
+                        {t('ev_remove')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          )}
+          {!user && ev.registered + ev.waitlist > 0 && <p className="muted small">{t('ev_names_login')}</p>}
 
-      {ev.access === 'open' && ev.status !== 'draft' && ev.status !== 'cancelled' && (
-        <Card className="center">
-          <Qr value={eventLink(ev.id)} size={180} />
-          <p className="muted small">{t('ev_qr_text')}</p>
-          <div className="row center">
-            <Link className="btn btn-sm" to={`${path}/poster`}>
-              {t('ev_poster')}
-            </Link>
-          </div>
-        </Card>
-      )}
+
+          {ev.access === 'open' && ev.status !== 'draft' && ev.status !== 'cancelled' && (
+            <Card className="center">
+              <Qr value={eventLink(ev.id)} size={180} />
+              <p className="muted small">{t('ev_qr_text')}</p>
+              <div className="row center">
+                <Link className="btn btn-sm" to={`${path}/poster`}>
+                  {t('ev_poster')}
+                </Link>
+              </div>
+            </Card>
+          )}
+        </div>
+        {ev.canManage && (
+          <aside className="stack ev-side">
+            <Manage ev={ev} busy={act.busy} onSend={send} />
+            {ev.status === 'published' && <WalkInBox ev={ev} onChange={(r) => res.set(r)} />}
+            {ev.status === 'published' && <InviteBox ev={ev} onChange={(r) => res.set(r)} />}
+          </aside>
+        )}
+      </div>
     </div>
   );
 }
@@ -547,16 +557,18 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
             {t('ev_finish')}
           </button>
         )}
-        {open && (
-          <button className="btn btn-danger" disabled={busy} onClick={status('cancelled', 'ev_cancel_confirm')}>
-            {t('ev_cancel')}
-          </button>
-        )}
-        <Link className="btn btn-ghost" to={`/bar/${ev.locationId}`}>
-          {t('ev_to_bar')}
+        <Link className="btn" to={`/bar/${ev.locationId}`}>
+          {t('ev_to_bar')} →
         </Link>
       </div>
       <ResultConfirmBox ev={ev} busy={busy} onSend={onSend} />
+      {open && (
+        <div className="danger-zone">
+          <button className="btn btn-sm btn-danger-outline" disabled={busy} onClick={status('cancelled', 'ev_cancel_confirm')}>
+            {t('ev_cancel')}
+          </button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -573,7 +585,15 @@ function ResultConfirmBox({ ev, busy, onSend }: { ev: PlayEventView; busy: boole
     onSend('POST', '/result-confirm', { mode });
   return (
     <div className="stack">
-      <h3>{t('rc_title')}</h3>
+      <h3>
+        {t('rc_title')}
+        {ev.canSetResultConfirm && (
+          <span className="muted small rc-any" title={t('rc_any_time')}>
+            {' '}
+            · {t('rc_any_time_short')}
+          </span>
+        )}
+      </h3>
       {ev.canSetResultConfirm ? (
         <>
           <div className="row">
@@ -590,7 +610,6 @@ function ResultConfirmBox({ ev, busy, onSend }: { ev: PlayEventView; busy: boole
             ))}
           </div>
           <p className="muted small">{t(ev.resultConfirm === 'both' ? 'rc_both_hint' : 'rc_single_hint')}</p>
-          <p className="muted small">{t('rc_any_time')}</p>
         </>
       ) : (
         <p className="muted small">
