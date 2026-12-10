@@ -678,3 +678,11 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .loc-card-state { margin: auto 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .card-link:hover .card-arrow { color: var(--accent); }
 .table-actions { justify-content: flex-end; }
+
+/* ---------- the admin's user list: filter chips and sort ---------- */
+.user-tools { align-items: center; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--field); color: var(--text); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 550; cursor: pointer; min-height: 36px; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.user-sort { gap: 8px; font-size: 14px; white-space: nowrap; }
+.user-sort select { width: auto; padding: 6px 10px; font-size: 14px; }

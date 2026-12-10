@@ -1168,6 +1168,35 @@ describe('API', () => {
     expect((await pisti<TableRes>('POST', `/api/t/${qr}/book`, { minutes: 30, conditionOk: true })).json.table.state).toBe('pending');
   });
 
+  it('the admin user list: filtered by role or ban, sorted', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    s.tick(60_000);
+    await s.player('pult');
+    s.tick(60_000);
+    await s.player('cili');
+    s.tick(60_000);
+    await s.player('anna');
+    s.tick(60_000);
+    await s.player('helga');
+    type Res = { location: { id: string } };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu' })).json.location.id;
+    await boss('POST', `/api/admin/locations/${id}/managers`, { email: 'helga@x.hu' });
+    const ids = Object.fromEntries((await boss<AdminUserView[]>('GET', '/api/admin/users')).json.map((u) => [u.name, u.id]));
+    await boss('POST', `/api/admin/users/${ids.cili}/ban`, { banned: true, note: 'csúnyán beszélt' });
+    const names = async (qs: string) => (await boss<AdminUserView[]>('GET', `/api/admin/users?${qs}`)).json.map((u) => u.name);
+    expect(await names('')).toEqual(['helga', 'anna', 'cili', 'pult', 'boss']);
+    expect(await names('sort=old')).toEqual(['boss', 'pult', 'cili', 'anna', 'helga']);
+    expect(await names('sort=name')).toEqual(['anna', 'boss', 'cili', 'helga', 'pult']);
+    expect(await names('filter=user&sort=name')).toEqual(['anna', 'cili']);
+    expect(await names('filter=bar')).toEqual(['pult']);
+    expect(await names('filter=manager')).toEqual(['helga']);
+    expect(await names('filter=admin')).toEqual(['boss']);
+    expect(await names('filter=banned')).toEqual(['cili']);
+    expect(await names('filter=user&q=ann')).toEqual(['anna']);
+    expect(await names('filter=nonsense&sort=nonsense')).toEqual(['helga', 'anna', 'cili', 'pult', 'boss']);
+  });
+
   it('the look: kept in the account, only known ones', async () => {
     const s = setup();
     const anna = await s.player('anna');

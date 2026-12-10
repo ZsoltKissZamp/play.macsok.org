@@ -2,7 +2,8 @@
 // see everything; a location's local admin sees its own page, without the admins' parts.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView } from '../../../shared/api';
+import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, UserFilter, UserSort } from '../../../shared/api';
+import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
 import { MAX_NEW_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
@@ -649,7 +650,13 @@ export function AdminUsersPage() {
   const t = useT();
   const me = useMe();
   const [q, setQ] = useState('');
-  const users = usePoll(() => api<AdminUserView[]>('GET', `/admin/users?q=${encodeURIComponent(q)}`), [q], 0);
+  const [filter, setFilter] = useState<UserFilter>('all');
+  const [sort, setSort] = useState<UserSort>('new');
+  const users = usePoll(
+    () => api<AdminUserView[]>('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&sort=${sort}`),
+    [q, filter, sort],
+    0,
+  );
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
   const act = useAction();
   if (me?.user?.role !== 'admin') return <ErrorBox error="err_forbidden" />;
@@ -658,7 +665,27 @@ export function AdminUsersPage() {
       <h1>{t('admin_users')}</h1>
       <p className="muted small">{t('admin_roles_text')}</p>
       <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="row between user-tools">
+        <div className="chips" role="group" aria-label={t('uf_label')}>
+          {USER_FILTERS.map((f) => (
+            <button key={f} type="button" className={`chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {t(`uf_${f}` as Key)}
+            </button>
+          ))}
+        </div>
+        <label className="check user-sort">
+          {t('us_label')}
+          <select name="sort" value={sort} onChange={(e) => setSort(e.target.value as UserSort)}>
+            {USER_SORTS.map((x) => (
+              <option key={x} value={x}>
+                {t(`us_${x}` as Key)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <ErrorBox error={users.error ?? act.error} />
+      {users.data && <p className="muted small">{t('uf_count', { n: users.data.length })}</p>}
       <ul className="user-list">
           {users.data?.map((u) => {
             const locked = u.fixedAdmin || u.id === me.user!.id;

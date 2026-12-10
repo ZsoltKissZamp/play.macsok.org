@@ -837,6 +837,18 @@ export const hu = {
   optional_ph: 'nem kötelező',
   bar_lock_table: 'Asztal zárolása',
   nav_profile_of: 'Profil – {name}',
+  uf_label: 'Szűrés',
+  uf_all: 'Mind',
+  uf_user: 'Felhasználók',
+  uf_bar: 'Pultosok',
+  uf_manager: 'Helyszín-adminok',
+  uf_admin: 'Adminok',
+  uf_banned: 'Tiltottak',
+  uf_count: '{n} találat',
+  us_label: 'Rendezés',
+  us_new: 'Legújabb elöl',
+  us_old: 'Legrégebbi elöl',
+  us_name: 'Név szerint',
 };
 
 export type Key = keyof typeof hu;

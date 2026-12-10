@@ -11,6 +11,8 @@ import type {
   AdminLocationSummary,
   AdminUserView,
   LocationUserView,
+  UserFilter,
+  UserSort,
   BarRes,
   ConfirmView,
   EventView,
@@ -23,6 +25,7 @@ import type {
   TournamentRes,
   UserStatsRes,
 } from '../shared/api';
+import { USER_FILTERS, USER_SORTS } from '../shared/api';
 import { Fail, fail } from '../shared/errors';
 import * as T from '../shared/engine/tournament';
 import type { Tournament } from '../shared/engine/types';
@@ -1540,10 +1543,27 @@ export function createApp(cfg: AppConfig): Hono {
 
   app.get('/api/admin/users', async (c) => {
     await needAdmin(c);
-    const [users, docs] = await Promise.all([storage.listUsers(c.req.query('q'), 200), liveLocations()]);
+    const filter = (USER_FILTERS as readonly string[]).includes(c.req.query('filter') ?? '') ? (c.req.query('filter') as UserFilter) : 'all';
+    const sort = (USER_SORTS as readonly string[]).includes(c.req.query('sort') ?? '') ? (c.req.query('sort') as UserSort) : 'new';
+    const [all, docs] = await Promise.all([storage.listUsers(c.req.query('q'), 10_000), liveLocations()]);
     const bansOf = (id: Id) =>
       docs.flatMap((d) => (d.bans ?? []).filter((b) => b.userId === id).map((b) => ({ locationId: d.id, locationName: d.name, note: b.note })));
-    return c.json(users.map((u) => userView(u, bansOf(u.id))));
+    const views = all.map((u) => userView(u, bansOf(u.id)));
+    // A plain user: no role, no location of their own. Banned: in the whole app, or at a location.
+    const keep: Record<UserFilter, (v: AdminUserView) => boolean> = {
+      all: () => true,
+      user: (v) => v.role === 'user' && !v.managerOf.length,
+      bar: (v) => v.role === 'bar',
+      manager: (v) => v.managerOf.length > 0,
+      admin: (v) => v.role === 'admin',
+      banned: (v) => v.banned || v.locationBans.length > 0,
+    };
+    const order: Record<UserSort, (a: AdminUserView, b: AdminUserView) => number> = {
+      new: (a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name, 'hu'),
+      old: (a, b) => a.createdAt - b.createdAt || a.name.localeCompare(b.name, 'hu'),
+      name: (a, b) => a.name.localeCompare(b.name, 'hu'),
+    };
+    return c.json(views.filter(keep[filter]).sort(order[sort]).slice(0, 300));
   });
 
   // Roles: a plain user, a bar user (for the given locations), or an admin.

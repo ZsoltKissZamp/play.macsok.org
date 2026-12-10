@@ -232,6 +232,12 @@ export interface AdminUserView {
   locationBans: Array<{ locationId: Id; locationName: string; note: string }>;
 }
 
+/** The admin's user list: who to show, and in what order. */
+export const USER_FILTERS = ['all', 'user', 'bar', 'manager', 'admin', 'banned'] as const;
+export type UserFilter = (typeof USER_FILTERS)[number];
+export const USER_SORTS = ['new', 'old', 'name'] as const;
+export type UserSort = (typeof USER_SORTS)[number];
+
 /**
  * Someone who has been at a location (opened a table's QR code or an event, booked, planned,
  * signed up), as its local admin sees them: the name and picture only, no email.
