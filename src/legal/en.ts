@@ -106,7 +106,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '2. What data we process',
           ul: [
-            'Account: name, email address, password (only as an irreversible hash), your Google sign-in ID (if you use it), profile picture (if you upload one), language and appearance.',
+            'Account: name, email address, password (only as an irreversible hash), your Google sign-in ID (if you use it), profile picture (if you upload one), where you first came from (a table’s QR code, an event link, a booking code or directly; not the link itself), language and appearance.',
             'Acceptances: when the house rules and these terms were accepted, with the IP address at the time.',
             'Bookings: which table, when and for how long, extensions, handing out and returning the ball, reported damage, and the bar’s decisions.',
             'Planned arrivals and queues.',
@@ -167,7 +167,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             '“play_s” cookie: keeps you signed in (180 days).',
             '“play_g” cookie: during Google sign-in, at most 10 minutes.',
-            'Local storage: your chosen language, appearance, and that you closed the welcome notice and the home screen tip.',
+            'Local storage: your chosen language, appearance, where you first opened the app from (for signing up), and that you closed the welcome notice and the home screen tip.',
             'No analytics, no advertising, no third-party tracking.',
           ],
         },

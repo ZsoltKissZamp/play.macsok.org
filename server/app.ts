@@ -16,6 +16,7 @@ import type {
   TableTypeView,
   AdminFeedbackView,
   AdminUserView,
+  SignupStatsRes,
   LocationUserView,
   UserFilter,
   UserSort,
@@ -43,6 +44,7 @@ import * as G from '../shared/games';
 import { applyTableInfo, parseTableInfo, sportOf, type TableInfoInput } from '../shared/tableInfo';
 import * as TT from '../shared/tableTypes';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
+import { countSources, parseSourceToken, toSignupSource } from '../shared/source';
 import { LOG_RETENTION_DAYS, TERMS_VERSION } from '../shared/legal';
 import { anonymizeEvent, anonymizeLocation, blocksDeletion, DELETED_NAME } from '../shared/privacy';
 import {
@@ -383,9 +385,26 @@ export function createApp(cfg: AppConfig): Hono {
 
   app.get('/api/health', (c) => c.json({ ok: true }));
 
+  /** Where a new user came from (PLAN.md 17): the client's token, with its ids looked up. */
+  async function signupSource(x: unknown): Promise<User['source']> {
+    const p = parseSourceToken(x);
+    if (!p) return undefined;
+    if (p.kind === 'table') {
+      const locationId = await storage.locationOfQr(p.qr);
+      const doc = locationId ? await storage.getLocation(locationId) : null;
+      return toSignupSource(p, { locationId: doc?.id, tableId: doc?.tables.find((t) => t.qrToken === p.qr)?.id }, now());
+    }
+    if (p.kind === 'event') {
+      const ev = await storage.getPlayEvent(p.eventId);
+      return toSignupSource(p, { eventId: ev?.id, locationId: ev?.locationId }, now());
+    }
+    return toSignupSource(p, {}, now());
+  }
+  const sourceLog = (u: User) => (u.source ? { source: u.source.kind, ...(u.source.locationId ? { locationId: u.source.locationId } : {}) } : undefined);
+
   app.post('/api/auth/register', async (c) => {
     limit(authLimit(ip(c)));
-    const b = await body<{ name?: string; email?: string; password?: string; lang?: string; acceptTerms?: unknown; ageOk?: unknown }>(c);
+    const b = await body<{ name?: string; email?: string; password?: string; lang?: string; acceptTerms?: unknown; ageOk?: unknown; source?: unknown }>(c);
     // The terms and the privacy notice, and the age: before anything is stored.
     if (b.acceptTerms !== true || b.ageOk !== true) fail('err_terms');
     if (!isStr(b.name, 2, 60)) fail('err_bad_name');
@@ -404,9 +423,10 @@ export function createApp(cfg: AppConfig): Hono {
       status: 'active',
       sessionVersion: 1,
       lang: isStr(b.lang, 2, 10) ? b.lang : undefined,
+      source: await signupSource(b.source),
     };
     if (!(await storage.createUser(user))) fail('err_email_taken', 409);
-    await log({ kind: 'register', userId: user.id, by: user.id });
+    await log({ kind: 'register', userId: user.id, by: user.id, data: sourceLog(user) });
     await log({ kind: 'terms_accept', userId: user.id, by: user.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } });
     await sendMail(user, 'verify');
     login(c, user);
@@ -437,7 +457,9 @@ export function createApp(cfg: AppConfig): Hono {
     const flow = newFlow();
     const next = Buffer.from(safeNext(c.req.query('next'))).toString('base64url');
     const lang = /^[a-z]{2}$/.test(c.req.query('lang') ?? '') ? c.req.query('lang')! : '-';
-    setCookie(c, GOOGLE_COOKIE, signer.sign('g', flow.state, flow.nonce, flow.verifier, next, lang, now() + 10 * MIN), googleCookie);
+    // Where they came from, for a new account (checked again when it is used).
+    const src = parseSourceToken(c.req.query('src')) ? Buffer.from(c.req.query('src')!).toString('base64url') : '-';
+    setCookie(c, GOOGLE_COOKIE, signer.sign('g', flow.state, flow.nonce, flow.verifier, next, lang, src, now() + 10 * MIN), googleCookie);
     return c.redirect(authUrl(g, googleRedirect, flow), 302);
   });
 
@@ -461,21 +483,21 @@ export function createApp(cfg: AppConfig): Hono {
     const failed = () => c.redirect('/#/login?error=err_google', 302);
     // Cancelled at Google: simply back to the login.
     if (c.req.query('error')) return c.redirect('/#/login', 302);
-    if (!p || p.length !== 7 || p[0] !== 'g' || Number(p[6]) < now()) return failed();
-    const [, state, nonce, verifier, next, lang] = p;
+    if (!p || p.length !== 8 || p[0] !== 'g' || Number(p[7]) < now()) return failed();
+    const [, state, nonce, verifier, next, lang, src] = p;
     const code = c.req.query('code');
     if (c.req.query('state') !== state || !isStr(code, 1, 2000)) return failed();
     const flow: GoogleFlow = { state, nonce, verifier };
     const id = await identify(g, googleRedirect, code, flow, now(), cfg.fetch);
     if (!id) return failed();
-    const user = await googleUser(id, lang === '-' ? undefined : lang);
+    const user = await googleUser(id, lang === '-' ? undefined : lang, src === '-' ? undefined : Buffer.from(src, 'base64url').toString('utf8'));
     if (!user) return failed();
     login(c, user);
     return c.redirect(`/#${safeNext(Buffer.from(next, 'base64url').toString('utf8'))}`, 302);
   });
 
   /** The user of a Google account: found by it, or by its (verified) address, or new. */
-  async function googleUser(id: { sub: string; email: string; name: string }, lang?: string): Promise<User | null> {
+  async function googleUser(id: { sub: string; email: string; name: string }, lang?: string, src?: string): Promise<User | null> {
     const known = (await storage.getUserByGoogle(id.sub)) ?? (await storage.getUserByEmail(id.email));
     if (known) {
       // The address belongs to another Google account already.
@@ -505,9 +527,10 @@ export function createApp(cfg: AppConfig): Hono {
       sessionVersion: 1,
       googleSub: id.sub,
       lang,
+      source: await signupSource(src),
     };
     if (!(await storage.createUser(user))) return storage.getUserByEmail(id.email); // created meanwhile
-    await log({ kind: 'register', userId: user.id, by: user.id, data: { google: true } });
+    await log({ kind: 'register', userId: user.id, by: user.id, data: { google: true, ...sourceLog(user) } });
     return user;
   }
 
@@ -656,6 +679,7 @@ export function createApp(cfg: AppConfig): Hono {
         termsVersion: u.termsVersion ?? 0,
         termsAcceptedAt: u.termsAcceptedAt ? new Date(u.termsAcceptedAt).toISOString() : null,
         banned: u.status === 'banned',
+        signupSource: u.source ? { ...u.source, at: new Date(u.source.at).toISOString() } : null,
       },
       current: docs.flatMap((d) => [
         ...d.bookings.filter((b) => b.userId === u.id).map((b) => ({ kind: 'booking', location: d.name, ...b, confirmToken: undefined, confirmCode: undefined })),
@@ -2066,7 +2090,20 @@ export function createApp(cfg: AppConfig): Hono {
     return c.json(out);
   });
 
-  const userView = (u: User, locationBans: AdminUserView['locationBans'] = []): AdminUserView => ({
+  /** The names a user's sign-up source is shown with: locations (with their tables) and events. */
+  type SourceNames = { docs: LocationDoc[]; events: Map<Id, string> };
+  const sourceView = (src: NonNullable<User['source']>, names?: SourceNames): NonNullable<AdminUserView['source']> => {
+    const doc = names?.docs.find((d) => d.id === src.locationId);
+    return {
+      kind: src.kind,
+      ...(src.locationId ? { locationId: src.locationId } : {}),
+      ...(doc ? { locationName: doc.name } : {}),
+      ...(src.tableId && doc ? { tableName: doc.tables.find((t) => t.id === src.tableId)?.name } : {}),
+      ...(src.eventId ? { eventId: src.eventId, eventName: names?.events.get(src.eventId) } : {}),
+      ...(src.invite ? { invite: true as const } : {}),
+    };
+  };
+  const userView = (u: User, locationBans: AdminUserView['locationBans'] = [], names?: SourceNames): AdminUserView => ({
     id: u.id,
     name: u.name,
     email: u.email,
@@ -2079,6 +2116,7 @@ export function createApp(cfg: AppConfig): Hono {
     managerOf: u.managerOf ?? [],
     fixedAdmin: isFixedAdmin(u),
     ...(u.avatarId ? { avatarId: u.avatarId } : {}),
+    ...(u.source ? { source: sourceView(u.source, names) } : {}),
     locationBans,
   });
 
@@ -2093,10 +2131,11 @@ export function createApp(cfg: AppConfig): Hono {
     await needAdmin(c);
     const filter = (USER_FILTERS as readonly string[]).includes(c.req.query('filter') ?? '') ? (c.req.query('filter') as UserFilter) : 'all';
     const sort = (USER_SORTS as readonly string[]).includes(c.req.query('sort') ?? '') ? (c.req.query('sort') as UserSort) : 'new';
-    const [all, docs] = await Promise.all([storage.listUsers(c.req.query('q'), 10_000), liveLocations()]);
+    const [all, docs, allDocs, events] = await Promise.all([storage.listUsers(c.req.query('q'), 10_000), liveLocations(), storage.listLocations(), storage.listPlayEvents()]);
     const bansOf = (id: Id) =>
       docs.flatMap((d) => (d.bans ?? []).filter((b) => b.userId === id).map((b) => ({ locationId: d.id, locationName: d.name, note: b.note })));
-    const views = all.map((u) => userView(u, bansOf(u.id)));
+    const names: SourceNames = { docs: allDocs, events: new Map(events.map((e) => [e.id, e.name])) };
+    const views = all.map((u) => userView(u, bansOf(u.id), names));
     // A plain user: no role, no location of their own. Banned: in the whole app, or at a location.
     const keep: Record<UserFilter, (v: AdminUserView) => boolean> = {
       all: () => true,
@@ -2112,6 +2151,21 @@ export function createApp(cfg: AppConfig): Hono {
       name: (a, b) => a.name.localeCompare(b.name, 'hu'),
     };
     return c.json(views.filter(keep[filter]).sort(order[sort]).slice(0, 300));
+  });
+
+  /** Sign-ups by where they came from (PLAN.md 17): in the last `days` days, or all (0). */
+  app.get('/api/admin/signups', async (c) => {
+    await needAdmin(c);
+    const days = Math.max(0, Math.min(3650, Number(c.req.query('days')) || 0));
+    const [all, docs] = await Promise.all([storage.listUsers(undefined, 1_000_000), storage.listLocations()]);
+    const r = countSources(all, days ? now() - days * DAY : 0);
+    const res: SignupStatsRes = {
+      days,
+      total: r.total,
+      kinds: r.kinds,
+      locations: r.locations.map((x) => ({ ...x, name: docs.find((d) => d.id === x.locationId)?.name ?? '?' })),
+    };
+    return c.json(res);
   });
 
   // Roles: a plain user, a bar user (for the given locations), or an admin.

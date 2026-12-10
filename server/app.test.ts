@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TableTypesRes, GameRes, GameRowView, MyGamesRes, TournamentRes, UserStatsRes } from '../shared/api';
+import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, SignupStatsRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TableTypesRes, GameRes, GameRowView, MyGamesRes, TournamentRes, UserStatsRes } from '../shared/api';
 import { TERMS_VERSION } from '../shared/legal';
 import { INTENT_MINUTES, RULES_VERSION } from '../shared/types';
 import { createHash } from 'node:crypto';
@@ -715,8 +715,8 @@ describe('API', () => {
     const s = setup({ google, fetch: fetchMock });
     type C = ReturnType<typeof s.client>;
     /** The whole round: the app → Google (simulated) → back. */
-    async function viaGoogle(c: C, who: Record<string, unknown>, next = '/', tamper = (q: string) => q) {
-      const start = await c('GET', `/api/auth/google/start?next=${encodeURIComponent(next)}&lang=ro`);
+    async function viaGoogle(c: C, who: Record<string, unknown>, next = '/', tamper = (q: string) => q, extra = '') {
+      const start = await c('GET', `/api/auth/google/start?next=${encodeURIComponent(next)}&lang=ro${extra}`);
       expect(start.status).toBe(302);
       const to = new URL(start.headers.get('location')!);
       expect(to.origin + to.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
@@ -799,6 +799,14 @@ describe('API', () => {
     expect((await s.client()('GET', '/api/auth/google/callback?code=c&state=s')).headers.get('location')).toBe(fail);
     // Cancelled at Google: back to the login, no error.
     expect((await s.client()('GET', '/api/auth/google/callback?error=access_denied')).headers.get('location')).toBe('/#/login');
+
+    // Where a new account came from goes along through Google (PLAN.md 17); a bad token is dropped.
+    const boss = await s.player('boss');
+    await viaGoogle(s.client(), { sub: 'g-evi', email: 'evi@x.hu', name: 'Evi' }, '/', undefined, '&src=c');
+    await viaGoogle(s.client(), { sub: 'g-bad', email: 'bad@x.hu', name: 'Bad' }, '/', undefined, '&src=x:y:z');
+    const users = (await boss<AdminUserView[]>('GET', '/api/admin/users')).json;
+    expect(users.find((u) => u.email === 'evi@x.hu')?.source).toEqual({ kind: 'code' });
+    expect(users.find((u) => u.email === 'bad@x.hu')?.source).toBeUndefined();
 
     // Without the setup it is off.
     const plain = setup();
@@ -1601,6 +1609,43 @@ describe('API', () => {
     // Another device of hers gets it at login.
     const phone = s.client();
     expect((await phone<MeRes>('POST', '/api/auth/login', { email: 'anna@x.hu', password: 'jelszo123' })).json.user?.theme).toBe('tornado');
+  });
+  it('where new users came from (PLAN.md 17.): kept at sign-up, shown to the admins, counted', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    type Made = { location: { id: string; name: string; tables: Array<{ name: string; qrToken: string }> } };
+    const made = (await boss<Made>('POST', '/api/admin/locations', { name: 'Klub', tables: 2 })).json.location;
+    const qr = made.tables[1].qrToken;
+    const reg = (name: string, source?: unknown) =>
+      s.client()('POST', '/api/auth/register', { name, email: `${name}@x.hu`, password: 'jelszo123', ...TERMS, source });
+    await reg('tabla', `t:${qr}`);
+    await reg('kozvetlen', 'd');
+    await reg('regi');
+    await reg('rossz', '<script>');
+    await reg('eltunt', 't:nincsilyen');
+    await reg('esemeny', 'e:nincsilyen:i');
+    const users = (await boss<AdminUserView[]>('GET', '/api/admin/users')).json;
+    const src = (n: string) => users.find((u) => u.name === n)?.source;
+    expect(src('tabla')).toEqual({ kind: 'table', locationId: made.id, locationName: 'Klub', tableName: made.tables[1].name });
+    expect(src('kozvetlen')).toEqual({ kind: 'direct' });
+    expect(src('regi')).toBeUndefined();
+    expect(src('rossz')).toBeUndefined();
+    expect(src('eltunt')).toEqual({ kind: 'table' });
+    expect(src('esemeny')).toEqual({ kind: 'event', invite: true });
+
+    const stats = (await boss<SignupStatsRes>('GET', '/api/admin/signups?days=30')).json;
+    expect(stats.total).toBe(7);
+    expect(Object.fromEntries(stats.kinds.map((k) => [k.kind, k.n]))).toEqual({ table: 2, event: 1, code: 0, direct: 1, unknown: 3 });
+    expect(stats.locations).toEqual([{ locationId: made.id, name: 'Klub', n: 1 }]);
+    s.tick(31 * 24 * 3600_000);
+    expect((await boss<SignupStatsRes>('GET', '/api/admin/signups?days=30')).json.total).toBe(0);
+    expect((await boss<SignupStatsRes>('GET', '/api/admin/signups')).json.total).toBe(7);
+    // Only for the admins; and in the user's own export.
+    const tabla = s.client();
+    await tabla('POST', '/api/auth/login', { email: 'tabla@x.hu', password: 'jelszo123' });
+    expect((await tabla('GET', '/api/admin/signups')).status).toBe(403);
+    const exp = (await tabla<{ account: { signupSource: { kind: string } } }>('GET', '/api/me/export')).json;
+    expect(exp.account.signupSource).toMatchObject({ kind: 'table', locationId: made.id });
   });
 });
 

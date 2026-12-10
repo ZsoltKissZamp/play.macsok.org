@@ -507,3 +507,17 @@ A helyszín-admin törlése csak soft delete (az adatok megmaradnak, csak admin 
 5. Fordítások (12 nyelv), README.
 
 **Kész (2026-12-10):** szabályok a `shared/games.ts`-ben (tesztek: `shared/games.test.ts`), játékok külön tárolva (`play_games` tábla, fejlesztéskor a JSON-fájlban), végpontok: `…/intents/:id/join`, `/api/t/:qr/game` (`GET`/`PATCH`, `join`, `locals`, `players/:key`, `results`), `/api/games/:id/confirm`, `DELETE /api/games/:id`, `/api/me/games`. A statisztika új „Szabad játékok” kártyája; a lokális becenevek 30 nap után törlődnek (cron); fióktörléskor a játékok névtelenítve maradnak, az adatexport tartalmazza őket. Felület: csatlakozás a helyszín szándéklistájában, a foglalásnál „Statisztikás játék” + formátum, az asztal oldalán a játékkártya (beszállás, lokális játékos, új játék, DYP-sorsolás, eredmény), a kezdőlapon a megerősítésre váró játékok.
+
+## 17. Honnan jött a felhasználó (2026-12-10) – kész
+
+Kérdés: meg lehet-e őrizni, melyik linkről jött az új felhasználó (asztal QR-kódja, esemény linkje, vagy csak megnyitotta az appot)?
+
+Döntések:
+- A böngésző az első megnyitáskor megjegyzi a forrást (helyi tárolás, `macsok.source`): asztal QR-kódja (`?t=`), esemény linkje (`?e=`, meghívóval vagy anélkül), foglalási kód (`?c=`), vagy közvetlenül. Az első forrás marad meg; a későbbi linkek nem írják felül. A megerősítő és a jelszó-visszaállító link nem számít forrásnak.
+- A regisztráció (jelszóval és Google-lel is) elküldi; a szerver az azonosítókat keresi ki hozzá (helyszín, asztal, esemény), és a felhasználóhoz menti (`User.source`). Soha nem a linket: a meghívókulcs titok, csak az, hogy volt meghívó.
+- Az admin a Felhasználók oldalon felhasználónként látja („Érkezett: …”), a Kezelés oldalon összesítve (utolsó 30 nap / összes, fajtánként és helyszínenként).
+- A `register` naplóbejegyzés is tartalmazza a forrás fajtáját és a helyszínt. Az adatexportban benne van; fióktörléskor a felhasználóval együtt törlődik.
+- A korábbi felhasználóknál ismeretlen. Az adatkezelési tájékoztató (hu, ro, en) kiegészült; a `TERMS_VERSION` nem változott (nem kell újra elfogadni).
+
+**Kész (2026-12-10):** `shared/source.ts` (tesztek: `shared/source.test.ts`), `src/ui/source.ts`, a `POST /api/auth/register` `source` mezője, a `GET /api/auth/google/start` `src` paramétere (a Google-süti viszi tovább), `AdminUserView.source`, `GET /api/admin/signups?days=`.
+

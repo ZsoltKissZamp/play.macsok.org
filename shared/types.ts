@@ -316,6 +316,17 @@ export interface LocationBan {
 export const THEMES = ['system', 'light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzini'] as const;
 export type Theme = (typeof THEMES)[number];
 
+/** Where a user first came from (shared/source): ids only, never the link itself. */
+export interface SignupSource {
+  kind: 'table' | 'event' | 'code' | 'direct';
+  locationId?: Id;
+  tableId?: Id;
+  eventId?: Id;
+  /** The event's link had an invite key (not kept). */
+  invite?: true;
+  at: number;
+}
+
 export interface User {
   id: Id;
   email: string;
@@ -340,6 +351,8 @@ export interface User {
    */
   managerOf?: Id[];
   banNote?: string;
+  /** Where they first came from, when they signed up (PLAN.md 17); missing: before it was kept. */
+  source?: SignupSource;
   /** Bumped to log the user out everywhere (password change, ban). */
   sessionVersion: number;
   lang?: string;

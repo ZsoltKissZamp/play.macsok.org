@@ -106,7 +106,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '2. Ce date prelucrăm',
           ul: [
-            'Cont: nume, adresă de e-mail, parolă (doar sub formă criptată ireversibil), identificatorul Google (dacă te autentifici cu el), poza de profil (dacă încarci una), limba și aspectul.',
+            'Cont: nume, adresă de e-mail, parolă (doar sub formă criptată ireversibil), identificatorul Google (dacă te autentifici cu el), poza de profil (dacă încarci una), de unde ai venit prima dată (codul QR al unei mese, linkul unui eveniment, un cod de rezervare sau direct; nu linkul însuși), limba și aspectul.',
             'Acceptări: când au fost acceptate regulamentul și acești termeni, cu adresa IP de atunci.',
             'Rezervări: ce masă, când, pe ce durată, prelungirile, predarea și returnarea mingii, defecțiunile semnalate și deciziile barului.',
             'Sosiri planificate, liste de așteptare.',
@@ -167,7 +167,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'Cookie-ul „play_s”: te menține autentificat (180 de zile).',
             'Cookie-ul „play_g”: în timpul autentificării cu Google, cel mult 10 minute.',
-            'Stocare locală: limba aleasă, aspectul și faptul că ai închis mesajul de bun venit și sfatul despre ecranul principal.',
+            'Stocare locală: limba aleasă, aspectul, de unde ai deschis prima dată aplicația (pentru înregistrare) și faptul că ai închis mesajul de bun venit și sfatul despre ecranul principal.',
             'Fără analiză, fără reclame, fără urmărire de către terți.',
           ],
         },

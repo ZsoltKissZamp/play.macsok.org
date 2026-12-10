@@ -273,6 +273,25 @@ export interface AdminUserView {
   avatarId?: Id;
   /** Barred at these locations by their local admin. */
   locationBans: Array<{ locationId: Id; locationName: string; note: string }>;
+  /** Where they first came from (PLAN.md 17); missing: signed up before it was kept. */
+  source?: {
+    kind: 'table' | 'event' | 'code' | 'direct';
+    locationId?: Id;
+    locationName?: string;
+    tableName?: string;
+    eventId?: Id;
+    eventName?: string;
+    invite?: true;
+  };
+}
+
+/** Sign-ups by where they came from (GET /api/admin/signups). */
+export interface SignupStatsRes {
+  /** 0: all time. */
+  days: number;
+  total: number;
+  kinds: Array<{ kind: 'table' | 'event' | 'code' | 'direct' | 'unknown'; n: number }>;
+  locations: Array<{ locationId: Id; name: string; n: number }>;
 }
 
 /** Feedback as the admins see it: with who sent it. */

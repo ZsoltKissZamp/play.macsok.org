@@ -106,7 +106,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '2. Milyen adatokat kezelünk',
           ul: [
-            'Fiók: név, e-mail-cím, jelszó (csak titkosított, visszafejthetetlen formában), a Google-belépés azonosítója (ha azzal lépsz be), profilkép (ha feltöltesz), nyelv és megjelenés.',
+            'Fiók: név, e-mail-cím, jelszó (csak titkosított, visszafejthetetlen formában), a Google-belépés azonosítója (ha azzal lépsz be), profilkép (ha feltöltesz), honnan érkeztél először (asztal QR-kódja, esemény linkje, foglalási kód vagy közvetlenül; a link maga nem), nyelv és megjelenés.',
             'Elfogadások: a szabályzat és ezek a feltételek mikor lettek elfogadva, az akkori IP-címmel.',
             'Foglalások: melyik asztalt, mikor, mennyi időre foglaltad, a hosszabbítások, a labda kiadása és visszahozása, a jelzett hibák, és a pult döntései.',
             'Tervezett érkezések, várólisták.',
@@ -167,7 +167,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             '„play_s” süti: a bejelentkezésed (180 napig).',
             '„play_g” süti: a Google-belépés közben, legfeljebb 10 percig.',
-            'Helyi tárolás: a választott nyelv, a megjelenés, és hogy az üdvözlő tájékoztatót és a főképernyő-tippet már bezártad.',
+            'Helyi tárolás: a választott nyelv, a megjelenés, honnan nyitottad meg először az appot (a regisztrációhoz), és hogy az üdvözlő tájékoztatót és a főképernyő-tippet már bezártad.',
             'Nincs analitika, nincs reklám és nincs külső követés.',
           ],
         },
