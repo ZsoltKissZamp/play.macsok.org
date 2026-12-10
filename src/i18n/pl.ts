@@ -838,4 +838,7 @@ export const pl: Record<Key, string> = {
   us_new: 'Najnowsi',
   us_old: 'Najstarsi',
   us_name: 'Po nazwie',
+  ev_finish_btn: 'Zakończ wydarzenie',
+  ev_finish_hint: 'Gdy wydarzenie się skończy: zapisy się zamykają, stoły się zwalniają, wyniki zostają.',
+  ev_unpublish_confirm: 'Wrócić do szkicu? Wydarzenie zniknie dla graczy i przestanie rezerwować stoły.',
 };

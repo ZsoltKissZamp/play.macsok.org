@@ -838,4 +838,7 @@ export const es: Record<Key, string> = {
   us_new: 'Más nuevos',
   us_old: 'Más antiguos',
   us_name: 'Por nombre',
+  ev_finish_btn: 'Cerrar el evento',
+  ev_finish_hint: 'Cuando termine el evento: se cierran las inscripciones, se liberan las mesas y los resultados se conservan.',
+  ev_unpublish_confirm: '¿Volver a borrador? El evento desaparece para los jugadores y deja de reservar las mesas.',
 };

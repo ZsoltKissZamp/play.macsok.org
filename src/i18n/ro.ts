@@ -838,4 +838,7 @@ export const ro: Record<Key, string> = {
   us_new: 'Cei mai noi',
   us_old: 'Cei mai vechi',
   us_name: 'După nume',
+  ev_finish_btn: 'Încheie evenimentul',
+  ev_finish_hint: 'Când evenimentul s-a terminat: înscrierile se închid, mesele se eliberează, rezultatele rămân.',
+  ev_unpublish_confirm: 'Îl readuci la ciornă? Evenimentul dispare pentru jucători și nu mai rezervă mesele.',
 };

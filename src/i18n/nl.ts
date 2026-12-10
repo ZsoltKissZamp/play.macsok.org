@@ -838,4 +838,7 @@ export const nl: Record<Key, string> = {
   us_new: 'Nieuwste eerst',
   us_old: 'Oudste eerst',
   us_name: 'Op naam',
+  ev_finish_btn: 'Evenement afsluiten',
+  ev_finish_hint: 'Als het evenement voorbij is: aanmelden sluit, de tafels komen vrij, de uitslagen blijven.',
+  ev_unpublish_confirm: 'Terug naar concept? Het evenement verdwijnt voor spelers en houdt de tafels niet meer vast.',
 };

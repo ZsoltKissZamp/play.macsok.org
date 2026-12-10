@@ -838,4 +838,7 @@ export const sk: Record<Key, string> = {
   us_new: 'Najnovší',
   us_old: 'Najstarší',
   us_name: 'Podľa mena',
+  ev_finish_btn: 'Ukončiť podujatie',
+  ev_finish_hint: 'Keď podujatie skončí: prihlášky sa uzavrú, stoly sa uvoľnia, výsledky zostanú.',
+  ev_unpublish_confirm: 'Vrátiť do konceptu? Podujatie zmizne hráčom a prestane blokovať stoly.',
 };

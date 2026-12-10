@@ -849,6 +849,9 @@ export const hu = {
   us_new: 'Legújabb elöl',
   us_old: 'Legrégebbi elöl',
   us_name: 'Név szerint',
+  ev_finish_btn: 'Esemény lezárása',
+  ev_finish_hint: 'Ha vége az eseménynek: a jelentkezés lezárul, az asztalok felszabadulnak, az eredmények megmaradnak.',
+  ev_unpublish_confirm: 'Visszaállítod piszkozatba? Az esemény eltűnik a játékosok elől, és nem foglalja tovább az asztalokat.',
 };
 
 export type Key = keyof typeof hu;

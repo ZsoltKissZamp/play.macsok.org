@@ -838,4 +838,7 @@ export const en: Record<Key, string> = {
   us_new: 'Newest first',
   us_old: 'Oldest first',
   us_name: 'By name',
+  ev_finish_btn: 'Finish the event',
+  ev_finish_hint: 'When the event is over: sign-up closes, the tables are freed, the results stay.',
+  ev_unpublish_confirm: 'Back to draft? The event disappears for players and no longer holds the tables.',
 };

@@ -686,3 +686,12 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .user-sort { gap: 8px; font-size: 14px; white-space: nowrap; }
 .user-sort select { width: auto; padding: 6px 10px; font-size: 14px; }
+
+/* ---------- an event's organizer box ---------- */
+.manage-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.manage-section { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.manage-section p { margin: 0; }
+.btn-wide { width: 100%; }
+.btn-link { background: none; border: 0; padding: 2px 0; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 14px; align-self: flex-start; }
+.btn-link:hover { color: var(--text); }
+.btn-link:disabled { opacity: .45; cursor: default; }

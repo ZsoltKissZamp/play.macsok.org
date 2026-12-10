@@ -838,4 +838,7 @@ export const de: Record<Key, string> = {
   us_new: 'Neueste zuerst',
   us_old: 'Älteste zuerst',
   us_name: 'Nach Name',
+  ev_finish_btn: 'Event abschließen',
+  ev_finish_hint: 'Wenn das Event vorbei ist: Anmeldung schließt, Tische werden frei, Ergebnisse bleiben.',
+  ev_unpublish_confirm: 'Zurück zum Entwurf? Das Event verschwindet für Spieler und hält die Tische nicht mehr.',
 };

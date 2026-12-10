@@ -838,4 +838,7 @@ export const it: Record<Key, string> = {
   us_new: 'Più recenti',
   us_old: 'Più vecchi',
   us_name: 'Per nome',
+  ev_finish_btn: 'Chiudi l’evento',
+  ev_finish_hint: 'Quando l’evento è finito: le iscrizioni si chiudono, i tavoli si liberano, i risultati restano.',
+  ev_unpublish_confirm: 'Tornare a bozza? L’evento sparisce per i giocatori e non occupa più i tavoli.',
 };

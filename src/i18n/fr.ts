@@ -838,4 +838,7 @@ export const fr: Record<Key, string> = {
   us_new: 'Plus récents',
   us_old: 'Plus anciens',
   us_name: 'Par nom',
+  ev_finish_btn: 'Clôturer l’événement',
+  ev_finish_hint: 'Quand l’événement est fini : les inscriptions se ferment, les tables sont libérées, les résultats restent.',
+  ev_unpublish_confirm: 'Repasser en brouillon ? L’événement disparaît pour les joueurs et ne bloque plus les tables.',
 };

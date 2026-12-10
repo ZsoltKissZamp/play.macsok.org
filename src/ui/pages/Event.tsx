@@ -532,36 +532,46 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
   const t = useT();
   const status = (s: EventStatus, ask?: Key) => () => (!ask || confirm(t(ask))) && onSend('PATCH', '', { status: s });
   const open = ev.status === 'draft' || ev.status === 'published';
+  const canUnpublish = ev.status === 'published' && ev.registered + ev.waitlist === 0;
   return (
     <Card>
       <h2>{t('ev_manage')}</h2>
-      {ev.status === 'draft' && <p className="muted small">{t('ev_draft_text')}</p>}
-      <div className="row">
+      {/* Going somewhere: always the same two, side by side. */}
+      <div className="manage-links">
         {open && (
           <Link className="btn" to={`/e/${ev.id}/edit`}>
-            {t('ev_edit')}
+            ✎ {t('ev_edit')}
           </Link>
-        )}
-        {ev.status === 'draft' && (
-          <button className="btn btn-primary" disabled={busy} onClick={status('published')}>
-            {t('ev_publish')}
-          </button>
-        )}
-        {ev.status === 'published' && ev.registered + ev.waitlist === 0 && (
-          <button className="btn" disabled={busy} onClick={status('draft')}>
-            {t('ev_unpublish')}
-          </button>
-        )}
-        {ev.status === 'published' && (
-          <button className="btn" disabled={busy} onClick={status('finished', 'ev_finish_confirm')}>
-            {t('ev_finish')}
-          </button>
         )}
         <Link className="btn" to={`/bar/${ev.locationId}`}>
           {t('ev_to_bar')} →
         </Link>
       </div>
-      <ResultConfirmBox ev={ev} busy={busy} onSend={onSend} />
+      {/* The event's next step, on its own, with what it does. */}
+      {ev.status === 'draft' && (
+        <div className="manage-section">
+          <p className="muted small">{t('ev_draft_text')}</p>
+          <button className="btn btn-primary btn-wide" disabled={busy} onClick={status('published')}>
+            {t('ev_publish')}
+          </button>
+        </div>
+      )}
+      {ev.status === 'published' && (
+        <div className="manage-section">
+          <button className="btn btn-wide" disabled={busy} onClick={status('finished', 'ev_finish_confirm')}>
+            {t('ev_finish_btn')}
+          </button>
+          <p className="muted small">{t('ev_finish_hint')}</p>
+          {canUnpublish && (
+            <button type="button" className="btn-link" disabled={busy} onClick={status('draft', 'ev_unpublish_confirm')}>
+              {t('ev_unpublish')}
+            </button>
+          )}
+        </div>
+      )}
+      <div className="manage-section">
+        <ResultConfirmBox ev={ev} busy={busy} onSend={onSend} />
+      </div>
       {open && (
         <div className="danger-zone">
           <button className="btn btn-sm btn-danger-outline" disabled={busy} onClick={status('cancelled', 'ev_cancel_confirm')}>

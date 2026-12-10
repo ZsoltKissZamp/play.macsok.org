@@ -838,4 +838,7 @@ export const cs: Record<Key, string> = {
   us_new: 'Nejnovější',
   us_old: 'Nejstarší',
   us_name: 'Podle jména',
+  ev_finish_btn: 'Ukončit akci',
+  ev_finish_hint: 'Až akce skončí: přihlášky se uzavřou, stoly se uvolní, výsledky zůstanou.',
+  ev_unpublish_confirm: 'Vrátit do konceptu? Akce zmizí hráčům a přestane blokovat stoly.',
 };
