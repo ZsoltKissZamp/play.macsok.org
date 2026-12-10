@@ -138,7 +138,7 @@ function IntentForm({ busy, onSend }: { busy: boolean; onSend: (at: number, minu
         </label>
         <label>
           {t('loc_intent_time')}
-          <input name="time" type="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} />
+          <input autoComplete="off" name="time" type="time" value={time} step={900} onChange={(e) => setTime(e.target.value)} />
         </label>
         <label>
           {t('loc_intent_length')}

@@ -274,7 +274,7 @@ export const ro: Record<Key, string> = {
   admin_public: 'Locație publică',
   admin_public_on: 'Toată lumea o vede în listă și oricine poate rezerva mesele ei.',
   admin_public_off: 'Nepublică: doar adminii și barmanii locației o văd. Codurile QR nu funcționează pentru jucători până nu o faci publică.',
-  admin_bar_email: 'E-mail barman (opțional)',
+  admin_bar_email: 'E-mail barman',
   admin_bar_users: 'Barmani',
   admin_no_bar_users: 'Această locație nu are personal de bar. Adaugă pe cineva mai jos după e-mail.',
   admin_roles_text: 'Utilizator: joacă. Barman: gestionează și barul locațiilor alese. Admin: gestionează totul și acordă roluri. Adminii setați în configurația serverului și propriul cont nu pot fi modificați aici.',
@@ -823,4 +823,7 @@ export const ro: Record<Key, string> = {
   loc_banned_at: 'Blocat: {name}',
   loc_ban_note: 'De ce îl blochezi pe {name} la această locație? (El nu vede, administratorul principal da.)',
   loc_unban_confirm: 'Ridici blocarea lui {name} la această locație?',
+  optional_ph: 'opțional',
+  bar_lock_table: 'Blochează masa',
+  nav_profile_of: 'Profil – {name}',
 };

@@ -284,7 +284,7 @@ export const hu = {
   admin_public: 'Publikus helyszín',
   admin_public_on: 'Mindenki látja a listában, és bárki foglalhat az asztalainál.',
   admin_public_off: 'Nem publikus: csak az adminok és a helyszín pultosai látják. A játékosoknak a QR-kódok sem működnek, amíg nem teszed publikussá.',
-  admin_bar_email: 'Pultos e-mail (nem kötelező)',
+  admin_bar_email: 'Pultos e-mail',
   admin_bar_users: 'Pultosok',
   admin_no_bar_users: 'Ennek a helyszínnek nincs pultosa. Lent adhatsz hozzá e-mail-cím alapján.',
   admin_roles_text: 'Felhasználó: játszik. Pultos: a kijelölt helyszínek pultját is kezeli. Admin: mindent kezel, és szerepkört ad. A szerver beállításában megadott adminok és a saját fiókod itt nem módosítható.',
@@ -834,6 +834,9 @@ export const hu = {
   loc_banned_at: 'Kitiltva: {name}',
   loc_ban_note: 'Miért tiltod ki {name} felhasználót erről a helyszínről? (Ő nem látja, a fő admin igen.)',
   loc_unban_confirm: 'Feloldod {name} tiltását ezen a helyszínen?',
+  optional_ph: 'nem kötelező',
+  bar_lock_table: 'Asztal zárolása',
+  nav_profile_of: 'Profil – {name}',
 };
 
 export type Key = keyof typeof hu;

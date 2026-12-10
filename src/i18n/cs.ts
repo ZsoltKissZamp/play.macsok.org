@@ -274,7 +274,7 @@ export const cs: Record<Key, string> = {
   admin_public: 'Veřejný podnik',
   admin_public_on: 'Všichni ho vidí v seznamu a kdokoli může rezervovat jeho stoly.',
   admin_public_off: 'Neveřejný: vidí ho jen admini a obsluha baru podniku. Jeho QR kódy hráčům nefungují, dokud ho nezveřejníš.',
-  admin_bar_email: 'E-mail baru (nepovinné)',
+  admin_bar_email: 'E-mail baru',
   admin_bar_users: 'Obsluha baru',
   admin_no_bar_users: 'Toto místo nemá obsluhu baru. Přidej někoho níže podle e-mailu.',
   admin_roles_text: 'Uživatel: hraje. Bar: navíc obsluhuje bar vybraných podniků. Admin: spravuje vše a přiděluje role. Adminy z konfigurace serveru a vlastní účet tu změnit nelze.',
@@ -823,4 +823,7 @@ export const cs: Record<Key, string> = {
   loc_banned_at: 'Zákaz: {name}',
   loc_ban_note: 'Proč dáváš {name} zákaz na tomto místě? (Neuvidí to, hlavní admin ano.)',
   loc_unban_confirm: 'Zrušit zákaz pro {name} na tomto místě?',
+  optional_ph: 'nepovinné',
+  bar_lock_table: 'Zablokovat stůl',
+  nav_profile_of: 'Profil – {name}',
 };

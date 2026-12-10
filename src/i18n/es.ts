@@ -274,7 +274,7 @@ export const es: Record<Key, string> = {
   admin_public: 'Local público',
   admin_public_on: 'Todos lo ven en la lista y cualquiera puede reservar sus mesas.',
   admin_public_off: 'No público: solo lo ven los admins y el personal de barra del local. Sus códigos QR no funcionan para los jugadores hasta que lo hagas público.',
-  admin_bar_email: 'Correo de la barra (opcional)',
+  admin_bar_email: 'Correo de la barra',
   admin_bar_users: 'Personal de barra',
   admin_no_bar_users: 'Este local no tiene personal de barra. Añade a alguien abajo por e-mail.',
   admin_roles_text: 'Usuario: juega. Barra: además atiende la barra de los locales elegidos. Admin: gestiona todo y asigna roles. Los admins fijados en la configuración del servidor y tu propia cuenta no se pueden cambiar aquí.',
@@ -823,4 +823,7 @@ export const es: Record<Key, string> = {
   loc_banned_at: 'Bloqueado: {name}',
   loc_ban_note: '¿Por qué bloqueas a {name} en este local? (No lo ve; el administrador principal sí.)',
   loc_unban_confirm: '¿Quitar el bloqueo de {name} en este local?',
+  optional_ph: 'opcional',
+  bar_lock_table: 'Bloquear la mesa',
+  nav_profile_of: 'Perfil – {name}',
 };

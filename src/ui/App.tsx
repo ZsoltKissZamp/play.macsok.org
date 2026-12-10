@@ -44,6 +44,10 @@ function Header() {
   const manages = me?.manageOf ?? [];
   const localAdmin = user?.role !== 'admin' && manages.length > 0;
   const barsOnly = (me?.barOf ?? []).filter((id) => !localAdmin || !manages.includes(id));
+  // On one of their locations' setup or bar pages, the local admin's "Admin" stays lit.
+  const { pathname } = useLocation();
+  const at = pathname.match(/^\/(?:admin\/l|bar)\/([^/]+)/)?.[1];
+  const onManaged = !!at && manages.includes(at);
   return (
     <header className="top no-print">
       <Link to="/" className="brand" aria-label={t('app_name')} title={t('app_name')}>
@@ -55,10 +59,14 @@ function Header() {
         </NavLink>
         {/* Bar users: straight to their bar, or a choice. A local admin's bars are on their Admin page. */}
         {barsOnly.length > 0 && <NavLink to={barsOnly.length === 1 ? `/bar/${barsOnly[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
-        {localAdmin && <NavLink to="/manage">{t('nav_admin')}</NavLink>}
+        {localAdmin && (
+          <NavLink to="/manage" className={({ isActive }) => (isActive || onManaged ? 'active' : undefined)}>
+            {t('nav_admin')}
+          </NavLink>
+        )}
         {user?.role === 'admin' && <NavLink to="/admin">{t('nav_admin')}</NavLink>}
         {user ? (
-          <NavLink to="/profile" className="nav-me">
+          <NavLink to="/profile" className="nav-me" title={t('nav_profile_of', { name: user.name })} aria-label={t('nav_profile_of', { name: user.name })}>
             {user.avatarId && <Avatar id={user.avatarId} name={user.name} size={24} />}
             {user.name}
           </NavLink>

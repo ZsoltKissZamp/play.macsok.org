@@ -274,7 +274,7 @@ export const it: Record<Key, string> = {
   admin_public: 'Locale pubblico',
   admin_public_on: 'Tutti lo vedono nell’elenco e chiunque può prenotarne i tavoli.',
   admin_public_off: 'Non pubblico: lo vedono solo gli admin e il personale del bancone del locale. I suoi codici QR non funzionano per i giocatori finché non lo rendi pubblico.',
-  admin_bar_email: 'Email del bancone (facoltativa)',
+  admin_bar_email: 'Email del bancone',
   admin_bar_users: 'Personale del bancone',
   admin_no_bar_users: 'Questo locale non ha personale al bancone. Aggiungi qualcuno qui sotto via e-mail.',
   admin_roles_text: 'Utente: gioca. Bancone: gestisce anche il bancone dei locali scelti. Admin: gestisce tutto e assegna i ruoli. Gli admin fissati nella configurazione del server e il tuo account non si possono modificare qui.',
@@ -823,4 +823,7 @@ export const it: Record<Key, string> = {
   loc_banned_at: 'Bloccato: {name}',
   loc_ban_note: 'Perché blocchi {name} in questo locale? (Non lo vede, l’admin principale sì.)',
   loc_unban_confirm: 'Revocare il blocco di {name} in questo locale?',
+  optional_ph: 'facoltativo',
+  bar_lock_table: 'Blocca il tavolo',
+  nav_profile_of: 'Profilo – {name}',
 };

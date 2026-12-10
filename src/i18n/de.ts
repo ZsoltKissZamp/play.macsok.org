@@ -274,7 +274,7 @@ export const de: Record<Key, string> = {
   admin_public: 'Öffentlicher Ort',
   admin_public_on: 'Alle sehen ihn in der Liste, und jeder kann seine Tische buchen.',
   admin_public_off: 'Nicht öffentlich: nur Admins und das Theken-Personal des Ortes sehen ihn. Seine QR-Codes funktionieren für Spieler erst, wenn du ihn öffentlich machst.',
-  admin_bar_email: 'Bar-E-Mail (optional)',
+  admin_bar_email: 'Bar-E-Mail',
   admin_bar_users: 'Theken-Personal',
   admin_no_bar_users: 'Dieser Standort hat kein Thekenpersonal. Unten per E-Mail hinzufügen.',
   admin_roles_text: 'Benutzer: spielt. Theke: bedient auch die Theke der gewählten Orte. Admin: verwaltet alles und vergibt Rollen. In der Serverkonfiguration festgelegte Admins und dein eigenes Konto lassen sich hier nicht ändern.',
@@ -823,4 +823,7 @@ export const de: Record<Key, string> = {
   loc_banned_at: 'Gesperrt: {name}',
   loc_ban_note: 'Warum sperrst du {name} für diesen Ort? (Die Person sieht es nicht, der Haupt-Admin schon.)',
   loc_unban_confirm: 'Sperre von {name} an diesem Ort aufheben?',
+  optional_ph: 'optional',
+  bar_lock_table: 'Tisch sperren',
+  nav_profile_of: 'Profil – {name}',
 };

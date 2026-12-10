@@ -274,7 +274,7 @@ export const nl: Record<Key, string> = {
   admin_public: 'Openbare locatie',
   admin_public_on: 'Iedereen ziet hem in de lijst en iedereen kan de tafels reserveren.',
   admin_public_off: 'Niet openbaar: alleen admins en het barpersoneel van de locatie zien hem. De QR-codes werken niet voor spelers totdat je hem openbaar maakt.',
-  admin_bar_email: 'E-mail van de bar (optioneel)',
+  admin_bar_email: 'E-mail van de bar',
   admin_bar_users: 'Barpersoneel',
   admin_no_bar_users: 'Deze locatie heeft geen barpersoneel. Voeg hieronder iemand toe via e-mail.',
   admin_roles_text: 'Gebruiker: speelt. Bar: bedient ook de bar van de gekozen locaties. Admin: beheert alles en kent rollen toe. Admins uit de serverconfiguratie en je eigen account kun je hier niet wijzigen.',
@@ -823,4 +823,7 @@ export const nl: Record<Key, string> = {
   loc_banned_at: 'Geblokkeerd: {name}',
   loc_ban_note: 'Waarom blokkeer je {name} op deze locatie? (Diegene ziet het niet, de hoofdbeheerder wel.)',
   loc_unban_confirm: 'Blokkade van {name} op deze locatie opheffen?',
+  optional_ph: 'optioneel',
+  bar_lock_table: 'Tafel blokkeren',
+  nav_profile_of: 'Profiel – {name}',
 };

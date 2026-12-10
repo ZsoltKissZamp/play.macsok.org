@@ -274,7 +274,7 @@ export const en: Record<Key, string> = {
   admin_public: 'Public location',
   admin_public_on: 'Everyone sees it in the list, and anyone can book its tables.',
   admin_public_off: 'Not public: only admins and the location’s bar staff see it. Its QR codes do not work for players until you make it public.',
-  admin_bar_email: 'Bar email (optional)',
+  admin_bar_email: 'Bar email',
   admin_bar_users: 'Bar staff',
   admin_no_bar_users: 'This location has no bar staff. Add someone below by e-mail.',
   admin_roles_text: 'User: plays. Bar: also works the bar of the chosen locations. Admin: manages everything and gives roles. Admins set in the server configuration and your own account cannot be changed here.',
@@ -823,4 +823,7 @@ export const en: Record<Key, string> = {
   loc_banned_at: 'Barred: {name}',
   loc_ban_note: 'Why are you barring {name} from this location? (They don’t see it; the main admin does.)',
   loc_unban_confirm: 'Lift the ban on {name} at this location?',
+  optional_ph: 'optional',
+  bar_lock_table: 'Lock the table',
+  nav_profile_of: 'Profile – {name}',
 };

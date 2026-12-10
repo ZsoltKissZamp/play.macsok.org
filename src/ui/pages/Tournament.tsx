@@ -674,7 +674,7 @@ function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
       <Card>
         <label>
           {t('tn_wiz_name')}
-          <input name="name" placeholder={finalName} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+          <input autoComplete="off" name="name" placeholder={finalName} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
         </label>
         <p className="muted small">
           {modeLabel(t, mode)} · {formationLabel(t, fm)} · {settingsSummary(t, settings)} · {n}

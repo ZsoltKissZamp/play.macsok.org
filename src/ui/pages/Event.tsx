@@ -637,7 +637,7 @@ function WalkInBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEven
     <Card>
       <h2>{t('ev_walkin')}</h2>
       <p className="muted small">{t('ev_walkin_hint')}</p>
-      <input name="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
+      <input autoComplete="off" name="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
       {found.data && found.data.length > 0 && (
         <ul className="list">
           {found.data.map((u) => (
@@ -695,7 +695,7 @@ function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEven
       <h2>{t('ev_invite')}</h2>
       <label>
         {t('ev_invite_search')}
-        <input name="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
+        <input autoComplete="off" name="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ev_invite_search_ph')} />
       </label>
       {found.data && found.data.length > 0 && (
         <ul className="list">
@@ -711,7 +711,7 @@ function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEven
       )}
       <label>
         {t('ev_invite_emails')}
-        <textarea name="emails" rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="anna@example.com, bela@example.com" />
+        <textarea autoComplete="off" name="emails" rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="anna@example.com, bela@example.com" />
       </label>
       <button
         className="btn"
@@ -733,7 +733,7 @@ function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEven
       {link && (
         <div className="stack center">
           <Qr value={link} size={160} />
-          <input name="link" readOnly value={link} onFocus={(e) => e.target.select()} />
+          <input autoComplete="off" name="link" readOnly value={link} onFocus={(e) => e.target.select()} />
         </div>
       )}
       <div className="row">
@@ -803,7 +803,7 @@ export function EventPosterPage() {
 // ------------------------------------------------------------------ the organizer's form
 
 const pad = (n: number) => String(n).padStart(2, '0');
-/** For <input type="datetime-local">: local time, minutes. */
+/** For <input autoComplete="off" type="datetime-local">: local time, minutes. */
 const toInput = (ms: number) => {
   const d = new Date(ms);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -928,20 +928,20 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
           </label>
           <label className="grow">
             {t('ev_name')}
-            <input name="name" value={f.name} maxLength={100} onChange={(e) => set('name', e.target.value)} />
+            <input autoComplete="off" name="name" value={f.name} maxLength={100} onChange={(e) => set('name', e.target.value)} />
           </label>
         </div>
         <label>
           {t('ev_description')}
-          <textarea name="description" rows={4} maxLength={4000} value={f.description} onChange={(e) => set('description', e.target.value)} />
+          <textarea autoComplete="off" name="description" rows={4} maxLength={4000} value={f.description} onChange={(e) => set('description', e.target.value)} />
         </label>
         <label>
           {t('ev_prizes')}
-          <textarea name="prizes" rows={2} maxLength={1000} value={f.prizes} onChange={(e) => set('prizes', e.target.value)} />
+          <textarea autoComplete="off" name="prizes" rows={2} maxLength={1000} value={f.prizes} onChange={(e) => set('prizes', e.target.value)} />
         </label>
         <label>
           {t('ev_fee')}
-          <input name="fee" value={f.fee} maxLength={200} onChange={(e) => set('fee', e.target.value)} />
+          <input autoComplete="off" name="fee" value={f.fee} maxLength={200} onChange={(e) => set('fee', e.target.value)} />
         </label>
       </Card>
 
@@ -949,16 +949,16 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
         <div className="form-row">
           <label>
             {t('ev_starts')}
-            <input name="startsAt" type="datetime-local" value={f.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
+            <input autoComplete="off" name="startsAt" type="datetime-local" value={f.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
           </label>
           <label>
             {t('ev_ends')}
-            <input name="endsAt" type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
+            <input autoComplete="off" name="endsAt" type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
           </label>
         </div>
         <label>
           {t('ev_reg_until')}
-          <input name="registrationEndsAt" type="datetime-local" value={f.registrationEndsAt} onChange={(e) => set('registrationEndsAt', e.target.value)} />
+          <input autoComplete="off" name="registrationEndsAt" type="datetime-local" value={f.registrationEndsAt} onChange={(e) => set('registrationEndsAt', e.target.value)} />
           <span className="muted small">{t('ev_reg_until_hint')}</span>
         </label>
       </Card>
@@ -1015,7 +1015,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
           </label>
           <label>
             {t('ev_capacity')}
-            <input name="capacity" type="number" min={2} max={512} placeholder={t('ev_capacity_none')} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} />
+            <input autoComplete="off" name="capacity" type="number" min={2} max={512} placeholder={t('ev_capacity_none')} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} />
           </label>
         </div>
         <label>

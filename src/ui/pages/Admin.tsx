@@ -79,10 +79,24 @@ export function AdminHomePage() {
         <div className="grid">
           {mine.map((l) => (
             <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link">
-              <h3>
-                {l.name} <HiddenBadge isPublic={l.public} />
+              <h3 className="row between">
+                <span>
+                  {l.name} <HiddenBadge isPublic={l.public} />
+                </span>
+                <span className="card-arrow" aria-hidden>
+                  →
+                </span>
               </h3>
-              <p className="muted small">{l.address}</p>
+              {l.address && <p className="muted small">{l.address}</p>}
+              <p>
+                {l.barOpen ? (
+                  <span className="badge badge-free">
+                    {t('ev_bar_open')} · {t('home_free_tables', { free: l.free, total: l.tables })}
+                  </span>
+                ) : (
+                  <span className="badge badge-closed">{t('state_closed')}</span>
+                )}
+              </p>
             </Link>
           ))}
         </div>
@@ -105,7 +119,7 @@ export function AdminHomePage() {
       <Card>
           <h3>{t('admin_new_location')}</h3>
           <form
-            className="form-row"
+            className="stack"
             onSubmit={(e) => {
               e.preventDefault();
               void act
@@ -113,48 +127,50 @@ export function AdminHomePage() {
                 .then((r) => r && nav(`/admin/l/${r.location.id}`));
             }}
           >
-            <label>
-              {t('admin_name')}
-              <input name="name" value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label>
-              {t('admin_address')}
-              <input name="address" value={address} onChange={(e) => setAddress(e.target.value)} />
-            </label>
-            <label>
-              {t('admin_bar_email')}
-              <input name="barEmail" type="email" list="bar-candidates" value={barEmail} onChange={(e) => setBarEmail(e.target.value)} />
-              <datalist id="bar-candidates">
-                {candidates.data
-                  ?.filter((u) => !u.banned)
-                  .map((u) => (
-                    <option key={u.id} value={u.email}>
-                      {u.name}
-                    </option>
-                  ))}
-              </datalist>
-            </label>
-            <label>
-              {t('admin_table_count')}
-              <input
-                name="tables"
-                type="number"
-                min={0}
-                max={MAX_NEW_TABLES}
-                value={tableCount}
-                onChange={(e) => setTableCount(Math.max(0, Math.min(MAX_NEW_TABLES, Math.floor(Number(e.target.value) || 0))))}
-              />
-            </label>
+            <div className="form-row">
+              <label>
+                {t('admin_name')}
+                <input autoComplete="off" name="name" value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label>
+                {t('admin_address')}
+                <input autoComplete="off" name="address" value={address} onChange={(e) => setAddress(e.target.value)} />
+              </label>
+              <label>
+                {t('admin_bar_email')}
+                <input autoComplete="off" name="barEmail" type="email" list="bar-candidates" placeholder={t('optional_ph')} value={barEmail} onChange={(e) => setBarEmail(e.target.value)} />
+                <datalist id="bar-candidates">
+                  {candidates.data
+                    ?.filter((u) => !u.banned)
+                    .map((u) => (
+                      <option key={u.id} value={u.email}>
+                        {u.name}
+                      </option>
+                    ))}
+                </datalist>
+              </label>
+              <label>
+                {t('admin_table_count')}
+                <input autoComplete="off"
+                  name="tables"
+                  type="number"
+                  min={0}
+                  max={MAX_NEW_TABLES}
+                  value={tableCount}
+                  onChange={(e) => setTableCount(Math.max(0, Math.min(MAX_NEW_TABLES, Math.floor(Number(e.target.value) || 0))))}
+                />
+              </label>
+            </div>
             <label className="check">
               <input name="isPublic" type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
               {t('admin_public')}
             </label>
-            <button className="btn btn-primary" disabled={act.busy}>
+            <p className="muted small">{t('admin_new_location_hint')}</p>
+            <ErrorBox error={act.error} />
+            <button className="btn btn-primary self-start" disabled={act.busy}>
               {t('admin_create')}
             </button>
           </form>
-          <p className="muted small">{t('admin_new_location_hint')}</p>
-          <ErrorBox error={act.error} />
         </Card>
     </div>
   );
@@ -286,7 +302,7 @@ export function AdminLocationPage() {
         >
           <label>
             {t('admin_table_name')}
-            <input name="newTable" value={newTable} required onChange={(e) => setNewTable(e.target.value)} placeholder={`#${loc.tables.length + 1}`} />
+            <input autoComplete="off" name="newTable" value={newTable} required onChange={(e) => setNewTable(e.target.value)} placeholder={`#${loc.tables.length + 1}`} />
           </label>
           <button className="btn btn-primary" disabled={act.busy}>
             {t('admin_add_table')}
@@ -402,7 +418,7 @@ function LocationUsers({ id }: { id: string }) {
     <Card>
       <h2>{t('loc_users_title')}</h2>
       <p className="muted small">{t('loc_users_text')}</p>
-      <input name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <ErrorBox error={users.error ?? act.error} />
       {users.data && users.data.length === 0 && <p className="muted small">{t('loc_users_none')}</p>}
       <ul className="list">
@@ -455,7 +471,7 @@ function EmailAdd({ name, label, busy, onAdd }: { name: string; label: string; b
     >
       <label>
         {label}
-        <input name={name} type="email" value={email} required onChange={(e) => setEmail(e.target.value)} />
+        <input autoComplete="off" name={name} type="email" value={email} required onChange={(e) => setEmail(e.target.value)} />
       </label>
       <button className="btn btn-primary" disabled={busy}>
         {t('admin_add')}
@@ -478,11 +494,11 @@ function DetailsForm({ name: n0, address: a0, busy, onSave }: { name: string; ad
     >
       <label>
         {t('admin_name')}
-        <input name="name" value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
+        <input autoComplete="off" name="name" value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
       </label>
       <label>
         {t('admin_address')}
-        <input name="address" value={address} onChange={(e) => setAddress(e.target.value)} />
+        <input autoComplete="off" name="address" value={address} onChange={(e) => setAddress(e.target.value)} />
       </label>
       <button className="btn" disabled={busy}>
         {t('save')}
@@ -506,7 +522,7 @@ function SettingsForm({ settings, busy, onSave }: { settings: Settings; busy: bo
         {SETTING_KEYS.map((k) => (
           <label key={k}>
             {t(`set_${k}` as Key)}
-            <input name={k}
+            <input autoComplete="off" name={k}
               type="number"
               min={SETTING_LIMITS[k]?.[0] ?? 0}
               max={SETTING_LIMITS[k]?.[1]}
@@ -553,11 +569,11 @@ function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name
         </label>
         <label>
           {t('admin_log_from')}
-          <input name="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input autoComplete="off" name="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label>
           {t('admin_log_to')}
-          <input name="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <input autoComplete="off" name="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
         <button className="btn btn-sm" onClick={() => log.reload()}>
           {t('refresh')}
@@ -644,7 +660,7 @@ export function AdminUsersPage() {
     <div className="stack">
       <h1>{t('admin_users')}</h1>
       <p className="muted small">{t('admin_roles_text')}</p>
-      <input name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <ErrorBox error={users.error ?? act.error} />
       <ul className="user-list">
           {users.data?.map((u) => {

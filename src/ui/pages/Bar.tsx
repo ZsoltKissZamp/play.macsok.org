@@ -160,6 +160,9 @@ function BarView({
           <Link className="btn" to={`/bar/${id}/qr`}>
             {t('admin_qr_sheet')}
           </Link>
+          <Link className="btn" to={`/l/${id}/photos`}>
+            {t('photos_manage')}
+          </Link>
           {loc.barOpen ? (
             <button className="btn btn-danger" disabled={act.busy} onClick={() => confirm(t('bar_close_confirm')) && post('/open', { open: false })}>
               {t('bar_close_btn')}
@@ -266,7 +269,7 @@ function BarView({
               <p className="muted small">{t('t_event_soon', { time: fmtTime(t, tb.eventSoon.at), name: tb.eventSoon.name })}</p>
             )}
             {tb.waiting && tb.waiting.length > 0 && <p className="muted small">{t('bar_waiting', { names: tb.waiting.join(', ') })}</p>}
-            <div className="row">
+            <div className="row table-actions">
               {tb.eventId ? (
                 <Link className="btn btn-sm" to={`/e/${tb.eventId}`}>
                   {t('t_event_open')}
@@ -276,8 +279,8 @@ function BarView({
                   {t('bar_unlock')}
                 </button>
               ) : (
-                <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => setLocking(tb)}>
-                  🔒 {t('bar_lock')}
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => setLocking(tb)}>
+                  🔒 {t('bar_lock_table')}
                 </button>
               )}
             </div>
@@ -325,11 +328,6 @@ function BarView({
       )}
 
       <EventList locationId={id} manage />
-      <p>
-        <Link className="btn btn-sm" to={`/l/${id}/photos`}>
-          {t('photos_manage')}
-        </Link>
-      </p>
 
       <div className="two-col">
         <Card>
@@ -522,7 +520,7 @@ function RejectDialog({
         </label>
         <label>
           {t('bar_reject_note')}
-          <input name="note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          <input autoComplete="off" name="note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
         </label>
         <div className="row">
           <button className="btn btn-danger" disabled={busy} onClick={() => onReject(reason, note.trim())}>
@@ -579,7 +577,7 @@ function LockDialog({
         </label>
         <label>
           {t('bar_lock_note')}
-          <input name="note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          <input autoComplete="off" name="note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
         </label>
         <div className="row">
           <button className="btn btn-danger" disabled={busy} onClick={() => onLock(reason, note.trim(), minutes || undefined)}>
