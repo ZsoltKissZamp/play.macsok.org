@@ -2,7 +2,7 @@
 // who runs the service. One place, so the pages, the server and the tests say the same.
 
 /** Bump when the terms or the privacy notice change: everyone accepts again. */
-export const TERMS_VERSION = 1;
+export const TERMS_VERSION = 2;
 /** Bump when the first-visit notice changes: it shows again. */
 export const NOTICE_VERSION = 1;
 /** Signing up is from this age (Romania: the age of digital consent). */
@@ -26,6 +26,11 @@ export const OPERATOR = {
   registration: '[nyilvántartási szám]',
   taxId: '[adószám / CUI]',
   email: 'info@macsok.org',
+  /**
+   * Until the club is registered, a person runs the service and is the data controller (GDPR
+   * art. 4(7)); once it is registered, the club is.
+   */
+  controller: { name: 'Kiss Zsolt', email: 'dzsingis@gmail.com' },
   website: 'https://macsok.org',
   /** Where the server and its database run. */
   hosting: 'berlinhosting.de',

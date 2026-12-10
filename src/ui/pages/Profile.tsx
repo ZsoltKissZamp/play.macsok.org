@@ -91,6 +91,7 @@ export function ProfilePage() {
         <p className="row">
           <Link to="/rules">{t('rules_title')}</Link>
           <LegalLinks />
+          <Link to="/feedback?from=%2Fprofile">💬 {t('fb_button')}</Link>
         </p>
       </Card>
       <DataCard />

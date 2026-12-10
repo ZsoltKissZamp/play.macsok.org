@@ -2,7 +2,7 @@
 // see everything; a location's local admin sees its own page, without the admins' parts.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, UserFilter, UserSort } from '../../../shared/api';
+import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, UserFilter, UserSort } from '../../../shared/api';
 import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
 import { MAX_NEW_TABLES, ROLES, type Role, type Settings } from '../../../shared/types';
 import { api } from '../../api';
@@ -59,6 +59,8 @@ export function AdminHomePage() {
   const [tableCount, setTableCount] = useState(1);
   // Who can be the new location's bar: registered users who are not blocked (an admin too).
   const candidates = usePoll(() => api<AdminUserView[]>('GET', '/admin/users'), [], 0);
+  const feedback = usePoll(() => api<AdminFeedbackView[]>('GET', '/admin/feedback'), [], 0);
+  const openFeedback = feedback.data?.filter((f) => !f.doneAt).length ?? 0;
   const act = useAction();
   const user = me?.user;
   if (!user) return <Navigate to="/login?next=/admin" replace />;
@@ -69,9 +71,15 @@ export function AdminHomePage() {
     <div className="stack">
       <div className="row between">
         <h1>{t('admin_title')}</h1>
-        <Link className="btn btn-sm" to="/admin/users">
-          {t('admin_users')}
-        </Link>
+        <div className="row">
+          <Link className="btn btn-sm" to="/admin/feedback">
+            💬 {t('admin_feedback')}
+            {openFeedback > 0 && <span className="badge badge-warn">{t('admin_feedback_new', { n: openFeedback })}</span>}
+          </Link>
+          <Link className="btn btn-sm" to="/admin/users">
+            {t('admin_users')}
+          </Link>
+        </div>
       </div>
       <h2>{t('admin_locations')}</h2>
       {!mine ? (

@@ -1,4 +1,4 @@
-// Outgoing email (verification, password reset). Without SMTP_HOST the mail is printed to
+// Outgoing email (verification, password reset, events, feedback to the admins). Without SMTP_HOST the mail is printed to
 // the console, which is enough for development.
 import nodemailer from 'nodemailer';
 
@@ -6,6 +6,8 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
+  /** Where a reply goes (feedback: to whoever sent it). */
+  replyTo?: string;
 }
 
 export type Mailer = (m: Mail) => Promise<void>;
@@ -23,7 +25,7 @@ export function createMailer(env: NodeJS.ProcessEnv): Mailer {
   });
   const from = env.MAIL_FROM ?? env.SMTP_USER ?? 'play@macsok.org';
   return async (m) => {
-    await transport.sendMail({ from, to: m.to, subject: m.subject, text: m.text });
+    await transport.sendMail({ from, to: m.to, subject: m.subject, text: m.text, replyTo: m.replyTo });
   };
 }
 
@@ -294,4 +296,33 @@ export function eventMailText(lang: string | undefined, kind: EventMailKind, i: 
     s.replaceAll('{event}', i.event).replaceAll('{when}', when).replaceAll('{where}', i.where).replaceAll('{by}', i.by ?? '').replaceAll('{name}', i.name);
   const [subject, body] = t[kind];
   return { subject: `${fill(subject)} – MACSOK Play`, text: `${fill(t.hello)}\n\n${fill(body)}\n\n${t.open}\n${i.link}\n\n${TEXTS[l].sign}` };
+}
+
+const FEEDBACK_KIND_HU = { bug: 'Hiba', idea: 'Ötlet', other: 'Egyéb' } as const;
+
+/** New feedback, to the admins (in Hungarian: the club's language). */
+export function feedbackMailText(
+  f: { kind: keyof typeof FEEDBACK_KIND_HU; text: string; page?: string; device?: string; images: number },
+  from: { name: string; email: string },
+  link: string,
+): { subject: string; text: string } {
+  const first = f.text.split('\n')[0].slice(0, 60);
+  return {
+    subject: `MACSOK Play visszajelzés (${FEEDBACK_KIND_HU[f.kind]}): ${first}`,
+    text: [
+      `${from.name} <${from.email}> visszajelzést küldött.`,
+      '',
+      `Típus: ${FEEDBACK_KIND_HU[f.kind]}`,
+      f.page ? `Oldal: ${f.page}` : '',
+      f.images ? `Képek: ${f.images} db (az admin oldalon láthatók)` : '',
+      f.device ? `Eszköz: ${f.device}` : '',
+      '',
+      f.text,
+      '',
+      `Megnyitás: ${link}`,
+      'Erre a levélre válaszolva a beküldőnek írsz.',
+    ]
+      .filter((l, i, a) => l !== '' || a[i - 1] !== '')
+      .join('\n'),
+  };
 }

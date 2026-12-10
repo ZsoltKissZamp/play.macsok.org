@@ -9,6 +9,7 @@ import { HTTPException } from 'hono/http-exception';
 import type {
   AdminLocationRes,
   AdminLocationSummary,
+  AdminFeedbackView,
   AdminUserView,
   LocationUserView,
   UserFilter,
@@ -37,6 +38,10 @@ import { LOG_RETENTION_DAYS, TERMS_VERSION } from '../shared/legal';
 import { anonymizeEvent, anonymizeLocation, blocksDeletion } from '../shared/privacy';
 import {
   ARCHIVE_PAGE,
+  FEEDBACK_KINDS,
+  FEEDBACK_PER_DAY,
+  MAX_FEEDBACK_IMAGES,
+  MAX_FEEDBACK_TEXT,
   BOOKING_MINUTES,
   MAX_IMAGE_BYTES,
   MAX_LOCATION_PHOTOS,
@@ -54,6 +59,8 @@ import {
   type Booking,
   type BookingMinutes,
   type EventKind,
+  type Feedback,
+  type FeedbackKind,
   type Id,
   type IntentMinutes,
   type LocationDoc,
@@ -69,7 +76,7 @@ import {
   type User,
 } from '../shared/types';
 import { checkPassword, hashPassword, newKey, rateLimiter, Signer } from './auth';
-import { eventMailText, mailText, type EventMailKind, type Mailer } from './mail';
+import { eventMailText, feedbackMailText, mailText, type EventMailKind, type Mailer } from './mail';
 import { authUrl, identify, newFlow, type GoogleConfig, type GoogleFlow } from './google';
 import type { Storage, StoredImage } from './storage';
 
@@ -131,8 +138,12 @@ export function createApp(cfg: AppConfig): Hono {
   // Pictures come as base64 in JSON (a third bigger than the bytes); everything else is small.
   const smallBody = bodyLimit({ maxSize: 64 * 1024 });
   const imageBody = bodyLimit({ maxSize: Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4096 });
+  // Feedback may bring a few pictures at once.
+  const feedbackBody = bodyLimit({ maxSize: MAX_FEEDBACK_IMAGES * (Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64) + 64 * 1024 });
   const UPLOADS = /^\/api\/(me\/avatar|locations\/[^/]+\/photos)$/;
-  app.use('/api/*', (c, next) => (c.req.method === 'POST' && UPLOADS.test(c.req.path) ? imageBody : smallBody)(c, next));
+  app.use('/api/*', (c, next) =>
+    (c.req.method === 'POST' && UPLOADS.test(c.req.path) ? imageBody : c.req.method === 'POST' && c.req.path === '/api/feedback' ? feedbackBody : smallBody)(c, next),
+  );
   // Cookies are SameSite=Lax, and every change needs a JSON body, which a form on another
   // site cannot send: together that keeps other sites from acting for the user. The one form
   // taken is Google's answer, which only passes code and state on (see the Google section).
@@ -595,10 +606,11 @@ export function createApp(cfg: AppConfig): Hono {
   app.get('/api/me/export', async (c) => {
     const u = await needUser(c);
     limit(mailLimit(`export:${u.id}`));
-    const [log, events, docs] = await Promise.all([
+    const [log, events, docs, feedback] = await Promise.all([
       storage.events({ userId: u.id, limit: 100_000 }),
       storage.listPlayEvents(),
       storage.listLocations(),
+      storage.listFeedback({ userId: u.id, limit: 100_000 }),
     ]);
     const mine = events.filter((ev) => ev.participants.some((p) => p.userId === u.id) || ev.tournaments?.some((t) => t.participants.some((p) => p.playerIds.includes(u.id))));
     const t = now();
@@ -644,6 +656,15 @@ export function createApp(cfg: AppConfig): Hono {
         { location: (id) => docs.find((d) => d.id === id)?.name, table: (l, tid) => docs.find((d) => d.id === l)?.tables.find((x) => x.id === tid)?.name },
         t,
       ),
+      feedback: feedback.map((f) => ({
+        kind: f.kind,
+        text: f.text,
+        pictures: f.imageIds.map((id) => `${cfg.publicUrl}/api/img/${id}`),
+        page: f.page ?? null,
+        device: f.device ?? null,
+        sentAt: new Date(f.createdAt).toISOString(),
+        handled: !!f.doneAt,
+      })),
       log: log.map((e) => ({ ...e, at: new Date(e.at).toISOString() })),
     };
     c.header('Content-Disposition', `attachment; filename="macsok-play-${new Date(t).toISOString().slice(0, 10)}.json"`);
@@ -672,6 +693,7 @@ export function createApp(cfg: AppConfig): Hono {
     for (const ev of await storage.listPlayEvents())
       if (anonymizeEvent(structuredClone(ev), u.id, u.name)) await storage.updatePlayEvent(ev.id, (x) => void anonymizeEvent(x, u.id, u.name));
     if (u.avatarId) await storage.deleteImage(u.avatarId);
+    for (const f of await storage.listFeedback({ userId: u.id, limit: 100_000 })) await dropFeedback(f);
     await log({ kind: 'account_delete', userId: u.id, by: u.id });
     await storage.deleteUser(u.id);
     statsCache.forEach((_, k) => k.startsWith(`${u.id}:`) && statsCache.delete(k));
@@ -749,6 +771,8 @@ export function createApp(cfg: AppConfig): Hono {
   /** Profile pictures are for logged-in users; photos follow their location (L.photosShown). */
   async function mayView(u: User | null, img: StoredImage): Promise<boolean> {
     if (img.kind === 'avatar') return !!u && u.status !== 'banned';
+    // Feedback pictures: the admins, and who sent them.
+    if (img.kind === 'feedback') return !!u && u.status !== 'banned' && (isAdmin(u) || img.ownerId === u.id);
     const doc = await storage.getLocation(img.ownerId);
     if (!doc || doc.deletedAt || !canSee(u, doc)) return false;
     const held = doc.photos?.includes(img.id) || doc.tables.some((t) => t.photos?.includes(img.id));
@@ -791,6 +815,97 @@ export function createApp(cfg: AppConfig): Hono {
   });
 
   // Photos of a location and its tables: added and removed by its bar and the admins.
+  // ------------------------------------------------------------------ feedback
+
+  /** Removes feedback with its pictures. */
+  async function dropFeedback(f: Feedback) {
+    for (const id of f.imageIds) await storage.deleteImage(id);
+    await storage.deleteFeedback(f.id);
+  }
+
+  /**
+   * A logged-in user sends feedback: { kind, text, images?: base64 JPEG[], page?, device? }.
+   * Only the admins see it. Banned users may write too (to object, say).
+   */
+  app.post('/api/feedback', async (c) => {
+    const u = await needUser(c);
+    limit(uploadLimit(`feedback:${u.id}`));
+    const b = await body<{ kind?: unknown; text?: unknown; images?: unknown; page?: unknown; device?: unknown }>(c);
+    const kind = FEEDBACK_KINDS.includes(b.kind as FeedbackKind) ? (b.kind as FeedbackKind) : 'other';
+    const text = typeof b.text === 'string' ? b.text.trim() : '';
+    if (text.length < 3 || text.length > MAX_FEEDBACK_TEXT) fail('err_feedback_text');
+    const images = b.images === undefined ? [] : b.images;
+    if (!Array.isArray(images) || images.length > MAX_FEEDBACK_IMAGES) fail('err_bad_image');
+    const t = now();
+    const recent = await storage.listFeedback({ userId: u.id, limit: FEEDBACK_PER_DAY });
+    if (recent.filter((f) => f.createdAt > t - DAY).length >= FEEDBACK_PER_DAY) fail('err_too_many_feedback', 429);
+    const datas = (images as unknown[]).map((data) => uploadedImage({ data })); // all checked before any is kept
+    const short = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined);
+    const f: Feedback = { id: randomUUID(), userId: u.id, kind, text, imageIds: [], page: short(b.page, 200), device: short(b.device, 300), createdAt: t };
+    for (const data of datas) {
+      const id = randomUUID();
+      await storage.putImage({ id, kind: 'feedback', ownerId: u.id, data, createdAt: t });
+      f.imageIds.push(id);
+    }
+    await storage.createFeedback(f);
+    // The admins (ADMIN_EMAILS) get it by email; a reply goes to the sender.
+    const m = feedbackMailText({ ...f, images: f.imageIds.length }, u, `${cfg.publicUrl}/#/admin/feedback`);
+    for (const to of admins) {
+      try {
+        await mailer({ to, replyTo: u.email, ...m });
+      } catch (e) {
+        console.error('play: mail failed', e);
+      }
+    }
+    return c.json({ ok: true });
+  });
+
+  app.get('/api/admin/feedback', async (c) => {
+    await needAdmin(c);
+    const list = await storage.listFeedback({ limit: 300 });
+    const users = new Map<Id, User | null>();
+    for (const f of list) if (!users.has(f.userId)) users.set(f.userId, await storage.getUser(f.userId));
+    const out: AdminFeedbackView[] = list.map((f) => {
+      const x = users.get(f.userId);
+      return {
+        id: f.id,
+        kind: f.kind,
+        text: f.text,
+        imageIds: f.imageIds,
+        page: f.page,
+        device: f.device,
+        createdAt: f.createdAt,
+        doneAt: f.doneAt,
+        user: x ? { id: x.id, name: x.name, email: x.email, avatarId: x.avatarId } : null,
+      };
+    });
+    return c.json(out);
+  });
+
+  /** { done: boolean }: an admin dealt with it (or opens it again). */
+  app.patch('/api/admin/feedback/:id', async (c) => {
+    await needAdmin(c);
+    const b = await body<{ done?: unknown }>(c);
+    if (typeof b.done !== 'boolean') fail('err_bad_request');
+    const t = now();
+    const next = await storage.updateFeedback(c.req.param('id'), (f) => {
+      const y = { ...f };
+      if (b.done) y.doneAt = t;
+      else delete y.doneAt;
+      return y;
+    });
+    if (!next) fail('err_not_found', 404);
+    return c.json({ ok: true });
+  });
+
+  app.delete('/api/admin/feedback/:id', async (c) => {
+    await needAdmin(c);
+    const f = (await storage.listFeedback({ limit: 100_000 })).find((x) => x.id === c.req.param('id'));
+    if (!f) fail('err_not_found', 404);
+    await dropFeedback(f!);
+    return c.json({ ok: true });
+  });
+
   async function photosRes(doc: LocationDoc, u: Id) {
     return { location: L.locationView(doc, now(), u, true), serverNow: now() };
   }
@@ -2041,6 +2156,8 @@ export function createApp(cfg: AppConfig): Hono {
     }
     // The log is kept for the retention period (the privacy notice says so), then it goes.
     const purged = await storage.purgeLog(t - LOG_RETENTION_DAYS * DAY);
+    // Feedback goes after the same time.
+    for (const f of await storage.listFeedback({ limit: 100_000 })) if (f.createdAt < t - LOG_RETENTION_DAYS * DAY) await dropFeedback(f);
     return c.json({ ok: true, reminded, purged });
   });
 

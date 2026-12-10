@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes, UserStatsRes } from '../shared/api';
+import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes, UserStatsRes } from '../shared/api';
 import { TERMS_VERSION } from '../shared/legal';
 import { INTENT_MINUTES, RULES_VERSION } from '../shared/types';
 import { createHash } from 'node:crypto';
@@ -1195,6 +1195,80 @@ describe('API', () => {
     expect(await names('filter=banned')).toEqual(['cili']);
     expect(await names('filter=user&q=ann')).toEqual(['anna']);
     expect(await names('filter=nonsense&sort=nonsense')).toEqual(['helga', 'anna', 'cili', 'pult', 'boss']);
+  });
+
+  it('feedback: logged-in users send it with pictures, only the admins see it; it goes with the account and after 2 years', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    const bela = await s.player('bela');
+    const anon = s.client();
+    const jpeg = toBase64(makeJpeg());
+    type Err = { error: string };
+
+    expect((await anon('POST', '/api/feedback', { kind: 'bug', text: 'nem megy' })).status).toBe(401);
+    expect((await anna<Err>('POST', '/api/feedback', { kind: 'bug', text: 'x' })).json.error).toBe('err_feedback_text');
+    expect((await anna<Err>('POST', '/api/feedback', { kind: 'bug', text: 'y'.repeat(2001) })).json.error).toBe('err_feedback_text');
+    expect((await anna<Err>('POST', '/api/feedback', { text: 'sok kép', images: [jpeg, jpeg, jpeg, jpeg] })).json.error).toBe('err_bad_image');
+    expect((await anna<Err>('POST', '/api/feedback', { text: 'rossz kép', images: ['bm90IGEganBlZw=='] })).json.error).toBe('err_bad_image');
+    const sent = await anna('POST', '/api/feedback', { kind: 'bug', text: '  A foglalás gomb nem megy  ', images: [jpeg, jpeg], page: '/t/abc', device: 'Test/1.0 · 390×844' });
+    expect(sent.status).toBe(200);
+    // The admins get it by email, a reply goes to the sender.
+    const mail = s.mails.at(-1)!;
+    expect(mail).toMatchObject({ to: 'boss@x.hu', replyTo: 'anna@x.hu' });
+    expect(mail.subject).toContain('Hiba');
+    expect(mail.text).toContain('A foglalás gomb nem megy');
+    expect(mail.text).toContain('Képek: 2 db');
+    expect(mail.text).toContain('https://play.test/#/admin/feedback');
+    s.tick(1000);
+    await anna('POST', '/api/feedback', { kind: 'nonsense', text: 'Jó lenne sötét mód' });
+
+    // Only the admins list it, with who sent it; the pictures: the admins and the sender.
+    expect((await anna('GET', '/api/admin/feedback')).status).toBe(403);
+    const list = (await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json;
+    expect(list.map((f) => [f.kind, f.text])).toEqual([
+      ['other', 'Jó lenne sötét mód'],
+      ['bug', 'A foglalás gomb nem megy'],
+    ]);
+    const bug = list[1];
+    expect(bug).toMatchObject({ page: '/t/abc', device: 'Test/1.0 · 390×844', user: { name: 'anna', email: 'anna@x.hu' } });
+    expect(bug.imageIds).toHaveLength(2);
+    expect((await boss('GET', `/api/img/${bug.imageIds[0]}`)).status).toBe(200);
+    expect((await anna('GET', `/api/img/${bug.imageIds[0]}`)).status).toBe(200);
+    expect((await bela('GET', `/api/img/${bug.imageIds[0]}`)).status).toBe(404);
+    expect((await anon('GET', `/api/img/${bug.imageIds[0]}`)).status).toBe(404);
+
+    // Done and open again; deleted with its pictures.
+    expect((await anna('PATCH', `/api/admin/feedback/${bug.id}`, { done: true })).status).toBe(403);
+    await boss('PATCH', `/api/admin/feedback/${bug.id}`, { done: true });
+    expect((await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json[1].doneAt).toBeTruthy();
+    await boss('PATCH', `/api/admin/feedback/${bug.id}`, { done: false });
+    expect((await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json[1].doneAt).toBeUndefined();
+    expect((await anna('DELETE', `/api/admin/feedback/${bug.id}`)).status).toBe(403);
+    await boss('DELETE', `/api/admin/feedback/${bug.id}`);
+    expect((await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json).toHaveLength(1);
+    expect(await s.storage.getImage(bug.imageIds[0])).toBeNull();
+
+    // In the user's export; a day's limit.
+    const exp = (await anna<{ feedback: Array<{ text: string }> }>('GET', '/api/me/export')).json;
+    expect(exp.feedback.map((f) => f.text)).toEqual(['Jó lenne sötét mód']);
+    for (let i = 0; i < 10; i++) await bela('POST', '/api/feedback', { text: `ötlet ${i}` });
+    expect((await bela<Err>('POST', '/api/feedback', { text: 'még egy' })).json.error).toBe('err_too_many_feedback');
+    s.tick(24 * 3600_000 + 1);
+    expect((await bela('POST', '/api/feedback', { text: 'másnap' })).status).toBe(200);
+
+    // Deleting the account takes it along, pictures too.
+    s.tick(1000);
+    await bela('POST', '/api/feedback', { text: 'képpel', images: [jpeg] });
+    const belaImg = (await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json[0].imageIds[0];
+    await bela('DELETE', '/api/me', { password: 'jelszo123' });
+    expect((await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json.every((f) => f.user?.name !== 'bela')).toBe(true);
+    expect(await s.storage.getImage(belaImg)).toBeNull();
+
+    // After the retention period it goes.
+    s.tick(731 * 24 * 3600_000);
+    await anon('GET', '/api/cron?key=cron-secret-cron-secret');
+    expect((await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json).toEqual([]);
   });
 
   it('the look: kept in the account, only known ones', async () => {

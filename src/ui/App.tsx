@@ -9,6 +9,7 @@ import { useAction, useMe } from './hooks';
 import { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, QrSheetPage } from './pages/Admin';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
 import { BarListPage, BarPage, ConfirmLinkPage } from './pages/Bar';
+import { AdminFeedbackPage, FeedbackPage } from './pages/Feedback';
 import { EventArchivePage, EventFormPage, EventPage, EventPosterPage } from './pages/Event';
 import { TournamentPage, TournamentWizardPage } from './pages/Tournament';
 import { HomePage } from './pages/Home';
@@ -81,7 +82,7 @@ function Gate() {
   const me = useMe();
   const { pathname } = useLocation();
   const user = me?.user;
-  const free = /^\/(profile|verify|reset|bar|c\/|login|register|forgot|terms|privacy|rules)/.test(pathname);
+  const free = /^\/(profile|verify|reset|bar|c\/|login|register|forgot|terms|privacy|rules|feedback)/.test(pathname);
   if (user && user.termsVersion < TERMS_VERSION && !free) return <TermsGate />;
   if (user && user.rulesVersion < RULES_VERSION && !free) return <RulesPage />;
   return (
@@ -108,6 +109,8 @@ function Gate() {
         <Route path="/terms" element={<LegalPage doc="terms" />} />
         <Route path="/privacy" element={<LegalPage doc="privacy" />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/feedback" element={<FeedbackPage />} />
+        <Route path="/admin/feedback" element={<AdminFeedbackPage />} />
         <Route path="/me/stats" element={<StatsPage />} />
         <Route path="/bar" element={<BarListPage />} />
         <Route path="/bar/:id" element={<BarPage />} />
@@ -151,6 +154,14 @@ function Banners() {
   );
 }
 
+/** "Feedback", remembering the page it was opened from (the admins see it with the message). */
+function FeedbackLink() {
+  const t = useT();
+  const { pathname } = useLocation();
+  if (pathname.startsWith('/feedback')) return null;
+  return <Link to={`/feedback?from=${encodeURIComponent(pathname)}`}>💬 {t('fb_button')}</Link>;
+}
+
 function Footer() {
   const t = useT();
   const me = useMe();
@@ -158,6 +169,7 @@ function Footer() {
   if (me?.user)
     return (
       <footer className="foot no-print">
+        <FeedbackLink />
         <LegalLinks />
       </footer>
     );

@@ -10,7 +10,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '1. Az üzemeltető',
           p: [
-            `A MACSOK Play szolgáltatást a ${op.name} üzemelteti. ${op.registered ? ids : unregistered} Kapcsolat: ${op.email}, ${op.website}.`,
+            `A MACSOK Play szolgáltatást a ${op.name} üzemelteti. ${op.registered ? ids : `${unregistered} Addig a szolgáltatásért felelős személy: ${op.controller.name} (${op.controller.email}).`} Kapcsolat: ${op.email}, ${op.website}.`,
           ],
         },
         {
@@ -98,7 +98,9 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '1. Az adatkezelő',
           p: [
-            `Adatkezelő: a ${op.name}. ${op.registered ? ids : unregistered} Adatvédelmi ügyekben: ${op.email}.`,
+            op.registered
+              ? `Adatkezelő: a ${op.name}. ${ids} Adatvédelmi ügyekben: ${op.email}.`
+              : `Adatkezelő: ${op.controller.name} magánszemély, aki a klub bejegyzéséig a ${op.name} nevében üzemelteti a szolgáltatást. ${unregistered} Elérhetőség, adatvédelmi ügyekben is: ${op.controller.email} vagy ${op.email}.`,
           ],
         },
         {
@@ -111,6 +113,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
             'Látogatások: melyik helyszínen nyitottál meg bejelentkezve asztal QR-kódot vagy eseményt, és mikor utoljára.',
             'Események: jelentkezés, várólista, megjelenés, páros, a tornákon játszott meccsek és az általad beírt eredmények.',
             'Tiltás esetén (az egész appra vagy egy helyszínre) annak oka.',
+            'Visszajelzések: az üzenet, a csatolt képek, az oldal, ahonnan küldted, és a böngésződ típusa és képernyőmérete.',
           ],
         },
         {
@@ -119,6 +122,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
             'A fiók, a foglalás, az események és a statisztika: a szolgáltatás nyújtása, vagyis a veled kötött szerződés teljesítése (GDPR 6. cikk (1) b)).',
             'A foglalások naplózása és a kár foglaláshoz kötése: az asztalok védelme és a kárigények érvényesítése, ami jogos érdek (GDPR 6. cikk (1) f)).',
             'A profilkép: önkéntes, bármikor törölheted.',
+            'A visszajelzés: önkéntes; a szolgáltatás hibáinak javítása és fejlesztése, ami jogos érdek (GDPR 6. cikk (1) f)).',
             'E-mailek: csak a működéshez szükséges üzenetek (e-mail-cím megerősítése, jelszó, eseményértesítések). Hírlevelet és reklámot nem küldünk.',
           ],
         },
@@ -128,6 +132,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
             'A pult a nevedet és a profilképedet látja, amikor jóváhagyja a foglalásodat.',
             'A bejelentkezett játékosok a nevedet látják a tervezett érkezéseknél, az események résztvevői között és a tornákon.',
             'A statisztikádat csak te látod.',
+            'A visszajelzéseidet csak az üzemeltető adminjai látják.',
             'A helyszín adminisztrátorai és az üzemeltető adminjai a saját helyszínük naplóját látják; a helyszín adminja azoknak a nevét és profilképét is, akik nála jártak (e-mail-címet nem), hogy a helyszínről kitilthassa őket.',
           ],
         },
@@ -145,6 +150,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'A fiók adatait a fiók törléséig.',
             `A naplót (foglalások, jelzések, elfogadások IP-címmel) ${retentionYears} évig, utána automatikusan töröljük.`,
+            `A visszajelzéseket a képeikkel együtt legfeljebb ${retentionYears} évig; a fiók törlésekor azonnal töröljük őket.`,
             'A lezárt foglalások részletei az élő nézetből 12 óra után kikerülnek; a naplóban a fenti ideig maradnak.',
             'Az események és tornák eredményei a klub történetének részeként megmaradnak; a fiók törlésekor a nevedet eltávolítjuk belőlük.',
           ],

@@ -55,6 +55,8 @@ export const ERR_KEYS = [
   'err_terms',
   'err_delete_active',
   'err_delete_confirm',
+  'err_feedback_text',
+  'err_too_many_feedback',
   // The tournament engine (shared/engine):
   'err_all_paired',
   'err_bad_score',

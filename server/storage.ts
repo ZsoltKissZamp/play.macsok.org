@@ -6,7 +6,7 @@
 // append-only.
 import { readFileSync, writeFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
-import type { EventKind, Id, LocationDoc, LogEvent, PlayEvent, User } from '../shared/types';
+import type { EventKind, Feedback, Id, LocationDoc, LogEvent, PlayEvent, User } from '../shared/types';
 import { upgradeDoc } from '../shared/logic';
 
 export interface EventQuery {
@@ -30,8 +30,8 @@ export interface PlayEventQuery {
 /** An uploaded picture: a profile picture, or a photo of a location or one of its tables. */
 export interface StoredImage {
   id: Id;
-  kind: 'avatar' | 'location' | 'table';
-  /** The user (avatar) or the location (location and table photos). */
+  kind: 'avatar' | 'location' | 'table' | 'feedback';
+  /** The user (avatar, feedback) or the location (location and table photos). */
   ownerId: Id;
   /** JPEG bytes. */
   data: Uint8Array;
@@ -75,6 +75,13 @@ export interface Storage {
   putImage(img: StoredImage): Promise<void>;
   getImage(id: Id): Promise<StoredImage | null>;
   deleteImage(id: Id): Promise<void>;
+
+  /** Users' feedback, for the admins. */
+  createFeedback(f: Feedback): Promise<void>;
+  /** Newest first; only this user's with `userId`. */
+  listFeedback(q?: { userId?: Id; limit?: number }): Promise<Feedback[]>;
+  updateFeedback(id: Id, fn: (f: Feedback) => Feedback): Promise<Feedback | null>;
+  deleteFeedback(id: Id): Promise<void>;
 }
 
 const norm = (email: string) => email.trim().toLowerCase();
@@ -88,6 +95,7 @@ export function memoryStorage(file?: string): Storage {
   let locations = new Map<Id, LocationDoc>();
   let events: LogEvent[] = [];
   let playEvents = new Map<Id, PlayEvent>();
+  let feedback = new Map<Id, Feedback>();
   // Pictures go to a file of their own, written only when they change.
   const imageFile = file && `${file.replace(/\.json$/, '')}-images.json`;
   let images = new Map<Id, StoredImage>();
@@ -109,11 +117,13 @@ export function memoryStorage(file?: string): Storage {
         locations: LocationDoc[];
         events: LogEvent[];
         playEvents?: PlayEvent[];
+        feedback?: Feedback[];
       };
       users = new Map(d.users.map((u) => [u.id, u]));
       locations = new Map(d.locations.map((l) => [l.id, upgradeDoc(l)]));
       events = d.events;
       playEvents = new Map((d.playEvents ?? []).map((e) => [e.id, e]));
+      feedback = new Map((d.feedback ?? []).map((f) => [f.id, f]));
     } catch {
       /* new file */
     }
@@ -127,6 +137,7 @@ export function memoryStorage(file?: string): Storage {
         locations: [...locations.values()],
         events,
         playEvents: [...playEvents.values()],
+        feedback: [...feedback.values()],
       }),
     );
   const clone = <T>(x: T): T => structuredClone(x);
@@ -278,6 +289,32 @@ export function memoryStorage(file?: string): Storage {
     async deleteImage(id) {
       if (images.delete(id)) saveImages();
     },
+
+    createFeedback: (f) =>
+      serial(() => {
+        feedback.set(f.id, clone(f));
+        save();
+      }),
+    async listFeedback(q = {}) {
+      return [...feedback.values()]
+        .filter((f) => !q.userId || f.userId === q.userId)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, q.limit ?? 500)
+        .map(clone);
+    },
+    updateFeedback: (id, fn) =>
+      serial(() => {
+        const f = feedback.get(id);
+        if (!f) return null;
+        const next = fn(clone(f));
+        feedback.set(id, clone(next));
+        save();
+        return clone(next);
+      }),
+    deleteFeedback: (id) =>
+      serial(() => {
+        if (feedback.delete(id)) save();
+      }),
   };
 }
 
@@ -337,6 +374,16 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     data MEDIUMBLOB NOT NULL,
     created_at BIGINT NOT NULL,
     INDEX (owner_id)
+  ) DEFAULT CHARSET=utf8mb4`);
+
+  // Users' feedback (the pictures with it are in play_images).
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_feedback (
+    id VARCHAR(64) NOT NULL PRIMARY KEY,
+    user_id VARCHAR(64) NOT NULL,
+    created_at BIGINT NOT NULL,
+    data TEXT NOT NULL,
+    INDEX (created_at),
+    INDEX (user_id, created_at)
   ) DEFAULT CHARSET=utf8mb4`);
 
   type Rows = mysql.RowDataPacket[];
@@ -549,6 +596,27 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     },
     async deleteImage(id) {
       await pool.query('DELETE FROM play_images WHERE id = ?', [id]);
+    },
+
+    async createFeedback(f) {
+      await pool.query('INSERT INTO play_feedback (id, user_id, created_at, data) VALUES (?, ?, ?, ?)', [f.id, f.userId, f.createdAt, JSON.stringify(f)]);
+    },
+    async listFeedback(q = {}) {
+      const [rows] = q.userId
+        ? await pool.query<Rows>('SELECT data FROM play_feedback WHERE user_id = ? ORDER BY created_at DESC LIMIT ?', [q.userId, q.limit ?? 500])
+        : await pool.query<Rows>('SELECT data FROM play_feedback ORDER BY created_at DESC LIMIT ?', [q.limit ?? 500]);
+      return rows.map((r) => JSON.parse(r.data as string) as Feedback);
+    },
+    updateFeedback: (id, fn) =>
+      inTransaction(async (conn) => {
+        const [rows] = await conn.query<Rows>('SELECT data FROM play_feedback WHERE id = ? FOR UPDATE', [id]);
+        if (!rows.length) return null;
+        const next = fn(JSON.parse(rows[0].data as string) as Feedback);
+        await conn.query('UPDATE play_feedback SET data = ? WHERE id = ?', [JSON.stringify(next), id]);
+        return next;
+      }),
+    async deleteFeedback(id) {
+      await pool.query('DELETE FROM play_feedback WHERE id = ?', [id]);
     },
   };
 }

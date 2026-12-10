@@ -10,7 +10,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '1. The operator',
           p: [
-            `MACSOK Play is run by ${op.name}. ${op.registered ? ids : unregistered} Contact: ${op.email}, ${op.website}.`,
+            `MACSOK Play is run by ${op.name}. ${op.registered ? ids : `${unregistered} Until then, the person responsible for the service is ${op.controller.name} (${op.controller.email}).`} Contact: ${op.email}, ${op.website}.`,
           ],
         },
         {
@@ -98,7 +98,9 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '1. The controller',
           p: [
-            `Controller: ${op.name}. ${op.registered ? ids : unregistered} For data protection matters: ${op.email}.`,
+            op.registered
+              ? `Controller: ${op.name}. ${ids} For data protection matters: ${op.email}.`
+              : `Controller: ${op.controller.name}, a private individual who runs the service on behalf of ${op.name} until the club is registered. ${unregistered} Contact, also for data protection matters: ${op.controller.email} or ${op.email}.`,
           ],
         },
         {
@@ -111,6 +113,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
             'Visits: at which location you opened a table’s QR code or an event while signed in, and when last.',
             'Events: sign-ups, waiting list, attendance, partner, the tournament matches you played and the results you entered.',
             'If you are banned (from the whole app or from a location), the reason.',
+            'Feedback: the message, the attached pictures, the page you sent it from, and your browser type and screen size.',
           ],
         },
         {
@@ -119,6 +122,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
             'The account, bookings, events and stats: providing the service, i.e. performing the contract with you (GDPR art. 6(1)(b)).',
             'Logging bookings and tracing damage to a booking: protecting the tables and enforcing claims, a legitimate interest (GDPR art. 6(1)(f)).',
             'The profile picture: voluntary, you can delete it at any time.',
+            'Feedback: voluntary; fixing and improving the service, a legitimate interest (GDPR art. 6(1)(f)).',
             'Emails: only messages needed to run the service (confirming your email, password, event notices). No newsletters or advertising.',
           ],
         },
@@ -128,6 +132,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
             'The bar sees your name and profile picture when approving your booking.',
             'Signed-in players see your name in planned arrivals, among event participants and in tournaments.',
             'Your stats are seen only by you.',
+            'Your feedback is seen only by the operator’s admins.',
             'Venue admins and the operator’s admins see the log of their own venue; a venue admin also sees the names and profile pictures (not the email addresses) of those who have been there, so they can bar them from the venue.',
           ],
         },
@@ -145,6 +150,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'Account data: until the account is deleted.',
             `The log (bookings, reports, acceptances with IP address): ${retentionYears} years, then deleted automatically.`,
+            `Feedback, with its pictures: at most ${retentionYears} years; deleted at once when the account is deleted.`,
             'Details of finished bookings leave the live view after 12 hours; they stay in the log for the period above.',
             'Event and tournament results are kept as part of the club’s history; when an account is deleted, its name is removed from them.',
           ],

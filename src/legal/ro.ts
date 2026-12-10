@@ -10,7 +10,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '1. Operatorul',
           p: [
-            `Serviciul MACSOK Play este operat de ${op.name}. ${op.registered ? ids : unregistered} Contact: ${op.email}, ${op.website}.`,
+            `Serviciul MACSOK Play este operat de ${op.name}. ${op.registered ? ids : `${unregistered} Până atunci, persoana responsabilă de serviciu este ${op.controller.name} (${op.controller.email}).`} Contact: ${op.email}, ${op.website}.`,
           ],
         },
         {
@@ -98,7 +98,9 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '1. Operatorul de date',
           p: [
-            `Operator: ${op.name}. ${op.registered ? ids : unregistered} Pentru protecția datelor: ${op.email}.`,
+            op.registered
+              ? `Operator: ${op.name}. ${ids} Pentru protecția datelor: ${op.email}.`
+              : `Operator: ${op.controller.name}, persoană fizică, care operează serviciul în numele ${op.name} până la înregistrarea clubului. ${unregistered} Contact, inclusiv pentru protecția datelor: ${op.controller.email} sau ${op.email}.`,
           ],
         },
         {
@@ -111,6 +113,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
             'Vizite: la ce locație ai deschis, autentificat, codul QR al unei mese sau un eveniment și când ultima dată.',
             'Evenimente: înscriere, listă de așteptare, prezență, partener, meciurile jucate în turnee și rezultatele introduse de tine.',
             'În caz de blocare (în toată aplicația sau la o locație), motivul acesteia.',
+            'Feedback: mesajul, imaginile atașate, pagina de pe care l-ai trimis, tipul browserului și dimensiunea ecranului.',
           ],
         },
         {
@@ -119,6 +122,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
             'Contul, rezervările, evenimentele și statisticile: furnizarea serviciului, adică executarea contractului cu tine (art. 6 alin. (1) lit. b) GDPR).',
             'Jurnalizarea rezervărilor și legarea daunelor de o rezervare: protejarea meselor și valorificarea pretențiilor, interes legitim (art. 6 alin. (1) lit. f) GDPR).',
             'Poza de profil: voluntară, o poți șterge oricând.',
+            'Feedbackul: voluntar; remedierea erorilor și îmbunătățirea serviciului, interes legitim (art. 6 alin. (1) lit. f) GDPR).',
             'E-mailuri: doar mesajele necesare funcționării (confirmarea adresei, parolă, notificări despre evenimente). Nu trimitem newslettere sau reclame.',
           ],
         },
@@ -128,6 +132,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
             'Barul îți vede numele și poza de profil când îți aprobă rezervarea.',
             'Jucătorii autentificați îți văd numele la sosirile planificate, printre participanții la evenimente și în turnee.',
             'Statisticile tale le vezi doar tu.',
+            'Feedbackul tău îl văd doar administratorii operatorului.',
             'Administratorii locației și administratorii operatorului văd jurnalul propriei locații; administratorul locației vede și numele și poza de profil ale celor care au fost acolo (nu și adresa de e-mail), ca să-i poată bloca la locație.',
           ],
         },
@@ -145,6 +150,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'Datele contului: până la ștergerea contului.',
             `Jurnalul (rezervări, semnalări, acceptări cu adresa IP): ${retentionYears} ani, apoi se șterge automat.`,
+            `Feedbackul, împreună cu imaginile: cel mult ${retentionYears} ani; la ștergerea contului se șterge imediat.`,
             'Detaliile rezervărilor încheiate dispar din vizualizarea live după 12 ore; în jurnal rămân pe perioada de mai sus.',
             'Rezultatele evenimentelor și turneelor se păstrează ca parte a istoriei clubului; la ștergerea contului, numele tău este eliminat din ele.',
           ],

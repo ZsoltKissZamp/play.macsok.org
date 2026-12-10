@@ -1,6 +1,6 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
 import type { Formation, ModeId, Tournament } from './engine/types';
-import type { MatchReport, ResultConfirm, Theme } from './types';
+import type { FeedbackKind, MatchReport, ResultConfirm, Theme } from './types';
 import type {
   BallState,
   BookingMinutes,
@@ -230,6 +230,19 @@ export interface AdminUserView {
   avatarId?: Id;
   /** Barred at these locations by their local admin. */
   locationBans: Array<{ locationId: Id; locationName: string; note: string }>;
+}
+
+/** Feedback as the admins see it: with who sent it. */
+export interface AdminFeedbackView {
+  id: Id;
+  kind: FeedbackKind;
+  text: string;
+  imageIds: Id[];
+  page?: string;
+  device?: string;
+  createdAt: number;
+  doneAt?: number;
+  user: { id: Id; name: string; email: string; avatarId?: Id } | null;
 }
 
 /** The admin's user list: who to show, and in what order. */
