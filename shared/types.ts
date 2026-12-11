@@ -415,6 +415,9 @@ export interface Participant {
   /** Invited by the organizer (then they may sign up to an invitation-only event). */
   invitedAt?: number;
   invitedBy?: Id;
+  /** Left, declined or taken off: when, and what they were before (the organizers see it). */
+  leftAt?: number;
+  leftFrom?: 'registered' | 'waitlist' | 'invited';
 }
 
 export interface PlayEvent {

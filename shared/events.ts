@@ -275,11 +275,13 @@ export function register(ev: PlayEvent, user: User, now: number, withLink = fals
   return p;
 }
 
-function drop(ev: PlayEvent, userId: Id, status: 'left' | 'removed'): Participant[] {
+function drop(ev: PlayEvent, userId: Id, status: 'left' | 'removed', now?: number): Participant[] {
   const p = ev.participants.find(
     (x) => x.userId === userId && (isActive(x) || x.status === 'invited' || (status === 'removed' && x.status !== 'removed')),
   );
   if (!p) return fail('err_not_found', 404);
+  if (p.status === 'registered' || p.status === 'waitlist' || p.status === 'invited') p.leftFrom = p.status;
+  if (now !== undefined) p.leftAt = now;
   p.status = status;
   delete p.partnerId;
   for (const x of ev.participants) if (x.partnerId === userId) delete x.partnerId;
@@ -289,13 +291,13 @@ function drop(ev: PlayEvent, userId: Id, status: 'left' | 'removed'): Participan
 /** The player leaves, or declines an invitation (until the start). Returns who moved up from the waiting list. */
 export function leave(ev: PlayEvent, userId: Id, now: number): Participant[] {
   if (ev.status !== 'published' || now >= ev.startsAt) fail('err_event_closed');
-  return drop(ev, userId, 'left');
+  return drop(ev, userId, 'left', now);
 }
 
 /** The organizer takes someone off (they cannot sign up again by themselves). */
-export function removeParticipant(ev: PlayEvent, userId: Id): Participant[] {
+export function removeParticipant(ev: PlayEvent, userId: Id, now?: number): Participant[] {
   if (ev.status === 'finished' || ev.status === 'cancelled') fail('err_event_closed');
-  return drop(ev, userId, 'removed');
+  return drop(ev, userId, 'removed', now);
 }
 
 /**
@@ -734,6 +736,13 @@ export function eventView(
     // Names, as with the participants: for logged-in viewers.
     interested: viewerId ? (ev.interested ?? []).map((x) => x.name) : undefined,
     myInterest: !!viewerId && !!ev.interested?.some((x) => x.userId === viewerId),
+    // Who left, declined or was taken off: for the organizers, the latest first.
+    gone: canManage
+      ? ev.participants
+          .filter((p) => p.status === 'left' || p.status === 'removed')
+          .sort((a, b) => (b.leftAt ?? 0) - (a.leftAt ?? 0))
+          .map((p) => ({ userId: p.userId, name: p.name, status: p.status as 'left' | 'removed', from: p.leftFrom, at: p.leftAt }))
+      : undefined,
   };
 }
 

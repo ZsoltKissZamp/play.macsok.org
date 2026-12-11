@@ -399,6 +399,31 @@ export function EventPage() {
               </ol>
             </Card>
           )}
+          {ev.gone && ev.gone.length > 0 && (
+            <Card>
+              <h2>{t('ev_gone_title', { n: ev.gone.length })}</h2>
+              <p className="muted small">{t('ev_gone_hint')}</p>
+              <ul className="list">
+                {ev.gone.map((g) => (
+                  <li key={g.userId} className="row between">
+                    <b>{g.name}</b>
+                    <span className="muted small">
+                      {t(
+                        g.status === 'removed'
+                          ? 'ev_gone_removed'
+                          : g.from === 'invited'
+                            ? 'ev_gone_declined'
+                            : g.from === 'waitlist'
+                              ? 'ev_gone_waitlist'
+                              : 'ev_gone_left',
+                      )}
+                      {g.at !== undefined && ` · ${fmtDateTime(t, g.at)}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {!user && ev.registered + ev.waitlist > 0 && <p className="muted small">{t('ev_names_login')}</p>}
 
 

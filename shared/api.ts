@@ -429,6 +429,8 @@ export interface PlayEventView {
   /** Their names, for logged-in viewers. */
   interested?: string[];
   myInterest: boolean;
+  /** For organizers: who left, declined an invitation or was taken off (time: missing before it was kept). */
+  gone?: Array<{ userId: Id; name: string; status: 'left' | 'removed'; from?: 'registered' | 'waitlist' | 'invited'; at?: number }>;
 }
 
 export interface TournamentSummary {

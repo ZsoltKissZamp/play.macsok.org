@@ -2477,7 +2477,7 @@ export function createApp(cfg: AppConfig): Hono {
   app.delete('/api/events/:id/participants/:uid', async (c) => {
     const { ev: old, u } = await needManager(c);
     const uid = c.req.param('uid');
-    const { ev, result: up } = await changeEvent(old.id, (ev) => E.removeParticipant(ev, uid));
+    const { ev, result: up } = await changeEvent(old.id, (ev) => E.removeParticipant(ev, uid, now()));
     await logEvent('event_leave', ev, u.id, { removed: true, promoted: ids(up) }, uid);
     await mailEvent('promoted', ev, ids(up));
     return c.json(await eventRes(ev.id, u));

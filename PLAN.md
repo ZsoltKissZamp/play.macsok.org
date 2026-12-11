@@ -534,3 +534,5 @@ Döntések:
 
 **Kész (2026-12-10):** szabályok a `shared/events.ts`-ben (`setAnnounced`, `addInterest`, `removeInterest`, `signUpInterested`), `POST`/`DELETE /api/events/:id/interest`, `PATCH /api/events/:id` `announced` mezője, felület az esemény oldalán és a listakártyán.
 
+**Kiegészítés (2026-12-11): „Nem jönnek” lista a szervezőknek.** Az esemény oldalán a szervezők (admin, a helyszín pultosai és helyszín-adminjai) külön kártyán látják, ki lépett vissza, ki lépett le a várólistáról, ki utasította el a meghívót, és kit vettek le a listáról, időponttal (`Participant.leftAt`, `leftFrom`; a korábbi visszalépéseknél az idő hiányzik). A játékosok nem látják.
+

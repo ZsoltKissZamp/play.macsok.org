@@ -1718,6 +1718,40 @@ describe('API', () => {
     await boss('PATCH', `/api/events/${ev2.id}`, { status: 'cancelled' });
     expect(s.mails.map((m) => m.to)).toEqual(['bea@x.hu']);
   });
+  it('organizers see who is not coming: left, left the waiting list, declined, taken off', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    type Res = { location: { id: string } };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json.location.id;
+    const [anna, bea, cili, dani, edit] = await Promise.all(['anna', 'bea', 'cili', 'dani', 'edit'].map((n) => s.player(n)));
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const form = { locationId: id, type: 'tournament', name: 'Kupa', startsAt: t0 + 2 * 24 * 3600_000, endsAt: t0 + 2 * 24 * 3600_000 + 3600_000, tableIds: [], setupMin: 0, capacity: 2, teamForm: 'single', access: 'open' };
+    const ev = (await boss<PlayEventRes>('POST', '/api/events', form)).json.event;
+    const url = `/api/events/${ev.id}`;
+    await boss('PATCH', url, { status: 'published' });
+    for (const c of [anna, bea, cili]) await c('POST', `${url}/register`);
+    const ids = (await boss<PlayEventRes>('GET', url)).json.event.participants!;
+    const daniId = (await dani<MeRes>('GET', '/api/me')).json.user!.id;
+    await boss('POST', `${url}/invite`, { userIds: [daniId] });
+    s.tick(60_000);
+    await anna('DELETE', `${url}/register`); // was in
+    s.tick(60_000);
+    await dani('DELETE', `${url}/register`); // declined
+    await edit('POST', `${url}/register`);
+    await edit('DELETE', `${url}/register`); // from the waiting list
+    s.tick(60_000);
+    await boss('DELETE', `${url}/participants/${ids.find((p) => p.name === 'bea')!.userId}`);
+    const gone = (await boss<PlayEventRes>('GET', url)).json.event.gone!;
+    expect(gone.map((g) => [g.name, g.status, g.from])).toEqual([
+      ['bea', 'removed', 'registered'],
+      ['dani', 'left', 'invited'],
+      ['edit', 'left', 'waitlist'],
+      ['anna', 'left', 'registered'],
+    ]);
+    expect(gone.every((g) => typeof g.at === 'number')).toBe(true);
+    // Not for players.
+    expect((await cili<PlayEventRes>('GET', url)).json.event.gone).toBeUndefined();
+  });
 });
 
 async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {
