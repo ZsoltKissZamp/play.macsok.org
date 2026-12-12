@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
 import { clearLocalNames } from '../shared/games';
 import type { EventKind, Feedback, Game, Id, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../shared/types';
+import { deepFreeze, docCache } from './docCache';
 import { upgradeDoc } from '../shared/logic';
 
 export interface EventQuery {
@@ -51,6 +52,7 @@ export interface Storage {
   /** Newest first; `q` matches name or email. */
   listUsers(q?: string, limit?: number): Promise<User[]>;
 
+  /** Read only, as the events' list: the documents may be shared between requests (frozen). */
   listLocations(): Promise<LocationDoc[]>;
   getLocation(id: Id): Promise<LocationDoc | null>;
   createLocation(doc: LocationDoc): Promise<void>;
@@ -222,7 +224,7 @@ export function memoryStorage(file?: string): Storage {
     },
 
     async listLocations() {
-      return [...locations.values()].map(clone);
+      return [...locations.values()].map((x) => deepFreeze(clone(x)));
     },
     async getLocation(id) {
       const l = locations.get(id);
@@ -257,7 +259,7 @@ export function memoryStorage(file?: string): Storage {
             (q.startsBefore === undefined || e.startsAt < q.startsBefore),
         )
         .sort((a, b) => (q.newestFirst ? b.startsAt - a.startsAt : a.startsAt - b.startsAt));
-      return list.slice(0, q.limit ?? list.length).map(clone);
+      return list.slice(0, q.limit ?? list.length).map((x) => deepFreeze(clone(x)));
     },
     async getPlayEvent(id) {
       const e = playEvents.get(id);
@@ -487,6 +489,16 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
   const gameUsers = (g: Game) => `,${g.userIds.join(',')},`;
   const hasLocals = (g: Game) => (g.sides.some((s) => s.some((p) => p.local && p.name)) ? 1 : 0);
   const evOf = (r: mysql.RowDataPacket) => JSON.parse(r.data as string) as PlayEvent;
+  // Every change gives a row a later updated_at (never the same), so it tells the versions apart.
+  const versionOf = (r: mysql.RowDataPacket) => ({ id: r.id as string, rev: Number(r.updated_at) });
+  const locationCache = docCache<LocationDoc>(async (ids) => {
+    const [rows] = await pool.query<Rows>('SELECT id, updated_at, data FROM play_locations WHERE id IN (?)', [ids]);
+    return rows.map((r) => ({ ...versionOf(r), doc: upgradeDoc(JSON.parse(r.data as string) as LocationDoc) }));
+  }, 2000);
+  const eventCache = docCache<PlayEvent>(async (ids) => {
+    const [rows] = await pool.query<Rows>('SELECT id, updated_at, data FROM play_event_docs WHERE id IN (?)', [ids]);
+    return rows.map((r) => ({ ...versionOf(r), doc: evOf(r) }));
+  }, 500);
   const userOf = (r: mysql.RowDataPacket) => JSON.parse(r.data as string) as User;
   const inTransaction = async <R>(fn: (conn: mysql.PoolConnection) => Promise<R>): Promise<R> => {
     const conn = await pool.getConnection();
@@ -566,8 +578,8 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     },
 
     async listLocations() {
-      const [rows] = await pool.query<Rows>('SELECT data FROM play_locations');
-      return rows.map((r) => upgradeDoc(JSON.parse(r.data as string) as LocationDoc));
+      const [rows] = await pool.query<Rows>('SELECT id, updated_at FROM play_locations');
+      return locationCache.get(rows.map(versionOf));
     },
     async getLocation(id) {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_locations WHERE id = ?', [id]);
@@ -585,7 +597,7 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         const doc = upgradeDoc(JSON.parse(rows[0].data as string) as LocationDoc);
         const tokens = doc.tables.map((t) => t.qrToken).join();
         const result = fn(doc);
-        await conn.query('UPDATE play_locations SET data = ?, updated_at = ? WHERE id = ?', [JSON.stringify(doc), Date.now(), id]);
+        await conn.query('UPDATE play_locations SET data = ?, updated_at = GREATEST(?, updated_at + 1) WHERE id = ?', [JSON.stringify(doc), Date.now(), id]);
         if (doc.tables.map((t) => t.qrToken).join() !== tokens) await indexQr(conn, doc);
         return { doc, result };
       }),
@@ -600,11 +612,11 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       if (q.locationId) where.push('location_id = ?'), args.push(q.locationId);
       if (q.startsFrom !== undefined) where.push('starts_at >= ?'), args.push(q.startsFrom);
       if (q.startsBefore !== undefined) where.push('starts_at < ?'), args.push(q.startsBefore);
-      let sql = `SELECT data FROM play_event_docs${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`;
+      let sql = `SELECT id, updated_at FROM play_event_docs${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`;
       sql += ` ORDER BY starts_at ${q.newestFirst ? 'DESC' : 'ASC'}`;
       if (q.limit !== undefined) sql += ` LIMIT ${Math.max(0, Math.floor(q.limit))}`;
       const [rows] = await pool.query<Rows>(sql, args);
-      return rows.map(evOf);
+      return eventCache.get(rows.map(versionOf));
     },
     async getPlayEvent(id) {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_event_docs WHERE id = ?', [id]);
@@ -625,7 +637,7 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         if (!rows.length) return null;
         const ev = evOf(rows[0]);
         const result = fn(ev);
-        await conn.query('UPDATE play_event_docs SET starts_at = ?, data = ?, updated_at = ? WHERE id = ?', [
+        await conn.query('UPDATE play_event_docs SET starts_at = ?, data = ?, updated_at = GREATEST(?, updated_at + 1) WHERE id = ?', [
           ev.startsAt,
           JSON.stringify(ev),
           Date.now(),

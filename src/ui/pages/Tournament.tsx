@@ -32,13 +32,11 @@ import {
   RoundList,
   SettingsForm,
   StandingsTable,
-  formationLabel,
-  modeDesc,
-  modeLabel,
   settingsSummary,
   sideName,
   tournamentSummary,
 } from '../tournament';
+import { formationLabel, modeDesc, modeLabel } from '../tnWords';
 
 // ------------------------------------------------------------------ the tournament page
 

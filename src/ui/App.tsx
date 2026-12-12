@@ -1,26 +1,29 @@
 import { AtLocation, locKey } from './where';
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { TERMS_VERSION } from '../../shared/legal';
 import { RULES_VERSION } from '../../shared/types';
 import { api, refreshMe } from '../api';
 import { LANGS, setLang, useT, type Key, type Lang } from '../i18n';
-import { Avatar } from './components';
+import { Avatar, Loading } from './components';
+import { pages } from './lazyPages';
 import { useAction, useMe } from './hooks';
-import { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, NewOwnLocationPage, QrSheetPage } from './pages/Admin';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
-import { BarListPage, BarPage, ConfirmLinkPage } from './pages/Bar';
-import { AdminFeedbackPage, FeedbackPage } from './pages/Feedback';
 import { EventArchivePage, MyEventsPage, NOW_KEYS, nowPath, EventFormPage, EventPage, EventPosterPage } from './pages/Event';
-import { TournamentPage, TournamentWizardPage } from './pages/Tournament';
 import { HomePage } from './pages/Home';
 import { LocationPage } from './pages/Location';
-import { PhotosPage } from './pages/Photos';
-import { ProfilePage } from './pages/Profile';
-import { StatsPage } from './pages/Stats';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from './pages/Legal';
 import { RulesPage } from './pages/Rules';
 import { TablePage } from './pages/Table';
+
+// What players rarely (or never) open is downloaded when it is first opened.
+const { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, NewOwnLocationPage, QrSheetPage } = pages(() => import('./pages/Admin'));
+const { BarListPage, BarPage, ConfirmLinkPage } = pages(() => import('./pages/Bar'));
+const { AdminFeedbackPage, FeedbackPage } = pages(() => import('./pages/Feedback'));
+const { TournamentPage, TournamentWizardPage } = pages(() => import('./pages/Tournament'));
+const { PhotosPage } = pages(() => import('./pages/Photos'));
+const { ProfilePage } = pages(() => import('./pages/Profile'));
+const { StatsPage } = pages(() => import('./pages/Stats'));
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -153,43 +156,45 @@ function Gate() {
   return (
     <>
       <Banners />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/l/:id" element={<AtLocation><LocationPage /></AtLocation>} />
-        <Route path="/l/:id/photos" element={<AtLocation><PhotosPage /></AtLocation>} />
-        <Route path="/t/:qr" element={<TablePage />} />
-        <Route path="/events/past" element={<EventArchivePage />} />
-        <Route path="/my-events" element={<MyEventsPage />} />
-        <Route path="/e/:id" element={<EventPage />} />
-        <Route path="/e/:id/poster" element={<EventPosterPage />} />
-        <Route path="/e/:id/edit" element={<EventFormPage />} />
-        <Route path="/e/:id/tournament/new" element={<TournamentWizardPage />} />
-        <Route path="/e/:id/t/:tid" element={<TournamentPage />} />
-        <Route path="/l/:id/events/new" element={<AtLocation><EventFormPage /></AtLocation>} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot" element={<ForgotPage />} />
-        <Route path="/reset" element={<ResetPage />} />
-        <Route path="/verify" element={<VerifyPage />} />
-        <Route path="/rules" element={<RulesPage />} />
-        <Route path="/terms" element={<LegalPage doc="terms" />} />
-        <Route path="/privacy" element={<LegalPage doc="privacy" />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/feedback" element={<FeedbackPage />} />
-        <Route path="/admin/feedback" element={<AdminFeedbackPage />} />
-        <Route path="/me/stats" element={<StatsPage />} />
-        <Route path="/bar" element={<BarListPage />} />
-        <Route path="/bar/:id" element={<AtLocation><BarPage /></AtLocation>} />
-        <Route path="/bar/:id/qr" element={<AtLocation><QrSheetPage bar /></AtLocation>} />
-        <Route path="/c/:token" element={<ConfirmLinkPage />} />
-        <Route path="/manage" element={<ManagePage />} />
-        <Route path="/new-location" element={<NewOwnLocationPage />} />
-        <Route path="/admin" element={<AdminHomePage />} />
-        <Route path="/admin/users" element={<AdminUsersPage />} />
-        <Route path="/admin/l/:id" element={<AtLocation><AdminLocationPage /></AtLocation>} />
-        <Route path="/admin/l/:id/qr" element={<AtLocation><QrSheetPage /></AtLocation>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<Loading />}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/l/:id" element={<AtLocation><LocationPage /></AtLocation>} />
+          <Route path="/l/:id/photos" element={<AtLocation><PhotosPage /></AtLocation>} />
+          <Route path="/t/:qr" element={<TablePage />} />
+          <Route path="/events/past" element={<EventArchivePage />} />
+          <Route path="/my-events" element={<MyEventsPage />} />
+          <Route path="/e/:id" element={<EventPage />} />
+          <Route path="/e/:id/poster" element={<EventPosterPage />} />
+          <Route path="/e/:id/edit" element={<EventFormPage />} />
+          <Route path="/e/:id/tournament/new" element={<TournamentWizardPage />} />
+          <Route path="/e/:id/t/:tid" element={<TournamentPage />} />
+          <Route path="/l/:id/events/new" element={<AtLocation><EventFormPage /></AtLocation>} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot" element={<ForgotPage />} />
+          <Route path="/reset" element={<ResetPage />} />
+          <Route path="/verify" element={<VerifyPage />} />
+          <Route path="/rules" element={<RulesPage />} />
+          <Route path="/terms" element={<LegalPage doc="terms" />} />
+          <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/feedback" element={<FeedbackPage />} />
+          <Route path="/admin/feedback" element={<AdminFeedbackPage />} />
+          <Route path="/me/stats" element={<StatsPage />} />
+          <Route path="/bar" element={<BarListPage />} />
+          <Route path="/bar/:id" element={<AtLocation><BarPage /></AtLocation>} />
+          <Route path="/bar/:id/qr" element={<AtLocation><QrSheetPage bar /></AtLocation>} />
+          <Route path="/c/:token" element={<ConfirmLinkPage />} />
+          <Route path="/manage" element={<ManagePage />} />
+          <Route path="/new-location" element={<NewOwnLocationPage />} />
+          <Route path="/admin" element={<AdminHomePage />} />
+          <Route path="/admin/users" element={<AdminUsersPage />} />
+          <Route path="/admin/l/:id" element={<AtLocation><AdminLocationPage /></AtLocation>} />
+          <Route path="/admin/l/:id/qr" element={<AtLocation><QrSheetPage /></AtLocation>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { getLang, loadLang } from './i18n';
+import { reloadOnNewVersion } from './newVersion';
 import { App } from './ui/App';
 import { routeOf } from './ui/links';
 import { rememberSource } from './ui/source';
@@ -13,6 +14,7 @@ rememberSource(location.search);
 const route = routeOf(location.search);
 if (route) history.replaceState(null, '', `/#${route}`);
 
+reloadOnNewVersion();
 document.documentElement.lang = getLang();
 initTheme();
 

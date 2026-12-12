@@ -23,7 +23,7 @@ import { fmtDateTime, fmtTime } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { PlayQueue } from '../PlayQueue';
 import { Tabs } from '../Tabs';
-import { modeLabel } from '../tournament';
+import { modeLabel } from '../tnWords';
 
 /** The link in an event's QR code; with the invitation's secret, its invitation link. */
 export const eventLink = (id: string, invite?: string) =>
@@ -1135,8 +1135,10 @@ function formOf(ev: PlayEventView): Form {
 
 /** New event (/l/:id/events/new) or editing one (/e/:id/edit). */
 export function EventFormPage() {
-  const { id } = useParams();
+  // Both addresses have an :id: at a location (AtLocation) it is the location's, not an event's.
   const locId = useLocId();
+  const { id: param } = useParams();
+  const id = locId ? undefined : param;
   const ev = usePoll(() => (id ? api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`) : Promise.resolve(null)), [id], 0);
   const locationId = locId || ev.data?.event.locationId;
   const bar = usePoll(() => (locationId ? api<BarRes>('GET', `/bar/${locationId}`) : Promise.resolve(null)), [locationId], 0);

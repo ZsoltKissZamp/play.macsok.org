@@ -322,11 +322,11 @@ export function createApp(cfg: AppConfig): Hono {
   /** Those made before locations had a name in the address get theirs: once, at the first request. */
   let slugsDone: Promise<void> | null = null;
   const fillSlugs = async () => {
-    const all = (await storage.listLocations()).sort((a, b) => a.createdAt - b.createdAt);
-    for (const d of all) {
+    const all = (await storage.listLocations()).map((d) => ({ id: d.id, name: d.name, createdAt: d.createdAt, slug: d.slug, oldSlugs: d.oldSlugs }));
+    for (const d of all.sort((a, b) => a.createdAt - b.createdAt)) {
       if (d.slug) continue;
-      d.slug = freeSlug(d.name, all, d.id);
-      await storage.updateLocation(d.id, (x) => void (x.slug ??= d.slug));
+      const slug = (d.slug = freeSlug(d.name, all, d.id));
+      await storage.updateLocation(d.id, (x) => void (x.slug ??= slug));
     }
   };
   /** A location; a soft-deleted one only when asked for (admin pages). */

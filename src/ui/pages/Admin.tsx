@@ -11,6 +11,7 @@ import { useT, type Key } from '../../i18n';
 import { Avatar, BackLink, fromHere, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, SportCounts, SportLabel, StateBadge, tableLink, UnofficialTag } from '../components';
 import { fmtDateTime, lockKey } from '../format';
 import { HoursForm } from '../Hours';
+import { OwnLocationCta } from '../OwnLocationCta';
 import { Tabs } from '../Tabs';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -56,22 +57,6 @@ export function ManagePage() {
       )}
       <OwnLocationCta />
     </div>
-  );
-}
-
-/** PLAN.md 13.: a user who has no own location yet may make one. */
-export function OwnLocationCta() {
-  const t = useT();
-  const me = useMe();
-  if (!me?.canCreateLocation) return null;
-  return (
-    <Card>
-      <h3>{t('own_create')}</h3>
-      <p className="muted small">{t('own_create_text')}</p>
-      <Link className="btn self-start" to="/new-location">
-        + {t('own_create')}
-      </Link>
-    </Card>
   );
 }
 

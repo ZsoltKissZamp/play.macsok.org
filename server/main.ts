@@ -64,6 +64,13 @@ async function main() {
   const publicDir = join(here, 'public');
   if (existsSync(join(publicDir, 'index.html'))) {
     const root = relative(process.cwd(), publicDir) || '.';
+    // The built files' names change with their content. One that is gone (a page opened before an
+    // update asks for it) is "not found", not the start page.
+    app.use(
+      '/assets/*',
+      serveStatic({ root, onFound: (_path, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable') }),
+    );
+    app.all('/assets/*', (c) => c.text('Not found', 404));
     app.use('/*', serveStatic({ root }));
     app.get('*', serveStatic({ path: join(root, 'index.html') }));
   }

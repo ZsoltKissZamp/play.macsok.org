@@ -1,3 +1,4 @@
+import { OwnLocationCta } from '../OwnLocationCta';
 import { locKey } from '../where';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -9,7 +10,6 @@ import { imgUrl } from '../images';
 import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
 import { EventList } from './Event';
-import { OwnLocationCta } from './Admin';
 import { GamesToConfirm } from './Game';
 import { scannedRoute } from '../links';
 import { Scanner } from '../Scanner';

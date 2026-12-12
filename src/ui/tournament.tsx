@@ -5,14 +5,11 @@ import { bracketPlaces, modeById } from '../../shared/engine/modes';
 import { evaluateSets, formatScore } from '../../shared/engine/result';
 import { computeStandings } from '../../shared/engine/standings';
 import { canEditMatch } from '../../shared/engine/tournament';
-import type { Formation, Match, MatchSettings, ModeId, SetScore, Side, Tournament } from '../../shared/engine/types';
-import { useT, type Key, type T } from '../i18n';
+import type { Match, MatchSettings, SetScore, Side, Tournament } from '../../shared/engine/types';
+import { useT, type T } from '../i18n';
+import { formationLabel, modeLabel } from './tnWords';
 
 // ------------------------------------------------------------------ words
-
-export const modeLabel = (t: T, id: ModeId) => t(`tn_mode_${id}` as Key);
-export const modeDesc = (t: T, id: ModeId) => t(`tn_mode_${id}_desc` as Key);
-export const formationLabel = (t: T, f: Formation) => t(`tn_formation_${f}` as Key);
 
 export function settingsSummary(t: T, s: MatchSettings): string {
   const parts = [
