@@ -2,6 +2,7 @@
 // or an answer of the server's that says it failed (5xx), fails the test.
 import { test as base, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { TERMS_VERSION } from '../../shared/account/legal';
+import type { BarRes } from '../../shared/api';
 
 export type Who = 'admin' | 'pult' | 'jatekos' | 'user' | 'guest';
 
@@ -13,7 +14,10 @@ export const SLUG = 'teszt-klub';
 const sessions = new Map<Who, Awaited<ReturnType<BrowserContext['storageState']>>>();
 
 async function open(browser: Browser, who: Who, problems: string[]): Promise<Page> {
-  const context = await browser.newContext({ storageState: sessions.get(who) });
+  // After a failed test Playwright goes on in a new process, where everybody logs in again: each
+  // process has its own address, so the failures do not add up to the limit (429).
+  const extraHTTPHeaders = { 'x-forwarded-for': `10.0.0.${test.info().workerIndex + 1}` };
+  const context = await browser.newContext({ storageState: sessions.get(who), extraHTTPHeaders });
   await context.addInitScript(() => void (location.protocol === 'http:' && localStorage.setItem('play_notice', '99')));
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(`${who}: ${e.message}`));
@@ -56,8 +60,23 @@ export async function tournamentEvent(admin: Page, name: string, startsAt: numbe
   return event.id;
 }
 
+/**
+ * What a failed test left behind would fail its retry and the tests after it (one server for all):
+ * ends the bookings, takes the equipment back, and switches off the tables that are not the seed's.
+ */
+async function tidy(admin: Page) {
+  const bar = () => call<BarRes>(admin, 'GET', `/bar/${LOCATION}`);
+  const { location, ballsOut } = await bar();
+  for (const b of ballsOut) await call(admin, 'POST', `/bar/${LOCATION}/bookings/${b.bookingId}/ball`, { ball: 'back' });
+  for (const x of location.tables) {
+    if (x.bookingId && x.state === 'pending') await call(admin, 'POST', `/bar/${LOCATION}/bookings/${x.bookingId}/reject`, { reason: 'other', note: 'e2e' });
+    if (x.bookingId && x.state === 'busy') await call(admin, 'POST', `/bar/${LOCATION}/bookings/${x.bookingId}/end`);
+    if (!x.id.startsWith('dev-')) await call(admin, 'PATCH', `/admin/locations/${LOCATION}/tables/${x.id}`, { active: false });
+  }
+}
+
 export const test = base.extend<{ as: (who: Who) => Promise<Page> }>({
-  as: async ({ browser }, use) => {
+  as: async ({ browser }, use, info) => {
     const problems: string[] = [];
     const pages: Page[] = [];
     await use(async (who) => {
@@ -66,6 +85,11 @@ export const test = base.extend<{ as: (who: Who) => Promise<Page> }>({
       return p;
     });
     for (const p of pages) await p.context().close();
+    if (info.status !== info.expectedStatus) {
+      const admin = await open(browser, 'admin', []);
+      await tidy(admin);
+      await admin.context().close();
+    }
     expect(problems).toEqual([]);
   },
 });

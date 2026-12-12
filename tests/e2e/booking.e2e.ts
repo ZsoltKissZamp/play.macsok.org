@@ -42,7 +42,8 @@ test('at a darts board the texts are about the equipment, not a ball', async ({ 
   const admin = await as('admin');
   const name = 'Darts próba';
   const { location } = await call<{ location: { tables: Array<{ id: string; name: string; qrToken: string }> } }>(admin, 'POST', `/admin/locations/${LOCATION}/tables`, { name, sport: 'darts' });
-  const table = location.tables.find((x) => x.name === name)!;
+  // The last one: a retry finds the first try's, switched off.
+  const table = location.tables.filter((x) => x.name === name).at(-1)!;
   const player = await as('user');
   await player.goto(`/#/t/${table.qrToken}`);
   await player.getByRole('button', { name: 'Igen, rendben van' }).click();

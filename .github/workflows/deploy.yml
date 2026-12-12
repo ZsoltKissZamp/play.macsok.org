@@ -33,6 +33,14 @@ jobs:
       # The built app in a real browser (tests/e2e/): what fails here is not published.
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npx playwright test
+      # Screenshots and traces of what failed (npx playwright show-trace trace.zip).
+      - if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-tests
+          path: test-results
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Assemble the deploy folder
         run: |
           mkdir deploy
