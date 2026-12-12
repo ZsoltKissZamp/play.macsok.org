@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIONS, DEFAULT_SETTINGS, type Formation, type ModeId, type Player, type Tournament } from '../../shared/engine/types';
-import { eliminationPlaces } from '../../shared/engine/modes';
+import { eliminationPlaces } from '../../shared/engine/modes/elimination';
 import { circleRounds } from '../../shared/engine/pairing';
 import { evaluateSets } from '../../shared/engine/result';
 import { aliveIds, computeStandings } from '../../shared/engine/standings';

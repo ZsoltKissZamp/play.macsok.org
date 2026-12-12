@@ -8,9 +8,10 @@
 //   4k players:   points are the group Z_(n-1) plus one fixed point (∞, written -1).
 // The base rounds below were found by computer search and are checked by the tests.
 // 9 players has no solution over Z_9, so it uses the group Z_3 × Z_3.
-import type { Id, Match, Tournament } from './types';
-import { fail, msg, type Msg } from './msg';
-import { makeMatch } from './pairing';
+import type { Id, Match, Tournament } from '../types';
+import { fail, msg, type Msg } from '../msg';
+import { makeMatch } from '../pairing';
+import { allDone, type ModeDef } from './common';
 
 type Game = [number, number, number, number]; // [a, b] vs [c, d]
 const INF = -1;
@@ -63,3 +64,16 @@ export function startWhist(t: Tournament): Match[] {
     ...(sitOut === null ? [] : [makeMatch(r + 1, [ids[sitOut]], [])]),
   ]);
 }
+
+export const whist: ModeDef = {
+  id: 'whist',
+  formations: ['rotating'],
+  minParticipants: 4,
+  roundByRound: false,
+  naturalEnd: true,
+  allowsDraw: true,
+  usesPoints: true,
+  sizeProblem: whistSizeProblem,
+  start: startWhist,
+  isFinished: allDone,
+};

@@ -65,7 +65,7 @@ A kód felépítése (egy mappa `index.ts`-e mondja meg, mit ad ki magából):
 - `server/app/`: az API. `routes/` a végpontok témánként mappában (`account`, `locations`, `pictures`, `admin`, `events`), `context/` a közös részek (jogosultság, helyszín betöltése és módosítása, levelek, napló), `middleware.ts` a minden kérésre érvényes rész.
 - `server/mail/`: a kimenő levelek szövege és küldése.
 - `server/storage/`: az adattárolás, `mysql.ts` élesben, `memory.ts` fejlesztéskor és a tesztekben.
-- `shared/`: a szerver és a felület közös szabályai; `shared/types/` az adatok, `shared/api/` az API válaszai, `shared/logic/` a foglalás, a sor és a pult, `shared/location/` a helyszín és az asztalok (nyitvatartás, név a címben, típusok), `shared/account/` a fiók (feltételek, törlés, statisztika), `shared/games/` a közös játék, `shared/events/` az események, `shared/engine/` a versenyek.
+- `shared/`: a szerver és a felület közös szabályai; `shared/types/` az adatok, `shared/api/` az API válaszai, `shared/logic/` a foglalás, a sor és a pult, `shared/location/` a helyszín és az asztalok (nyitvatartás, név a címben, típusok), `shared/account/` a fiók (feltételek, törlés, statisztika), `shared/games/` a közös játék, `shared/events/` az események, `shared/engine/` a versenyek (`modes/`: lebonyolítási rendszerenként egy fájl).
 - `src/app/`: az app indulása és váza (útvonalak, menü, téma, kívülről jövő linkek), `src/api/`: kapcsolat a szerverrel.
 - `src/ui/pages/`: az oldalak mappánként (`account`, `location`, `table`, `event`, `tournament`, `bar`, `admin`, `info`). `src/ui/components/` a közös elemek, `src/ui/lib/` a közös segédek, `src/ui/tournament/` a versenynézetek, `src/ui/styles/` a stílusok (a sorrendjük számít, lásd `index.css`).
 

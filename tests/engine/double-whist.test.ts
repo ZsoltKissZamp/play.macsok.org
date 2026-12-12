@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIONS, DEFAULT_SETTINGS, type Formation, type ModeId, type Player, type Tournament } from '../../shared/engine/types';
-import { doublePlaces } from '../../shared/engine/double';
+import { doublePlaces } from '../../shared/engine/modes/double';
 import { computeStandings } from '../../shared/engine/standings';
 import { canEditMatch, createTournament, isComplete, recordResult, validateInput } from '../../shared/engine/tournament';
 import { pairKey, seededRng } from '../../shared/engine/util';
-import { WHIST_SIZES, whistSchedule } from '../../shared/engine/whist';
+import { WHIST_SIZES, whistSchedule } from '../../shared/engine/modes/whist';
 
 const players = (n: number): Player[] =>
   Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, level: null, position: 'any', archived: false, createdAt: 0 }));

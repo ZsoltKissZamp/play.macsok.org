@@ -11,8 +11,9 @@
 // result the whole bracket is re-resolved from the feeds, so corrections ripple through.
 // A feed that can never produce anyone (the loser of a bye) is "dead": a match with one dead
 // feed becomes a bye, with two it is void.
-import type { BracketStage, Id, Match, Tournament } from './types';
-import { bracketOrder, makeMatch, nextPow2 } from './pairing';
+import type { BracketStage, Id, Match, Tournament } from '../types';
+import { bracketOrder, makeMatch, nextPow2 } from '../pairing';
+import type { ModeDef } from './common';
 
 type Feed = { seed: number } | { from: string; take: 'win' | 'lose' };
 
@@ -193,3 +194,17 @@ export function doublePlaces(t: Tournament): Map<Id, number> {
   }
   return places;
 }
+
+export const doubleElimination: ModeDef = {
+  id: 'double_elimination',
+  formations: ['single', 'fixed_pairs', 'draw_pairs'],
+  minParticipants: 3,
+  roundByRound: false,
+  naturalEnd: true,
+  allowsDraw: false,
+  usesPoints: false,
+  bracket: 'double',
+  start: startDouble,
+  afterResult: resolveDouble,
+  isFinished: doubleFinished,
+};
