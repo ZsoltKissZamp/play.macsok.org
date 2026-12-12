@@ -66,7 +66,7 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
         storage.listGames({ locationId: doc.id, from }),
       ]);
       const listed = new Map(users.filter((x) => x.rankingAt && x.status !== 'banned' && !L.bannedHere(doc, x.id)).map((x) => [x.id, x]));
-      const rows = rankingOf([...listed.keys()], events, games, from).slice(0, RANKING_ROWS).map(({ userId, ...r }) => {
+      const rows = rankingOf([...listed.keys()], events.filter((ev) => !ev.deletedAt), games, from).slice(0, RANKING_ROWS).map(({ userId, ...r }) => {
         const { name, avatarId } = listed.get(userId)!;
         return { userId, ...r, name, ...(avatarId ? { avatarId } : {}) };
       });

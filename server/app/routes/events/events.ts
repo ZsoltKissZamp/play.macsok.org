@@ -1,7 +1,7 @@
 // Events: making, changing, signing up, inviting.
 import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
-import type { PlayEventSummary } from '../../../../shared/api';
+import type { DeletedEvent, PlayEventSummary } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
 import { EVENT_MAX_MS, isMultiDay } from '../../../../shared/events/eventForm';
 import * as E from '../../../../shared/events';
@@ -14,7 +14,7 @@ import type { Ctx } from '../../context';
 
 export function eventsRoutes(app: Hono, ctx: Ctx) {
   const {
-    storage, now, actionLimit, limit, currentUser, needUser, liveLocations, loadDoc, needLocalAdmin, canManage, linkOk,
+    storage, now, actionLimit, limit, currentUser, needUser, needAdmin, liveLocations, loadDoc, needLocalAdmin, canManage, linkOk,
     canSeeEvent, loadEvent, needManager, changeEvent, syncHold, eventRes, logEvent, mailEvent, ids, noteVisit,
   } = ctx;
 
@@ -124,6 +124,50 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
       await mailEvent('changed', ev, active.filter((id) => !up.some((p) => p.userId === id)));
     await mailEvent('promoted', ev, ids(up));
     return c.json(await eventRes(ev.id, u));
+  });
+
+  /**
+   * An admin deletes an event, whatever its state: it disappears for everyone, its results count
+   * nowhere, but its data stays and an admin may restore it. One that was still ahead (or on) is
+   * called off with it: its tables are free, its players are told; restored, it is a cancelled one.
+   */
+  app.post('/api/events/:id/delete', async (c) => {
+    const admin = await needAdmin(c);
+    const { ev: old } = await loadEvent(c);
+    const t = now();
+    const { ev, result: calledOff } = await changeEvent(old.id, (ev) => {
+      if (ev.deletedAt) return false;
+      const ahead = ev.status === 'published' && ev.endsAt > t;
+      if (ahead) E.setStatus(ev, 'cancelled', t);
+      ev.deletedAt = t;
+      return ahead;
+    });
+    await syncHold(ev);
+    await logEvent('event_delete', ev, admin.id);
+    if (calledOff) await mailEvent('cancelled', ev, ids(ev.participants.filter((p) => E.isActive(p) || E.isInvited(p))));
+    else if (ev.status === 'draft' && ev.announced) await mailEvent('cancelled', ev, (ev.interested ?? []).map((x) => x.userId));
+    return c.json({ ok: true });
+  });
+
+  app.post('/api/events/:id/restore', async (c) => {
+    const admin = await needAdmin(c);
+    const old = await storage.getPlayEvent(c.req.param('id'));
+    if (!old?.deletedAt) return fail('err_not_found', 404);
+    await loadDoc(old.locationId); // not at a deleted location
+    const { ev } = await changeEvent(old.id, (ev) => void delete ev.deletedAt);
+    await logEvent('event_restore', ev, admin.id);
+    return c.json(await eventRes(ev.id, admin));
+  });
+
+  /** The deleted ones, of the locations there are, the last deleted first. */
+  app.get('/api/admin/deleted-events', async (c) => {
+    await needAdmin(c);
+    const docs = new Map((await liveLocations()).map((d) => [d.id, d]));
+    const list: DeletedEvent[] = (await storage.listPlayEvents())
+      .filter((ev) => ev.deletedAt && docs.has(ev.locationId))
+      .map((ev) => ({ id: ev.id, name: ev.name, locationName: docs.get(ev.locationId)!.name, startsAt: ev.startsAt, endsAt: ev.endsAt, deletedAt: ev.deletedAt! }))
+      .sort((a, b) => b.deletedAt - a.deletedAt);
+    return c.json(list);
   });
 
   /**

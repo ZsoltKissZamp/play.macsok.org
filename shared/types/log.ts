@@ -30,6 +30,8 @@ export type EventKind =
   | 'unban'
   | 'role'
   | 'event_change'
+  | 'event_delete'
+  | 'event_restore'
   | 'event_join'
   | 'event_interest'
   | 'event_uninterest'

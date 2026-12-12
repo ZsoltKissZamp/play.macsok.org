@@ -193,3 +193,24 @@ test('a new event from the admin pages: for a chosen location, or on the locatio
   await page.locator('.ev-form button[type=submit], .ev-form .btn-primary').last().click();
   await expect(page.locator('main h1')).toContainText('Admin kupa');
 });
+
+test('an admin deletes an event and restores it; the bar only calls it off', async ({ as }) => {
+  const page = await as('admin');
+  const bar = await as('pult');
+  const id = await tournamentEvent(page, 'Törlendő kupa', inHours(60));
+  await bar.goto(`/#/e/${id}?tab=manage`);
+  await expect(bar.getByRole('button', { name: 'Lemondás' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Esemény törlése' })).toHaveCount(0);
+
+  page.on('dialog', (d) => void d.accept());
+  await page.goto(`/#/e/${id}?tab=manage`);
+  await page.getByRole('button', { name: 'Esemény törlése' }).click();
+  await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('main')).not.toContainText('Törlendő kupa');
+
+  await page.goto('/#/admin?tab=events');
+  await page.getByText(/Törölt események/).click();
+  await page.locator('li', { hasText: 'Törlendő kupa' }).getByRole('button', { name: 'Visszaállítás' }).click();
+  await expect(page.locator('main h1')).toContainText('Törlendő kupa');
+  await expect(page.locator('main .alert-danger')).toContainText('lemondták');
+});

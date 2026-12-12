@@ -324,4 +324,53 @@ describe('API: events', () => {
     s.tick(at + 4 * 3600_000 - Date.UTC(2026, 11, 7, 17, 0));
     expect(await mine(anna)).toEqual([]);
   });
+
+  it('an admin deletes an event: gone for everyone, the players told, the tables free; and restores it', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    const gabi = await s.player('gabi');
+    type Res = { location: { id: string; tables: Array<{ id: string }> } };
+    const loc = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json.location;
+    await boss('POST', `/api/admin/locations/${loc.id}/managers`, { email: 'gabi@x.hu' });
+    const at = Date.UTC(2026, 11, 8, 17, 0);
+    const form = { locationId: loc.id, type: 'tournament', name: 'Kupa', startsAt: at, endsAt: at + 4 * 3600_000, tableIds: [loc.tables[0].id], setupMin: 0, capacity: null, teamForm: 'single', access: 'open' };
+    const ev = (await boss<PlayEventRes>('POST', '/api/events', form)).json.event;
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    await anna('POST', `/api/events/${ev.id}/register`);
+    expect((await s.storage.getLocation(loc.id))!.eventHolds).toHaveLength(1);
+
+    // Admins only: not the players, nor the location's local admin.
+    for (const c of [anna, gabi]) {
+      expect((await c('POST', `/api/events/${ev.id}/delete`)).status).toBe(403);
+      expect((await c('GET', '/api/admin/deleted-events')).status).toBe(403);
+    }
+    expect((await boss('POST', `/api/events/${ev.id}/restore`)).status).toBe(404); // not deleted
+    const mails = s.mails.length;
+    expect((await boss('POST', `/api/events/${ev.id}/delete`)).status).toBe(200);
+    expect(s.mails.slice(mails).map((m) => [m.to, m.subject])).toEqual([['anna@x.hu', 'Elmarad: Kupa – MACSOK Play']]);
+    for (const c of [boss, gabi, anna]) {
+      expect((await c('GET', `/api/events/${ev.id}`)).status).toBe(404);
+      expect((await c<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
+    }
+    expect((await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' })).status).toBe(404);
+    expect((await anna<MeRes>('GET', '/api/me')).json.myEvents).toEqual([]);
+    expect((await s.storage.getLocation(loc.id))!.eventHolds).toEqual([]);
+
+    const deleted = (await boss<Array<{ id: string; name: string }>>('GET', '/api/admin/deleted-events')).json;
+    expect(deleted).toMatchObject([{ id: ev.id, name: 'Kupa', locationName: 'Klub' }]);
+    expect((await anna('POST', `/api/events/${ev.id}/restore`)).status).toBe(403);
+    // Back as a cancelled one, with its players; it can be opened again.
+    expect((await boss<PlayEventRes>('POST', `/api/events/${ev.id}/restore`)).json.event).toMatchObject({ status: 'cancelled', registered: 1 });
+    expect((await boss('GET', '/api/admin/deleted-events')).json).toEqual([]);
+    expect((await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' })).status).toBe(200);
+
+    // A past one keeps its state, and nobody is told.
+    s.tick(at + 5 * 3600_000 - Date.UTC(2026, 11, 7, 17, 0));
+    const before = s.mails.length;
+    await boss('POST', `/api/events/${ev.id}/delete`);
+    expect((await anna<PlayEventSummary[]>('GET', '/api/events?past=1')).json).toEqual([]);
+    expect(s.mails.length).toBe(before);
+    expect((await boss<PlayEventRes>('POST', `/api/events/${ev.id}/restore`)).json.event.status).toBe('published');
+  });
 });

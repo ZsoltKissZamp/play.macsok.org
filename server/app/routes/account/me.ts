@@ -62,7 +62,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
     const stats = computeUserStats(
       u.id,
       log,
-      events,
+      events.filter((ev) => !ev.deletedAt),
       { location: (id) => byId.get(id)?.name, table: (l, tid) => byId.get(l)?.tables.find((x) => x.id === tid)?.name },
       t,
       from === null ? {} : { from },

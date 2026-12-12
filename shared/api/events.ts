@@ -2,6 +2,16 @@
 import type { Formation, ModeId, Tournament } from '../engine/types';
 import type { EventAccess, EventMode, EventStatus, EventType, Id, MatchReport, ParticipantStatus, ResultConfirm, Sport, TeamForm } from '../types';
 
+/** For the admins: a deleted event, which they may restore. */
+export interface DeletedEvent {
+  id: Id;
+  name: string;
+  locationName: string;
+  startsAt: number;
+  endsAt: number;
+  deletedAt: number;
+}
+
 export interface PlayEventSummary {
   id: Id;
   locationId: Id;

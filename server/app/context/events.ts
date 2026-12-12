@@ -29,11 +29,12 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
   const linkOk = (ev: PlayEvent, token: string | undefined | null) => !!ev.inviteToken && !!token && token === ev.inviteToken;
 
   /**
-   * Organizers see every event of their location. Others: not drafts; an open event at a
+   * A deleted one nobody sees. Organizers see every other event of their location. Others: not drafts; an open event at a
    * public location is for everyone, any other for those on its list, the invited and those
    * with its invitation link.
    */
   function canSeeEvent(u: User | null, ev: PlayEvent, doc: LocationDoc, token?: string | null): boolean {
+    if (ev.deletedAt) return false;
     if (runsEvent(u, ev, doc)) return true;
     // A draft shown ahead (PLAN.md 18): like a published open event.
     if (ev.status === 'draft') return !!ev.announced && ev.access === 'open' && doc.public;

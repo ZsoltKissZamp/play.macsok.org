@@ -66,6 +66,8 @@ export interface Participant {
 export interface PlayEvent {
   id: Id;
   locationId: Id;
+  /** Deleted by an admin: nobody sees it, it counts nowhere, and an admin may restore it. */
+  deletedAt?: number;
   /** The tournaments of a booking (shared/games/cup.ts): in no list, run by the booker, on this table. */
   booking?: { id: Id; tableId: Id };
   type: EventType;

@@ -1,12 +1,12 @@
 // The organizer's part of the event page: its state, results, walk-ins, invitations.
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { PlayEventRes, PlayEventView } from '../../../../shared/api';
 import type { EventStatus } from '../../../../shared/types';
-import { api } from '../../../api';
+import { api, refreshMe } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Card, ErrorBox, fromHere, Qr } from '../../components';
-import { useAction, useNow, usePoll } from '../../lib/hooks';
+import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { eventLink } from './common';
 import type { Send } from './signup';
@@ -15,6 +15,19 @@ export function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean;
   const t = useT();
   const status = (s: EventStatus, ask?: Key) => () => (!ask || confirm(t(ask))) && onSend('PATCH', '', { status: s });
   const open = ev.status === 'draft' || ev.status === 'published';
+  const admin = useMe()?.user?.role === 'admin';
+  const nav = useNavigate();
+  const del = useAction();
+  const remove = () =>
+    confirm(t('ev_delete_confirm', { name: ev.name })) &&
+    void del
+      .run(() => api('POST', `/events/${ev.id}/delete`))
+      .then((r) => {
+        if (!r) return;
+        // It may have been the header's "My event".
+        refreshMe().catch(() => undefined);
+        nav(`/l/${locKey(ev.locationId)}?tab=events`, { replace: true });
+      });
   const canUnpublish = ev.status === 'published' && ev.registered + ev.waitlist === 0;
   const now = useNow(15000);
   // An unofficial location's event stays a draft: not published again either.
@@ -85,11 +98,21 @@ export function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean;
       <div className="manage-section">
         <ResultConfirmBox ev={ev} busy={busy} onSend={onSend} />
       </div>
-      {open && (
+      {(open || admin) && (
         <div className="danger-zone">
-          <button className="btn btn-sm btn-danger-outline" disabled={busy} onClick={status('cancelled', 'ev_cancel_confirm')}>
-            {t('ev_cancel')}
-          </button>
+          <ErrorBox error={del.error} />
+          <div className="row">
+            {open && (
+              <button className="btn btn-sm btn-danger-outline" disabled={busy || del.busy} onClick={status('cancelled', 'ev_cancel_confirm')}>
+                {t('ev_cancel')}
+              </button>
+            )}
+            {admin && (
+              <button className="btn btn-sm btn-danger-outline" disabled={busy || del.busy} onClick={remove}>
+                {t('ev_delete')}
+              </button>
+            )}
+          </div>
         </div>
       )}
     </Card>

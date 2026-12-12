@@ -13,6 +13,7 @@ import { locKey } from '../../lib/where';
 import { EventList } from '../event';
 import { AdminFeedback } from '../info/Feedback';
 import { AdminUsers } from './AdminUsers';
+import { DeletedEvents } from './DeletedEvents';
 import { SignupSources } from './signups';
 import { AdminTableTypes } from './tableTypes';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
@@ -131,7 +132,7 @@ export function AdminHomePage() {
               </>
             ),
           },
-          { id: 'events', label: t('ev_title'), content: <EventList locations={mine ?? []} /> },
+          { id: 'events', label: t('ev_title'), content: <><EventList locations={mine ?? []} /><DeletedEvents /></> },
           {
             id: 'new',
             label: t('admin_new_location'),
