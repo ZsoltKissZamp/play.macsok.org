@@ -308,6 +308,20 @@ export function createApp(cfg: AppConfig): Hono {
   /** PLAN.md 13.: a verified user who is not banned (nor an admin: they have the admin form) makes one own location. */
   const mayCreateOwn = (u: User, all: LocationDoc[]) => u.verified && u.status !== 'banned' && !isAdmin(u) && O.canCreateOwn(all, u.id);
 
+  /** What the user takes part in: now (bookings, running tournaments), and published events not over yet, soonest first. */
+  async function takesPartIn(u: User, docs: LocationDoc[], t: number): Promise<Pick<MeRes, 'myNow' | 'myEvents'>> {
+    const live = new Map(docs.map((d) => [d.id, d]));
+    const res: Pick<MeRes, 'myNow' | 'myEvents'> = { myNow: L.sessionsOf(docs, u.id, t), myEvents: [] };
+    for (const ev of await storage.listPlayEvents({ startsFrom: t - EVENT_MAX_MS - E.OVERRUN_MS })) {
+      const doc = live.get(ev.locationId);
+      if (!doc || !canSeeEvent(u, ev, doc)) continue;
+      res.myNow.push(...E.tournamentsNow(ev, doc, u.id, t));
+      // Waiting in line counts too.
+      if (ev.status === 'published' && ev.endsAt > t && E.isSignedUp(ev, u.id)) res.myEvents.push(ev.id);
+    }
+    return res;
+  }
+
   async function me(_c: Context, user: User | null): Promise<MeRes> {
     const all = await storage.listLocations();
     const docs = all.filter((d) => !d.deletedAt);
@@ -331,6 +345,7 @@ export function createApp(cfg: AppConfig): Hono {
       activity: user ? L.activityOf(docs, user.id, t) : null,
       barOf: barLocations(user, docs),
       manageOf: managedLocations(user, docs),
+      ...(user ? await takesPartIn(user, docs, t) : { myNow: [], myEvents: [] }),
       ...(user && O.ownLocationOf(all, user.id) ? { ownLocationId: O.ownLocationOf(all, user.id)!.id } : {}),
       canCreateLocation: !!user && mayCreateOwn(user, all),
       google: !!cfg.google,

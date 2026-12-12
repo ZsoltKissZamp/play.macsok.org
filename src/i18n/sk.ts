@@ -9,6 +9,12 @@ export const sk: Record<Key, string> = {
   nav_login: 'Prihlásiť',
   nav_admin: 'Admin',
   nav_bar: 'Bar',
+  nav_my_event: 'Moje podujatie',
+  nav_my_events: 'Moje podujatia',
+  nav_my_booking: 'Moja rezervácia',
+  nav_my_game: 'Moja hra',
+  nav_my_tournament: 'Môj turnaj',
+  nav_my_now: 'Práve prebieha',
   nav_users: 'Používatelia',
 
   loading: 'Načítava sa…',

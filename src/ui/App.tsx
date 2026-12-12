@@ -3,14 +3,14 @@ import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 
 import { TERMS_VERSION } from '../../shared/legal';
 import { RULES_VERSION } from '../../shared/types';
 import { api, refreshMe } from '../api';
-import { LANGS, setLang, useT, type Lang } from '../i18n';
+import { LANGS, setLang, useT, type Key, type Lang } from '../i18n';
 import { Avatar } from './components';
 import { useAction, useMe } from './hooks';
 import { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, NewOwnLocationPage, QrSheetPage } from './pages/Admin';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
 import { BarListPage, BarPage, ConfirmLinkPage } from './pages/Bar';
 import { AdminFeedbackPage, FeedbackPage } from './pages/Feedback';
-import { EventArchivePage, EventFormPage, EventPage, EventPosterPage } from './pages/Event';
+import { EventArchivePage, MyEventsPage, NOW_KEYS, nowPath, EventFormPage, EventPage, EventPosterPage } from './pages/Event';
 import { TournamentPage, TournamentWizardPage } from './pages/Tournament';
 import { HomePage } from './pages/Home';
 import { LocationPage } from './pages/Location';
@@ -87,12 +87,36 @@ function Header() {
   const { pathname } = useLocation();
   const at = pathname.match(/^\/(?:admin\/l|bar)\/([^/]+)/)?.[1];
   const onManaged = !!at && manages.includes(at);
+  // First what they are playing in now, else the events ahead: straight to the only one, or a choice.
+  const myNow = me?.myNow ?? [];
+  const myEvents = me?.myEvents ?? [];
+  const mine: Array<{ to: string; label: Key }> = myNow.length
+    ? myNow.map((x) => ({ to: nowPath(x), label: NOW_KEYS[x.kind] }))
+    : myEvents.map((id) => ({ to: `/e/${id}`, label: 'nav_my_event' }));
+  const onMine = mine.some((x) => pathname === x.to || pathname.startsWith(`${x.to}/`));
+  // An organizer may add or remove them, tournaments start, bookings end: looked up again now and then.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const refresh = () => void (document.visibilityState === 'visible' && refreshMe().catch(() => undefined));
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [userId]);
   return (
     <header className="top no-print">
       <Link to="/" className="brand" aria-label={t('app_name')} title={t('app_name')}>
         <BrandIcon />
       </Link>
       <nav>
+        {mine.length > 0 && (
+          <NavLink to={mine.length === 1 ? mine[0].to : '/my-events'} className={({ isActive }) => (isActive || onMine ? 'active' : undefined)}>
+            {t(mine.length === 1 ? mine[0].label : myNow.length ? 'nav_my_now' : 'nav_my_events')}
+          </NavLink>
+        )}
         {/* Bar users: straight to their bar, or a choice. A local admin's bars are on their Admin page. */}
         {barsOnly.length > 0 && <NavLink to={barsOnly.length === 1 ? `/bar/${barsOnly[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
         <NavLink to="/" end>
@@ -134,6 +158,7 @@ function Gate() {
         <Route path="/l/:id/photos" element={<PhotosPage />} />
         <Route path="/t/:qr" element={<TablePage />} />
         <Route path="/events/past" element={<EventArchivePage />} />
+        <Route path="/my-events" element={<MyEventsPage />} />
         <Route path="/e/:id" element={<EventPage />} />
         <Route path="/e/:id/poster" element={<EventPosterPage />} />
         <Route path="/e/:id/edit" element={<EventFormPage />} />

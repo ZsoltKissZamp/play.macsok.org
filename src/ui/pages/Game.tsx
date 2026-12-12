@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { GameRes, GameRowView, MyGamesRes, TableRes } from '../../../shared/api';
 import { drawDyp } from '../../../shared/games';
 import { GAME_FORMATS, type GameFormat } from '../../../shared/types';
-import { api } from '../../api';
+import { api, refreshMe } from '../../api';
 import { useT, type Key } from '../../i18n';
 import { Card, ErrorBox } from '../components';
 import { fmtDateTime } from '../format';
@@ -169,6 +169,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
               void act.run(() => api<GameRes>(info.joined ? 'DELETE' : 'POST', `${base}/join`)).then(async (r) => {
                 if (!r) return;
                 res.set(r);
+                void refreshMe().catch(() => undefined);
                 onTable(await api<TableRes>('GET', `/t/${encodeURIComponent(qr)}`));
               })
             }

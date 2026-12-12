@@ -9,6 +9,12 @@ export const hu = {
   nav_login: 'Belépés',
   nav_admin: 'Admin',
   nav_bar: 'Pult',
+  nav_my_event: 'Eseményem',
+  nav_my_events: 'Eseményeim',
+  nav_my_booking: 'Foglalásom',
+  nav_my_game: 'Játékom',
+  nav_my_tournament: 'Versenyem',
+  nav_my_now: 'Most zajlik',
   nav_users: 'Felhasználók',
 
   // common

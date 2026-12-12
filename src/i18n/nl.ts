@@ -9,6 +9,12 @@ export const nl: Record<Key, string> = {
   nav_login: 'Inloggen',
   nav_admin: 'Admin',
   nav_bar: 'Bar',
+  nav_my_event: 'Mijn evenement',
+  nav_my_events: 'Mijn evenementen',
+  nav_my_booking: 'Mijn reservering',
+  nav_my_game: 'Mijn spel',
+  nav_my_tournament: 'Mijn toernooi',
+  nav_my_now: 'Nu bezig',
   nav_users: 'Gebruikers',
 
   loading: 'Laden…',

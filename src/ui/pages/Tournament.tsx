@@ -2,7 +2,7 @@
 // page (matches, bracket, standings). Players enter their own match (the other side confirms
 // or disputes it), organizers any match and settle disputes; everyone who sees the event
 // follows it live.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { BarRes, PlayEventRes, TournamentRes } from '../../../shared/api';
 import { MODES, modeById } from '../../../shared/engine/modes';
@@ -20,7 +20,7 @@ import {
   type Tournament,
 } from '../../../shared/engine/types';
 import type { TeamForm } from '../../../shared/types';
-import { api, noteServerTime } from '../../api';
+import { api, noteServerTime, refreshMe } from '../../api';
 import { useT } from '../../i18n';
 import { Card, ErrorBox, Loading } from '../components';
 import { PastLogin } from './Event';
@@ -79,6 +79,13 @@ export function TournamentPage() {
       setOutcome(r.outcome ?? null);
       return r;
     });
+
+  // Started, finished or reopened: the header's button follows.
+  const state = res.data?.tournament.status;
+  const viewer = me?.user?.id;
+  useEffect(() => {
+    if (state && viewer) refreshMe().catch(() => undefined);
+  }, [state, viewer]);
 
   if (res.error === 'err_login_required' && !res.data) return <PastLogin next={`/e/${id}/t/${tid}`} />;
   if (res.error && !res.data) return <ErrorBox error={res.error} />;

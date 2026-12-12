@@ -9,6 +9,12 @@ export const fr: Record<Key, string> = {
   nav_login: 'Connexion',
   nav_admin: 'Admin',
   nav_bar: 'Bar',
+  nav_my_event: 'Mon événement',
+  nav_my_events: 'Mes événements',
+  nav_my_booking: 'Ma réservation',
+  nav_my_game: 'Ma partie',
+  nav_my_tournament: 'Mon tournoi',
+  nav_my_now: 'En cours',
   nav_users: 'Utilisateurs',
 
   loading: 'Chargement…',

@@ -147,6 +147,15 @@ export interface Activity {
   overdueBalls: number;
 }
 
+/**
+ * What the user is playing in right now, the header's first button: a booking (their own, asked
+ * for or running), a game they joined at someone else's, or a running tournament.
+ */
+export type NowView = { locationName: string } & (
+  | { kind: 'booking' | 'game'; qrToken: string; tableName: string; endsAt: number; pending: boolean }
+  | { kind: 'tournament'; eventId: Id; tournamentId: Id; eventName: string; name: string; match?: { tableName: string | null; opponent: string } }
+);
+
 export interface MeUser {
   id: Id;
   name: string;
@@ -171,6 +180,10 @@ export interface MeRes {
   barOf: Id[];
   /** Locations the user is the local admin of: their "Manage" button leads there. */
   manageOf: Id[];
+  /** Published events, not over yet, the user is signed up for (or waits in line): the header's first button when nothing is on now. */
+  myEvents: Id[];
+  /** Running now: goes before the events. There may be several, even at one location. */
+  myNow: NowView[];
   /** The user's own location (PLAN.md 13.), and whether they may make one. */
   ownLocationId?: Id;
   canCreateLocation: boolean;

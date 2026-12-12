@@ -9,6 +9,12 @@ export const ro: Record<Key, string> = {
   nav_login: 'Autentificare',
   nav_admin: 'Admin',
   nav_bar: 'Bar',
+  nav_my_event: 'Evenimentul meu',
+  nav_my_events: 'Evenimentele mele',
+  nav_my_booking: 'Rezervarea mea',
+  nav_my_game: 'Jocul meu',
+  nav_my_tournament: 'Turneul meu',
+  nav_my_now: 'În desfășurare',
   nav_users: 'Utilizatori',
 
   loading: 'Se încarcă…',

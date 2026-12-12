@@ -6,7 +6,7 @@
 //
 // A booking starts as a request (pending): the player shows a QR code at the bar, and the
 // clock starts only when the bar approves it, handing over the ball at the same time.
-import type { Activity, IntentView, LocationSummary, LocationView, MyBooking, TableState, TableView } from './api';
+import type { Activity, IntentView, LocationSummary, LocationView, MyBooking, NowView, TableState, TableView } from './api';
 import { fail } from './errors';
 import { isOfficial } from './official';
 import { sportCounts, sportOf } from './tableInfo';
@@ -332,6 +332,20 @@ export function activityOf(docs: LocationDoc[], userId: Id, now: number): Activi
     if (i) a.intent = { locationId: doc.id, locationName: doc.name, id: i.id, at: i.at, minutes: i.minutes };
   }
   return a;
+}
+
+/** The bookings the user is in now: their own (asked for or running), and the games they joined. */
+export function sessionsOf(docs: LocationDoc[], userId: Id, now: number): NowView[] {
+  return docs.flatMap((doc) =>
+    doc.bookings.flatMap((b): NowView[] => {
+      const own = b.userId === userId;
+      const pending = isPending(b, now);
+      if (!(own && pending) && !isRunning(b, now)) return [];
+      if (!own && !b.game?.players.some((p) => p.userId === userId)) return [];
+      const t = tableOf(doc, b.tableId);
+      return [{ kind: own ? 'booking' : 'game', locationName: doc.name, qrToken: t.qrToken, tableName: t.name, endsAt: b.endsAt, pending }];
+    }),
+  );
 }
 
 // ------------------------------------------------------------------ player actions

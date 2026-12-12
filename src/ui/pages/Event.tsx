@@ -2,7 +2,7 @@
 // code, the organizer's form, and the lists on the home, location and bar pages.
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { BarRes, Placing, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
+import type { BarRes, NowView, Placing, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
 import { checkEventForm, EVENT_CAPACITY, eventMaxMs, isMultiDay, type EventField } from '../../../shared/eventForm';
 import {
   ARCHIVE_PAGE,
@@ -15,7 +15,7 @@ import {
   type EventType,
   type TeamForm,
 } from '../../../shared/types';
-import { api, noteServerTime } from '../../api';
+import { api, noteServerTime, getMe, refreshMe } from '../../api';
 import { useT, type Key, type T } from '../../i18n';
 import { BackLink, Card, ErrorBox, Loading, Qr, Tag, UnofficialTag } from '../components';
 import { fmtDateTime, fmtTime } from '../format';
@@ -156,6 +156,69 @@ export function EventList({ locationId, manage = false }: { locationId?: string;
   );
 }
 
+export const NOW_KEYS: Record<NowView['kind'], Key> = { booking: 'nav_my_booking', game: 'nav_my_game', tournament: 'nav_my_tournament' };
+export const nowPath = (x: NowView) => (x.kind === 'tournament' ? `/e/${x.eventId}/t/${x.tournamentId}` : `/t/${encodeURIComponent(x.qrToken)}`);
+
+function NowCard({ x }: { x: NowView }) {
+  const t = useT();
+  const match = x.kind === 'tournament' ? x.match : undefined;
+  return (
+    <Link to={nowPath(x)} className="card card-link card-accent tile">
+      <p className="tile-kicker">
+        {t(NOW_KEYS[x.kind])} · {x.locationName}
+      </p>
+      <h3>{x.kind === 'tournament' ? x.name : x.tableName}</h3>
+      {x.kind === 'tournament' ? (
+        <>
+          {x.eventName !== x.name && <p className="small">{x.eventName}</p>}
+          {match && (
+            <p className="small">
+              {match.tableName && <b>{match.tableName} · </b>}
+              {t('ev_my_match_vs', { name: match.opponent })}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="small">{x.pending ? t('home_pending') : t('until', { time: fmtTime(t, x.endsAt) })}</p>
+      )}
+    </Link>
+  );
+}
+
+/** What the user is playing in now, and their events ahead, when there are more (the header's first button). */
+export function MyEventsPage() {
+  const t = useT();
+  const me = useMe();
+  const list = usePoll(() => api<PlayEventSummary[]>('GET', '/events'), [me?.user?.id], 30000);
+  if (!me) return <Loading />;
+  if (!me.user) return <Navigate to={`/login?next=${encodeURIComponent('/my-events')}`} replace />;
+  const mine = list.data?.filter((e) => me.myEvents.includes(e.id));
+  return (
+    <div className="stack">
+      <BackLink to="/" />
+      {me.myNow.length > 0 && (
+        <>
+          <h1>{t('nav_my_now')}</h1>
+          <div className="grid">
+            {me.myNow.map((x) => (
+              <NowCard key={nowPath(x)} x={x} />
+            ))}
+          </div>
+        </>
+      )}
+      {me.myNow.length ? <h2>{t('nav_my_events')}</h2> : <h1>{t('nav_my_events')}</h1>}
+      <ErrorBox error={list.error} />
+      {!mine && !list.error && <Loading />}
+      {mine?.length === 0 && <p className="muted">{t('ev_none')}</p>}
+      <div className="grid">
+        {mine?.map((e) => (
+          <EventCard key={e.id} e={e} showLocation />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Past events, newest first, with the podiums: everywhere, or of one location (?l=). */
 export function EventArchivePage() {
   const t = useT();
@@ -232,6 +295,20 @@ export function EventPage() {
       res.set(r);
       return r;
     });
+
+  // Signed up, left, published, called off…: the header's "My event" button follows at once.
+  const loaded = res.data?.event;
+  const takesPart = loaded && loaded.status === 'published' && now < loaded.endsAt && (loaded.me?.status === 'registered' || loaded.me?.status === 'waitlist');
+  const userId = me?.user?.id;
+  useEffect(() => {
+    if (takesPart !== undefined && userId && takesPart !== getMe()?.myEvents.includes(loaded!.id)) refreshMe().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [takesPart, loaded?.id, userId]);
+  // A tournament started or ended: the button leads there, or no more.
+  const runningIds = loaded?.tournaments.filter((x) => x.status === 'running').map((x) => x.id).join();
+  useEffect(() => {
+    if (runningIds !== undefined && userId) refreshMe().catch(() => undefined);
+  }, [runningIds, userId]);
 
   if (res.error === 'err_not_found') return <div className="alert alert-danger">{t('ev_not_found')}</div>;
   if (res.error === 'err_login_required' && !res.data) return <PastLogin next={path} />;

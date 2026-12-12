@@ -1840,6 +1840,72 @@ describe('API', () => {
     s.tick(10 * H);
     expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
   });
+
+  it('my events: signed up or waiting, published and not over', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    const bea = await s.player('bea');
+    const id = (await boss<{ location: { id: string } }>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json.location.id;
+    const at = Date.UTC(2026, 11, 8, 17, 0);
+    const form = { locationId: id, type: 'tournament', name: 'Kupa', startsAt: at, endsAt: at + 4 * 3600_000, tableIds: [], setupMin: 0, capacity: 2, teamForm: 'single', access: 'open' };
+    const mk = async (more = {}) => {
+      const ev = (await boss<PlayEventRes>('POST', '/api/events', { ...form, ...more })).json.event;
+      await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+      return ev.id;
+    };
+    const mine = async (c: typeof anna) => (await c<MeRes>('GET', '/api/me')).json.myEvents;
+    const later = await mk({ startsAt: at + 86400_000, endsAt: at + 90000_000 });
+    const first = await mk();
+    expect(await mine(anna)).toEqual([]);
+    for (const c of [boss, bea, anna]) expect((await c('POST', `/api/events/${first}/register`)).status).toBe(200); // anna waits
+    await anna('POST', `/api/events/${later}/register`);
+    expect(await mine(anna)).toEqual([first, later]);
+    expect(await mine(bea)).toEqual([first]);
+    expect((await s.client()<MeRes>('GET', '/api/me')).json.myEvents).toEqual([]);
+    await boss('PATCH', `/api/events/${later}`, { status: 'cancelled' });
+    expect(await mine(anna)).toEqual([first]);
+    s.tick(at + 4 * 3600_000 - Date.UTC(2026, 11, 7, 17, 0));
+    expect(await mine(anna)).toEqual([]);
+  });
+
+  it('on now: own booking, a joined game, and every running tournament, also at one location', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const [anna, bela] = [await s.player('anna'), await s.player('bela')];
+    const loc = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 2 })).json.location;
+    await boss('POST', `/api/bar/${loc.id}/open`, { open: true });
+    const meOf = async (c: typeof anna) => (await c<MeRes>('GET', '/api/me')).json;
+    const now = async (c: typeof anna) => (await meOf(c)).myNow;
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    // The tables stay free of the event: they can be booked meanwhile.
+    const ev = (await boss<PlayEventRes>('POST', '/api/events', { locationId: loc.id, type: 'tournament', name: 'Kupa', startsAt: t0 + 600_000, endsAt: t0 + 4 * 3600_000, tableIds: [], setupMin: 0, capacity: null, teamForm: 'single', access: 'open' })).json.event;
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    const players = [(await meOf(anna)).user!.id, (await meOf(bela)).user!.id];
+    for (const userId of players) await boss('POST', `/api/events/${ev.id}/participants`, { userId });
+    expect(await now(anna)).toEqual([]);
+
+    // Asked for, then running; Béla joins the game.
+    const qr = loc.tables[0].qrToken!;
+    const booked = await anna<TableRes>('POST', `/api/t/${qr}/book`, { minutes: 60, conditionOk: true, game: 'singles' });
+    expect(await now(anna)).toMatchObject([{ kind: 'booking', qrToken: qr, pending: true }]);
+    await boss('POST', `/api/bar/${loc.id}/confirm/${booked.json.table.mine!.pending!.token}`, { approve: true });
+    expect(await now(bela)).toEqual([]);
+    await bela('POST', `/api/t/${qr}/game/join`);
+    expect(await now(bela)).toMatchObject([{ kind: 'game', qrToken: qr, pending: false, locationName: 'Klub' }]);
+
+    // Two tournaments at once, at the same place.
+    for (const name of ['A', 'B'])
+      expect((await boss('POST', `/api/events/${ev.id}/tournaments`, { name, mode: 'round_robin', formation: 'single', playerIds: players, tableIds: [loc.tables[1].id], settings: { goalsToWin: 5 } })).status).toBe(200);
+    expect((await now(anna)).map((x) => x.kind)).toEqual(['booking', 'tournament', 'tournament']);
+    expect((await now(bela))[1]).toMatchObject({ eventId: ev.id, eventName: 'Kupa', match: { opponent: 'anna' } });
+    expect(await now(boss)).toEqual([]);
+    // The booking is over; the tournaments go on past the event's end, not for ever.
+    s.tick(4 * 3600_000 + 1);
+    expect((await now(anna)).map((x) => x.kind)).toEqual(['tournament', 'tournament']);
+    s.tick(6 * 3600_000);
+    expect(await now(anna)).toEqual([]);
+  });
 });
 
 async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {

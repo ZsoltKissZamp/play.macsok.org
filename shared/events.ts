@@ -1,7 +1,7 @@
 // The rules of events (tournaments, club nights…): who may sign up, the waiting list, pairs,
 // and the hold an event puts on its tables. Pure functions over an event document; the server
 // runs them inside a transaction on that document.
-import type { Placing, PlayEventParticipantView, PlayEventSummary, PlayEventView, TournamentSummary } from './api';
+import type { NowView, Placing, PlayEventParticipantView, PlayEventSummary, PlayEventView, TournamentSummary } from './api';
 import { bracketPlaces, MODES, modeById } from './engine/modes';
 import { computeStandings } from './engine/standings';
 import { evaluateSets } from './engine/result';
@@ -45,6 +45,7 @@ const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 
 export const isActive = (p: Participant) => p.status === 'registered' || p.status === 'waitlist';
+export const isSignedUp = (ev: PlayEvent, userId: Id) => ev.participants.some((p) => p.userId === userId && isActive(p));
 /** Invited by the organizer and not taken off since: may sign up, and see the event. */
 export const isInvited = (p: Participant | undefined) => !!p?.invitedAt && p.status !== 'removed';
 const byAt = (a: Participant, b: Participant) => a.at - b.at || a.userId.localeCompare(b.userId);
@@ -585,27 +586,51 @@ export function checkNoDisputes(ev: PlayEvent, tid: Id) {
   if (disputedMatches(ev, tid).length) fail('err_disputed');
 }
 
-/** The viewer's match now: the first one of theirs that is waiting, in a running tournament. */
+/** The user's match now in a running tournament: the first one of theirs that is waiting. */
+function myMatchIn(t: Tournament, loc: LocationDoc, userId: Id): PlayEventView['myMatch'] {
+  const m = t.matches
+    .filter((x) => x.status === 'pending' && !x.bye && x.sides.every((s) => s.participantIds.length) && sideOf(t, x.id, userId) !== null)
+    .sort((a, b) => Number(!!b.tableId) - Number(!!a.tableId) || a.round - b.round)[0];
+  if (!m) return undefined;
+  const opponent = m.sides[1 - sideOf(t, m.id, userId)!].participantIds.map((id) => t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ');
+  return {
+    tournamentId: t.id,
+    tournamentName: t.name,
+    matchId: m.id,
+    tableName: m.tableId ? (loc.tables.find((x) => x.id === m.tableId)?.name ?? '?') : null,
+    opponent,
+  };
+}
+
+/** The viewer's match now, in the first running tournament where they have one. */
 export function myMatch(ev: PlayEvent, loc: LocationDoc, userId: Id): PlayEventView['myMatch'] {
   for (const t of ev.tournaments ?? []) {
-    if (t.status !== 'running') continue;
-    const ms = t.matches
-      .filter((m) => m.status === 'pending' && !m.bye && m.sides.every((s) => s.participantIds.length) && sideOf(t, m.id, userId) !== null)
-      .sort((a, b) => Number(!!b.tableId) - Number(!!a.tableId) || a.round - b.round);
-    const m = ms[0];
-    if (!m) continue;
-    const side = sideOf(t, m.id, userId)!;
-    const names = (i: number) =>
-      m.sides[i].participantIds.map((id) => t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ');
-    return {
-      tournamentId: t.id,
-      tournamentName: t.name,
-      matchId: m.id,
-      tableName: m.tableId ? (loc.tables.find((x) => x.id === m.tableId)?.name ?? '?') : null,
-      opponent: names(1 - side),
-    };
+    const m = t.status === 'running' ? myMatchIn(t, loc, userId) : undefined;
+    if (m) return m;
   }
   return undefined;
+}
+
+/** A tournament may run past the event's end; one nobody closed is not "now" for ever. */
+export const OVERRUN_MS = 6 * 60 * 60_000;
+
+/** The running tournaments of a published event the user plays in. */
+export function tournamentsNow(ev: PlayEvent, loc: LocationDoc, userId: Id, now: number): NowView[] {
+  if (ev.status !== 'published' || now >= ev.endsAt + OVERRUN_MS) return [];
+  return (ev.tournaments ?? [])
+    .filter((t) => t.status === 'running' && t.participants.some((p) => p.playerIds.includes(userId)))
+    .map((t) => {
+      const m = myMatchIn(t, loc, userId);
+      return {
+        kind: 'tournament',
+        locationName: loc.name,
+        eventId: ev.id,
+        tournamentId: t.id,
+        eventName: ev.name,
+        name: t.name,
+        ...(m ? { match: { tableName: m.tableName, opponent: m.opponent } } : {}),
+      };
+    });
 }
 
 /** Places 1–3 of a finished tournament; none while it runs, or when it was played in groups. */
