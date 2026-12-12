@@ -1,5 +1,5 @@
 // Events and tournaments: made by the bar, published, edited; the wizard, and a result entered.
-import { expect, inHours, SLUG, test, tournamentEvent } from './fixtures';
+import { call, expect, inHours, SLUG, test, tournamentEvent } from './fixtures';
 
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
   const page = await as('pult');
@@ -102,4 +102,29 @@ test('only the winner is entered, though more sets were chosen before', async ({
   await page.locator('.match.playing').first().click();
   await page.locator('.editor .quick-btns .btn').first().click();
   await expect(page.locator('.match .score', { hasText: '1 : 0' })).toHaveCount(1);
+});
+
+test('"My event" in the header opens it without "Back"; from a list "Back" leads to the list', async ({ as }) => {
+  const admin = await as('admin');
+  const player = await as('user');
+  const id = await tournamentEvent(admin, 'Egyetlen kupa', inHours(90));
+  // The other tests' events and running tournaments would be in the header too: only this one.
+  await player.route('**/api/me', async (r) => {
+    const res = await r.fetch();
+    const me = (await res.json()) as { myEvents: string[] };
+    await r.fulfill({ response: res, json: { ...me, myNow: [], myEvents: me.myEvents.filter((x) => x === id) } });
+  });
+  await player.goto('/');
+  await player.getByRole('link', { name: 'Eseményem' }).click();
+  await expect(player.locator('main h1')).toContainText('Egyetlen kupa');
+  await expect(player.locator('.back-link')).toHaveCount(0);
+
+  await player.goto(`/#/l/${SLUG}`);
+  await player.locator('main a.card-link', { hasText: 'Egyetlen kupa' }).click();
+  await expect(player.locator('.back-link')).toBeVisible();
+  // Not signed up: an event like any other.
+  await call(player, 'DELETE', `/events/${id}/register`);
+  await player.goto(`/#/e/${id}`);
+  await player.reload();
+  await expect(player.locator('.back-link')).toBeVisible();
 });

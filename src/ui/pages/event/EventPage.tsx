@@ -1,6 +1,6 @@
 // The event page: what its QR code opens.
 import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import type { PlayEventRes } from '../../../../shared/api';
 import { api, getMe, noteServerTime, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
@@ -21,6 +21,7 @@ export function EventPage() {
   const me = useMe();
   const now = useNow(15000);
   const [params] = useSearchParams();
+  const { state } = useLocation();
   const invite = params.get('i') ?? undefined;
   const res = usePoll(
     async () => {
@@ -61,12 +62,14 @@ export function EventPage() {
   const ev = res.data.event;
   if (ev.cup) return <CupPage ev={ev} onChange={res.set} />;
   const user = me?.user;
+  // The header's "My event" leads here: a page of the menu, with nothing above it. Opened from a list, "← Back" leads there.
+  const fromMenu = !!me && !me.myNow.length && me.myEvents.length === 1 && me.myEvents[0] === ev.id && !(state as { from?: unknown } | null)?.from;
   const canStart = ev.canManage && (ev.status === 'published' || ev.status === 'finished');
   const hasPeople = !!ev.participants?.length || !!ev.gone?.length;
 
   return (
     <div className={ev.canManage ? 'stack ev-page' : 'stack narrow'}>
-      <BackLink to={`/l/${locKey(ev.locationId)}`} />
+      {!fromMenu && <BackLink to={`/l/${locKey(ev.locationId)}`} />}
       <div>
         <p className="muted small">
           {t(evTypeKey(ev.type))} · <Link to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link> <UnofficialTag official={ev.locationOfficial} />
