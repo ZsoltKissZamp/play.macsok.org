@@ -5,7 +5,7 @@ import type { TableRes } from '../../../shared/api';
 import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../shared/types';
 import { api, noteServerTime } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Gallery, Loading, Qr, StateBadge, TableDetails, confirmLink } from '../components';
+import { BackLink, Card, ErrorBox, Gallery, Loading, Qr, StateBadge, TableDetails, confirmLink } from '../components';
 import { fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { GameCard, GameChoice, GameStarter } from './Game';
@@ -43,6 +43,7 @@ export function TablePage() {
 
   return (
     <div className="stack narrow">
+      <BackLink to={`/l/${location.id}`} />
       <div className="row between">
         <div>
           <p className="muted small">

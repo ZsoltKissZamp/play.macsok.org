@@ -1,7 +1,7 @@
 // Events (tournaments, club nights…): the event page its QR code opens, the poster with that
 // code, the organizer's form, and the lists on the home, location and bar pages.
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { BarRes, CupView, NowView, Placing, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
 import { checkEventForm, EVENT_CAPACITY, eventMaxMs, isMultiDay, type EventField } from '../../../shared/eventForm';
 import {
@@ -17,7 +17,7 @@ import {
 } from '../../../shared/types';
 import { api, noteServerTime, getMe, refreshMe } from '../../api';
 import { useT, type Key, type T } from '../../i18n';
-import { BackLink, Card, ErrorBox, Loading, Qr, Tag, UnofficialTag } from '../components';
+import { BackLink, fromHere, Card, ErrorBox, Loading, Qr, Tag, UnofficialTag } from '../components';
 import { fmtDateTime, fmtTime } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { PlayQueue } from '../PlayQueue';
@@ -84,10 +84,11 @@ const archiveLink = (locationId?: string) => `/events/past${locationId ? `?l=${e
 
 function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
   const t = useT();
+  const { pathname, search } = useLocation();
   const tag =
     e.status === 'draft' ? <Tag tone="warn">{t(e.announced ? 'ev_announced' : statusKey(e.status))}</Tag> : e.status === 'cancelled' ? <Tag tone="danger">{t(statusKey(e.status))}</Tag> : null;
   return (
-    <Link to={`/e/${e.id}`} className="card card-link tile">
+    <Link to={`/e/${e.id}`} state={fromHere(pathname + search)} className="card card-link tile">
       <div className="tile-head">
         <p className="tile-kicker">
           {t(evTypeKey(e.type))}
@@ -164,7 +165,7 @@ function NowCard({ x }: { x: NowView }) {
   const t = useT();
   const match = x.kind === 'tournament' ? x.match : undefined;
   return (
-    <Link to={nowPath(x)} className="card card-link card-accent tile">
+    <Link to={nowPath(x)} state={fromHere('/my-events')} className="card card-link card-accent tile">
       <p className="tile-kicker">
         {t(NOW_KEYS[x.kind])} · {x.locationName}
       </p>
@@ -196,7 +197,6 @@ export function MyEventsPage() {
   const mine = list.data?.filter((e) => me.myEvents.includes(e.id));
   return (
     <div className="stack">
-      <BackLink to="/" />
       {me.myNow.length > 0 && (
         <>
           <h1>{t('nav_my_now')}</h1>
@@ -412,6 +412,7 @@ export function EventPage() {
 
   return (
     <div className={ev.canManage ? 'stack ev-page' : 'stack narrow'}>
+      <BackLink to={`/l/${ev.locationId}`} />
       <div>
         <p className="muted small">
           {t(evTypeKey(ev.type))} · <Link to={`/l/${ev.locationId}`}>{ev.locationName}</Link> <UnofficialTag official={ev.locationOfficial} />
@@ -742,7 +743,7 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
             ✎ {t('ev_edit')}
           </Link>
         )}
-        <Link className="btn" to={`/bar/${ev.locationId}`}>
+        <Link className="btn" to={`/bar/${ev.locationId}`} state={fromHere(`/e/${ev.id}`)}>
           {t('ev_to_bar')} →
         </Link>
       </div>
@@ -1225,6 +1226,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
       }}
     >
       <p className="muted small">{loc.name}</p>
+      <BackLink to={event ? `/e/${event.id}` : `/l/${locationId}`} />
       <h1>{event ? t('ev_edit') : t('ev_new')}</h1>
       <ol className="steps">
         {EVENT_STEPS.map((x, i) => (

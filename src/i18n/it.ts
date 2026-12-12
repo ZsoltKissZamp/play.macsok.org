@@ -70,6 +70,7 @@ export const it: Record<Key, string> = {
   overdue_banner: 'Hai una pallina non restituita. Riportala al bancone – fino ad allora non puoi prenotare.',
   banned_banner: 'Il tuo account è bloccato. Contatta il club.',
 
+  loc_edit: 'Modifica',
   loc_tables: 'Tavoli',
   loc_intents: 'Chi viene?',
   loc_no_intents: 'Nessuno ha ancora segnalato che viene.',

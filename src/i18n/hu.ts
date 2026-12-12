@@ -74,6 +74,7 @@ export const hu = {
   banned_banner: 'A fiókod le van tiltva. Keresd a klub vezetőségét.',
 
   // location page
+  loc_edit: 'Módosítás',
   loc_tables: 'Asztalok',
   loc_intents: 'Ki jön?',
   loc_no_intents: 'Még senki nem jelezte, hogy jön.',

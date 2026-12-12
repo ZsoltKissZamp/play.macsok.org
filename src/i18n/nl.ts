@@ -70,6 +70,7 @@ export const nl: Record<Key, string> = {
   overdue_banner: 'Je hebt een bal die niet is teruggebracht. Breng hem terug naar de bar – tot dan kun je niet reserveren.',
   banned_banner: 'Je account is geblokkeerd. Neem contact op met de club.',
 
+  loc_edit: 'Bewerken',
   loc_tables: 'Tafels',
   loc_intents: 'Wie komt er?',
   loc_no_intents: 'Nog niemand heeft gemeld dat hij komt.',

@@ -7,7 +7,7 @@ import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
 import { MAX_NEW_TABLES, MAX_OFFICIAL_TEXT, OWN_MAX_TABLES, ROLES, SPORTS, TABLE_INFO_LIMITS, type EquipmentItem, type Role, type Settings, type Sport } from '../../../shared/types';
 import { api, refreshMe } from '../../api';
 import { useT, type Key } from '../../i18n';
-import { Avatar, BackLink, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, SportCounts, SportLabel, StateBadge, tableLink, UnofficialTag } from '../components';
+import { Avatar, BackLink, fromHere, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, SportCounts, SportLabel, StateBadge, tableLink, UnofficialTag } from '../components';
 import { fmtDateTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -41,10 +41,10 @@ export function ManagePage() {
             {l.id === me?.ownLocationId && <p className="muted small">{t('own_yours')}</p>}
             <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
             <div className="row">
-              <Link className="btn btn-primary" to={`/admin/l/${l.id}`}>
+              <Link className="btn btn-primary" to={`/admin/l/${l.id}`} state={fromHere('/manage')}>
                 {t('manage_setup')}
               </Link>
-              <Link className="btn" to={`/bar/${l.id}`}>
+              <Link className="btn" to={`/bar/${l.id}`} state={fromHere('/manage')}>
                 {t('nav_bar')} →
               </Link>
             </div>
@@ -180,7 +180,7 @@ export function AdminHomePage() {
           <ul className="list">
             {pending.map((l) => (
               <li key={l.id}>
-                <Link to={`/admin/l/${l.id}`}>
+                <Link to={`/admin/l/${l.id}`} state={fromHere('/admin')}>
                   <b>{l.name}</b>
                 </Link>{' '}
                 <span className="muted small">
@@ -200,7 +200,7 @@ export function AdminHomePage() {
           <ul className="list">
             {changed.map((l) => (
               <li key={l.id}>
-                <Link to={`/admin/l/${l.id}`}>
+                <Link to={`/admin/l/${l.id}`} state={fromHere('/admin')}>
                   <b>{l.name}</b>
                 </Link>{' '}
                 <span className="muted small">
@@ -220,7 +220,7 @@ export function AdminHomePage() {
       ) : (
         <div className="grid">
           {mine.map((l) => (
-            <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link tile">
+            <Link key={l.id} to={`/admin/l/${l.id}`} state={fromHere('/admin')} className="card card-link tile">
               <div className="tile-head">
                 <h3>{l.name}</h3>
                 <HiddenTag isPublic={l.public} />
@@ -366,6 +366,7 @@ export function AdminLocationPage() {
 
   return (
     <div className="stack">
+      <BackLink to={`/l/${id}`} />
       <div className="row between">
         <h1>
           {loc.name} <HiddenBadge isPublic={loc.public} /> <UnofficialTag official={loc.official} />
@@ -375,7 +376,7 @@ export function AdminLocationPage() {
             {t('admin_qr_sheet')}
           </Link>
           {/* Admins have no bar button in the menu, but may work any bar. */}
-          <Link className="btn btn-sm" to={`/bar/${id}`}>
+          <Link className="btn btn-sm" to={`/bar/${id}`} state={fromHere(`/admin/l/${id}`)}>
             {t('nav_bar')}
           </Link>
           <Link className="btn btn-sm" to={`/l/${id}/photos`}>
@@ -1394,7 +1395,7 @@ export function AdminUsersPage() {
                     </span>
                   )}
                   {u.locationBans.map((b) => (
-                    <Link key={b.locationId} to={`/admin/l/${b.locationId}`} className="badge badge-busy" title={b.note}>
+                    <Link key={b.locationId} to={`/admin/l/${b.locationId}`} state={fromHere('/admin/users')} className="badge badge-busy" title={b.note}>
                       {t('loc_banned_at', { name: b.locationName })}
                     </Link>
                   ))}
@@ -1584,7 +1585,7 @@ function SignupSources() {
               <ul className="list">
                 {r.data.locations.map((l) => (
                   <li key={l.locationId} className="row between">
-                    <Link to={`/admin/l/${l.locationId}`}>{l.name}</Link>
+                    <Link to={`/admin/l/${l.locationId}`} state={fromHere('/admin')}>{l.name}</Link>
                     <b>{l.n}</b>
                   </li>
                 ))}

@@ -23,7 +23,7 @@ import {
 import type { TeamForm } from '../../../shared/types';
 import { api, noteServerTime, refreshMe } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Loading } from '../components';
+import { BackLink, Card, ErrorBox, Loading } from '../components';
 import { CupOver, PastLogin } from './Event';
 import { useAction, useMe, usePoll } from '../hooks';
 import { PlayQueue } from '../PlayQueue';
@@ -163,6 +163,7 @@ export function TournamentPage() {
 
   return (
     <div className="stack">
+      <BackLink to={`/e/${event.id}`} />
       <div className="row between">
         <div>
           <p className="muted small">
@@ -479,6 +480,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
 
   return (
     <div className="stack">
+      <BackLink to={`/e/${ev.id}`} />
       <div>
         <p className="muted small">
           <Link to={`/e/${ev.id}`}>{ev.name}</Link>

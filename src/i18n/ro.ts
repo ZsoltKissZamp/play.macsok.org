@@ -70,6 +70,7 @@ export const ro: Record<Key, string> = {
   overdue_banner: 'Ai o minge nereturnată. Du-o înapoi la bar – până atunci nu poți rezerva.',
   banned_banner: 'Contul tău este blocat. Contactează clubul.',
 
+  loc_edit: 'Modifică',
   loc_tables: 'Mese',
   loc_intents: 'Cine vine?',
   loc_no_intents: 'Încă nu a anunțat nimeni că vine.',

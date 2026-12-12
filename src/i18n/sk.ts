@@ -70,6 +70,7 @@ export const sk: Record<Key, string> = {
   overdue_banner: 'Máš nevrátenú loptičku. Vráť ju na bar – dovtedy nemôžeš rezervovať.',
   banned_banner: 'Tvoj účet je zablokovaný. Kontaktuj klub.',
 
+  loc_edit: 'Upraviť',
   loc_tables: 'Stoly',
   loc_intents: 'Kto príde?',
   loc_no_intents: 'Zatiaľ nikto nedal vedieť, že príde.',

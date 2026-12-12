@@ -6,7 +6,7 @@ import type { BarRes, ConfirmView, LocationSummary, TableView } from '../../../s
 import { LOCK_MINUTES, LOCK_REASONS, REJECT_REASONS, type LockReason, type RejectReason } from '../../../shared/types';
 import { ApiError, api, noteServerTime } from '../../api';
 import { useT } from '../../i18n';
-import { Avatar, Card, ErrorBox, Loading, StateBadge, tokenOfScan } from '../components';
+import { BackLink, fromHere, Avatar, Card, ErrorBox, Loading, StateBadge, tokenOfScan } from '../components';
 import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { Scanner } from '../Scanner';
@@ -30,7 +30,7 @@ export function BarListPage() {
         </Card>
       ) : (
         mine.map((l) => (
-          <Link key={l.id} to={`/bar/${l.id}`} className="card card-link">
+          <Link key={l.id} to={`/bar/${l.id}`} state={fromHere('/bar')} className="card card-link">
             <h3>{l.name}</h3>
             <p className="muted small">{l.address}</p>
           </Link>
@@ -153,6 +153,7 @@ function BarView({
 
   return (
     <div className="stack bar">
+      <BackLink to={`/l/${id}`} />
       <div className="row between">
         <h1>{t('bar_title', { name: loc.name })}</h1>
         <span className="row">

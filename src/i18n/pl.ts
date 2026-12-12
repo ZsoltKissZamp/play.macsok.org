@@ -70,6 +70,7 @@ export const pl: Record<Key, string> = {
   overdue_banner: 'Masz niezwróconą piłkę. Oddaj ją w barze – do tego czasu nie możesz rezerwować.',
   banned_banner: 'Twoje konto jest zablokowane. Skontaktuj się z klubem.',
 
+  loc_edit: 'Edytuj',
   loc_tables: 'Stoły',
   loc_intents: 'Kto przyjdzie?',
   loc_no_intents: 'Nikt jeszcze nie zgłosił, że przyjdzie.',

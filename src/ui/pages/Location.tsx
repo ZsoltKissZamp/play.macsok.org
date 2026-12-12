@@ -4,7 +4,7 @@ import type { LocationView } from '../../../shared/api';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../shared/types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../components';
+import { BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../components';
 import { fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 import { EventList } from './Event';
@@ -21,14 +21,35 @@ export function LocationPage() {
   if (res.error) return <ErrorBox error={res.error} />;
   if (!loc) return <Loading />;
   const mine = loc.intents.find((i) => i.mine);
+  // An admin may do both anywhere; a local admin both, a bar user the bar, at their own locations.
+  const admin = me?.user?.role === 'admin';
+  const canEdit = admin || !!me?.manageOf.includes(loc.id);
+  const canBar = admin || !!me?.barOf.includes(loc.id);
 
   return (
     <div className="stack">
-      <div>
-        <h1>
-          {loc.name} <HiddenBadge isPublic={loc.public} /> <UnofficialTag official={loc.official} />
-        </h1>
-        {loc.address && <p className="muted">{loc.address}</p>}
+      <BackLink to="/" />
+      <div className="row between">
+        <div>
+          <h1>
+            {loc.name} <HiddenBadge isPublic={loc.public} /> <UnofficialTag official={loc.official} />
+          </h1>
+          {loc.address && <p className="muted">{loc.address}</p>}
+        </div>
+        {(canEdit || canBar) && (
+          <div className="row">
+            {canBar && (
+              <Link className="btn" to={`/bar/${loc.id}`}>
+                {t('nav_bar')}
+              </Link>
+            )}
+            {canEdit && (
+              <Link className="btn" to={`/admin/l/${loc.id}`}>
+                {t('loc_edit')}
+              </Link>
+            )}
+          </div>
+        )}
       </div>
       <Gallery ids={loc.photos} alt={loc.name} />
       {loc.photosHidden && !me?.user && (
