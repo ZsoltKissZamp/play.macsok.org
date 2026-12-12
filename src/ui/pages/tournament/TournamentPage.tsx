@@ -10,9 +10,9 @@ import { canStartNextRound, isComplete, roundComplete } from '../../../../shared
 import type { Match, SetScore } from '../../../../shared/engine/types';
 import { api, noteServerTime, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
-import { PlayQueue } from '../../PlayQueue';
+import { PlayQueue } from '../../components/PlayQueue';
 import { BackLink, Card, ErrorBox, Loading } from '../../components';
-import { useAction, useMe, usePoll } from '../../hooks';
+import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { Bracket, RoundList, sideName, StandingsTable, tournamentSummary } from '../../tournament';
 import { CupOver, PastLogin } from '../event';
 import { fmtSets, lastOf, MyMatchCard } from './MyMatchCard';

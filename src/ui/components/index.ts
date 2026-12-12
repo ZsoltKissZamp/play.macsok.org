@@ -1,0 +1,7 @@
+// The small parts pages are made of. The bigger ones (tabs, scanner, opening hours…) are files of
+// their own here, imported by name.
+export { fromHere, BackLink, ErrorBox, Tag, Steps, Card, Loading } from './basics';
+export { StateBadge, HiddenBadge, HiddenTag, UnofficialTag, BarStatus } from './badges';
+export { SPORT_ICONS, SportLabel, SportCounts, TableDetails } from './sports';
+export { Qr, tableLink, confirmLink, tokenOfScan } from './qr';
+export { Avatar, Gallery, PhotoButton } from './pictures';

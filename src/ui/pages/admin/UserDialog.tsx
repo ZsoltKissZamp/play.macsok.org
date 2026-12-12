@@ -5,7 +5,7 @@ import { type Role, ROLES } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Avatar, ErrorBox } from '../../components';
-import { useAction } from '../../hooks';
+import { useAction } from '../../lib/hooks';
 
 /** Changing one user, in a window of its own: role, profile picture, ban. Closes once saved. */
 export function UserDialog({

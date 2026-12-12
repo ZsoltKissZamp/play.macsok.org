@@ -5,8 +5,8 @@ import type { AdminUserView, SignupStatsRes } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Card, ErrorBox, fromHere, Loading } from '../../components';
-import { usePoll } from '../../hooks';
-import { locKey } from '../../where';
+import { usePoll } from '../../lib/hooks';
+import { locKey } from '../../lib/where';
 
 /** Where a user first came from, in a line: "Table QR code · MACSOK Pub · #3". */
 export function sourceText(t: ReturnType<typeof useT>, s: AdminUserView['source']): string {

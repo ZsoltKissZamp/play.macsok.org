@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeOf, scannedRoute } from '../../src/ui/links';
+import { routeOf, scannedRoute } from '../../src/app/links';
 
 const O = 'https://play.macsok.org';
 

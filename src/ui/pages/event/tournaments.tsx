@@ -2,11 +2,11 @@
 import { Link } from 'react-router-dom';
 import type { CupView, PlayEventRes, PlayEventView } from '../../../../shared/api';
 import { useT } from '../../../i18n';
-import { PlayQueue } from '../../PlayQueue';
+import { PlayQueue } from '../../components/PlayQueue';
 import { BackLink, Card } from '../../components';
-import { fmtTime } from '../../format';
-import { modeLabel } from '../../tnWords';
-import { locKey } from '../../where';
+import { fmtTime } from '../../lib/format';
+import { modeLabel } from '../../tournament/labels';
+import { locKey } from '../../lib/where';
 import { Podium } from './common';
 
 /** The viewer's match at the event now, with the way to it. */

@@ -15,8 +15,8 @@ import {
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Loading, Steps } from '../../components';
-import { useAction, usePoll } from '../../hooks';
-import { locKey, useLocId } from '../../where';
+import { useAction, usePoll } from '../../lib/hooks';
+import { locKey, useLocId } from '../../lib/where';
 import { evTypeKey, fmtSpan, modeKey, teamKey } from './common';
 
 const pad = (n: number) => String(n).padStart(2, '0');

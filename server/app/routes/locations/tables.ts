@@ -1,0 +1,95 @@
+// The table page: asking for it, more time, giving it back, the queue, reporting a fault.
+import type { Hono } from 'hono';
+import { randomInt, randomUUID } from 'node:crypto';
+import { fail } from '../../../../shared/errors';
+import * as L from '../../../../shared/logic';
+import { BOOKING_MINUTES, type BookingMinutes, GAME_FORMATS, type GameFormat } from '../../../../shared/types';
+import { newKey } from '../../../auth';
+import { body, isStr } from '../../config';
+import type { Ctx } from '../../context';
+
+export function tablesRoutes(app: Hono, ctx: Ctx) {
+  const { now, actionLimit, limit, log, currentUser, needActive, tableByQr, tableRes, playerAction, noteVisit } = ctx;
+
+  app.get('/api/t/:qr', async (c) => {
+    const u = await currentUser(c);
+    const { doc, tableId } = await tableByQr(c.req.param('qr'), u);
+    if (u) await noteVisit(doc.id, u.id);
+    return c.json(tableRes(doc, tableId, u?.id ?? null));
+  });
+
+  app.post('/api/t/:qr/book', async (c) => {
+    const b = await body<{ minutes?: number; conditionOk?: boolean; note?: string; game?: unknown }>(c);
+    if (!BOOKING_MINUTES.includes(b.minutes as BookingMinutes) || typeof b.conditionOk !== 'boolean') fail('err_bad_request');
+    if (b.game !== undefined && b.game !== null && !GAME_FORMATS.includes(b.game as GameFormat)) fail('err_bad_request');
+    const note = isStr(b.note, 1, 1000) ? b.note.trim() : undefined;
+    const req: L.BookRequest = {
+      minutes: b.minutes as BookingMinutes,
+      conditionOk: b.conditionOk!,
+      conditionNote: note,
+      token: newKey(16),
+      newCode: () => String(randomInt(10_000)).padStart(4, '0'),
+      ...(b.game ? { game: b.game as GameFormat } : {}),
+    };
+    const r = await playerAction(c, (d, tableId, user, act, t) => L.book(d, tableId, user, act, req, t, randomUUID()));
+    const base = { locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id };
+    await log({ ...base, kind: 'request', data: { minutes: b.minutes, conditionOk: b.conditionOk, ...(b.game ? { game: b.game } : {}) } });
+    if (!b.conditionOk || note) await log({ ...base, kind: 'report', data: { note: note ?? '', atBooking: true } });
+    return c.json(tableRes(r.doc, r.tableId, r.user.id));
+  });
+
+  // The player withdraws a request the bar has not approved yet.
+  app.delete('/api/t/:qr/book', async (c) => {
+    const r = await playerAction(c, (d, tableId, user, _a, t) => L.cancelOwn(d, tableId, user.id, t));
+    await log({ kind: 'request_cancel', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id });
+    return c.json(tableRes(r.doc, r.tableId, r.user.id));
+  });
+
+  app.post('/api/t/:qr/extend', async (c) => {
+    const b = await body<{ minutes?: number }>(c);
+    if (!BOOKING_MINUTES.includes(b.minutes as BookingMinutes)) fail('err_bad_request');
+    const r = await playerAction(c, (d, tableId, user, _a, t) => L.extend(d, tableId, user.id, b.minutes as BookingMinutes, t));
+    await log({
+      kind: 'extend',
+      locationId: r.doc.id,
+      tableId: r.tableId,
+      userId: r.user.id,
+      by: r.user.id,
+      bookingId: r.result.id,
+      data: { minutes: b.minutes },
+    });
+    return c.json(tableRes(r.doc, r.tableId, r.user.id));
+  });
+
+  app.post('/api/t/:qr/end', async (c) => {
+    const r = await playerAction(c, (d, tableId, user, _a, t) => L.endOwn(d, tableId, user.id, t));
+    await log({ kind: 'end', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id });
+    return c.json(tableRes(r.doc, r.tableId, r.user.id));
+  });
+
+  app.post('/api/t/:qr/queue', async (c) => {
+    const r = await playerAction(c, (d, tableId, user, act, t) => {
+      const fresh = !d.queue.some((e) => e.tableId === tableId && e.userId === user.id);
+      return { entry: L.joinQueue(d, tableId, user, act, t, randomUUID()), fresh };
+    });
+    if (r.result.fresh) await log({ kind: 'queue_join', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id });
+    return c.json(tableRes(r.doc, r.tableId, r.user.id));
+  });
+
+  app.delete('/api/t/:qr/queue', async (c) => {
+    const r = await playerAction(c, (d, _t, user) => L.leaveQueue(d, user.id));
+    if (r.result) await log({ kind: 'queue_leave', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id });
+    return c.json(tableRes(r.doc, r.tableId, r.user.id));
+  });
+
+  app.post('/api/t/:qr/report', async (c) => {
+    const u = await needActive(c);
+    limit(actionLimit(u.id));
+    const b = await body<{ note?: string }>(c);
+    if (!isStr(b.note, 1, 1000)) fail('err_bad_request');
+    const { doc, tableId } = await tableByQr(c.req.param('qr'), u);
+    const running = L.runningBooking(doc, tableId, now());
+    await log({ kind: 'report', locationId: doc.id, tableId, userId: u.id, by: u.id, bookingId: running?.id, data: { note: b.note!.trim() } });
+    return c.json({ ok: true });
+  });
+}

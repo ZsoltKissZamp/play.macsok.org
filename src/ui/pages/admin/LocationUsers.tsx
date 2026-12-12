@@ -4,8 +4,8 @@ import type { LocationUserView } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Avatar, Card, ErrorBox } from '../../components';
-import { fmtDateTime } from '../../format';
-import { useAction, usePoll } from '../../hooks';
+import { fmtDateTime } from '../../lib/format';
+import { useAction, usePoll } from '../../lib/hooks';
 
 /**
  * Who has been here (opened a table's QR code or an event, booked, planned, signed up): the local

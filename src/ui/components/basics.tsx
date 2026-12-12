@@ -1,0 +1,68 @@
+// The plain parts of every page: cards, errors, going back, steps.
+import type { ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useT } from '../../i18n';
+
+/** For a link out of a list: the opened page's "← Back" leads to the list again. */
+export const fromHere = (path: string) => ({ from: path });
+
+// The one "← Back" control every page uses. With `to` (the page above this one) it links there, or
+// to the list the page was opened from (fromHere); without it it goes back in history, falling back to `fallback` when the page was opened directly (nothing to go back to).
+export function BackLink({ to, fallback = '/' }: { to?: string; fallback?: string }) {
+  const t = useT();
+  const nav = useNavigate();
+  const from = (useLocation().state as { from?: unknown } | null)?.from;
+  const cls = 'btn btn-ghost btn-sm back-link no-print';
+  if (to)
+    return (
+      <Link className={cls} to={typeof from === 'string' ? from : to}>
+        ← {t('back')}
+      </Link>
+    );
+  const hasHistory = (window.history.state?.idx ?? 0) > 0;
+  return (
+    <button type="button" className={cls} onClick={() => (hasHistory ? nav(-1) : nav(fallback))}>
+      ← {t('back')}
+    </button>
+  );
+}
+
+export function ErrorBox({ error, params }: { error: string | null | undefined; params?: Record<string, string | number> }) {
+  const t = useT();
+  if (!error) return null;
+  return (
+    <div className="alert alert-danger" role="alert">
+      {t(error as never, params)}
+    </div>
+  );
+}
+
+/** A card's small corner tag (hidden location, draft event): beside the title, never under it. */
+export function Tag({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'warn' | 'danger' }) {
+  return <span className={`tag tag-${tone}`}>{children}</span>;
+}
+
+/** A form in steps: where we are, and the way to another step (`bad`: there is something to fix there). */
+export function Steps({ titles, step, bad, onGo }: { titles: string[]; step: number; bad?: (i: number) => boolean; onGo: (i: number) => void }) {
+  return (
+    <ol className="steps">
+      {titles.map((title, i) => (
+        <li key={i}>
+          <button type="button" className={`step ${i === step ? 'on' : ''} ${bad?.(i) ? 'bad' : ''}`} aria-current={i === step ? 'step' : undefined} onClick={() => onGo(i)}>
+            <span className="step-n">{i + 1}</span>
+            {title}
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <section className={`card ${className}`}>{children}</section>;
+}
+
+export function Loading() {
+  const t = useT();
+  return <p className="muted">{t('loading')}</p>;
+}

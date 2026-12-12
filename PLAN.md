@@ -523,7 +523,7 @@ Döntések:
 - A `register` naplóbejegyzés is tartalmazza a forrás fajtáját és a helyszínt. Az adatexportban benne van; fióktörléskor a felhasználóval együtt törlődik.
 - A korábbi felhasználóknál ismeretlen. Az adatkezelési tájékoztató (hu, ro, en) kiegészült; a `TERMS_VERSION` nem változott (nem kell újra elfogadni).
 
-**Kész (2026-12-10):** `shared/source.ts` (tesztek: `tests/rules/source.test.ts`), `src/ui/source.ts`, a `POST /api/auth/register` `source` mezője, a `GET /api/auth/google/start` `src` paramétere (a Google-süti viszi tovább), `AdminUserView.source`, `GET /api/admin/signups?days=`.
+**Kész (2026-12-10):** `shared/source.ts` (tesztek: `tests/rules/source.test.ts`), `src/app/source.ts`, a `POST /api/auth/register` `source` mezője, a `GET /api/auth/google/start` `src` paramétere (a Google-süti viszi tovább), `AdminUserView.source`, `GET /api/admin/signups?days=`.
 
 ## 18. Előzetes esemény és „Érdekel” (2026-12-10) – kész
 

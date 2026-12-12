@@ -62,11 +62,12 @@ npm run typecheck
 
 A kód felépítése (egy mappa `index.ts`-e mondja meg, mit ad ki magából):
 
-- `server/app/`: az API. `routes/` témánként egy fájl, `context/` a közös részek (jogosultság, helyszín betöltése és módosítása, levelek, napló), `middleware.ts` a minden kérésre érvényes rész.
+- `server/app/`: az API. `routes/` a végpontok témánként mappában (`account`, `locations`, `pictures`, `admin`, `events`), `context/` a közös részek (jogosultság, helyszín betöltése és módosítása, levelek, napló), `middleware.ts` a minden kérésre érvényes rész.
 - `server/mail/`: a kimenő levelek szövege és küldése.
 - `server/storage/`: az adattárolás, `mysql.ts` élesben, `memory.ts` fejlesztéskor és a tesztekben.
 - `shared/`: a szerver és a felület közös szabályai; `shared/types/` az adatok, `shared/api/` az API válaszai, `shared/logic/` a foglalás, a sor és a pult, `shared/events/` az események, `shared/engine/` a versenyek.
-- `src/ui/pages/`: az oldalak; a nagyobbak külön mappában (`event`, `admin`, `bar`, `tournament`). `src/ui/tournament/` a versenynézetek, `src/ui/styles/` a stílusok (a sorrendjük számít, lásd `index.css`).
+- `src/app/`: az app indulása és váza (útvonalak, menü, téma, kívülről jövő linkek), `src/api/`: kapcsolat a szerverrel.
+- `src/ui/pages/`: az oldalak mappánként (`account`, `location`, `table`, `event`, `tournament`, `bar`, `admin`, `info`). `src/ui/components/` a közös elemek, `src/ui/lib/` a közös segédek, `src/ui/tournament/` a versenynézetek, `src/ui/styles/` a stílusok (a sorrendjük számít, lásd `index.css`).
 
 Minden teszt a `tests/` mappában van, csoportonként: `api/` (a szerver végpontjai), `rules/` (foglalás, helyszín, asztalok, játékok, statisztika), `events/` (események, meccssor), `engine/` (versenyrendszerek), `storage/`, `ui/` (nyelvek, linkek, telepítés), `e2e/` (böngészős), `helpers/` (közös segédek). Egy csoport külön: `npx vitest run tests/api`.
 

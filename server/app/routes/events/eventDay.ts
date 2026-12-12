@@ -1,0 +1,199 @@
+// The day of an event: check-in, breaks, the match queue, tournaments and results.
+import type { Hono } from 'hono';
+import type { TournamentRes } from '../../../../shared/api';
+import * as C from '../../../../shared/cup';
+import * as T from '../../../../shared/engine/tournament';
+import type { Tournament } from '../../../../shared/engine/types';
+import { fail } from '../../../../shared/errors';
+import * as E from '../../../../shared/events';
+import * as L from '../../../../shared/logic';
+import * as Q from '../../../../shared/playQueue';
+import type { Id, User } from '../../../../shared/types';
+import { body, isStr } from '../../config';
+import type { Ctx } from '../../context';
+
+export function eventDayRoutes(app: Hono, ctx: Ctx) {
+  const { storage, now, actionLimit, limit, needUser, loadDoc, runsEvent, loadEvent, needManager, changeEvent, eventRes, logEvent } = ctx;
+
+  /** "I am here": the player, from the event's QR code, in the check-in window. */
+  app.post('/api/events/:id/checkin', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    await changeEvent(old.id, (ev) => E.checkIn(ev, u.id, now(), false));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  /** The organizer ticks someone as here (or not). */
+  app.post('/api/events/:id/participants/:uid/checkin', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const b = await body<{ checkedIn?: boolean }>(c);
+    if (typeof b.checkedIn !== 'boolean') fail('err_bad_request');
+    await changeEvent(old.id, (ev) => E.checkIn(ev, c.req.param('uid'), now(), true, b.checkedIn));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  /** The organizer puts in a registered user who turned up. */
+  app.post('/api/events/:id/participants', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const b = await body<{ userId?: string }>(c);
+    const who = (isStr(b.userId, 1, 64) && (await storage.getUser(b.userId))) || fail('err_not_found', 404);
+    if (L.bannedHere(await loadDoc(old.locationId, true), who.id)) fail('err_banned_here', 403);
+    const { ev } = await changeEvent(old.id, (ev) => E.addWalkIn(ev, who, now()));
+    await logEvent('event_join', ev, u.id, { walkIn: true }, who.id);
+    return c.json(await eventRes(old.id, u));
+  });
+
+  /** "I need a break": their matches step back meanwhile (PLAN.md 19). Not logged. */
+  app.post('/api/events/:id/break', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    if (u.status === 'banned') fail('err_banned', 403);
+    limit(actionLimit(u.id));
+    const b = await body<{ minutes?: unknown }>(c);
+    await changeEvent(old.id, (ev) => Q.takeBreak(ev, u.id, b.minutes, now()));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  app.delete('/api/events/:id/break', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    await changeEvent(old.id, (ev) => Q.endBreak(ev, u.id, now()));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  /** The organizer does it for someone without a phone at hand. */
+  app.post('/api/events/:id/participants/:uid/break', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const b = await body<{ minutes?: unknown }>(c);
+    await changeEvent(old.id, (ev) => Q.takeBreak(ev, c.req.param('uid'), b.minutes, now(), true));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  app.delete('/api/events/:id/participants/:uid/break', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    await changeEvent(old.id, (ev) => Q.endBreak(ev, c.req.param('uid'), now()));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  /** The organizer moves a match in the common queue: to the front, or one place back. */
+  app.post('/api/events/:id/queue', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const b = await body<{ matchId?: unknown; move?: unknown }>(c);
+    const matchId = isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request');
+    if (b.move !== 'next' && b.move !== 'later') fail('err_bad_request');
+    await changeEvent(old.id, (ev) => (b.move === 'next' ? Q.callMatch : Q.postponeMatch)(ev, matchId, now()));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  async function tournamentRes(eventId: Id, tid: Id, u: User | null): Promise<TournamentRes> {
+    const ev = (await storage.getPlayEvent(eventId)) ?? fail('err_not_found', 404);
+    const doc = await loadDoc(ev.locationId);
+    return {
+      tournament: E.tournamentOf(ev, tid),
+      event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status, cup: C.cupView(ev, doc, now()) },
+      // A booking's tournament has the booked table only.
+      tables: doc.tables.map((t) => ({ id: t.id, name: t.name, active: t.active && (!ev.booking || t.id === ev.booking.tableId) })),
+      canManage: runsEvent(u, ev, doc),
+      reports: E.reportsOf(ev, tid).map((r) => ({ matchId: r.matchId, side: r.side, name: r.name, sets: r.sets, at: r.at, staff: r.side === null })),
+      disputes: E.disputedMatches(ev, tid),
+      resultConfirm: E.resultConfirmOf(ev),
+      queue: u ? Q.queueView(ev, doc, u.id, runsEvent(u, ev, doc), now()) : undefined,
+      version: ev.updatedAt,
+      serverNow: now(),
+    };
+  }
+
+  const cleanSets = (raw: unknown) =>
+    (Array.isArray(raw) && raw.length >= 1 && raw.length <= 9 ? raw : fail('err_bad_request')).map((s: unknown) => {
+      const o = (s ?? {}) as { a?: unknown; b?: unknown };
+      const ok = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 99;
+      return ok(o.a) && ok(o.b) ? { a: o.a as number, b: o.b as number } : fail('err_bad_request');
+    });
+
+  /** A player enters the result of their own match (staff use the result action). */
+  app.post('/api/events/:id/tournaments/:tid/report', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    if (u.status === 'banned') fail('err_banned', 403);
+    limit(actionLimit(u.id));
+    const tid = c.req.param('tid');
+    const b = await body<{ matchId?: unknown; sets?: unknown }>(c);
+    const matchId = isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request');
+    const sets = cleanSets(b.sets);
+    const { ev, result } = await changeEvent(old.id, (ev) => E.reportResult(ev, tid, matchId, u, sets, false, now()));
+    await logEvent('match_result', ev, u.id, { tournamentId: tid, matchId, sets, outcome: result }, u.id);
+    return c.json({ ...(await tournamentRes(ev.id, tid, u)), outcome: result });
+  });
+
+  /** The wizard: a new tournament from the players here. */
+  app.post('/api/events/:id/tournaments', async (c) => {
+    const { ev: old, doc, u } = await needManager(c);
+    const b = await body<Record<string, unknown>>(c);
+    limit(actionLimit(u.id));
+    const { ev, result: t } = await changeEvent(old.id, (ev) => {
+      if (ev.booking && !C.cupView(ev, doc, now())!.active) fail('err_no_game');
+      return E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now());
+    });
+    await logEvent('event_change', ev, u.id, { change: 'tournament', tournament: t.name });
+    return c.json(await tournamentRes(ev.id, t.id, u));
+  });
+
+  // Who sees the event sees its tournaments (live view for players comes next).
+  // Polling sends back the version it has: nothing changed, nothing sent.
+  app.get('/api/events/:id/tournaments/:tid', async (c) => {
+    const { ev, u } = await loadEvent(c);
+    if (c.req.query('v') && c.req.query('v') === String(ev.updatedAt)) return c.json({ unchanged: true, serverNow: now() });
+    return c.json(await tournamentRes(ev.id, c.req.param('tid'), u));
+  });
+
+  /** The organizer's steps; each runs the engine on the stored tournament. */
+  app.post('/api/events/:id/tournaments/:tid/:action', async (c) => {
+    const { ev: old, doc, u } = await needManager(c);
+    const tid = c.req.param('tid');
+    const action = c.req.param('action');
+    const b = ((await c.req.json().catch(() => null)) ?? {}) as { matchId?: unknown; sets?: unknown; tableIds?: unknown };
+    const t = now();
+    const matchId = () => (isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request'));
+    // Results go through the entries (they settle disputes); the rest is the engine's.
+    if (action === 'result' || action === 'clear') {
+      const id = matchId();
+      const sets = action === 'result' ? cleanSets(b.sets) : [];
+      const { ev } = await changeEvent(old.id, (ev) =>
+        action === 'result' ? E.reportResult(ev, tid, id, u, sets, true, t) : E.clearMatch(ev, tid, id, t),
+      );
+      await logEvent('match_result', ev, u.id, { tournamentId: tid, matchId: id, sets: action === 'result' ? sets : null, staff: true });
+      return c.json(await tournamentRes(old.id, tid, u));
+    }
+    const step = (x: Tournament): Tournament => {
+      switch (action) {
+        case 'next':
+          return T.startNextRound(x);
+        case 'finish':
+          return T.finishTournament(x, t);
+        case 'reopen':
+          return T.reopenTournament(x);
+        case 'tables': {
+          if (old.booking) fail('err_forbidden', 403);
+          const active = new Set(doc.tables.filter((d) => d.active).map((d) => d.id));
+          const ids = Array.isArray(b.tableIds) && b.tableIds.every((y) => typeof y === 'string' && active.has(y)) ? (b.tableIds as string[]) : [];
+          if (!ids.length) fail('err_no_table');
+          return T.setTables(x, ids);
+        }
+        default:
+          return fail('err_not_found', 404);
+      }
+    };
+    await changeEvent(old.id, (ev) => {
+      if (action === 'next') E.checkNoDisputes(ev, tid);
+      return E.changeTournament(ev, tid, step, t);
+    });
+    return c.json(await tournamentRes(old.id, tid, u));
+  });
+
+  app.delete('/api/events/:id/tournaments/:tid', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const { ev } = await changeEvent(old.id, (ev) => E.removeTournament(ev, c.req.param('tid')));
+    await logEvent('event_change', ev, u.id, { change: 'tournament_delete' });
+    return c.json(await eventRes(ev.id, u));
+  });
+}

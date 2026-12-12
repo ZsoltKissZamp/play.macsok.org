@@ -5,8 +5,8 @@ import type { LocationSummary } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Card, fromHere, Loading } from '../../components';
-import { useMe, usePoll } from '../../hooks';
-import { locKey } from '../../where';
+import { useMe, usePoll } from '../../lib/hooks';
+import { locKey } from '../../lib/where';
 
 /** A bar user who works several bars picks one. */
 export function BarListPage() {

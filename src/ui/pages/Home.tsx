@@ -1,5 +1,5 @@
-import { OwnLocationCta } from '../OwnLocationCta';
-import { locKey } from '../where';
+import { OwnLocationCta } from '../components/OwnLocationCta';
+import { locKey } from '../lib/where';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
@@ -7,14 +7,14 @@ import { SPORTS } from '../../../shared/types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
 import { BarStatus, Card, ErrorBox, HiddenTag, Loading, fromHere, SPORT_ICONS, SportCounts } from '../components';
-import { imgUrl } from '../images';
-import { fmtLength, fmtTime } from '../format';
-import { useMe, usePoll } from '../hooks';
+import { imgUrl } from '../lib/images';
+import { fmtLength, fmtTime } from '../lib/format';
+import { useMe, usePoll } from '../lib/hooks';
 import { EventList } from './event';
-import { GamesToConfirm } from './Game';
-import { scannedRoute } from '../links';
-import { Scanner } from '../Scanner';
-import { InstallHint } from '../InstallHint';
+import { GamesToConfirm } from './table/game';
+import { scannedRoute } from '../../app/links';
+import { Scanner } from '../components/Scanner';
+import { InstallHint } from '../components/InstallHint';
 
 export function HomePage() {
   const t = useT();

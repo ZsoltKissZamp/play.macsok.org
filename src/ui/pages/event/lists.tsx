@@ -6,9 +6,9 @@ import { ARCHIVE_PAGE } from '../../../../shared/types';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { BackLink, ErrorBox, fromHere, Loading, Tag } from '../../components';
-import { fmtTime } from '../../format';
-import { useAction, useMe, usePoll } from '../../hooks';
-import { locKey, useLocationId } from '../../where';
+import { fmtTime } from '../../lib/format';
+import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { locKey, useLocationId } from '../../lib/where';
 import { countLine, evTypeKey, fmtSpan, Podium, statusKey } from './common';
 
 const archiveLink = (locationId?: string) => `/events/past${locationId ? `?l=${locKey(locationId)}` : ''}`;

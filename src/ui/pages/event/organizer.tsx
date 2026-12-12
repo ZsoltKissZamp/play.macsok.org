@@ -6,8 +6,8 @@ import type { EventStatus } from '../../../../shared/types';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Card, ErrorBox, fromHere, Qr } from '../../components';
-import { useAction, useNow, usePoll } from '../../hooks';
-import { locKey } from '../../where';
+import { useAction, useNow, usePoll } from '../../lib/hooks';
+import { locKey } from '../../lib/where';
 import { eventLink } from './common';
 import type { Send } from './signup';
 

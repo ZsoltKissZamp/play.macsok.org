@@ -5,8 +5,8 @@ import { type Sport, SPORTS } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Card, ErrorBox, SportLabel } from '../../components';
-import { fmtDateTime } from '../../format';
-import { useAction, usePoll } from '../../hooks';
+import { fmtDateTime } from '../../lib/format';
+import { useAction, usePoll } from '../../lib/hooks';
 import { SportSelect } from './tables';
 
 /**

@@ -3,8 +3,8 @@ import type { AdminLocationRes, BarRes } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, ErrorBox, Loading, Qr, tableLink } from '../../components';
-import { usePoll } from '../../hooks';
-import { locKey, useLocId } from '../../where';
+import { usePoll } from '../../lib/hooks';
+import { locKey, useLocId } from '../../lib/where';
 
 /** One sticker per table, ready to print: for the admins, and for the location's bar. */
 export function QrSheetPage({ bar = false }: { bar?: boolean }) {

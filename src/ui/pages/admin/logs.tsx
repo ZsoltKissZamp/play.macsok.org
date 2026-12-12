@@ -4,8 +4,8 @@ import type { EventView } from '../../../../shared/api';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Card, ErrorBox, Loading } from '../../components';
-import { fmtDateTime } from '../../format';
-import { usePoll } from '../../hooks';
+import { fmtDateTime } from '../../lib/format';
+import { usePoll } from '../../lib/hooks';
 
 export function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name: string }> }) {
   const t = useT();

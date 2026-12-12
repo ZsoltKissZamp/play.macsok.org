@@ -1,0 +1,153 @@
+// Asking for the table, the ticket shown at the bar, one's running booking.
+import { useState } from 'react';
+import type { TableRes } from '../../../../shared/api';
+import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../../shared/types';
+import { useT } from '../../../i18n';
+import { Card, confirmLink, Qr } from '../../components';
+import { fmtLeft, fmtLength, fmtTime } from '../../lib/format';
+import { useMe, useNow } from '../../lib/hooks';
+import { GameChoice } from './game';
+
+export type OnAction = (method: 'POST' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
+
+export function BookFlow({
+  busy,
+  until,
+  onBook,
+}: {
+  busy: boolean;
+  /** An event takes the table then: longer bookings cannot be asked for. */
+  until?: number;
+  onBook: (m: BookingMinutes, ok: boolean, note?: string, game?: GameFormat) => void;
+}) {
+  const t = useT();
+  const now = useNow(15000);
+  const [condition, setCondition] = useState<'ask' | 'ok' | 'bad'>('ask');
+  const [note, setNote] = useState('');
+  const [game, setGame] = useState<GameFormat | null>(null);
+  if (condition === 'ask')
+    return (
+      <div className="stack">
+        <h3>{t('t_condition_q')}</h3>
+        <p className="muted small">{t('t_condition_text')}</p>
+        <div className="row">
+          <button className="btn btn-primary btn-big" onClick={() => setCondition('ok')}>
+            {t('t_condition_ok')}
+          </button>
+          <button className="btn btn-big" onClick={() => setCondition('bad')}>
+            {t('t_condition_bad')}
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <div className="stack">
+      {condition === 'bad' && (
+        <label>
+          {t('t_condition_note')}
+          <textarea autoComplete="off" name="note" value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      )}
+      <GameChoice format={game} onChange={setGame} />
+      <h3>{t('t_choose_length')}</h3>
+      <div className="row">
+        {BOOKING_MINUTES.map((m) => (
+          <button
+            key={m}
+            className="btn btn-primary btn-big"
+            disabled={busy || (condition === 'bad' && !note.trim()) || (until !== undefined && now + m * 60_000 > until)}
+            onClick={() => onBook(m, condition === 'ok', condition === 'bad' ? note.trim() : undefined, game ?? undefined)}
+          >
+            {t('t_book', { length: fmtLength(t, m) })}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The request waiting for the bar: the QR code the bar scans, with a live clock against screenshots. */
+export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: boolean; onAction: OnAction }) {
+  const t = useT();
+  const me = useMe();
+  const now = useNow();
+  const p = res.table.mine!.pending!;
+  return (
+    <>
+      <Card className="ticket ticket-pending">
+        <p className="ticket-label">{t('t_pending_title')}</p>
+        <p className="ticket-name">{me?.user?.name}</p>
+        <p className="ticket-table">
+          {res.table.name} · {fmtLength(t, p.minutes)}
+        </p>
+        <div className="ticket-qr">
+          <Qr value={confirmLink(p.token)} size={240} />
+        </div>
+        <p className="ticket-clock">{new Date(now).toLocaleTimeString(t.locale)}</p>
+        <p className="ticket-code">{t('t_pending_code', { code: p.code })}</p>
+        <p className="ticket-left">{t('t_pending_expires', { time: fmtLeft(p.expiresAt - now) })}</p>
+      </Card>
+      <p className="muted small">{t('t_pending_text')}</p>
+      <button className="btn btn-ghost" disabled={busy} onClick={() => confirm(t('t_pending_cancel_confirm')) && onAction('DELETE', 'book')}>
+        {t('t_pending_cancel')}
+      </button>
+    </>
+  );
+}
+
+export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolean; onAction: OnAction }) {
+  const t = useT();
+  const me = useMe();
+  const now = useNow();
+  const mine = res.table.mine!;
+  const left = mine.endsAt - now;
+  const soon = left < 5 * 60_000;
+  const canExtendNow = now >= mine.extendFrom && res.table.queue === 0;
+  return (
+    <>
+      {/* The card shown at the bar: a live clock, so a screenshot does not pass. */}
+      <Card className={`ticket ${mine.ball === 'out' ? 'ticket-ball' : ''}`}>
+        <p className="ticket-label">{t('t_mine_title')}</p>
+        <p className="ticket-name">{me?.user?.name}</p>
+        <p className="ticket-table">{res.table.name}</p>
+        <p className="ticket-clock">{new Date(now).toLocaleTimeString(t.locale)}</p>
+        <p className={`ticket-left ${soon ? 'warn' : ''}`}>{t('remaining', { time: fmtLeft(left) })}</p>
+        <p className="ticket-ball-state">
+          {mine.ball === 'none' ? t('t_show_bar') : mine.ball === 'out' ? t('t_ball_out') : t('t_ball_back')}
+        </p>
+      </Card>
+      {soon && mine.ball === 'out' && <div className="alert alert-warn">{t('t_ending_soon')}</div>}
+
+      <Card>
+        <div className="row">
+          {BOOKING_MINUTES.map((m) => (
+            <button
+              key={m}
+              className="btn"
+              disabled={busy || !canExtendNow || mine.endsAt + m * 60_000 > mine.maxEndsAt}
+              onClick={() => onAction('POST', 'extend', { minutes: m })}
+            >
+              {t('t_extend', { length: fmtLength(t, m) })}
+            </button>
+          ))}
+        </div>
+        <p className="muted small">
+          {res.table.queue > 0
+            ? t('t_extend_queue')
+            : mine.endsAt + 30 * 60_000 > mine.maxEndsAt
+              ? t('t_extend_max')
+              : now < mine.extendFrom
+                ? t('t_extend_from', { time: fmtTime(t, mine.extendFrom) })
+                : ''}
+        </p>
+        <button
+          className="btn btn-ghost"
+          disabled={busy}
+          onClick={() => confirm(t('t_end_confirm')) && onAction('POST', 'end')}
+        >
+          {t('t_end')}
+        </button>
+      </Card>
+    </>
+  );
+}

@@ -5,11 +5,11 @@ import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUs
 import { MAX_NEW_TABLES } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { Tabs } from '../../Tabs';
+import { Tabs } from '../../components/Tabs';
 import { BarStatus, Card, ErrorBox, fromHere, HiddenTag, Loading, UnofficialTag } from '../../components';
-import { fmtDateTime } from '../../format';
-import { useAction, useMe, usePoll } from '../../hooks';
-import { locKey } from '../../where';
+import { fmtDateTime } from '../../lib/format';
+import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { locKey } from '../../lib/where';
 import { SignupSources } from './signups';
 import { AdminTableTypes } from './tableTypes';
 import { type CountBySport, SportCountsField, sportRows } from './tables';

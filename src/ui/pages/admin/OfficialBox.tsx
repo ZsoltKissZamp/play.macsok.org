@@ -4,7 +4,7 @@ import type { AdminLocationRes } from '../../../../shared/api';
 import { MAX_OFFICIAL_TEXT, OWN_MAX_TABLES } from '../../../../shared/types';
 import { useT } from '../../../i18n';
 import { Card } from '../../components';
-import { fmtDateTime } from '../../format';
+import { fmtDateTime } from '../../lib/format';
 
 /**
  * PLAN.md 13.: where a location's official approval stands. Its local admin asks for it (with a

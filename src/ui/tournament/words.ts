@@ -1,7 +1,7 @@
 // A tournament's rules and names in words.
 import type { MatchSettings, Side, Tournament } from '../../../shared/engine/types';
 import type { T } from '../../i18n';
-import { formationLabel, modeLabel } from '../tnWords';
+import { formationLabel, modeLabel } from './labels';
 
 export function settingsSummary(t: T, s: MatchSettings): string {
   const parts = [

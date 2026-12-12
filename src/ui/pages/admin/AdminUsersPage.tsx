@@ -5,9 +5,9 @@ import { type AdminUserView, type LocationSummary, USER_FILTERS, USER_SORTS, typ
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Avatar, BackLink, ErrorBox, fromHere } from '../../components';
-import { fmtDateTime } from '../../format';
-import { useMe, usePoll } from '../../hooks';
-import { locKey } from '../../where';
+import { fmtDateTime } from '../../lib/format';
+import { useMe, usePoll } from '../../lib/hooks';
+import { locKey } from '../../lib/where';
 import { UserDialog } from './UserDialog';
 import { UserLog } from './logs';
 import { sourceText } from './signups';

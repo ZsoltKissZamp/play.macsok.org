@@ -5,10 +5,10 @@ import type { AdminLocationRes, LocationSummary } from '../../../../shared/api';
 import { OWN_MAX_TABLES } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
-import { OwnLocationCta } from '../../OwnLocationCta';
+import { OwnLocationCta } from '../../components/OwnLocationCta';
 import { BackLink, BarStatus, Card, ErrorBox, fromHere, HiddenTag, Loading, SportCounts } from '../../components';
-import { useAction, useMe, usePoll } from '../../hooks';
-import { locKey } from '../../where';
+import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { locKey } from '../../lib/where';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
 
 /** A local admin's "Admin" button: their locations, each with its setup and its bar. */

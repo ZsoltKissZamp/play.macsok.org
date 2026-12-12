@@ -18,9 +18,9 @@ import type { TeamForm } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Loading, Steps } from '../../components';
-import { fmtDuration } from '../../format';
-import { useAction, usePoll } from '../../hooks';
-import { formationLabel, modeDesc, modeLabel } from '../../tnWords';
+import { fmtDuration } from '../../lib/format';
+import { useAction, usePoll } from '../../lib/hooks';
+import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
 import { SettingsForm, settingsSummary } from '../../tournament';
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);

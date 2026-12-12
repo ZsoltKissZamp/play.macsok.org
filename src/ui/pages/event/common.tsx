@@ -4,7 +4,7 @@ import type { Placing } from '../../../../shared/api';
 import type { EventMode, EventStatus, EventType, TeamForm } from '../../../../shared/types';
 import { type Key, type T, useT } from '../../../i18n';
 import { Card } from '../../components';
-import { fmtDateTime, fmtTime } from '../../format';
+import { fmtDateTime, fmtTime } from '../../lib/format';
 
 /** The link in an event's QR code; with the invitation's secret, its invitation link. */
 export const eventLink = (id: string, invite?: string) =>

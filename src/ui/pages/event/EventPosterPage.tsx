@@ -4,7 +4,7 @@ import type { PlayEventRes } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, ErrorBox, Loading, Qr } from '../../components';
-import { usePoll } from '../../hooks';
+import { usePoll } from '../../lib/hooks';
 import { eventLink, evTypeKey, fmtSpan } from './common';
 
 export function EventPosterPage() {

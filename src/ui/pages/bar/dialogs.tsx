@@ -5,7 +5,7 @@ import { LOCK_MINUTES, LOCK_REASONS, type LockReason, REJECT_REASONS, type Rejec
 import { api, ApiError } from '../../../api';
 import { useT } from '../../../i18n';
 import { Avatar, Card, ErrorBox, Loading } from '../../components';
-import { fmtLength, fmtTime, lockKey } from '../../format';
+import { fmtLength, fmtTime, lockKey } from '../../lib/format';
 
 export type Post = (path: string, body?: unknown) => Promise<boolean>;
 
