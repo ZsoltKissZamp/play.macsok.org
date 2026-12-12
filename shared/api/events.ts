@@ -1,0 +1,184 @@
+// Events, their tournaments, and the match queue.
+import type { Formation, ModeId, Tournament } from '../engine/types';
+import type { EventAccess, EventMode, EventStatus, EventType, Id, MatchReport, ParticipantStatus, ResultConfirm, TeamForm } from '../types';
+
+export interface PlayEventSummary {
+  id: Id;
+  locationId: Id;
+  locationName: string;
+  type: EventType;
+  name: string;
+  startsAt: number;
+  endsAt: number;
+  status: EventStatus;
+  access: EventAccess;
+  capacity: number | null;
+  registered: number;
+  waitlist: number;
+  /** The viewer's own status, if they signed up. */
+  my?: ParticipantStatus;
+  /** An announced draft (PLAN.md 18), with how many are interested. */
+  announced?: true;
+  interested?: number;
+  /** The viewer is interested. */
+  myInterest?: true;
+  /** The podium of each finished tournament (the archive shows it). */
+  results: Array<{ name: string; podium: Placing[] }>;
+}
+
+/** A final place (shared places repeat: two third places in an elimination bracket). */
+export interface Placing {
+  place: number;
+  name: string;
+}
+
+export interface PlayEventParticipantView {
+  userId: Id;
+  name: string;
+  status: ParticipantStatus;
+  partnerId?: Id;
+  partnerName?: string;
+  /** Both named each other. */
+  partnerConfirmed: boolean;
+  /** On the waiting list: their place (1 = next). */
+  position?: number;
+  checkedIn: boolean;
+}
+
+export interface PlayEventView {
+  id: Id;
+  locationId: Id;
+  locationName: string;
+  locationAddress: string;
+  /** The location is official; a user's own one not yet (PLAN.md 13.): the page says so. */
+  locationOfficial: boolean;
+  type: EventType;
+  name: string;
+  description: string;
+  prizes: string;
+  fee: string;
+  startsAt: number;
+  endsAt: number;
+  registrationEndsAt: number;
+  tables: Array<{ id: Id; name: string }>;
+  setupMin: number;
+  capacity: number | null;
+  teamForm: TeamForm;
+  mode?: EventMode;
+  access: EventAccess;
+  status: EventStatus;
+  registered: number;
+  waitlist: number;
+  /** Signing up is possible now (published, before the deadline, open to the viewer). */
+  registrationOpen: boolean;
+  /** Names are shown to logged-in viewers only. */
+  participants?: PlayEventParticipantView[];
+  me?: PlayEventParticipantView;
+  /** Admins and the location's bar users: edit, publish, remove participants. */
+  canManage: boolean;
+  /** Players may say "I am here" now. */
+  checkInOpen: boolean;
+  /** How many on the list are here. */
+  checkedIn: number;
+  /** The viewer's next (or current) match in a running tournament. */
+  myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string };
+  tournaments: TournamentSummary[];
+  cup?: CupView;
+  /** Logged-in viewers, while a tournament runs: the matches of all of them. */
+  queue?: PlayQueueView;
+  /** The viewer was invited (or came with the invitation link): may sign up to an invitation-only event. */
+  invited: boolean;
+  /** For organizers: the secret of the invitation link (/?e=<id>&i=<token>). */
+  inviteToken?: string;
+  /** Whether players' results need both sides or one entry. */
+  resultConfirm: ResultConfirm;
+  /** Admins and the location's local admins: may switch resultConfirm. */
+  canSetResultConfirm?: boolean;
+  /** A draft shown ahead (PLAN.md 18). */
+  announced: boolean;
+  /** Players may say "I'm interested" now. */
+  interestOpen: boolean;
+  interestedCount: number;
+  /** Their names, for logged-in viewers. */
+  interested?: string[];
+  myInterest: boolean;
+  /** For organizers: who left, declined an invitation or was taken off (time: missing before it was kept). */
+  gone?: Array<{ userId: Id; name: string; status: 'left' | 'removed'; from?: 'registered' | 'waitlist' | 'invited'; at?: number }>;
+}
+
+export interface TournamentSummary {
+  id: Id;
+  name: string;
+  mode: ModeId;
+  formation: Formation;
+  status: 'running' | 'finished';
+  round: number;
+  participants: number;
+  /** Places 1–3 once finished. */
+  podium: Placing[];
+}
+
+/** A tournament of an event, with what its page needs around it. */
+export interface TournamentRes {
+  tournament: Tournament;
+  event: { id: Id; name: string; locationId: Id; status: EventStatus; cup?: CupView };
+  /** Names of the location's tables (the matches name them). */
+  tables: Array<{ id: Id; name: string; active: boolean }>;
+  canManage: boolean;
+  /** Who entered what (shown at the matches). */
+  reports: Array<Pick<MatchReport, 'matchId' | 'side' | 'name' | 'sets' | 'at'> & { staff: boolean }>;
+  /** Matches whose two sides entered different results. */
+  disputes: Id[];
+  /** The event's rule for players' results. */
+  resultConfirm: ResultConfirm;
+  /** Logged-in viewers, while a tournament runs. */
+  queue?: PlayQueueView;
+  /** Changes with every change of the event: polling sends it back and gets `unchanged`. */
+  version: number;
+  serverNow: number;
+}
+
+/** An event that holds a booking's tournaments: its table, and whether the booking still runs. */
+export interface CupView {
+  tableName: string;
+  qrToken: string;
+  active: boolean;
+  until?: number;
+}
+
+export interface PlayQueueRow {
+  tournamentId: Id;
+  tournamentName: string;
+  matchId: Id;
+  sides: [string, string];
+  /** On this table now. */
+  tableName?: string;
+  /** Its players on a break. */
+  away: string[];
+  /** It waited as long as it may: it goes on (or stays on) a table although someone is missing. */
+  overdue: boolean;
+  mine: boolean;
+  position?: number;
+}
+
+/** The event's common queue of matches (PLAN.md 19). */
+export interface PlayQueueView {
+  /** More tournaments run: each match says which it belongs to. */
+  several: boolean;
+  now: PlayQueueRow[];
+  next: PlayQueueRow[];
+  /** All the waiting ones. */
+  waiting: number;
+  /** The viewer plays in a running tournament: may ask for a break. */
+  plays: boolean;
+  breakUntil?: number;
+  breaksLeft: number;
+  breaks: Array<{ userId: Id; name: string; until: number }>;
+  /** For organizers: who can be given a break. */
+  people?: Array<{ userId: Id; name: string }>;
+}
+
+export interface PlayEventRes {
+  event: PlayEventView;
+  serverNow: number;
+}

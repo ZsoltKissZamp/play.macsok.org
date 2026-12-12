@@ -7,7 +7,7 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 ## Állapot: 1. fázis kész
 
 - Regisztráció, e-mail-megerősítés, belépés, elfelejtett jelszó (scrypt-tel hash-elt jelszó, aláírt sütik).
-- Szabályzat-kapu: pontonként kipipálandó, verziózott (`RULES_VERSION` a [shared/types.ts](shared/types.ts)-ben, a szöveg az `src/i18n/*` `rules_*` kulcsaiban).
+- Szabályzat-kapu: pontonként kipipálandó, verziózott (`RULES_VERSION` a [shared/types/common.ts](shared/types/common.ts)-ben, a szöveg az `src/i18n/*` `rules_*` kulcsaiban).
 - Asztal-oldal (`/?t=<token>`): státusz (szabad, jóváhagyásra vár, foglalt, felajánlva, zárolt, zárva), állapot-ellenőrzés hibajelzéssel, foglalási kérés 30/60 percre, hosszabbítás, befejezés.
 - Pult-jóváhagyás: a kérés után a játékos telefonján QR-kód (`/?c=<token>`) és 4 jegyű kód jelenik meg, élő órával. A pult beolvassa és jóváhagyja: ekkor indul az óra, és ezzel a labda is kiadva. Vagy indokkal elutasítja. A kérés a helyszín beállításában megadott ideig (`confirmMin`, alapból 10 perc) él.
 - Sor: csak QR-ról lehet beállni. Felszabaduláskor a sorban álló sorra kap néhány percet a foglalásra, és amíg valaki sorban áll, nem lehet hosszabbítani.
@@ -45,7 +45,7 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 - Google-belépés: a Belépés és a Regisztráció oldalon „Folytatás Google-fiókkal” (OpenID Connect, PKCE, `state` és `nonce` egy rövid életű aláírt sütiben; a szerver a Google token-végpontjától kapja az azonosító tokent, és ellenőrzi a kiállítót, a címzettet, a lejáratot, a nonce-t és az ellenőrzött e-mail-címet). Új felhasználó megerősített címmel, jelszó nélkül jön létre (jelszót az „Elfelejtett jelszó” állít be); a szabályzatot ugyanúgy el kell fogadnia. Meglévő fiók ugyanazzal a címmel összekapcsolódik (naplózva); ha azt a címet soha nem erősítették meg, a régi jelszó és munkamenetek megszűnnek, mert a cím valódi tulajdonosa jelentkezett. Admin és pultos is beléphet így. A Google a választ POST-tal küldi vissza (`response_mode=form_post`), és a szerver csak a `code`-ot és a `state`-et adja tovább egy GET-nek: a címsorban érkező `scope` (több `https://…` cím) miatt a tárhely webes tűzfala (ModSecurity/Imunify) 403-mal megállította a kérést.
 - Képek: profilkép (a Profil oldalon; a bejelentkezett felhasználók látják, a pult a foglalás jóváhagyásakor), a helyszín és az asztalok fényképei (a pult és az admin tölti fel a Képek oldalon, `/l/<id>/photos`; helyszínenként 8, asztalonként 4, az első a borítókép). Alapból csak bejelentkezve láthatók; publikus helyszínen a pult belépés nélkül is megmutathatja őket. A böngésző feltöltés előtt kicsinyít (legfeljebb 1600 px, profilkép 512 px négyzet) és JPEG-gé alakít; a szerver csak JPEG-et fogad (legfeljebb 1 MB), és kiveszi belőle a metaadatokat (EXIF, GPS, XMP, IPTC, megjegyzés). Tárolás: `play_images` tábla (MySQL), fejlesztéskor a `DATA_FILE` melletti `-images.json`. A képek `Content-Security-Policy: sandbox` és `nosniff` fejléccel mennek ki (az API minden válasza `nosniff`), így egy képnek álcázott weboldal sem futhat le; nem odaillő profilképet az admin a Felhasználók oldalon törölhet (naplózva).
 - Admin: helyszínek, asztalok (átnevezés, ki- és bekapcsolás, új QR-kód), nyomtatható QR-matricák, beállítások, napló (ki, mikor, melyik asztalnál, név szerint), felhasználók: szerepkör és tiltás.
-- Nyelvek: hu (forrás), ro, en, de, es, fr, it, pt, nl, pl, cs, sk – a felület és a levelek is. Új nyelv: `src/i18n/<kód>.ts` + `LANGS` (`src/i18n/index.ts`) + `server/mail.ts`; a fordító ellenőrzi, hogy minden kulcs megvan, a teszt pedig a `{paraméterek}`et. Minden nyelv külön fájl (chunk): a böngésző csak a használtat tölti le.
+- Nyelvek: hu (forrás), ro, en, de, es, fr, it, pt, nl, pl, cs, sk – a felület és a levelek is. Új nyelv: `src/i18n/<kód>.ts` + `LANGS` (`src/i18n/index.ts`) + `server/mail/`; a fordító ellenőrzi, hogy minden kulcs megvan, a teszt pedig a `{paraméterek}`et. Minden nyelv külön fájl (chunk): a böngésző csak a használtat tölti le.
 
 A 2. fázis tervei a [PLAN.md](PLAN.md)-ben vannak: fotós hibajelzés, web push, statisztika.
 
@@ -63,8 +63,9 @@ npm run typecheck
 A kód felépítése (egy mappa `index.ts`-e mondja meg, mit ad ki magából):
 
 - `server/app/`: az API. `routes/` témánként egy fájl, `context/` a közös részek (jogosultság, helyszín betöltése és módosítása, levelek, napló), `middleware.ts` a minden kérésre érvényes rész, `test/` az API tesztjei.
+- `server/mail/`: a kimenő levelek szövege és küldése.
 - `server/storage/`: az adattárolás, `mysql.ts` élesben, `memory.ts` fejlesztéskor és a tesztekben.
-- `shared/`: a szerver és a felület közös szabályai; `shared/events/` az események, `shared/engine/` a versenyek.
+- `shared/`: a szerver és a felület közös szabályai; `shared/types/` az adatok, `shared/api/` az API válaszai, `shared/logic/` a foglalás, a sor és a pult, `shared/events/` az események, `shared/engine/` a versenyek.
 - `src/ui/pages/`: az oldalak; a nagyobbak külön mappában (`event`, `admin`, `bar`, `tournament`). `src/ui/tournament/` a versenynézetek, `src/ui/styles/` a stílusok (a sorrendjük számít, lásd `index.css`).
 
 A böngészős tesztek saját szervert indítanak (3977-es port, `E2E_PORT`) friss adatokkal egy ideiglenes mappában; a dev szervert és a `server-data.json`-t nem érintik. Első használat előtt egyszer: `npx playwright install --only-shell chromium`. A GitHub is lefuttatja őket feltöltéskor: ha valamelyik elbukik, az új verzió nem kerül ki.

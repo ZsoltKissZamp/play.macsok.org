@@ -1,0 +1,55 @@
+// Games played at a booking (PLAN.md 16.).
+import type { Id } from './common';
+
+export const GAME_FORMATS = ['singles', 'doubles', 'dyp'] as const;
+export type GameFormat = (typeof GAME_FORMATS)[number];
+
+/**
+ * Who plays at a booking: the booker, registered players who said "I'm in" at the table, and
+ * local players (a nickname, no account; nothing of theirs counts anywhere).
+ */
+export interface GamePlayer {
+  /** "u:<userId>" or "l:<id>". */
+  key: string;
+  userId?: Id;
+  name: string;
+  local?: true;
+  at: number;
+}
+
+export interface GameSession {
+  format: GameFormat;
+  players: GamePlayer[];
+}
+
+/** One player of a recorded game. */
+export interface GameSidePlayer {
+  key: string;
+  userId?: Id;
+  name: string;
+  local?: true;
+}
+
+/**
+ * A game played at a booking (PLAN.md 16.). pending: the other side's registered player has not
+ * confirmed yet. confirmed / disputed: they did, or did not agree. final: nobody could confirm (only
+ * local players against the one who entered it): it counts, but not as a win or a loss.
+ */
+export interface Game {
+  id: Id;
+  locationId: Id;
+  tableId: Id;
+  bookingId: Id;
+  format: GameFormat;
+  at: number;
+  sides: [GameSidePlayer[], GameSidePlayer[]];
+  score: [number, number];
+  reportedBy: Id;
+  status: 'pending' | 'confirmed' | 'disputed' | 'final';
+  /** Counts as a win / loss / draw (not with only local players as the opponents). */
+  winLoss: boolean;
+  decidedBy?: Id;
+  decidedAt?: number;
+  /** The registered players: for finding a player's games. */
+  userIds: Id[];
+}

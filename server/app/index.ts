@@ -1,4 +1,4 @@
-// The API. Every change to a location runs the rules in shared/logic.ts inside
+// The API. Every change to a location runs the rules in shared/logic inside
 // storage.updateLocation, so two people can never take the same table.
 import { Hono } from 'hono';
 import type { AppConfig } from './config';

@@ -1,0 +1,150 @@
+// Events (gatherings): one document with its participants and tournaments.
+import type { SetScore, Tournament } from '../engine/types';
+import type { Id } from './common';
+
+// "Event" here is a tournament, club night… at a location. Not to be mixed up with the log
+// (LogEvent / EventKind), which is older and keeps its name.
+
+export const EVENT_TYPES = ['tournament', 'club_night', 'league', 'private', 'other'] as const;
+
+export type EventType = (typeof EVENT_TYPES)[number];
+
+/** How players make teams: alone, in pairs they choose, or drawn pairs (DYP). */
+export const TEAM_FORMS = ['single', 'doubles', 'dyp'] as const;
+
+export type TeamForm = (typeof TEAM_FORMS)[number];
+
+/** The tournament systems of the Sevent engine (a suggestion for the day; optional). */
+export const EVENT_MODES = [
+  'swiss',
+  'round_robin',
+  'rounds',
+  'elimination',
+  'double_elimination',
+  'monster_dyp',
+  'last_one_standing',
+  'whist',
+] as const;
+
+export type EventMode = (typeof EVENT_MODES)[number];
+
+/** draft: only staff see it. published: open (holds its tables). finished / cancelled: over. */
+export type EventStatus = 'draft' | 'published' | 'finished' | 'cancelled';
+
+/** open: any registered user may sign up. invite: only the invited (always on a hidden location). */
+export type EventAccess = 'open' | 'invite';
+
+/**
+ * How a player's result counts. both: only once the other side enters the same score (until
+ * then it waits; another score is a dispute for staff). single: the first entry counts and is
+ * final for players (staff can still change it).
+ */
+export const RESULT_CONFIRMS = ['both', 'single'] as const;
+
+export type ResultConfirm = (typeof RESULT_CONFIRMS)[number];
+
+/** invited: asked by the organizer, not yet answered. left: left or declined. removed: taken off by the organizer. */
+export type ParticipantStatus = 'invited' | 'registered' | 'waitlist' | 'left' | 'removed';
+
+export interface Participant {
+  userId: Id;
+  name: string;
+  status: ParticipantStatus;
+  /** When they signed up: the waiting list goes in this order. */
+  at: number;
+  /** The partner they named (doubles); confirmed when the partner names them too. */
+  partnerId?: Id;
+  checkedInAt?: number;
+  /** Invited by the organizer (then they may sign up to an invitation-only event). */
+  invitedAt?: number;
+  invitedBy?: Id;
+  /** Left, declined or taken off: when, and what they were before (the organizers see it). */
+  leftAt?: number;
+  leftFrom?: 'registered' | 'waitlist' | 'invited';
+}
+
+export interface PlayEvent {
+  id: Id;
+  locationId: Id;
+  /** The tournaments of a booking (shared/cup.ts): in no list, run by the booker, on this table. */
+  booking?: { id: Id; tableId: Id };
+  type: EventType;
+  name: string;
+  description: string;
+  prizes: string;
+  fee: string;
+  startsAt: number;
+  endsAt: number;
+  /** Signing up (and leaving) closes at this time. */
+  registrationEndsAt: number;
+  tableIds: Id[];
+  /** The tables are held from this many minutes before the start. */
+  setupMin: number;
+  /** Players beyond this wait in line; null: no limit. */
+  capacity: number | null;
+  teamForm: TeamForm;
+  mode?: EventMode;
+  access: EventAccess;
+  status: EventStatus;
+  organizerId: Id;
+  createdAt: number;
+  updatedAt: number;
+  participants: Participant[];
+  /** The secret of the invitation link and QR code: whoever opens it may sign up. */
+  inviteToken?: string;
+  /** When the reminder emails went out (one day before). */
+  remindedAt?: number;
+  /** The competitions played at the event (the engine from Sevent: shared/engine). */
+  tournaments?: Tournament[];
+  /** Who entered which result (players for their own match, or staff), for confirmation and disputes. */
+  matchReports?: MatchReport[];
+  /** Whether a result needs both sides (default) or one entry; admins and local admins change it any time. */
+  resultConfirm?: ResultConfirm;
+  /** A draft shown ahead (PLAN.md 18): players see it and may say they are interested. */
+  announced?: true;
+  /** Who is interested in an announced draft: signed up for them when it is published. */
+  interested?: EventInterest[];
+  /** While tournaments run (PLAN.md 19): the matches waiting for a table, of all of them, in order. */
+  queue?: Id[];
+  /** By match: how often others went before it because of a break, since when; called: by the organizer. */
+  skips?: Record<Id, { n: number; at: number; called?: true }>;
+  /** Players' short breaks; gone once no tournament runs. */
+  breaks?: EventBreak[];
+}
+
+export interface EventBreak {
+  userId: Id;
+  at: number;
+  until: number;
+  /** Came back, or the time was up. */
+  endedAt?: number;
+  /** Given by the organizer: does not count against the player's own. */
+  staff?: true;
+  /** The running tournaments they played in then. */
+  tournamentIds: Id[];
+}
+
+export interface EventInterest {
+  userId: Id;
+  name: string;
+  at: number;
+}
+
+/**
+ * A result as someone entered it. Players enter their own match: the first entry counts, the
+ * other side confirms it (same score) or disputes it (another score); staff decide.
+ */
+export interface MatchReport {
+  tournamentId: Id;
+  matchId: Id;
+  userId: Id;
+  name: string;
+  /** The reporter's side in the match; staff reports have none. */
+  side: 0 | 1 | null;
+  /** In the match's orientation (a = side 0). */
+  sets: SetScore[];
+  at: number;
+}
+
+/** Players check in ("I am here") from this many minutes before the start until the end. */
+export const CHECKIN_MIN = 60;
