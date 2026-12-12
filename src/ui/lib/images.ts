@@ -1,8 +1,11 @@
 // Pictures leave the phone small: turned upright, at most `maxSide` pixels, re-encoded as JPEG
 // (which also drops the camera's metadata, the GPS position included).
-import { MAX_IMAGE_BYTES } from '../../../shared/types';
+import { MAX_IMAGE_BYTES, MAX_SMALL_IMAGE_BYTES, SMALL_IMAGE_SIDE } from '../../../shared/types';
 
 export const imgUrl = (id: string) => `/api/img/${encodeURIComponent(id)}`;
+
+/** A location's or a table's photo for a list (the full one, if it has no small version). */
+export const smallImgUrl = (id: string) => `${imgUrl(id)}?size=small`;
 
 async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   try {
@@ -25,7 +28,7 @@ async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
  * The file as a base64 JPEG for the upload. `square`: cut to the middle square (profile
  * pictures). Throws 'err_bad_image' when it is not a picture the browser can read.
  */
-export async function toJpeg(file: File, maxSide: number, square = false): Promise<string> {
+export async function toJpeg(file: Blob, maxSide: number, square = false, maxBytes = MAX_IMAGE_BYTES): Promise<string> {
   let src: ImageBitmap | HTMLImageElement;
   try {
     src = await decode(file);
@@ -48,7 +51,7 @@ export async function toJpeg(file: File, maxSide: number, square = false): Promi
   if ('close' in src) src.close();
   for (const quality of [0.85, 0.75, 0.6, 0.45]) {
     const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', quality));
-    if (blob && blob.size <= MAX_IMAGE_BYTES * 0.95) {
+    if (blob && blob.size <= maxBytes * 0.95) {
       const bytes = new Uint8Array(await blob.arrayBuffer());
       let bin = '';
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -57,3 +60,6 @@ export async function toJpeg(file: File, maxSide: number, square = false): Promi
   }
   throw new Error('err_bad_image');
 }
+
+/** The small version of a photo, for the lists. */
+export const toSmallJpeg = (file: Blob) => toJpeg(file, SMALL_IMAGE_SIDE, false, MAX_SMALL_IMAGE_BYTES);

@@ -186,7 +186,7 @@ export function AdminFeedbackPage() {
               <span className={`badge ${f.kind === 'bug' ? 'badge-busy' : f.kind === 'idea' ? 'badge-free' : ''}`}>{t(kindKey(f.kind))}</span>
             </div>
             <p className="pre fb-text">{f.text}</p>
-            {f.imageIds.length > 0 && <Gallery ids={f.imageIds} alt={t('admin_feedback')} small />}
+            {f.imageIds.length > 0 && <Gallery ids={f.imageIds} alt={t('admin_feedback')} small noSmall />}
             {f.device && <p className="muted break">{f.device}</p>}
             <div className="row">
               {f.doneAt ? (

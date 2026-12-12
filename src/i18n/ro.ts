@@ -663,6 +663,7 @@ export const ro: Record<Key, string> = {
   tn_est_title: 'Durată estimată',
   tn_est_about: 'cca {time}',
   tn_est_sum: 'Meciuri: {matches} · mese: {tables}',
+  tn_est_late: 'S-ar putea să nu încapă: conform estimării s-ar termina pe la {end}, dar timpul expiră la {until}. Cu meciuri mai scurte, mai multe mese sau alt format se termină mai repede.',
   tn_est_match: 'Durata unui meci (minute)',
   tn_est_rounds: 'Calculat cu atâtea runde',
   tn_est_hint: 'Doar orientativ: nu limitează turneul.',

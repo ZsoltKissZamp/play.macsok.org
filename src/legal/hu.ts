@@ -108,7 +108,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'Fiók: név, e-mail-cím, jelszó (csak titkosított, visszafejthetetlen formában), a Google-belépés azonosítója (ha azzal lépsz be), profilkép (ha feltöltesz), honnan érkeztél először (asztal QR-kódja, esemény linkje, foglalási kód vagy közvetlenül; a link maga nem), nyelv és megjelenés.',
             'Elfogadások: a szabályzat és ezek a feltételek mikor lettek elfogadva, az akkori IP-címmel.',
-            'Foglalások: melyik asztalt, mikor, mennyi időre foglaltad, a hosszabbítások, a labda kiadása és visszahozása, a jelzett hibák, és a pult döntései.',
+            'Foglalások: melyik asztalt, mikor, mennyi időre foglaltad, a hosszabbítások, a labda kiadása és visszahozása, a jelzett hibák (a képpel, ha csatolsz), és a pult döntései.',
             'Tervezett érkezések, várólisták.',
             'Látogatások: melyik helyszínen nyitottál meg bejelentkezve asztal QR-kódot vagy eseményt, és mikor utoljára.',
             'Események: jelentkezés, várólista, megjelenés, páros, a tornákon játszott meccsek és az általad beírt eredmények.',
@@ -149,7 +149,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
           h: '6. Meddig őrizzük',
           ul: [
             'A fiók adatait a fiók törléséig.',
-            `A naplót (foglalások, jelzések, elfogadások IP-címmel) ${retentionYears} évig, utána automatikusan töröljük.`,
+            `A naplót (foglalások, jelzések a képeikkel együtt, elfogadások IP-címmel) ${retentionYears} évig, utána automatikusan töröljük.`,
             `A visszajelzéseket a képeikkel együtt legfeljebb ${retentionYears} évig; a fiók törlésekor azonnal töröljük őket.`,
             'A lezárt foglalások részletei az élő nézetből 12 óra után kikerülnek; a naplóban a fenti ideig maradnak.',
             'Az események és tornák eredményei a klub történetének részeként megmaradnak; a fiók törlésekor a nevedet eltávolítjuk belőlük.',

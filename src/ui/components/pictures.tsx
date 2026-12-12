@@ -1,7 +1,7 @@
 // Pictures: profile pictures, galleries, the large view, choosing one to send.
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
-import { imgUrl } from '../lib/images';
+import { imgUrl, smallImgUrl } from '../lib/images';
 
 /** A profile picture, or the initials in a circle. */
 export function Avatar({ id, name, size = 40 }: { id?: string; name: string; size?: number }) {
@@ -22,8 +22,11 @@ export function Avatar({ id, name, size = 40 }: { id?: string; name: string; siz
   );
 }
 
-/** Thumbnails; a tap shows the picture large (arrows and swipes step through them). */
-export function Gallery({ ids, alt, small = false }: { ids: string[]; alt: string; small?: boolean }) {
+/**
+ * Thumbnails; a tap shows the picture large (arrows and swipes step through them). `noSmall`: for
+ * pictures that are only stored in full (feedback, fault reports).
+ */
+export function Gallery({ ids, alt, small = false, noSmall = false }: { ids: string[]; alt: string; small?: boolean; noSmall?: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!ids.length) return null;
   return (
@@ -31,7 +34,7 @@ export function Gallery({ ids, alt, small = false }: { ids: string[]; alt: strin
       <div className={`gallery ${small ? 'gallery-small' : ''}`}>
         {ids.map((id, i) => (
           <button key={id} type="button" className="gallery-item" onClick={() => setOpen(i)}>
-            <img src={imgUrl(id)} alt={alt} loading="lazy" />
+            <img src={noSmall ? imgUrl(id) : smallImgUrl(id)} alt={alt} loading="lazy" />
           </button>
         ))}
       </div>

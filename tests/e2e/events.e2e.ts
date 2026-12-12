@@ -52,6 +52,13 @@ test('a tournament from the wizard to its first result', async ({ as }) => {
   await expect(about).toHaveText('kb. 50 perc');
   await page.locator('select[name=estMatch]').selectOption('20');
   await expect(about).toHaveText('kb. 2 óra');
+  // The event is three hours long: six hours would not fit.
+  const late = page.locator('main .alert-warn', { hasText: 'Nem biztos, hogy belefér' });
+  await expect(late).toHaveCount(0);
+  await page.locator('select[name=estMatch]').selectOption('60');
+  await expect(late).toBeVisible();
+  await page.locator('select[name=estMatch]').selectOption('20');
+  await expect(late).toHaveCount(0);
   await page.locator('input[name=name]').fill('Oda-vissza');
   // A step back and forth loses nothing.
   await page.getByRole('button', { name: /Vissza/ }).last().click();

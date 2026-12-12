@@ -663,6 +663,7 @@ export const de: Record<Key, string> = {
   tn_est_title: 'Geschätzte Dauer',
   tn_est_about: 'ca. {time}',
   tn_est_sum: 'Spiele: {matches} · Tische: {tables}',
+  tn_est_late: 'Die Zeit könnte knapp werden: Laut Schätzung wäre gegen {end} Schluss, die Zeit endet aber um {until}. Mit kürzeren Spielen, mehr Tischen oder einem anderen Modus geht es schneller.',
   tn_est_match: 'Dauer eines Spiels (Minuten)',
   tn_est_rounds: 'Gerechnet mit so vielen Runden',
   tn_est_hint: 'Nur zur Orientierung: Das Turnier wird dadurch nicht begrenzt.',

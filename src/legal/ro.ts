@@ -108,7 +108,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'Cont: nume, adresă de e-mail, parolă (doar sub formă criptată ireversibil), identificatorul Google (dacă te autentifici cu el), poza de profil (dacă încarci una), de unde ai venit prima dată (codul QR al unei mese, linkul unui eveniment, un cod de rezervare sau direct; nu linkul însuși), limba și aspectul.',
             'Acceptări: când au fost acceptate regulamentul și acești termeni, cu adresa IP de atunci.',
-            'Rezervări: ce masă, când, pe ce durată, prelungirile, predarea și returnarea mingii, defecțiunile semnalate și deciziile barului.',
+            'Rezervări: ce masă, când, pe ce durată, prelungirile, predarea și returnarea mingii, defecțiunile semnalate (cu fotografia, dacă atașezi una) și deciziile barului.',
             'Sosiri planificate, liste de așteptare.',
             'Vizite: la ce locație ai deschis, autentificat, codul QR al unei mese sau un eveniment și când ultima dată.',
             'Evenimente: înscriere, listă de așteptare, prezență, partener, meciurile jucate în turnee și rezultatele introduse de tine.',
@@ -149,7 +149,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
           h: '6. Cât timp păstrăm datele',
           ul: [
             'Datele contului: până la ștergerea contului.',
-            `Jurnalul (rezervări, semnalări, acceptări cu adresa IP): ${retentionYears} ani, apoi se șterge automat.`,
+            `Jurnalul (rezervări, semnalări cu fotografiile lor, acceptări cu adresa IP): ${retentionYears} ani, apoi se șterge automat.`,
             `Feedbackul, împreună cu imaginile: cel mult ${retentionYears} ani; la ștergerea contului se șterge imediat.`,
             'Detaliile rezervărilor încheiate dispar din vizualizarea live după 12 ore; în jurnal rămân pe perioada de mai sus.',
             'Rezultatele evenimentelor și turneelor se păstrează ca parte a istoriei clubului; la ștergerea contului, numele tău este eliminat din ele.',

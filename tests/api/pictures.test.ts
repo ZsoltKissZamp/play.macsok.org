@@ -1,6 +1,7 @@
 // Pictures and feedback.
 import { describe, expect, it } from 'vitest';
-import type { AdminFeedbackView, AdminUserView, LocationSummary, LocationView, MeRes } from '../../shared/api';
+import { cleanJpeg } from '../../shared/images';
+import type { AdminFeedbackView, AdminUserView, BarRes, LocationSummary, LocationView, MeRes } from '../../shared/api';
 import { makeJpeg, toBase64 } from '../helpers/jpeg';
 import { setup } from './setup';
 
@@ -79,6 +80,73 @@ describe('API: pictures', () => {
     const after = (await bar<Res>('DELETE', `/api/locations/${id}/photos/${tablePhoto}`)).json.location;
     expect(after.tables[0].photos).toHaveLength(3);
     expect((await anna('GET', `/api/img/${tablePhoto}`)).status).toBe(404);
+  });
+
+  it('photos: a small version for the lists, seen and removed with the photo', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    const anon = s.client();
+    type Res = { location: LocationView; noSmall: string[]; error?: string };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', public: true })).json.location.id;
+    const path = `/api/locations/${id}/photos`;
+    const size = async (who: typeof anna, img: string) => {
+      const r = await who<Uint8Array>('GET', `/api/img/${img}?size=small`);
+      return r.status === 200 ? cleanJpeg(new Uint8Array(r.json)).width : r.status;
+    };
+    const full = toBase64(makeJpeg({ width: 1600, height: 900 }));
+    const small = toBase64(makeJpeg({ width: 800, height: 450 }));
+    const first = (await boss<Res>('POST', path, { data: full, small })).json;
+    const [a] = first.location.photos;
+    expect(first.noSmall).toEqual([]);
+    expect(await size(anna, a)).toBe(800);
+    expect(cleanJpeg(new Uint8Array((await anna<Uint8Array>('GET', `/api/img/${a}`)).json)).width).toBe(1600);
+    // No way around the photo's own rule.
+    expect(await size(anon, a)).toBe(404);
+    expect((await anna('GET', `/api/img/${a}.s`)).status).toBe(404);
+    // One from before: the full one in its place, until the bar's page makes the small one.
+    const old = (await boss<Res>('POST', path, { data: full })).json;
+    const b = old.location.photos[1];
+    expect(old.noSmall).toEqual([b]);
+    expect(await size(anna, b)).toBe(1600);
+    expect((await anna('POST', `${path}/${b}/small`, { data: small })).status).toBe(403);
+    expect((await boss('POST', `${path}/nincs/small`, { data: small })).status).toBe(404);
+    expect((await boss('POST', `${path}/${b}/small`, { data: small })).status).toBe(200);
+    expect((await boss('POST', `${path}/${b}/small`, { data: small })).status).toBe(200);
+    expect(await size(anna, b)).toBe(800);
+    expect((await boss<Res>('GET', path)).json.noSmall).toEqual([]);
+    expect((await boss<Res>('POST', path, { data: full, small: toBase64(new Uint8Array(250 * 1024)) })).json.error).toBe('err_bad_image');
+    // Both go.
+    await boss('DELETE', `${path}/${a}`);
+    expect(await size(boss, a)).toBe(404);
+    expect(await s.storage.imageIds(id)).toEqual([b, `${b}.s`]);
+  });
+
+  it('a fault report with a photo: for the bar, the admins and who sent it; it goes with the log', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const bar = await s.player('pult');
+    const anna = await s.player('anna');
+    const bela = await s.player('bela');
+    type Res = { location: LocationView & { tables: Array<{ id: string; qrToken: string }> } };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu', public: true })).json.location.id;
+    const table = (await boss<Res>('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' })).json.location.tables[0];
+    const path = `/api/t/${table.qrToken}/report`;
+    expect((await anna<{ error: string }>('POST', path, { note: 'x', data: 'bm90IGEganBlZw==' })).json.error).toBe('err_bad_image');
+    expect((await anna('POST', path, { note: 'Eltört a rúd', data: toBase64(makeJpeg()) })).status).toBe(200);
+    await anna('POST', path, { note: 'Kép nélkül' });
+    const { reports } = (await bar<BarRes>('GET', `/api/bar/${id}`)).json;
+    expect(reports).toHaveLength(2);
+    const img = reports.find((r) => r.note === 'Eltört a rúd')!.imageId!;
+    expect(reports.find((r) => r.note === 'Kép nélkül')!.imageId).toBeUndefined();
+    const status = async (who: typeof anna) => (await who('GET', `/api/img/${img}`)).status;
+    expect([await status(bar), await status(boss), await status(anna), await status(bela), await status(s.client())]).toEqual([200, 200, 200, 404, 404]);
+    const cron = () => s.client()('GET', '/api/cron?key=cron-secret-cron-secret');
+    await cron();
+    expect(await s.storage.getImage(img)).not.toBeNull();
+    s.tick(3 * 365 * 24 * 60 * 60_000);
+    await cron();
+    expect(await s.storage.getImage(img)).toBeNull();
   });
 
   it('feedback: logged-in users send it with pictures, only the admins see it; it goes with the account and after 2 years', async () => {

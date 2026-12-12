@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimate, matchMinutes, usualRounds } from '../../shared/engine/estimate';
+import { endsLate, estimate, matchMinutes, usualRounds } from '../../shared/engine/estimate';
 import { DEFAULT_OPTIONS, DEFAULT_SETTINGS, type Formation, type ModeId, type ModeOptions } from '../../shared/engine/types';
 import type { NewTournamentInput } from '../../shared/engine/tournament';
 
@@ -15,6 +15,17 @@ const input = (mode: ModeId, n: number, tables: number, options: Partial<ModeOpt
 });
 
 describe('how long a tournament takes', () => {
+  it('tells when it would end after the time there is', () => {
+    const MIN = 60_000;
+    const time = { startsAt: 100 * MIN, endsAt: 160 * MIN };
+    expect(endsLate(60, time, 0)).toBeNull();
+    expect(endsLate(64, time, 0)).toBeNull(); // only an estimate
+    expect(endsLate(90, time, 0)).toBe(190 * MIN);
+    // Started late: from now on.
+    expect(endsLate(60, time, 130 * MIN)).toBe(190 * MIN);
+    expect(endsLate(30, time, 130 * MIN)).toBeNull();
+  });
+
   it('counts a round robin, and twice as much back and forth', () => {
     expect(estimate(input('round_robin', 4, 2), 5)).toEqual({ matches: 6, turns: 3 });
     expect(estimate(input('round_robin', 4, 2, { doubleRound: true }), 5)).toEqual({ matches: 12, turns: 6 });

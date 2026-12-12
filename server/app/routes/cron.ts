@@ -31,7 +31,11 @@ export function cronRoutes(app: Hono, ctx: Ctx) {
       reminded++;
     }
     // The log is kept for the retention period (the privacy notice says so), then it goes.
-    const purged = await storage.purgeLog(t - LOG_RETENTION_DAYS * DAY);
+    const keepFrom = t - LOG_RETENTION_DAYS * DAY;
+    // The photos sent with the fault reports go first: the log is what knows about them.
+    for (const e of await storage.events({ kinds: ['report'], to: keepFrom, limit: 100_000 }))
+      if (typeof e.data?.imageId === 'string') await storage.deleteImage(e.data.imageId);
+    const purged = await storage.purgeLog(keepFrom);
     // The local players' nicknames go after LOCAL_NAME_DAYS (the privacy notice).
     let locals = await storage.clearLocalNames(t - G.LOCAL_NAME_DAYS * DAY);
     for (const old of await storage.listPlayEvents({ startsFrom: t - (G.LOCAL_NAME_DAYS + 60) * DAY, startsBefore: t - G.LOCAL_NAME_DAYS * DAY }))

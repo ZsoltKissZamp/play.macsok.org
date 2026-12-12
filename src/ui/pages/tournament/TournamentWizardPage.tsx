@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { BarRes, PlayEventRes, TournamentRes } from '../../../../shared/api';
-import { endless, estimate, matchMinutes, usualRounds } from '../../../../shared/engine/estimate';
+import { endless, endsLate, estimate, matchMinutes, usualRounds } from '../../../../shared/engine/estimate';
 import { modeById, MODES } from '../../../../shared/engine/modes';
 import { type NewTournamentInput, validateInput } from '../../../../shared/engine/tournament';
 import {
@@ -15,10 +15,10 @@ import {
   type Player,
 } from '../../../../shared/engine/types';
 import type { TeamForm } from '../../../../shared/types';
-import { api } from '../../../api';
+import { api, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Loading, Steps } from '../../components';
-import { fmtDuration } from '../../lib/format';
+import { fmtDateTime, fmtDuration, fmtTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
 import { SettingsForm, settingsSummary } from '../../tournament';
@@ -135,6 +135,8 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [step, rounds, mode, fm, selected, pairs, tableIds, settings, options],
   );
+  const late = est && endsLate(est.turns * minutes, ev, serverNow());
+  const clock = (at: number) => (new Date(at).toDateString() === new Date(late || at).toDateString() ? fmtTime(t, at) : fmtDateTime(t, at));
   const waiting = Math.max(0, perRound - tableIds.length);
   const start = () =>
     act
@@ -406,6 +408,11 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
                 <b>{t('tn_est_about', { time: fmtDuration(t, est.turns * minutes) })}</b>
               </p>
               <p className="muted small">{t('tn_est_sum', { matches: est.matches, tables: tableIds.length })}</p>
+              {late && (
+                <div className="alert alert-warn" role="status">
+                  {t('tn_est_late', { end: clock(late), until: clock(ev.endsAt) })}
+                </div>
+              )}
               <div className="form-row">
                 {endless(input) && (
                   <label>

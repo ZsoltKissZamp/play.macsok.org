@@ -54,3 +54,6 @@ export async function body<T>(c: Context): Promise<T> {
 
 /** Who works the bar now: an admin, or one of the location's bar users. */
 export type Staff = { role: 'admin' | 'bar'; by: Id };
+
+/** A photo's small version is stored beside it, under an id made from the photo's. */
+export const smallId = (id: string) => `${id}.s`;

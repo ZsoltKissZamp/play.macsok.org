@@ -674,6 +674,7 @@ export const hu = {
   tn_est_title: 'Becsült időtartam',
   tn_est_about: 'kb. {time}',
   tn_est_sum: 'Meccsek: {matches} · asztalok: {tables}',
+  tn_est_late: 'Nem biztos, hogy belefér: a becslés szerint {end} körül lenne vége, de az idő {until}-kor lejár. Rövidebb meccsekkel, több asztallal vagy másik lebonyolítással hamarabb végeztek.',
   tn_est_match: 'Egy meccs hossza (perc)',
   tn_est_rounds: 'Ennyi körrel számolva',
   tn_est_hint: 'Csak tájékoztató: a versenyt nem korlátozza.',

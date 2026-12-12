@@ -2,11 +2,12 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { TableRes } from '../../../../shared/api';
-import { api, noteServerTime, serverNow } from '../../../api';
+import { ApiError, api, noteServerTime, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, TableDetails } from '../../components';
+import { BackLink, Card, ErrorBox, Gallery, Loading, PhotoButton, StateBadge, TableDetails } from '../../components';
 import { fmtTime, lockKey } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { toJpeg } from '../../lib/images';
 import { locKey } from '../../lib/where';
 import { BookFlow, MyBooking, PendingTicket } from './booking';
 import { GameCard, GameStarter } from './game';
@@ -156,8 +157,18 @@ function ReportBox({ path }: { path: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
+  /** A photo of the damage, if they want: base64 JPEG. */
+  const [photo, setPhoto] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const act = useAction();
+  const pick = (f: File) =>
+    void act.run(async () =>
+      setPhoto(
+        await toJpeg(f, 1600).catch(() => {
+          throw new ApiError('err_bad_image', 400);
+        }),
+      ),
+    );
   if (sent) return <p className="muted small">{t('t_report_sent')}</p>;
   if (!open)
     return (
@@ -169,11 +180,21 @@ function ReportBox({ path }: { path: string }) {
     <Card>
       <h3>{t('t_report_title')}</h3>
       <textarea autoComplete="off" name="note" value={note} rows={3} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+      {photo ? (
+        <div className="fb-thumb">
+          <img src={`data:image/jpeg;base64,${photo}`} alt="" />
+          <button type="button" className="fb-thumb-x" aria-label={t('fb_remove_image')} title={t('fb_remove_image')} onClick={() => setPhoto(null)}>
+            ×
+          </button>
+        </div>
+      ) : (
+        <PhotoButton className="btn btn-sm self-start" label={t('fb_add_image')} busy={act.busy} onFile={pick} />
+      )}
       <div className="row">
         <button
           className="btn btn-primary"
           disabled={act.busy || !note.trim()}
-          onClick={() => act.run(() => api('POST', `${path}/report`, { note: note.trim() })).then((r) => r && setSent(true))}
+          onClick={() => act.run(() => api('POST', `${path}/report`, { note: note.trim(), ...(photo ? { data: photo } : {}) })).then((r) => r && setSent(true))}
         >
           {t('t_report_send')}
         </button>

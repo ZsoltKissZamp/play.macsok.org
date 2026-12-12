@@ -663,6 +663,7 @@ export const pl: Record<Key, string> = {
   tn_est_title: 'Szacowany czas',
   tn_est_about: 'ok. {time}',
   tn_est_sum: 'Mecze: {matches} · stoły: {tables}',
+  tn_est_late: 'Może zabraknąć czasu: według szacunku koniec byłby około {end}, a czas mija o {until}. Krótsze mecze, więcej stołów lub inny system przyspieszą turniej.',
   tn_est_match: 'Długość meczu (minuty)',
   tn_est_rounds: 'Liczba rund do obliczeń',
   tn_est_hint: 'Tylko orientacyjnie: nie ogranicza turnieju.',

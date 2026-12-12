@@ -5,11 +5,11 @@ import { fail } from '../../../../shared/errors';
 import * as L from '../../../../shared/logic';
 import type { User } from '../../../../shared/types';
 import type { StoredImage } from '../../../storage';
-import { body } from '../../config';
+import { body, smallId } from '../../config';
 import type { Ctx } from '../../context';
 
 export function picturesRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, uploadLimit, limit, isAdmin, currentUser, needUser, needActive, canSee, me, uploadedImage } = ctx;
+  const { storage, now, uploadLimit, limit, isAdmin, currentUser, needUser, needActive, canSee, barLocations, me, uploadedImage } = ctx;
 
   /** Profile pictures are for logged-in users; photos follow their location (L.photosShown). */
   async function mayView(u: User | null, img: StoredImage): Promise<boolean> {
@@ -17,15 +17,26 @@ export function picturesRoutes(app: Hono, ctx: Ctx) {
     // Feedback pictures: the admins, and who sent them.
     if (img.kind === 'feedback') return !!u && u.status !== 'banned' && (isAdmin(u) || img.ownerId === u.id);
     const doc = await storage.getLocation(img.ownerId);
+    // A fault report's photo: the bar that got the report, the admins, and who sent it.
+    if (img.kind === 'report') {
+      if (!u || !doc || u.status === 'banned') return false;
+      if (isAdmin(u) || barLocations(u, [doc]).length) return true;
+      const sent = await storage.events({ userId: u.id, locationId: doc.id, kinds: ['report'], limit: 100_000 });
+      return sent.some((e) => e.data?.imageId === img.id);
+    }
     if (!doc || doc.deletedAt || !canSee(u, doc)) return false;
     const held = doc.photos?.includes(img.id) || doc.tables.some((t) => t.photos?.includes(img.id));
     return !!held && L.photosShown(doc, !!u);
   }
 
   app.get('/api/img/:id', async (c) => {
-    const img = await storage.getImage(c.req.param('id'));
+    const id = c.req.param('id');
+    // ?size=small: for the lists. A photo without a small version comes as it is.
+    const small = c.req.query('size') === 'small' ? await storage.getImage(smallId(id)) : null;
+    const img = small ?? (await storage.getImage(id));
     const u = await currentUser(c);
-    if (!img || !(await mayView(u, img))) return fail('err_not_found', 404);
+    // Seen by whoever sees the photo itself.
+    if (!img || !(await mayView(u, { ...img, id }))) return fail('err_not_found', 404);
     // A picture never changes (a new one gets a new id); "private": it may depend on the login.
     c.header('Cache-Control', 'private, max-age=86400');
     c.header('Content-Type', 'image/jpeg');

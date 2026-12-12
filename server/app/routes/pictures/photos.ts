@@ -4,14 +4,26 @@ import { randomUUID } from 'node:crypto';
 import { fail } from '../../../../shared/errors';
 import * as L from '../../../../shared/logic';
 import { type Id, type LocationDoc, MAX_LOCATION_PHOTOS, MAX_TABLE_PHOTOS } from '../../../../shared/types';
-import { body, isStr } from '../../config';
+import { body, isStr, smallId } from '../../config';
 import type { Ctx } from '../../context';
 
 export function photosRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, uploadLimit, limit, log, loadDoc, update, needStaff, uploadedImage } = ctx;
+  const { storage, now, uploadLimit, limit, log, loadDoc, update, needStaff, actionLimit, uploadedImage, uploadedSmall } = ctx;
 
   async function photosRes(doc: LocationDoc, u: Id) {
-    return { location: L.locationView(doc, now(), u, true), serverNow: now() };
+    const stored = new Set(await storage.imageIds(doc.id));
+    const photos = [...(doc.photos ?? []), ...doc.tables.flatMap((t) => t.photos ?? [])];
+    return {
+      location: L.locationView(doc, now(), u, true),
+      // Uploaded before small versions were made: the page makes them.
+      noSmall: photos.filter((id) => stored.has(id) && !stored.has(smallId(id))),
+      serverNow: now(),
+    };
+  }
+
+  async function dropPhoto(id: Id) {
+    await storage.deleteImage(id);
+    await storage.deleteImage(smallId(id));
   }
 
   app.get('/api/locations/:id/photos', async (c) => {
@@ -24,11 +36,14 @@ export function photosRoutes(app: Hono, ctx: Ctx) {
     const doc0 = await loadDoc(c.req.param('id'));
     const staff = await needStaff(c, doc0);
     limit(uploadLimit(staff.by));
-    const b = await body<{ data?: unknown; tableId?: string }>(c);
+    const b = await body<{ data?: unknown; small?: unknown; tableId?: string }>(c);
     const tableId = isStr(b.tableId, 1, 64) ? b.tableId : undefined;
     const data = uploadedImage(b);
+    const small = b.small === undefined ? null : uploadedSmall(b.small);
     const id = randomUUID();
-    await storage.putImage({ id, kind: tableId ? 'table' : 'location', ownerId: doc0.id, data, createdAt: now() });
+    const img = { kind: tableId ? ('table' as const) : ('location' as const), ownerId: doc0.id, createdAt: now() };
+    await storage.putImage({ ...img, id, data });
+    if (small) await storage.putImage({ ...img, id: smallId(id), data: small });
     try {
       const { doc } = await update(doc0.id, (d) => {
         const list = tableId ? (L.tableOf(d, tableId).photos ??= []) : (d.photos ??= []);
@@ -38,9 +53,23 @@ export function photosRoutes(app: Hono, ctx: Ctx) {
       await log({ kind: 'photo', locationId: doc.id, tableId, by: staff.by, data: { action: 'add', imageId: id } });
       return c.json(await photosRes(doc, staff.by));
     } catch (e) {
-      await storage.deleteImage(id);
+      await dropPhoto(id);
       throw e;
     }
+  });
+
+  // The small version of a photo that has none yet: { data }.
+  app.post('/api/locations/:id/photos/:img/small', async (c) => {
+    const doc = await loadDoc(c.req.param('id'));
+    const staff = await needStaff(c, doc);
+    limit(actionLimit(staff.by));
+    const id = c.req.param('img');
+    const table = doc.tables.some((t) => t.photos?.includes(id));
+    if (!table && !doc.photos?.includes(id)) fail('err_not_found', 404);
+    const data = uploadedSmall((await body<{ data?: unknown }>(c)).data);
+    if (!(await storage.getImage(smallId(id))))
+      await storage.putImage({ id: smallId(id), kind: table ? 'table' : 'location', ownerId: doc.id, data, createdAt: now() });
+    return c.json({ ok: true });
   });
 
   // { photosPublic } or { cover: <image id> } (moves it first in its list).
@@ -78,7 +107,7 @@ export function photosRoutes(app: Hono, ctx: Ctx) {
       t.photos = t.photos!.filter((x) => x !== id);
       return t.id;
     });
-    await storage.deleteImage(id);
+    await dropPhoto(id);
     await log({ kind: 'photo', locationId: doc.id, tableId, by: staff.by, data: { action: 'remove', imageId: id } });
     return c.json(await photosRes(doc, staff.by));
   });

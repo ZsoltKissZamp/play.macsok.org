@@ -138,6 +138,8 @@ export interface ReportView {
   tableName?: string;
   userName?: string;
   note: string;
+  /** The photo sent with it. */
+  imageId?: Id;
   kind: string;
 }
 

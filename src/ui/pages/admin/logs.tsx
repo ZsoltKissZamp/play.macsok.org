@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { EventView } from '../../../../shared/api';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { Card, ErrorBox, Loading } from '../../components';
+import { Card, ErrorBox, Gallery, Loading } from '../../components';
 import { fmtDateTime } from '../../lib/format';
 import { usePoll } from '../../lib/hooks';
 
@@ -76,6 +76,7 @@ function LogText({ e }: { e: EventView }) {
       <b>{t(`ev_${e.kind}` as Key)}</b>
       {typeof e.data?.minutes === 'number' && ` · ${t('min', { n: e.data.minutes })}`}
       {typeof e.data?.note === 'string' && e.data.note && ` · „${e.data.note}”`}
+      {e.kind === 'report' && typeof e.data?.imageId === 'string' && <Gallery ids={[e.data.imageId]} alt={t('ev_report')} small noSmall />}
       {typeof e.data?.reason === 'string' && ` · ${e.data.reason}`}
       {typeof e.data?.name === 'string' && ` · ${e.data.name}`}
     </>

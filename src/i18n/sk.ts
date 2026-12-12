@@ -663,6 +663,7 @@ export const sk: Record<Key, string> = {
   tn_est_title: 'Odhadovaný čas',
   tn_est_about: 'asi {time}',
   tn_est_sum: 'Zápasy: {matches} · stoly: {tables}',
+  tn_est_late: 'Možno sa to nestihne: podľa odhadu by bol koniec okolo {end}, ale čas vyprší o {until}. S kratšími zápasmi, viacerými stolmi alebo iným systémom to pôjde rýchlejšie.',
   tn_est_match: 'Dĺžka zápasu (minúty)',
   tn_est_rounds: 'Rátané s toľkými kolami',
   tn_est_hint: 'Len orientačne: turnaj to neobmedzuje.',

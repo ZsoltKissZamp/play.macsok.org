@@ -3,7 +3,7 @@ import type { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { Fail } from '../../shared/errors';
-import { MAX_FEEDBACK_IMAGES, MAX_IMAGE_BYTES } from '../../shared/types';
+import { MAX_FEEDBACK_IMAGES, MAX_IMAGE_BYTES, MAX_SMALL_IMAGE_BYTES } from '../../shared/types';
 import type { Ctx } from './context';
 
 export function middleware(app: Hono, ctx: Ctx) {
@@ -12,12 +12,13 @@ export function middleware(app: Hono, ctx: Ctx) {
   // Pictures come as base64 in JSON (a third bigger than the bytes); everything else is small.
   const smallBody = bodyLimit({ maxSize: 64 * 1024 });
 
-  const imageBody = bodyLimit({ maxSize: Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4096 });
+  // One picture, with its small version or a few lines of text.
+  const imageBody = bodyLimit({ maxSize: Math.ceil(((MAX_IMAGE_BYTES + MAX_SMALL_IMAGE_BYTES) * 4) / 3) + 8192 });
 
   // Feedback may bring a few pictures at once.
   const feedbackBody = bodyLimit({ maxSize: MAX_FEEDBACK_IMAGES * (Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64) + 64 * 1024 });
 
-  const UPLOADS = /^\/api\/(me\/avatar|locations\/[^/]+\/photos)$/;
+  const UPLOADS = /^\/api\/(me\/avatar|locations\/[^/]+\/photos(\/[^/]+\/small)?|t\/[^/]+\/report)$/;
 
   app.use('/api/*', (c, next) =>
     (c.req.method === 'POST' && UPLOADS.test(c.req.path) ? imageBody : c.req.method === 'POST' && c.req.path === '/api/feedback' ? feedbackBody : smallBody)(c, next),

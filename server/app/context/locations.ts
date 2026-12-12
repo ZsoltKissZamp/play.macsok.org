@@ -14,6 +14,7 @@ import {
   type LocationDoc,
   type LogEvent,
   MAX_IMAGE_BYTES,
+  MAX_SMALL_IMAGE_BYTES,
   OWN_MAX_TABLES,
   type Sport,
   type TableType,
@@ -66,6 +67,13 @@ export function locations(ctx: ReturnType<typeof base>) {
     return cleanJpeg(new Uint8Array(raw)).data;
   }
 
+  /** A photo's small version, made by the browser along with it (the server cannot resize). */
+  function uploadedSmall(data: unknown): Uint8Array {
+    const small = uploadedImage({ data });
+    if (small.length > MAX_SMALL_IMAGE_BYTES) fail('err_bad_image');
+    return small;
+  }
+
   // Photos of a location and its tables: added and removed by its bar and the admins.
   // ------------------------------------------------------------------ feedback
 
@@ -115,6 +123,7 @@ export function locations(ctx: ReturnType<typeof base>) {
       tableName: doc.tables.find((t) => t.id === e.tableId)?.name,
       userName: e.userId ? n.get(e.userId) : undefined,
       note: String(e.data?.note ?? ''),
+      ...(typeof e.data?.imageId === 'string' ? { imageId: e.data.imageId } : {}),
     }));
   }
 
@@ -188,7 +197,7 @@ export function locations(ctx: ReturnType<typeof base>) {
   }
 
   return {
-    tableByQr, tableRes, playerAction, uploadedImage, dropFeedback, barRes, names, adminRes, noteVisit, visitorsOf,
+    tableByQr, tableRes, playerAction, uploadedImage, uploadedSmall, dropFeedback, barRes, names, adminRes, noteVisit, visitorsOf,
     adminChange, checkModel,
   };
 }

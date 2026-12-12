@@ -22,8 +22,8 @@ export interface PlayEventQuery {
 /** An uploaded picture: a profile picture, or a photo of a location or one of its tables. */
 export interface StoredImage {
   id: Id;
-  kind: 'avatar' | 'location' | 'table' | 'feedback';
-  /** The user (avatar, feedback) or the location (location and table photos). */
+  kind: 'avatar' | 'location' | 'table' | 'feedback' | 'report';
+  /** The user (avatar, feedback) or the location (its and its tables' photos, fault reports). */
   ownerId: Id;
   /** JPEG bytes. */
   data: Uint8Array;
@@ -68,6 +68,8 @@ export interface Storage {
   putImage(img: StoredImage): Promise<void>;
   getImage(id: Id): Promise<StoredImage | null>;
   deleteImage(id: Id): Promise<void>;
+  /** The ids of an owner's pictures, without reading the pictures themselves. */
+  imageIds(ownerId: Id): Promise<Id[]>;
 
   /** Users' feedback, for the admins. */
   createFeedback(f: Feedback): Promise<void>;

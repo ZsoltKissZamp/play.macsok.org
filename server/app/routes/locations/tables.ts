@@ -9,7 +9,7 @@ import { body, isStr } from '../../config';
 import type { Ctx } from '../../context';
 
 export function tablesRoutes(app: Hono, ctx: Ctx) {
-  const { now, actionLimit, limit, log, currentUser, needActive, tableByQr, tableRes, playerAction, noteVisit } = ctx;
+  const { storage, now, actionLimit, uploadLimit, uploadedImage, limit, log, currentUser, needActive, tableByQr, tableRes, playerAction, noteVisit } = ctx;
 
   app.get('/api/t/:qr', async (c) => {
     const u = await currentUser(c);
@@ -82,14 +82,22 @@ export function tablesRoutes(app: Hono, ctx: Ctx) {
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 
+  // { note, data?: base64 JPEG of the damage }
   app.post('/api/t/:qr/report', async (c) => {
     const u = await needActive(c);
     limit(actionLimit(u.id));
-    const b = await body<{ note?: string }>(c);
+    const b = await body<{ note?: string; data?: unknown }>(c);
     if (!isStr(b.note, 1, 1000)) fail('err_bad_request');
     const { doc, tableId } = await tableByQr(c.req.param('qr'), u);
     const running = L.runningBooking(doc, tableId, now());
-    await log({ kind: 'report', locationId: doc.id, tableId, userId: u.id, by: u.id, bookingId: running?.id, data: { note: b.note!.trim() } });
+    let imageId: string | undefined;
+    if (b.data !== undefined) {
+      limit(uploadLimit(u.id));
+      const data = uploadedImage(b);
+      imageId = randomUUID();
+      await storage.putImage({ id: imageId, kind: 'report', ownerId: doc.id, data, createdAt: now() });
+    }
+    await log({ kind: 'report', locationId: doc.id, tableId, userId: u.id, by: u.id, bookingId: running?.id, data: { note: b.note!.trim(), ...(imageId ? { imageId } : {}) } });
     return c.json({ ok: true });
   });
 }

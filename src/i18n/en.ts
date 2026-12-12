@@ -663,6 +663,7 @@ export const en: Record<Key, string> = {
   tn_est_title: 'Estimated duration',
   tn_est_about: 'about {time}',
   tn_est_sum: 'Matches: {matches} · tables: {tables}',
+  tn_est_late: 'It may not fit: by the estimate it would end at about {end}, but the time is up at {until}. Shorter matches, more tables or another format would make it quicker.',
   tn_est_match: 'Length of one match (minutes)',
   tn_est_rounds: 'Counting this many rounds',
   tn_est_hint: 'Only a guide: it does not limit the tournament.',

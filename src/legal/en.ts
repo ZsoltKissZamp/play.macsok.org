@@ -108,7 +108,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'Account: name, email address, password (only as an irreversible hash), your Google sign-in ID (if you use it), profile picture (if you upload one), where you first came from (a table’s QR code, an event link, a booking code or directly; not the link itself), language and appearance.',
             'Acceptances: when the house rules and these terms were accepted, with the IP address at the time.',
-            'Bookings: which table, when and for how long, extensions, handing out and returning the ball, reported damage, and the bar’s decisions.',
+            'Bookings: which table, when and for how long, extensions, handing out and returning the ball, reported damage (with the photo you attach, if any), and the bar’s decisions.',
             'Planned arrivals and queues.',
             'Visits: at which location you opened a table’s QR code or an event while signed in, and when last.',
             'Events: sign-ups, waiting list, attendance, partner, the tournament matches you played and the results you entered.',
@@ -149,7 +149,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
           h: '6. How long we keep it',
           ul: [
             'Account data: until the account is deleted.',
-            `The log (bookings, reports, acceptances with IP address): ${retentionYears} years, then deleted automatically.`,
+            `The log (bookings, reports with their photos, acceptances with IP address): ${retentionYears} years, then deleted automatically.`,
             `Feedback, with its pictures: at most ${retentionYears} years; deleted at once when the account is deleted.`,
             'Details of finished bookings leave the live view after 12 hours; they stay in the log for the period above.',
             'Event and tournament results are kept as part of the club’s history; when an account is deleted, its name is removed from them.',

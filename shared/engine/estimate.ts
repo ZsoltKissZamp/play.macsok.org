@@ -77,6 +77,15 @@ export function estimate(input: NewTournamentInput, rounds: number): Estimate | 
   return { matches: games.length, turns: turnsOf(games.map((m) => m.sides.flatMap((s) => s.participantIds)), tables) };
 }
 
+/**
+ * When a tournament of this length would end, if that is later than the time there is for it
+ * (at least five minutes later: it is only an estimate); else null.
+ */
+export function endsLate(minutes: number, time: { startsAt: number; endsAt: number }, now: number): number | null {
+  const end = Math.max(now, time.startsAt) + minutes * 60_000;
+  return end - time.endsAt >= 5 * 60_000 ? end : null;
+}
+
 /** About how many minutes one match takes with these rules, with changing over to the next one. */
 export function matchMinutes(s: Pick<MatchSettings, 'scoring' | 'goalsToWin' | 'winningSets'>): number {
   if (s.scoring === 'quick') return 10;

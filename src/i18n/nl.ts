@@ -663,6 +663,7 @@ export const nl: Record<Key, string> = {
   tn_est_title: 'Geschatte duur',
   tn_est_about: 'ca. {time}',
   tn_est_sum: 'Wedstrijden: {matches} · tafels: {tables}',
+  tn_est_late: 'Het past misschien niet: volgens de schatting is het rond {end} afgelopen, maar de tijd eindigt om {until}. Met kortere wedstrijden, meer tafels of een andere opzet gaat het sneller.',
   tn_est_match: 'Duur van één wedstrijd (minuten)',
   tn_est_rounds: 'Gerekend met zoveel rondes',
   tn_est_hint: 'Alleen een indicatie: het beperkt het toernooi niet.',

@@ -7,7 +7,7 @@ import { SPORTS } from '../../../shared/types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
 import { BarStatus, Card, ErrorBox, HiddenTag, Loading, fromHere, SPORT_ICONS, SportCounts } from '../components';
-import { imgUrl } from '../lib/images';
+import { smallImgUrl } from '../lib/images';
 import { fmtLength, fmtTime } from '../lib/format';
 import { useMe, usePoll } from '../lib/hooks';
 import { EventList } from './event';
@@ -145,7 +145,7 @@ export function HomePage() {
       <div className="grid">
         {shown?.map((l) => (
           <Link key={l.id} to={`/l/${locKey(l.id)}`} state={sport && fromHere(`/?sport=${sport}`)} className={`card card-link tile ${l.cover ? 'has-cover' : ''}`}>
-            {l.cover && <img className="cover" src={imgUrl(l.cover)} alt="" loading="lazy" />}
+            {l.cover && <img className="cover" src={smallImgUrl(l.cover)} alt="" loading="lazy" />}
             <div className="tile-head">
               <h3>{l.name}</h3>
               <HiddenTag isPublic={l.public} />

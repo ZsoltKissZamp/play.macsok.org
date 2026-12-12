@@ -663,6 +663,7 @@ export const it: Record<Key, string> = {
   tn_est_title: 'Durata stimata',
   tn_est_about: 'circa {time}',
   tn_est_sum: 'Partite: {matches} · tavoli: {tables}',
+  tn_est_late: 'Il tempo potrebbe non bastare: secondo la stima finirebbe verso le {end}, ma il tempo scade alle {until}. Con partite più brevi, più tavoli o un’altra formula si finisce prima.',
   tn_est_match: 'Durata di una partita (minuti)',
   tn_est_rounds: 'Calcolato con questi turni',
   tn_est_hint: 'Solo indicativo: non limita il torneo.',

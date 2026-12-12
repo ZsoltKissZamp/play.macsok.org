@@ -1,5 +1,5 @@
 // Data shared by the server and the app. Times are epoch milliseconds (UTC).
-export { type Id, RULES_VERSION, MAX_IMAGE_BYTES, ARCHIVE_PAGE } from './common';
+export { type Id, RULES_VERSION, MAX_IMAGE_BYTES, SMALL_IMAGE_SIDE, MAX_SMALL_IMAGE_BYTES, ARCHIVE_PAGE } from './common';
 export { LOCK_REASONS, type LockReason, LOCK_MINUTES, type TableLock, type Table, SPORTS, type Sport, type EquipmentItem, type TableType, TABLE_INFO_LIMITS, MAX_TABLE_PHOTOS } from './tables';
 export { BOOKING_MINUTES, type BookingMinutes, INTENT_MINUTES, type IntentMinutes, REJECT_REASONS, type RejectReason, type BallState, type EndedBy, type BookingStatus, type Booking, type QueueEntry, type Intent, type IntentJoiner } from './bookings';
 export { GAME_FORMATS, type GameFormat, type GamePlayer, type GameSession, type GameSidePlayer, type Game } from './games';

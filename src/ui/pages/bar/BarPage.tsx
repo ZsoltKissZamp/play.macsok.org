@@ -7,7 +7,7 @@ import { useT } from '../../../i18n';
 import { BarAlert } from '../../components/Hours';
 import { Scanner } from '../../components/Scanner';
 import { Tabs } from '../../components/Tabs';
-import { BackLink, Card, ErrorBox, Loading, StateBadge, tokenOfScan } from '../../components';
+import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, tokenOfScan } from '../../components';
 import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../../lib/format';
 import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
 import { locKey, useLocId } from '../../lib/where';
@@ -333,6 +333,7 @@ function BarView({
                           {fmtDateTime(t, r.at)} · {r.tableName} · {r.userName}
                         </span>
                         <div>{r.note || '—'}</div>
+                        {r.imageId && <Gallery ids={[r.imageId]} alt={t('bar_reports')} small noSmall />}
                       </li>
                     ))}
                   </ul>

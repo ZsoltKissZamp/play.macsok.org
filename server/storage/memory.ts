@@ -214,6 +214,9 @@ export function memoryStorage(file?: string): Storage {
     async deleteImage(id) {
       if (images.delete(id)) saveImages();
     },
+    async imageIds(ownerId) {
+      return [...images.values()].filter((x) => x.ownerId === ownerId).map((x) => x.id);
+    },
 
     createFeedback: (f) =>
       serial(() => {

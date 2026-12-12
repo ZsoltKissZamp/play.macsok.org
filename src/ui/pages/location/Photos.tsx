@@ -1,5 +1,6 @@
 // Photos of a location and its tables: the bar and the admins add, order and remove them, and
 // decide whether visitors who are not logged in may see them.
+import { useEffect, useRef } from 'react';
 import { locKey, useLocId } from '../../lib/where';
 import type { LocationView } from '../../../../shared/api';
 import { MAX_LOCATION_PHOTOS, MAX_TABLE_PHOTOS } from '../../../../shared/types';
@@ -7,9 +8,9 @@ import { ApiError, api } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Loading, PhotoButton } from '../../components';
 import { useAction, usePoll } from '../../lib/hooks';
-import { imgUrl, toJpeg } from '../../lib/images';
+import { imgUrl, smallImgUrl, toJpeg, toSmallJpeg } from '../../lib/images';
 
-type Res = { location: LocationView; serverNow: number };
+type Res = { location: LocationView; noSmall: string[]; serverNow: number };
 
 export function PhotosPage() {
   const t = useT();
@@ -17,13 +18,27 @@ export function PhotosPage() {
   const res = usePoll(() => api<Res>('GET', `/locations/${encodeURIComponent(id)}/photos`), [id], 60000);
   const act = useAction();
   const base = `/locations/${encodeURIComponent(id)}/photos`;
+  // Photos from before small versions were made get theirs now, quietly: if it fails, the lists
+  // go on showing the full one, and the next visit tries again.
+  const noSmall = res.data?.noSmall;
+  const started = useRef(false);
+  useEffect(() => {
+    if (!noSmall?.length || started.current) return;
+    started.current = true;
+    void (async () => {
+      for (const img of noSmall) {
+        const r = await fetch(imgUrl(img));
+        if (r.ok) await api('POST', `${base}/${encodeURIComponent(img)}/small`, { data: await toSmallJpeg(await r.blob()) });
+      }
+    })().catch(() => undefined);
+  }, [noSmall, base]);
   const run = (fn: () => Promise<Res>) => act.run(fn).then((r) => r && res.set(r));
   const upload = (f: File, tableId?: string) =>
     run(async () => {
-      const data = await toJpeg(f, 1600).catch(() => {
+      const [data, small] = await Promise.all([toJpeg(f, 1600), toSmallJpeg(f)]).catch(() => {
         throw new ApiError('err_bad_image', 400);
       });
-      return api<Res>('POST', base, { data, tableId });
+      return api<Res>('POST', base, { data, small, tableId });
     });
   const remove = (img: string) => confirm(t('photos_remove_confirm')) && run(() => api<Res>('DELETE', `${base}/${encodeURIComponent(img)}`));
   const first = (img: string) => run(() => api<Res>('PATCH', base, { cover: img }));
@@ -36,7 +51,7 @@ export function PhotosPage() {
       {ids.map((img, i) => (
         <figure key={img}>
           <a href={imgUrl(img)} target="_blank" rel="noreferrer">
-            <img src={imgUrl(img)} alt={name} loading="lazy" />
+            <img src={smallImgUrl(img)} alt={name} loading="lazy" />
           </a>
           <figcaption className="row">
             {i === 0 ? (

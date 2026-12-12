@@ -663,6 +663,7 @@ export const fr: Record<Key, string> = {
   tn_est_title: 'Durée estimée',
   tn_est_about: 'env. {time}',
   tn_est_sum: 'Matchs : {matches} · tables : {tables}',
+  tn_est_late: 'Le temps risque de manquer : d’après l’estimation, la fin serait vers {end}, mais le créneau se termine à {until}. Des matchs plus courts, plus de tables ou une autre formule feraient gagner du temps.',
   tn_est_match: 'Durée d’un match (minutes)',
   tn_est_rounds: 'Calculé avec ce nombre de tours',
   tn_est_hint: 'À titre indicatif : cela ne limite pas le tournoi.',
