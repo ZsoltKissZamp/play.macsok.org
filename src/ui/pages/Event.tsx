@@ -18,7 +18,7 @@ import {
 } from '../../../shared/types';
 import { api, noteServerTime, getMe, refreshMe } from '../../api';
 import { useT, type Key, type T } from '../../i18n';
-import { BackLink, fromHere, Card, ErrorBox, Loading, Qr, Tag, UnofficialTag } from '../components';
+import { BackLink, fromHere, Card, ErrorBox, Loading, Qr, Tag, UnofficialTag, Steps } from '../components';
 import { fmtDateTime, fmtTime } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
 import { PlayQueue } from '../PlayQueue';
@@ -1259,21 +1259,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
       <p className="muted small">{loc.name}</p>
       <BackLink to={event ? `/e/${event.id}` : `/l/${locKey(locationId)}`} />
       <h1>{event ? t('ev_edit') : t('ev_new')}</h1>
-      <ol className="steps">
-        {EVENT_STEPS.map((x, i) => (
-          <li key={x.title}>
-            <button
-              type="button"
-              className={`step ${i === step ? 'on' : ''} ${tried.includes(i) && stepBad(i) ? 'bad' : ''}`}
-              aria-current={i === step ? 'step' : undefined}
-              onClick={() => (i <= step ? go(i) : goTo(i))}
-            >
-              <span className="step-n">{i + 1}</span>
-              {t(x.title)}
-            </button>
-          </li>
-        ))}
-      </ol>
+      <Steps titles={EVENT_STEPS.map((x) => t(x.title))} step={step} bad={(i) => tried.includes(i) && stepBad(i)} onGo={(i) => (i <= step ? go(i) : goTo(i))} />
       <h2 ref={top} tabIndex={-1} className="step-title">
         {t(EVENT_STEPS[step].title)}
       </h2>

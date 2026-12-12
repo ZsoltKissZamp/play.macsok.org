@@ -134,6 +134,22 @@ export function BarStatus({ open, free, total }: { open: boolean; free: number; 
   );
 }
 
+/** A form in steps: where we are, and the way to another step (`bad`: there is something to fix there). */
+export function Steps({ titles, step, bad, onGo }: { titles: string[]; step: number; bad?: (i: number) => boolean; onGo: (i: number) => void }) {
+  return (
+    <ol className="steps">
+      {titles.map((title, i) => (
+        <li key={i}>
+          <button type="button" className={`step ${i === step ? 'on' : ''} ${bad?.(i) ? 'bad' : ''}`} aria-current={i === step ? 'step' : undefined} onClick={() => onGo(i)}>
+            <span className="step-n">{i + 1}</span>
+            {title}
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`card ${className}`}>{children}</section>;
 }
