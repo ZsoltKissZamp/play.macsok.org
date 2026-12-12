@@ -51,6 +51,7 @@ export interface BookRequest {
   minutes: BookingMinutes;
   conditionOk: boolean;
   conditionNote?: string;
+  conditionImageId?: Id;
   /** The QR code's secret (random, from the server). */
   token: string;
   /** Makes a random four-digit code; asked again until it differs from the other requests'. */
@@ -90,6 +91,7 @@ export function book(doc: LocationDoc, tableId: Id, user: User, activity: Activi
     confirmCode: code,
     conditionOk: req.conditionOk,
     conditionNote: req.conditionNote,
+    ...(req.conditionImageId ? { conditionImageId: req.conditionImageId } : {}),
     ball: 'none',
   };
   // A game for the stats (PLAN.md 16.2), and who said they would join the player's plan here.

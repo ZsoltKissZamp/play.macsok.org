@@ -7,6 +7,7 @@ import { Card, confirmLink, Qr } from '../../components';
 import { fmtLeft, fmtLength, fmtTime } from '../../lib/format';
 import { PushOffer } from '../../components/Push';
 import { useMe, useNow } from '../../lib/hooks';
+import { FaultPhoto } from './FaultPhoto';
 import { GameChoice } from './game';
 
 export type OnAction = (method: 'POST' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
@@ -14,17 +15,21 @@ export type OnAction = (method: 'POST' | 'DELETE', sub: string, body?: unknown) 
 export function BookFlow({
   busy,
   until,
+  photos,
   onBook,
 }: {
   busy: boolean;
   /** An event takes the table then: longer bookings cannot be asked for. */
   until?: number;
-  onBook: (m: BookingMinutes, ok: boolean, note?: string, game?: GameFormat) => void;
+  /** A fault may come with a photo here. */
+  photos: boolean;
+  onBook: (b: { minutes: BookingMinutes; conditionOk: boolean; note?: string; game?: GameFormat; data?: string }) => void;
 }) {
   const t = useT();
   const now = useNow(15000);
   const [condition, setCondition] = useState<'ask' | 'ok' | 'bad'>('ask');
   const [note, setNote] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
   const [game, setGame] = useState<GameFormat | null>(null);
   if (condition === 'ask')
     return (
@@ -49,6 +54,7 @@ export function BookFlow({
           <textarea autoComplete="off" name="note" value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} />
         </label>
       )}
+      {condition === 'bad' && photos && <FaultPhoto photo={photo} busy={busy} onChange={setPhoto} />}
       <GameChoice format={game} onChange={setGame} />
       <h3>{t('t_choose_length')}</h3>
       <div className="row">
@@ -57,7 +63,14 @@ export function BookFlow({
             key={m}
             className="btn btn-primary btn-big"
             disabled={busy || (condition === 'bad' && !note.trim()) || (until !== undefined && now + m * 60_000 > until)}
-            onClick={() => onBook(m, condition === 'ok', condition === 'bad' ? note.trim() : undefined, game ?? undefined)}
+            onClick={() =>
+              onBook({
+                minutes: m,
+                conditionOk: condition === 'ok',
+                ...(condition === 'bad' ? { note: note.trim(), ...(photo && photos ? { data: photo } : {}) } : {}),
+                ...(game ? { game } : {}),
+              })
+            }
           >
             {t('t_book', { length: fmtLength(t, m) })}
           </button>

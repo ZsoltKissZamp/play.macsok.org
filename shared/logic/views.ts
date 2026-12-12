@@ -1,9 +1,11 @@
 // What a visitor gets to see: a table, a location, one's own activity.
 import type { Activity, IntentView, LocationSummary, LocationView, MyBooking, NowView, TableView } from '../api';
-import { hoursAround } from '../location/hours';
+import { featuresOf } from '../location/features';
+import { dateAt, hoursAround } from '../location/hours';
 import { isOfficial } from '../location/official';
 import { sportCounts, sportOf } from '../location/tableInfo';
 import type { Booking, Id, LocationDoc, Table } from '../types';
+import { hoursOf } from './bar';
 import {
   bookingEnd,
   EVENT_SOON,
@@ -88,6 +90,7 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
         v.minutes = b.minutes;
         v.conditionOk = b.conditionOk;
         v.conditionNote = b.conditionNote;
+        v.conditionImageId = b.conditionImageId;
       }
     }
   }
@@ -114,6 +117,7 @@ function myBooking(doc: LocationDoc, b: Booking, now: number): MyBooking {
 
 export function locationView(doc: LocationDoc, now: number, viewerId: Id | null, staff = false): LocationView {
   const shown = photosShown(doc, staff || !!viewerId);
+  const hours = hoursView(doc, now);
   const any = !!doc.photos?.length || doc.tables.some((t) => t.active && t.photos?.length);
   return {
     id: doc.id,
@@ -122,7 +126,8 @@ export function locationView(doc: LocationDoc, now: number, viewerId: Id | null,
     public: doc.public,
     official: isOfficial(doc),
     barOpen: doc.barOpen,
-    ...(doc.hours ? { hours: { days: doc.hours.days, tz: doc.hours.tz, auto: doc.hours.auto, next: hoursAround(doc.hours, now).next } } : {}),
+    ...(hours ? { hours } : {}),
+    features: featuresOf(doc),
     settings: doc.settings,
     tables: doc.tables.filter((t) => staff || t.active).map((t) => tableView(doc, t, now, viewerId, staff)),
     intents: doc.intents
@@ -143,6 +148,16 @@ export function locationView(doc: LocationDoc, now: number, viewerId: Id | null,
     photosPublic: !!doc.photosPublic,
     photosHidden: !shown && any,
   };
+}
+
+/** The opening hours as shown: without the exceptions already over, and with what comes next. */
+function hoursView(doc: LocationDoc, now: number): LocationView['hours'] {
+  const h = hoursOf(doc);
+  if (!h) return undefined;
+  const { exceptions, ...week } = h;
+  const today = dateAt(now, h.tz);
+  const ahead = exceptions?.filter((x) => x.to >= today);
+  return { ...week, ...(ahead?.length ? { exceptions: ahead } : {}), next: hoursAround(h, now).next };
 }
 
 export function locationSummary(doc: LocationDoc, now: number, loggedIn = false): LocationSummary {

@@ -16,16 +16,17 @@ import type { Ctx } from '../../context';
 export function meRoutes(app: Hono, ctx: Ctx) {
   const {
     cfg, storage, now, authLimit, mailLimit, actionLimit, ip, limit, roleOf, log, currentUser, needUser, canSee,
-    liveLocations, update, me, statsCache, dropFeedback,
+    liveLocations, update, me, statsCache, rankingCache, dropFeedback,
   } = ctx;
 
   app.get('/api/me', async (c) => c.json(await me(c, await currentUser(c))));
 
   app.patch('/api/me', async (c) => {
     const u = await needUser(c);
-    const b = await body<{ name?: string; lang?: string; theme?: unknown }>(c);
+    const b = await body<{ name?: string; lang?: string; theme?: unknown; ranking?: unknown }>(c);
     if (b.name !== undefined && !isStr(b.name, 2, 60)) fail('err_bad_name');
     if (b.theme !== undefined && !THEMES.includes(b.theme as Theme)) fail('err_bad_request');
+    if (b.ranking !== undefined && typeof b.ranking !== 'boolean') fail('err_bad_request');
     // A banned user keeps the language, but not a new name (shown to the bar and to players).
     if (b.name !== undefined && b.name.trim() !== u.name && u.status === 'banned') fail('err_banned', 403);
     const next = await storage.updateUser(u.id, (x) => ({
@@ -33,7 +34,9 @@ export function meRoutes(app: Hono, ctx: Ctx) {
       name: b.name !== undefined ? b.name.trim() : x.name,
       lang: isStr(b.lang, 2, 10) ? b.lang : x.lang,
       theme: b.theme !== undefined ? (b.theme as Theme) : x.theme,
+      rankingAt: b.ranking === undefined ? x.rankingAt : b.ranking ? (x.rankingAt ?? now()) : undefined,
     }));
+    if (b.ranking !== undefined || b.name !== undefined) rankingCache.clear();
     return c.json(await me(c, next));
   });
 
@@ -111,6 +114,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
         role: roleOf(u),
         language: u.lang ?? null,
         theme: u.theme ?? null,
+        onRankingsSince: u.rankingAt ? new Date(u.rankingAt).toISOString() : null,
         googleLinked: !!u.googleSub,
         notificationDevices: (u.pushDevices ?? []).map((d) => ({ service: new URL(d.endpoint).hostname, since: new Date(d.at).toISOString() })),
         profilePicture: u.avatarId ? `${cfg.publicUrl}/api/img/${u.avatarId}` : null,
@@ -198,6 +202,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
     await log({ kind: 'account_delete', userId: u.id, by: u.id });
     await storage.deleteUser(u.id);
     statsCache.forEach((_, k) => k.startsWith(`${u.id}:`) && statsCache.delete(k));
+    rankingCache.clear();
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
     return c.json(await me(c, null));
   });

@@ -6,17 +6,20 @@ import type { Sport } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { HoursForm } from '../../components/Hours';
+import { ExceptionsForm } from '../../components/HoursExceptions';
 import { Tabs } from '../../components/Tabs';
 import { BackLink, Card, ErrorBox, fromHere, HiddenBadge, Loading, SportLabel, StateBadge, UnofficialTag } from '../../components';
 import { fmtDateTime, lockKey } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { locKey, useLocId } from '../../lib/where';
+import { FeaturesCard } from './Features';
 import { LocationUsers } from './LocationUsers';
 import { OfficialBox } from './OfficialBox';
 import { DetailsForm, EmailAdd, SettingsForm } from './locationForms';
 import { EventLog } from './logs';
 import { TypeRequestList } from './tableTypes';
 import { SportSelect, TableInfoForm } from './tables';
+import { Usage } from './Usage';
 
 export function AdminLocationPage() {
   const t = useT();
@@ -315,6 +318,7 @@ export function AdminLocationPage() {
             id: 'hours',
             label: t('hours_title'),
             content: (
+              <>
               <Card>
                 <h2>{t('hours_title')}</h2>
                 <p className="muted small">{t('hours_text')}</p>
@@ -325,6 +329,21 @@ export function AdminLocationPage() {
                   onSave={(hours) => change('PATCH', '', { hours })}
                 />
               </Card>
+              {loc.features.hoursExceptions && (
+                <Card>
+                  <h2>{t('feat_hoursExceptions')}</h2>
+                  <p className="muted small">{loc.hours ? t('hx_text') : t('hx_need')}</p>
+                  {loc.hours && (
+                    <ExceptionsForm
+                      key={JSON.stringify(loc.hours.exceptions)}
+                      hours={loc.hours}
+                      busy={act.busy}
+                      onSave={(exceptions) => change('PATCH', '', { exceptions })}
+                    />
+                  )}
+                </Card>
+              )}
+              </>
             ),
           },
           {
@@ -339,6 +358,12 @@ export function AdminLocationPage() {
               </>
             ),
           },
+          {
+            id: 'features',
+            label: t('feat_title'),
+            content: <FeaturesCard features={loc.features} busy={act.busy} onChange={(features) => change('PATCH', '', { features })} />,
+          },
+          loc.features.usage && { id: 'usage', label: t('feat_usage'), content: <Usage id={id} /> },
           { id: 'guests', label: t('tab_guests'), content: <LocationUsers id={id} /> },
           { id: 'log', label: t('admin_log'), content: <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} /> },
         ]}

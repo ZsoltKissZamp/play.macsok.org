@@ -367,6 +367,8 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       const args: unknown[] = [];
       if (q.userId) where.push('user_ids LIKE ?'), args.push(`%,${likeEscape(q.userId)},%`);
       if (q.bookingId) where.push('booking_id = ?'), args.push(q.bookingId);
+      // Not a column of its own: few rows, and the ranking that asks for it is kept for a minute.
+      if (q.locationId) where.push('data LIKE ?'), args.push(`%"locationId":"${likeEscape(q.locationId)}"%`);
       if (q.from !== undefined) where.push('at >= ?'), args.push(q.from);
       const [rows] = await pool.query<Rows>(
         `SELECT data FROM play_games ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY at DESC LIMIT ?`,

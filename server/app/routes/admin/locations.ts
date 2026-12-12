@@ -1,13 +1,16 @@
 // Setting up locations: making, deleting, official ones, their people and settings.
 import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
-import type { AdminLocationSummary, LocationUserView } from '../../../../shared/api';
+import type { AdminLocationSummary, LocationUserView, UsageRes } from '../../../../shared/api';
+import { SESSION_KINDS } from '../../../../shared/account/stats';
 import { fail } from '../../../../shared/errors';
 import { EVENT_MAX_MS } from '../../../../shared/events/eventForm';
-import { parseHours } from '../../../../shared/location/hours';
+import { featureOn, parseFeatures } from '../../../../shared/location/features';
+import { dateAt, parseExceptions, parseHours } from '../../../../shared/location/hours';
 import * as L from '../../../../shared/logic';
 import * as O from '../../../../shared/location/official';
 import { freeSlug, setSlug } from '../../../../shared/location/slug';
+import { USAGE_DAYS, usageOf } from '../../../../shared/location/usage';
 import { parseTableInfo } from '../../../../shared/location/tableInfo';
 import {
   DEFAULT_SETTINGS,
@@ -22,13 +25,13 @@ import {
 } from '../../../../shared/types';
 import { newKey } from '../../../auth';
 import { locationMailText, officialRequestMailText } from '../../../mail';
-import { body, isStr } from '../../config';
+import { body, isStr, MIN } from '../../config';
 import type { Ctx } from '../../context';
 
 export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   const {
     cfg, storage, mailer, now, admins, roleOf, isAdmin, log, needActive, loadDoc, update, needAdmin, needLocalAdmin,
-    recheckHours, adminRes, visitorsOf, adminChange,
+    recheckHours, timeZone, adminRes, visitorsOf, adminChange,
   } = ctx;
 
   app.get('/api/admin/locations/:id/users', async (c) => {
@@ -54,6 +57,20 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
       })
       .sort((a, b) => Number(!!b.bannedHere) - Number(!!a.bannedHere) || b.lastSeen - a.lastSeen);
     return c.json(list);
+  });
+
+  /** How much the tables are booked; ?days= back from now. No names in it. */
+  app.get('/api/admin/locations/:id/usage', async (c) => {
+    const doc = await loadDoc(c.req.param('id'), true);
+    await needLocalAdmin(c, doc);
+    if (!featureOn(doc, 'usage')) fail('err_not_found', 404);
+    const days = Number(c.req.query('days'));
+    if (!(USAGE_DAYS as readonly number[]).includes(days)) fail('err_bad_request');
+    const t = now();
+    const from = Math.max(t - days * 24 * 60 * MIN, doc.createdAt);
+    const log = await storage.events({ locationId: doc.id, kinds: [...SESSION_KINDS], from, limit: 100_000 });
+    const res: UsageRes = { ...usageOf(log, doc.tables, doc.hours?.tz ?? timeZone, from, t), serverNow: t };
+    return c.json(res);
   });
 
   /** The local admin bars someone who has been here (with the reason), or lets them back. */
@@ -377,7 +394,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   };
 
   app.patch('/api/admin/locations/:id', async (c) => {
-    const b = await body<{ name?: string; address?: string; public?: boolean; settings?: Partial<Settings>; hours?: unknown }>(c);
+    const b = await body<{ name?: string; address?: string; public?: boolean; settings?: Partial<Settings>; hours?: unknown; exceptions?: unknown; features?: unknown }>(c);
     if (b.name !== undefined && !isStr(b.name, 2, 100)) fail('err_bad_name');
     if (b.public !== undefined && typeof b.public !== 'boolean') fail('err_bad_request');
     const settings: Partial<Settings> = {};
@@ -388,6 +405,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     }
     const hours = b.hours ? parseHours(b.hours) : null;
     if (b.hours && !hours) fail('err_bad_request');
+    const features = b.features === undefined ? undefined : (parseFeatures(b.features) ?? fail('err_bad_request'));
     const all = b.name !== undefined ? await storage.listLocations() : [];
     return adminChange(c, (d, by) => {
       if (b.name !== undefined && b.name.trim() !== d.name) setSlug(d, freeSlug(b.name, all, d.id));
@@ -401,7 +419,16 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
       d.settings = { ...d.settings, ...settings };
       if (hours) d.hours = { ...hours, since: now() };
       else if (b.hours === null) delete d.hours;
-      if (b.hours !== undefined) recheckHours();
+      if (b.exceptions !== undefined) {
+        const list = d.hours ? parseExceptions(b.exceptions, dateAt(now(), d.hours.tz)) : null;
+        if (!list) return fail('err_bad_request');
+        if (list.length) d.hoursExceptions = list;
+        else delete d.hoursExceptions;
+      }
+      if (features) d.features = { ...d.features, ...features };
+      // As with the hours themselves: they act from now on, never on what was before.
+      if (d.hours && (b.exceptions !== undefined || features?.hoursExceptions !== undefined)) d.hours.since = now();
+      if (b.hours !== undefined || b.exceptions !== undefined || features) recheckHours();
       if (!isAdmin(by) && before !== `${d.name}\n${d.address}`) O.noteOfficialChange(d, now());
     });
   });

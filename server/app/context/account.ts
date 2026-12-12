@@ -1,11 +1,11 @@
 // The user's own state (/api/me), and the account's emails.
 import type { Context } from 'hono';
-import type { MeRes, MeUser, UserStatsRes } from '../../../shared/api';
+import type { MeRes, MeUser, RankingRes, UserStatsRes } from '../../../shared/api';
 import { EVENT_MAX_MS } from '../../../shared/events/eventForm';
 import * as E from '../../../shared/events';
 import * as L from '../../../shared/logic';
 import * as O from '../../../shared/location/official';
-import type { LocationDoc, User } from '../../../shared/types';
+import type { Id, LocationDoc, User } from '../../../shared/types';
 import { mailText } from '../../mail';
 import { MIN } from '../config';
 import type { base } from './base';
@@ -48,6 +48,7 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
       lang: user.lang,
       ...(user.theme ? { theme: user.theme } : {}),
       ...(user.avatarId ? { avatarId: user.avatarId } : {}),
+      ranking: !!user.rankingAt,
     };
     return {
       user: mu,
@@ -79,5 +80,8 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
   /** Recent answers (a minute): the page asks again when the period changes or it is reopened. */
   const statsCache = new Map<string, { at: number; res: UserStatsRes }>();
 
-  return { me, sendMail, statsCache };
+  /** The locations' rankings ("<location>:<period>"), for a minute; a player who comes or goes empties it. */
+  const rankingCache = new Map<string, { at: number; rows: Array<Omit<RankingRes['rows'][number], 'me'> & { userId: Id }> }>();
+
+  return { me, sendMail, statsCache, rankingCache };
 }

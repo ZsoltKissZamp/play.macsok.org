@@ -5,8 +5,10 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import type { PlayedTable, UserStats, UserStatsRes } from '../../../../shared/api';
 import { api } from '../../../api';
+import { RankingChoice } from '../location/Ranking';
 import { useT, type T } from '../../../i18n';
 import { BackLink, fromHere, Card, ErrorBox, Loading } from '../../components';
+import { fmtHours as hours } from '../../lib/format';
 import { useMe, usePoll } from '../../lib/hooks';
 
 type Period = 'all' | 'year' | '30d';
@@ -31,8 +33,6 @@ function useStats(period: Period) {
 }
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '–');
-const hours = (t: T, minutes: number) =>
-  t('st_hours_n', { n: (minutes / 60).toLocaleString(t.locale, { maximumFractionDigits: minutes < 600 ? 1 : 0 }) });
 const fmtDate = (t: T, ms: number) => new Date(ms).toLocaleDateString(t.locale, { year: 'numeric', month: 'short', day: 'numeric' });
 
 function Tile({ value, label }: { value: string | number; label: string }) {
@@ -103,6 +103,7 @@ export function StatsCard() {
       {res.error && !res.data ? <ErrorBox error={res.error} /> : !res.data ? <Loading /> : <Headline s={res.data.stats} />}
       {res.data && <PlayedTables tables={res.data.stats.tables.top} max={5} from="/profile" />}
       <p className="muted small">{t('st_private')}</p>
+      <RankingChoice />
     </Card>
   );
 }

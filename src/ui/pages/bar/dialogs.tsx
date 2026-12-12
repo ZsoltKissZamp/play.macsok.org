@@ -4,7 +4,7 @@ import type { ConfirmView, TableView } from '../../../../shared/api';
 import { LOCK_MINUTES, LOCK_REASONS, type LockReason, REJECT_REASONS, type RejectReason } from '../../../../shared/types';
 import { api, ApiError } from '../../../api';
 import { useT } from '../../../i18n';
-import { Avatar, Card, ErrorBox, Loading } from '../../components';
+import { Avatar, Card, ErrorBox, Gallery, Loading } from '../../components';
 import { fmtLength, fmtTime, lockKey } from '../../lib/format';
 
 export type Post = (path: string, body?: unknown) => Promise<boolean>;
@@ -52,6 +52,7 @@ export function ConfirmDialog({ id, token, busy, post, onClose }: { id: string; 
             <p>{t('bar_confirm_length', { length: fmtLength(t, view.minutes) })}</p>
             <p className="muted small">{t('bar_confirm_expires', { time: fmtTime(t, view.expiresAt) })}</p>
             {!view.conditionOk && <div className="alert alert-warn">{t('bar_condition_bad', { note: view.conditionNote ?? '' })}</div>}
+            {view.conditionImageId && <Gallery ids={[view.conditionImageId]} alt={t('bar_reports')} small noSmall />}
             {view.overdueBalls > 0 && <div className="alert alert-danger">{t('bar_confirm_overdue')}</div>}
             {view.banned && <div className="alert alert-danger">{t('bar_confirm_banned')}</div>}
             <button className="btn btn-primary btn-big" disabled={busy || blocked} onClick={() => post(path, { approve: true }).then((ok) => ok && onClose())}>

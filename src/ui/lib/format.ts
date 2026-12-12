@@ -34,3 +34,7 @@ export function fmtDuration(t: T, minutes: number) {
 
 export const stateKey = (s: string) => `state_${s}` as Key;
 export const lockKey = (r: string) => `lock_${r}` as Key;
+
+/** "3.5 hours", from minutes. */
+export const fmtHours = (t: T, minutes: number) =>
+  t('st_hours_n', { n: (minutes / 60).toLocaleString(t.locale, { maximumFractionDigits: minutes < 600 ? 1 : 0 }) });

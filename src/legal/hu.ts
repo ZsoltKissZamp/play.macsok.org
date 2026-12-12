@@ -125,6 +125,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
             'A visszajelzés: önkéntes; a szolgáltatás hibáinak javítása és fejlesztése, ami jogos érdek (GDPR 6. cikk (1) f)).',
             'E-mailek: csak a működéshez szükséges üzenetek (e-mail-cím megerősítése, jelszó, eseményértesítések). Hírlevelet és reklámot nem küldünk.',
             'Értesítések az eszközödön: önkéntes, a hozzájárulásod alapján (GDPR 6. cikk (1) a)); eszközönként bármikor kikapcsolhatod.',
+            'Szereplés a helyszínek ranglistáin: önkéntes, a hozzájárulásod alapján (GDPR 6. cikk (1) a)); a Profil oldalon bármikor visszavonhatod, és azonnal lekerülsz róluk.',
           ],
         },
         {
@@ -132,7 +133,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'A pult a nevedet és a profilképedet látja, amikor jóváhagyja a foglalásodat.',
             'A bejelentkezett játékosok a nevedet látják a tervezett érkezéseknél, az események résztvevői között és a tornákon.',
-            'A statisztikádat csak te látod.',
+            'A statisztikádat csak te látod. Ha kéred, hogy szerepelj a helyszínek ranglistáin, a ranglistát használó helyszíneken a bejelentkezett játékosok látják a nevedet, a profilképedet, az ottani meccseid és a győzelmeid számát.',
             'A visszajelzéseidet csak az üzemeltető adminjai látják.',
             'A helyszín adminisztrátorai és az üzemeltető adminjai a saját helyszínük naplóját látják; a helyszín adminja azoknak a nevét és profilképét is, akik nála jártak (e-mail-címet nem), hogy a helyszínről kitilthassa őket. Az üzemeltető adminjai egy felhasználó naplóját is megnézhetik, minden helyszínről.',
           ],

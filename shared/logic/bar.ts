@@ -1,7 +1,8 @@
 // What the bar does: deciding on requests, the ball, locks, opening and closing.
 import type { Activity } from '../api';
 import { fail } from '../errors';
-import { hoursAround, type HoursChange } from '../location/hours';
+import { featureOn } from '../location/features';
+import { hoursAround, type HoursChange, type OpeningHours } from '../location/hours';
 import type { Booking, Id, LocationDoc, LockReason, RejectReason, User } from '../types';
 import { checkPlayer, checkTableOpen } from './player';
 import { checkBeforeEvent, holdingBooking, isPending, isRunning, MIN, statusOf, tableOf } from './state';
@@ -137,18 +138,25 @@ export function setBarOpen(doc: LocationDoc, open: boolean, now: number): Bookin
   return ended;
 }
 
+/** The opening hours with the days unlike the others, if those are switched on here. */
+export function hoursOf(doc: LocationDoc): OpeningHours | undefined {
+  if (!doc.hours) return undefined;
+  const { days, tz, auto } = doc.hours;
+  return { days, tz, auto, ...(doc.hoursExceptions?.length && featureOn(doc, 'hoursExceptions') ? { exceptions: doc.hoursExceptions } : {}) };
+}
+
 /**
  * The opening or closing the hours ask for: the last one in them, unless the bar was opened or
  * closed by hand since. (So closing early, or for a holiday, holds until the next opening.)
  */
 export function dueByHours(doc: LocationDoc, now: number): HoursChange | null {
   if (!doc.hours?.auto || doc.deletedAt) return null;
-  const { last } = hoursAround(doc.hours, now);
+  const { last } = hoursAround(hoursOf(doc)!, now);
   return last && last.at > doc.hours.since && last.at > doc.barChangedAt && last.open !== doc.barOpen ? last : null;
 }
 
 /** When the bar closes by itself, while it is open. */
 export function closesAt(doc: LocationDoc, now: number): number | undefined {
-  const next = doc.barOpen && doc.hours?.auto ? hoursAround(doc.hours, now).next : undefined;
+  const next = doc.barOpen && doc.hours?.auto ? hoursAround(hoursOf(doc)!, now).next : undefined;
   return next && !next.open ? next.at : undefined;
 }

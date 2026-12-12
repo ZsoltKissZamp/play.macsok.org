@@ -76,6 +76,8 @@ export interface User {
   theme?: Theme;
   /** The profile picture (an image id); shown to logged-in users only. */
   avatarId?: Id;
+  /** When they asked to be on the rankings of the locations (shared/location/ranking.ts); missing: not on them. */
+  rankingAt?: number;
   /** The devices where they asked for notifications. */
   pushDevices?: PushDevice[];
   /** The Google account ("sub") the user logs in with, once they used it. */

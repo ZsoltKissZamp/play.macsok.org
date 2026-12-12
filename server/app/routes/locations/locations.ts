@@ -1,16 +1,21 @@
 // Locations as visitors see them, and who plans to come.
 import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
+import type { RankingRes } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
+import { EVENT_MAX_MS } from '../../../../shared/events/eventForm';
 import * as G from '../../../../shared/games/games';
 import * as L from '../../../../shared/logic';
+import { featureOn } from '../../../../shared/location/features';
+import { monthStart } from '../../../../shared/location/hours';
+import { RANKING_PERIODS, RANKING_ROWS, rankingOf, type RankingPeriod } from '../../../../shared/location/ranking';
 import { findLocation } from '../../../../shared/location/slug';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
-import { body } from '../../config';
+import { body, MIN } from '../../config';
 import type { Ctx } from '../../context';
 
 export function locationsRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, actionLimit, limit, log, currentUser, needUser, canSee, liveLocations, loadDoc, update } = ctx;
+  const { storage, now, actionLimit, limit, log, currentUser, needUser, canSee, liveLocations, loadDoc, update, timeZone, rankingCache } = ctx;
 
   // Who is coming is for registered players only: visitors see neither the names nor the count.
   app.get('/api/locations', async (c) => {
@@ -41,6 +46,34 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
     const view = L.locationView(doc, now(), u?.id ?? null);
     if (!u) view.intents = [];
     return c.json({ location: view, serverNow: now() });
+  });
+
+  /** Who wins the most here; ?period=month|all. For logged-in users, where the local admin switched it on. */
+  app.get('/api/locations/:id/ranking', async (c) => {
+    const u = await needUser(c);
+    const doc = await loadDoc(c.req.param('id'));
+    if (!canSee(u, doc) || !featureOn(doc, 'ranking')) fail('err_not_found', 404);
+    const period = c.req.query('period') as RankingPeriod;
+    if (!RANKING_PERIODS.includes(period)) fail('err_bad_request');
+    const t = now();
+    const key = `${doc.id}:${period}`;
+    let hit = rankingCache.get(key);
+    if (!hit || t - hit.at >= MIN) {
+      const from = period === 'month' ? monthStart(t, doc.hours?.tz ?? timeZone) : undefined;
+      const [users, events, games] = await Promise.all([
+        storage.listUsers(undefined, 10_000),
+        storage.listPlayEvents({ locationId: doc.id, ...(from === undefined ? {} : { startsFrom: from - EVENT_MAX_MS }) }),
+        storage.listGames({ locationId: doc.id, from }),
+      ]);
+      const listed = new Map(users.filter((x) => x.rankingAt && x.status !== 'banned' && !L.bannedHere(doc, x.id)).map((x) => [x.id, x]));
+      const rows = rankingOf([...listed.keys()], events, games, from).slice(0, RANKING_ROWS).map(({ userId, ...r }) => {
+        const { name, avatarId } = listed.get(userId)!;
+        return { userId, ...r, name, ...(avatarId ? { avatarId } : {}) };
+      });
+      rankingCache.set(key, (hit = { at: t, rows }));
+    }
+    const res: RankingRes = { rows: hit.rows.map(({ userId, ...r }) => ({ ...r, me: userId === u.id })), listed: !!u.rankingAt, serverNow: t };
+    return c.json(res);
   });
 
   app.post('/api/locations/:id/intents', async (c) => {

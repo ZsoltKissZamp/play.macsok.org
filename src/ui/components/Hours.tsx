@@ -5,10 +5,12 @@ import { clock, weekdayAt, type DayHours, type OpeningHours } from '../../../sha
 import { serverNow } from '../../api';
 import { useT, type T } from '../../i18n';
 import { Card } from '.';
+import { ExceptionList } from './HoursExceptions';
 
 /** Monday is 0 (2024-01-01 was a Monday). */
-const dayName = (t: T, day: number) => new Date(Date.UTC(2024, 0, 1 + day)).toLocaleDateString(t.locale, { weekday: 'long', timeZone: 'UTC' });
-const isWholeDay = (d: DayHours) => d.open === d.close;
+export const dayName = (t: T, day: number, weekday: 'long' | 'short' = 'long') => new Date(Date.UTC(2024, 0, 1 + day)).toLocaleDateString(t.locale, { weekday, timeZone: 'UTC' });
+/** "10:00–22:00", "0–24" or "closed". */
+export const fmtDayHours = (t: T, d: DayHours | null) => (!d ? t('t_closed_title') : d.open === d.close ? '0–24' : `${clock(d.open)}–${clock(d.close)}`);
 
 /** "22:00", or with the day when it is not today. In the location's time. */
 function fmtWhen(t: T, at: number, tz: string) {
@@ -44,16 +46,17 @@ export function HoursCard({ hours }: { hours: OpeningHours }) {
         {hours.days.map((d, i) => (
           <div key={i} className={i === today ? 'today' : ''}>
             <dt>{dayName(t, i)}</dt>
-            <dd>{!d ? t('t_closed_title') : isWholeDay(d) ? '0–24' : `${clock(d.open)}–${clock(d.close)}`}</dd>
+            <dd>{fmtDayHours(t, d)}</dd>
           </div>
         ))}
       </dl>
+      <ExceptionList hours={hours} />
       {hours.tz !== Intl.DateTimeFormat().resolvedOptions().timeZone && <p className="muted small">{t('hours_tz', { tz: hours.tz })}</p>}
     </Card>
   );
 }
 
-const toMinutes = (s: string) => {
+export const toMinutes = (s: string) => {
   const [h, m] = s.split(':').map(Number);
   return h * 60 + m;
 };

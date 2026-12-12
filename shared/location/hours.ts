@@ -13,7 +13,21 @@ export interface OpeningHours {
   tz: string;
   /** The bar opens and closes by itself. */
   auto: boolean;
+  /** Days unlike the others; they go before the days of the week. */
+  exceptions?: HoursException[];
 }
+
+/** From a day to another (both included), in the location's time zone: "2026-12-24". */
+export interface HoursException {
+  from: string;
+  to: string;
+  /** null: closed. */
+  hours: DayHours | null;
+  /** Why: "Christmas". */
+  note?: string;
+}
+export const MAX_HOURS_EXCEPTIONS = 40;
+export const MAX_HOURS_NOTE = 80;
 
 const MIN = 60_000;
 const DAY_MIN = 24 * 60;
@@ -46,13 +60,39 @@ function atWall(wall: number, tz: string): number {
 /** The day of the week there: 0 is Monday. */
 export const weekdayAt = (at: number, tz: string) => (new Date(wallOf(at, tz)).getUTCDay() + 6) % 7;
 
+/** The day there: "2026-12-24". */
+export const dateAt = (at: number, tz: string) => isoDay(wallOf(at, tz));
+const isoDay = (wall: number) => new Date(wall).toISOString().slice(0, 10);
+
+/** When the month began there. */
+export function monthStart(at: number, tz: string): number {
+  const d = new Date(wallOf(at, tz));
+  return atWall(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), tz);
+}
+
+/** The exception for a day, if any; of more than one, the one that starts later (a day within a longer holiday). */
+export function exceptionOn(h: OpeningHours, day: string): HoursException | undefined {
+  return (h.exceptions ?? []).filter((x) => x.from <= day && day <= x.to).sort((a, b) => b.from.localeCompare(a.from))[0];
+}
+
+/** Goes through a stretch of time by the hours of the clock there: the day of the week (0 is Monday), the hour, how long. */
+export function eachHour(from: number, to: number, tz: string, fn: (day: number, hour: number, ms: number) => void): void {
+  for (let at = from; at < to; ) {
+    const wall = new Date(wallOf(at, tz));
+    const end = Math.min(to, (Math.floor(at / MIN) + 60 - wall.getUTCMinutes()) * MIN);
+    fn((wall.getUTCDay() + 6) % 7, wall.getUTCHours(), end - at);
+    at = end;
+  }
+}
+
 /** When it opens and closes around a moment, in order; what touches or overlaps is one span. */
 function spans(h: OpeningHours, now: number): Array<[number, number]> {
   const today = Math.floor(wallOf(now, h.tz) / (DAY_MIN * MIN)) * DAY_MIN * MIN;
   const out: Array<[number, number]> = [];
   for (let i = -8; i <= 8; i++) {
     const day = today + i * DAY_MIN * MIN;
-    const x = h.days[(new Date(day).getUTCDay() + 6) % 7];
+    const other = exceptionOn(h, isoDay(day));
+    const x = other ? other.hours : h.days[(new Date(day).getUTCDay() + 6) % 7];
     if (!x) continue;
     const from = atWall(day + x.open * MIN, h.tz);
     const to = atWall(day + (x.close <= x.open ? x.close + DAY_MIN : x.close) * MIN, h.tz);
@@ -82,6 +122,24 @@ export function hoursAround(h: OpeningHours, now: number): { last?: HoursChange;
   return { last: all.filter((x) => x.at <= now).at(-1), next: all.find((x) => x.at > now) };
 }
 
+const isMinute = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < DAY_MIN;
+const isDayHours = (x: unknown): x is DayHours => !!x && typeof x === 'object' && isMinute((x as DayHours).open) && isMinute((x as DayHours).close);
+const isDate = (x: unknown): x is string => typeof x === 'string' && /^20\d\d-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x)) && isoDay(Date.parse(x)) === x;
+
+/** The exceptions sent, checked, in order, without those already over (`today`: the day there); null when something is wrong. */
+export function parseExceptions(x: unknown, today: string): HoursException[] | null {
+  if (!Array.isArray(x) || x.length > MAX_HOURS_EXCEPTIONS) return null;
+  const out: HoursException[] = [];
+  for (const e of x as Array<Partial<HoursException> | null>) {
+    if (!e || !isDate(e.from) || !isDate(e.to) || e.to < e.from) return null;
+    if (e.hours !== null && !isDayHours(e.hours)) return null;
+    if (e.note !== undefined && (typeof e.note !== 'string' || e.note.trim().length > MAX_HOURS_NOTE)) return null;
+    const note = e.note?.trim();
+    if (e.to >= today) out.push({ from: e.from, to: e.to, hours: e.hours && { open: e.hours.open, close: e.hours.close }, ...(note ? { note } : {}) });
+  }
+  return out.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+}
+
 /** What was sent, checked; null when it is not opening hours (or there is no open day). */
 export function parseHours(x: unknown): OpeningHours | null {
   const h = x as Partial<OpeningHours> | null;
@@ -92,11 +150,10 @@ export function parseHours(x: unknown): OpeningHours | null {
   } catch {
     return null;
   }
-  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < DAY_MIN;
   const days: OpeningHours['days'] = [];
   for (const d of h.days) {
     if (d === null) days.push(null);
-    else if (d && ok(d.open) && ok(d.close)) days.push({ open: d.open, close: d.close });
+    else if (isDayHours(d)) days.push({ open: d.open, close: d.close });
     else return null;
   }
   return days.some(Boolean) ? { days, tz: h.tz, auto: h.auto } : null;

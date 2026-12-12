@@ -125,6 +125,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
             'Feedback: voluntary; fixing and improving the service, a legitimate interest (GDPR art. 6(1)(f)).',
             'Emails: only messages needed to run the service (confirming your email, password, event notices). No newsletters or advertising.',
             'Notifications on your device: voluntary, based on your consent (GDPR art. 6(1)(a)); you can turn them off on each device at any time.',
+            'Being on the venues’ rankings: voluntary, based on your consent (GDPR art. 6(1)(a)); you can withdraw it on the Profile page at any time, and you are taken off at once.',
           ],
         },
         {
@@ -132,7 +133,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'The bar sees your name and profile picture when approving your booking.',
             'Signed-in players see your name in planned arrivals, among event participants and in tournaments.',
-            'Your stats are seen only by you.',
+            'Your stats are seen only by you. If you ask to be on the venues’ rankings, logged-in players see your name, profile picture, and the number of your matches and wins there, at the venues that have a ranking.',
             'Your feedback is seen only by the operator’s admins.',
             'Venue admins and the operator’s admins see the log of their own venue; a venue admin also sees the names and profile pictures (not the email addresses) of those who have been there, so they can bar them from the venue. The operator’s admins can also view a single user’s log, across all venues.',
           ],

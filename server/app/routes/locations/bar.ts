@@ -155,6 +155,7 @@ export function barRoutes(app: Hono, ctx: Ctx) {
       expiresAt: b.endsAt,
       conditionOk: b.conditionOk,
       conditionNote: b.conditionNote,
+      ...(b.conditionImageId ? { conditionImageId: b.conditionImageId } : {}),
       overdueBalls: L.activityOf(await liveLocations(), b.userId, t).overdueBalls,
       banned: user?.status === 'banned',
       ...(user?.avatarId ? { avatarId: user.avatarId } : {}),

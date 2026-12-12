@@ -1,4 +1,5 @@
 // Locations and tables as visitors and the bar see them.
+import type { Features } from '../location/features';
 import type { HoursChange, OpeningHours } from '../location/hours';
 import type {
   BallState,
@@ -69,6 +70,7 @@ export interface TableView {
   minutes?: BookingMinutes;
   conditionOk?: boolean;
   conditionNote?: string;
+  conditionImageId?: Id;
   waiting?: string[];
   active?: boolean;
   /** Image ids (GET /api/img/:id); missing when the viewer may not see them (or there are none). */
@@ -96,6 +98,8 @@ export interface LocationView {
   barOpen: boolean;
   /** The opening hours, if given, and what comes next by them. */
   hours?: OpeningHours & { next?: HoursChange };
+  /** What is switched on here. */
+  features: Features;
   settings: Settings;
   tables: TableView[];
   intents: IntentView[];
@@ -125,7 +129,7 @@ export interface LocationSummary {
 
 export interface TableRes {
   /** closesAt: the bar closes by itself then (bookings end too). */
-  location: { id: Id; name: string; barOpen: boolean; settings: Settings; closesAt?: number };
+  location: { id: Id; name: string; barOpen: boolean; settings: Settings; closesAt?: number; faultPhoto: boolean };
   table: TableView;
   /** The viewer is barred at this location (by its local admin). */
   bannedHere?: boolean;
@@ -151,6 +155,27 @@ export interface BarRes {
   serverNow: number;
 }
 
+/** How much the tables are booked, since `from` (shared/location/usage.ts). */
+export interface UsageRes {
+  from: number;
+  sessions: number;
+  minutes: number;
+  /** How many different players. */
+  players: number;
+  tables: Array<{ id: Id; name: string; sessions: number; minutes: number }>;
+  /** By the day of the week (0 is Monday) and the hour: what part of the tables was booked, 0–1. */
+  grid: number[][];
+  serverNow: number;
+}
+
+/** Who wins the most here: only those who asked to be on it. */
+export interface RankingRes {
+  rows: Array<{ place: number; name: string; avatarId?: Id; won: number; played: number; me: boolean }>;
+  /** The viewer is on the rankings. */
+  listed: boolean;
+  serverNow: number;
+}
+
 /** What the bar sees after scanning a player's QR code. */
 export interface ConfirmView {
   bookingId: Id;
@@ -162,6 +187,8 @@ export interface ConfirmView {
   expiresAt: number;
   conditionOk: boolean;
   conditionNote?: string;
+  /** The photo of the fault. */
+  conditionImageId?: Id;
   /** Balls the player still owes (past the grace time): approving is refused. */
   overdueBalls: number;
   banned: boolean;

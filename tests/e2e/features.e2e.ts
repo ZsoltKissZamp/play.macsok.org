@@ -1,0 +1,68 @@
+// What a location's admin switches: the ranking, the special hours, the utilisation.
+import { call, expect, LOCATION, SLUG, test } from './fixtures';
+
+const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
+test('the switches of a location, and what they bring', async ({ as }) => {
+  const admin = await as('admin');
+  const player = await as('jatekos');
+  await player.goto(`/#/l/${SLUG}`);
+  await expect(player.locator('main h1')).toContainText('Teszt');
+  await expect(player.getByRole('heading', { name: 'Ranglista' })).toHaveCount(0);
+
+  await admin.goto(`/#/admin/l/${SLUG}?tab=features`);
+  await admin.getByLabel('Ranglista').click();
+  await expect(admin.getByLabel('Ranglista')).toBeChecked();
+  // The utilisation's tab comes and goes with its switch.
+  await expect(admin.getByRole('tab', { name: 'Kihasználtság' })).toBeVisible();
+  await admin.getByLabel('Kihasználtság').click();
+  await expect(admin.getByRole('tab', { name: 'Kihasználtság' })).toHaveCount(0);
+  await admin.getByLabel('Kihasználtság').click();
+  await admin.getByRole('tab', { name: 'Kihasználtság' }).click();
+  await expect(admin.getByRole('heading', { name: 'Kihasználtság' })).toBeVisible();
+
+  // The player asks to be on the ranking, right there.
+  await player.reload();
+  await player.getByLabel('Szerepeljek a helyszínek ranglistáin').click();
+  await expect(player.getByLabel('Szerepeljek a helyszínek ranglistáin')).toBeChecked();
+
+  // A holiday: only once there are usual hours (the bar does not follow them here).
+  await admin.getByRole('tab', { name: 'Nyitvatartás' }).click();
+  await expect(admin.getByText('Előbb add meg a szokásos nyitvatartást')).toBeVisible();
+  const hours = { tz: 'Europe/Budapest', auto: false, days: Array.from({ length: 7 }, () => ({ open: 600, close: 1320 })) };
+  await call(admin, 'PATCH', `/admin/locations/${LOCATION}`, { hours });
+  await admin.reload();
+  await admin.getByRole('button', { name: '+ Új kivétel' }).click();
+  await admin.locator('input[name=hxFrom0]').fill(day(3));
+  await expect(admin.locator('input[name=hxTo0]')).toHaveValue(day(3));
+  await admin.locator('input[name=hxTo0]').fill(day(5));
+  await admin.locator('input[name=hxNote0]').fill('Felújítás');
+  await admin.locator('form', { has: admin.locator('input[name=hxFrom0]') }).getByRole('button', { name: 'Mentés' }).click();
+  await player.reload();
+  await expect(player.locator('.hx-list')).toContainText('Zárva · Felújítás');
+
+  // As it was, for the other tests.
+  await call(admin, 'PATCH', `/admin/locations/${LOCATION}`, { exceptions: [], features: { ranking: false } });
+  await call(admin, 'PATCH', `/admin/locations/${LOCATION}`, { hours: null });
+  await call(player, 'PATCH', '/me', { ranking: false });
+});
+
+test('a fault found at booking goes with a photo', async ({ as }) => {
+  const admin = await as('admin');
+  const { location } = await call<{ location: { tables: Array<{ id: string; qrToken: string }> } }>(admin, 'GET', `/admin/locations/${LOCATION}`);
+  const qr = location.tables.find((x) => x.id === 'dev-t2')!.qrToken;
+  const player = await as('user');
+  await player.goto(`/#/t/${qr}`);
+  await player.getByRole('button', { name: 'Hibát látok' }).click();
+  await player.locator('textarea[name=note]').fill('Laza a harmadik rúd');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64');
+  await player.locator('input[type=file]').first().setInputFiles({ name: 'hiba.png', mimeType: 'image/png', buffer: png });
+  await expect(player.locator('.fb-thumb img')).toBeVisible();
+  await player.getByRole('button', { name: /^Foglalás:/ }).first().click();
+  await expect(player.locator('.ticket-pending')).toBeVisible();
+
+  await admin.goto(`/#/bar/${SLUG}`);
+  const asked = admin.locator('.card-accent li', { hasText: 'Laza a harmadik rúd' });
+  await expect(asked.locator('.gallery-item img')).toBeVisible();
+  await call(player, 'DELETE', `/t/${qr}/book`);
+});

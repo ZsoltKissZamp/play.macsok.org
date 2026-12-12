@@ -34,6 +34,8 @@ export interface MeUser {
   lang?: string;
   theme?: Theme;
   avatarId?: Id;
+  /** On the locations' rankings (asked for). */
+  ranking: boolean;
 }
 
 export interface MeRes {

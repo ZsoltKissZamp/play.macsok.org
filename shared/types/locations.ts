@@ -1,5 +1,6 @@
 // A location: one document with its tables, bookings and settings.
-import type { OpeningHours } from '../location/hours';
+import type { Features } from '../location/features';
+import type { HoursException, OpeningHours } from '../location/hours';
 import type { Booking, Intent, QueueEntry } from './bookings';
 import type { Id } from './common';
 import type { Table } from './tables';
@@ -58,6 +59,10 @@ export interface LocationDoc {
   eventHolds?: EventHold[];
   /** The opening hours, if given; `since`: the bar follows them from then (never what was before they were set). */
   hours?: OpeningHours & { since: number };
+  /** Days unlike the others (holidays). Kept apart: saving the hours leaves them, switching the feature off too. */
+  hoursExceptions?: HoursException[];
+  /** What its local admin switched on or off (shared/location/features.ts); the rest is as it comes. */
+  features?: Partial<Features>;
   barOpen: boolean;
   barChangedAt: number;
   tables: Table[];

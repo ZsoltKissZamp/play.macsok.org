@@ -46,6 +46,8 @@ export interface Booking {
   conditionOk: boolean;
   /** What the player said was wrong with the table. */
   conditionNote?: string;
+  /** The photo of it. */
+  conditionImageId?: Id;
   ball: BallState;
   ballOutAt?: number;
   ballBackAt?: number;

@@ -278,7 +278,7 @@ export function memoryStorage(file?: string): Storage {
       }),
     async listGames(q) {
       return [...games.values()]
-        .filter((g) => (!q.userId || g.userIds.includes(q.userId)) && (!q.bookingId || g.bookingId === q.bookingId) && (q.from === undefined || g.at >= q.from))
+        .filter((g) => (!q.userId || g.userIds.includes(q.userId)) && (!q.bookingId || g.bookingId === q.bookingId) && (!q.locationId || g.locationId === q.locationId) && (q.from === undefined || g.at >= q.from))
         .sort((a, b) => b.at - a.at)
         .slice(0, q.limit ?? 10_000)
         .map(clone);

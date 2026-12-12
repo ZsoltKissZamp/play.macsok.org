@@ -10,6 +10,7 @@ import { BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, 
 import { fmtLength, fmtTime, lockKey } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { EventList } from '../event';
+import { RankingCard } from './Ranking';
 
 type Res = { location: LocationView; serverNow: number };
 
@@ -85,6 +86,8 @@ export function LocationPage() {
       </div>
 
       {loc.hours && <HoursCard hours={loc.hours} />}
+
+      {me?.user && loc.features.ranking && <RankingCard id={loc.id} />}
 
       <h2>{t('loc_intents')}</h2>
       {!me?.user ? (

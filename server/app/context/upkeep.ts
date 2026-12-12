@@ -22,7 +22,7 @@ export function upkeep(ctx: ReturnType<typeof base>) {
     try {
       for (const d of await liveLocations()) {
         if (!d.hours?.auto) continue;
-        next = Math.min(next, hoursAround(d.hours, t).next?.at ?? next);
+        next = Math.min(next, hoursAround(L.hoursOf(d)!, t).next?.at ?? next);
         if (!L.dueByHours(d, t)) continue;
         const { doc, result } = await update(d.id, (x) => {
           const due = L.dueByHours(x, t);

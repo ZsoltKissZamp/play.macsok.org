@@ -146,6 +146,7 @@ function BarView({
                     {t('bar_pending_row', { length: fmtLength(t, tb.minutes ?? 30), time: fmtTime(t, tb.endsAt!) })}
                   </span>
                   {!tb.conditionOk && <div className="small warn">{t('bar_condition_bad', { note: tb.conditionNote ?? '' })}</div>}
+                  {tb.conditionImageId && <Gallery ids={[tb.conditionImageId]} alt={t('bar_reports')} small noSmall />}
                 </div>
                 <div className="row">
                   <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => setWithCode(tb)}>

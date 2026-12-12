@@ -95,6 +95,7 @@ export interface Storage {
 export interface GameQuery {
   userId?: Id;
   bookingId?: Id;
+  locationId?: Id;
   from?: number;
   limit?: number;
 }

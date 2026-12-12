@@ -18,7 +18,7 @@ export function middleware(app: Hono, ctx: Ctx) {
   // Feedback may bring a few pictures at once.
   const feedbackBody = bodyLimit({ maxSize: MAX_FEEDBACK_IMAGES * (Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64) + 64 * 1024 });
 
-  const UPLOADS = /^\/api\/(me\/avatar|locations\/[^/]+\/photos(\/[^/]+\/small)?|t\/[^/]+\/report)$/;
+  const UPLOADS = /^\/api\/(me\/avatar|locations\/[^/]+\/photos(\/[^/]+\/small)?|t\/[^/]+\/(report|book))$/;
 
   app.use('/api/*', (c, next) =>
     (c.req.method === 'POST' && UPLOADS.test(c.req.path) ? imageBody : c.req.method === 'POST' && c.req.path === '/api/feedback' ? feedbackBody : smallBody)(c, next),

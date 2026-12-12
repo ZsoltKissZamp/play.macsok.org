@@ -1,7 +1,7 @@
 // Pictures and feedback.
 import { describe, expect, it } from 'vitest';
 import { cleanJpeg } from '../../shared/images';
-import type { AdminFeedbackView, AdminUserView, BarRes, LocationSummary, LocationView, MeRes } from '../../shared/api';
+import type { AdminFeedbackView, AdminUserView, AdminLocationRes, BarRes, ConfirmView, TableRes, LocationSummary, LocationView, MeRes } from '../../shared/api';
 import { makeJpeg, toBase64 } from '../helpers/jpeg';
 import { setup } from './setup';
 
@@ -147,6 +147,35 @@ describe('API: pictures', () => {
     s.tick(3 * 365 * 24 * 60 * 60_000);
     await cron();
     expect(await s.storage.getImage(img)).toBeNull();
+  });
+
+  it('a photo of a fault found before booking: the bar sees it with the request; only where it is on', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    const bela = await s.player('bela');
+    const loc = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 2 })).json.location;
+    await boss('POST', `/api/bar/${loc.id}/open`, { open: true });
+    const [a, b] = loc.tables.map((x) => `/api/t/${x.qrToken}/book`);
+    const fault = { minutes: 30, conditionOk: false, note: 'Laza rúd', data: toBase64(makeJpeg()) };
+    expect((await anna<{ error: string }>('POST', a, { ...fault, data: 'bm90IGEganBlZw==' })).json.error).toBe('err_bad_image');
+    const r = (await anna<TableRes>('POST', a, fault)).json;
+    expect(r.location.faultPhoto).toBe(true);
+    const view = (await boss<ConfirmView>('GET', `/api/bar/${loc.id}/confirm/${r.table.mine!.pending!.token}`)).json;
+    expect(view).toMatchObject({ conditionOk: false, conditionNote: 'Laza rúd' });
+    const bar = (await boss<BarRes>('GET', `/api/bar/${loc.id}`)).json;
+    expect(bar.reports[0].imageId).toBe(view.conditionImageId);
+    expect(bar.location.tables[0].conditionImageId).toBe(view.conditionImageId);
+    const status = async (who: typeof anna) => (await who('GET', `/api/img/${view.conditionImageId}`)).status;
+    expect([await status(boss), await status(anna), await status(bela)]).toEqual([200, 200, 404]);
+    // The other players see nothing of it.
+    expect(JSON.stringify((await bela('GET', `/api/locations/${loc.id}`)).json)).not.toContain(view.conditionImageId);
+
+    await boss('PATCH', `/api/admin/locations/${loc.id}`, { features: { faultPhoto: false } });
+    const off = (await bela<TableRes>('POST', b, fault)).json;
+    expect(off.location.faultPhoto).toBe(false);
+    expect((await boss<ConfirmView>('GET', `/api/bar/${loc.id}/confirm/${off.table.mine!.pending!.token}`)).json).toMatchObject({ conditionNote: 'Laza rúd' });
+    expect((await boss<BarRes>('GET', `/api/bar/${loc.id}`)).json.reports.filter((x) => x.imageId)).toHaveLength(1);
   });
 
   it('feedback: logged-in users send it with pictures, only the admins see it; it goes with the account and after 2 years', async () => {

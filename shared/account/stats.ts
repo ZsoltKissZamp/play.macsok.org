@@ -5,7 +5,7 @@ import type { TournamentPlace, UserStats } from '../api';
 import { bracketPlaces, modeById } from '../engine/modes';
 import { goals } from '../engine/result';
 import { computeStandings } from '../engine/standings';
-import type { Tournament } from '../engine/types';
+import type { Match, Tournament } from '../engine/types';
 import { isActive, sideOf } from '../events';
 import { casualStats } from '../games/games';
 import type { Game, Id, LogEvent, PlayEvent } from '../types';
@@ -25,6 +25,7 @@ const inPeriod = (at: number, p: Period) => (p.from === undefined || at >= p.fro
 
 export interface TableSession {
   bookingId: Id;
+  userId: Id;
   locationId: Id;
   tableId: Id;
   startsAt: number;
@@ -32,26 +33,26 @@ export interface TableSession {
 }
 
 /**
- * The player's table sessions from the log: each approved booking (or an old direct one), as
+ * The player's table sessions from the log (null: everybody's): each approved booking (or an old direct one), as
  * long as it lasted: until it was ended, otherwise its booked time with the extensions. One
  * still running counts until now.
  */
-export function sessionsOf(log: LogEvent[], userId: Id, now: number): TableSession[] {
+export function sessionsOf(log: LogEvent[], userId: Id | null, now: number): TableSession[] {
   const byBooking = new Map<Id, LogEvent[]>();
   for (const e of log) {
-    if (e.userId !== userId || !e.bookingId || !(SESSION_KINDS as readonly string[]).includes(e.kind)) continue;
+    if ((userId !== null && e.userId !== userId) || !e.bookingId || !(SESSION_KINDS as readonly string[]).includes(e.kind)) continue;
     byBooking.set(e.bookingId, [...(byBooking.get(e.bookingId) ?? []), e]);
   }
   const out: TableSession[] = [];
   for (const [bookingId, es] of byBooking) {
     const start = es.filter((e) => e.kind === 'approve' || e.kind === 'book').sort((a, b) => a.at - b.at)[0];
-    if (!start?.locationId || !start.tableId) continue;
+    if (!start?.locationId || !start.tableId || !start.userId) continue;
     const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0);
     const booked = num(start.data?.minutes) + es.filter((e) => e.kind === 'extend').reduce((s, e) => s + num(e.data?.minutes), 0);
     const plannedEnd = start.at + booked * MIN;
     const ended = es.filter((e) => e.kind === 'end' && e.at >= start.at).sort((a, b) => a.at - b.at)[0];
     const end = Math.min(plannedEnd, ended?.at ?? plannedEnd, now);
-    out.push({ bookingId, locationId: start.locationId, tableId: start.tableId, startsAt: start.at, minutes: Math.max(0, Math.round((end - start.at) / MIN)) });
+    out.push({ bookingId, userId: start.userId, locationId: start.locationId, tableId: start.tableId, startsAt: start.at, minutes: Math.max(0, Math.round((end - start.at) / MIN)) });
   }
   return out.sort((a, b) => b.startsAt - a.startsAt);
 }
@@ -65,6 +66,24 @@ export function placeOf(t: Tournament, userId: Id): number | null {
   const st = computeStandings(t);
   if (new Set(st.map((r) => r.group ?? 0)).size > 1) return null;
   return st.find((r) => r.participantId === mine.id)?.rank ?? null;
+}
+
+/**
+ * How a tournament match went for the player; null when it does not count: not played yet, a bye,
+ * not theirs, or (as at the games, PLAN.md 16.4) against local players only.
+ */
+export function matchOutcome(t: Tournament, m: Match, userId: Id): { result: 'won' | 'lost' | 'drawn'; goalsFor: number; goalsAgainst: number } | null {
+  if (m.status !== 'done' || m.bye || m.winner === null) return null;
+  const side = sideOf(t, m.id, userId);
+  if (side === null) return null;
+  const other = new Set(m.sides[1 - side].participantIds);
+  if (t.participants.filter((x) => other.has(x.id)).every((x) => x.playerIds.every((id) => id.startsWith('l:')))) return null;
+  const [a, b] = goals(m, t.settings);
+  return {
+    result: m.winner === 'draw' ? 'drawn' : m.winner === side ? 'won' : 'lost',
+    goalsFor: side === 0 ? a : b,
+    goalsAgainst: side === 0 ? b : a,
+  };
 }
 
 export interface StatsNames {
@@ -104,19 +123,14 @@ export function computeUserStats(
       played = true;
       for (const m of t.matches) {
         if (m.status !== 'done' || m.bye || m.winner === null) continue;
-        const side = sideOf(t, m.id, userId);
-        if (side === null) continue;
+        if (sideOf(t, m.id, userId) === null) continue;
         if (m.tableId) playedAt(ev.locationId, m.tableId, ev.startsAt);
-        // As at the games (PLAN.md 16.4): against local players only, it does not count.
-        const other = new Set(m.sides[1 - side].participantIds);
-        if (t.participants.filter((x) => other.has(x.id)).every((x) => x.playerIds.every((id) => id.startsWith('l:')))) continue;
-        const [a, b] = goals(m, t.settings);
+        const o = matchOutcome(t, m, userId);
+        if (!o) continue;
         matches.played++;
-        matches.goalsFor += side === 0 ? a : b;
-        matches.goalsAgainst += side === 0 ? b : a;
-        if (m.winner === 'draw') matches.drawn++;
-        else if (m.winner === side) matches.won++;
-        else matches.lost++;
+        matches.goalsFor += o.goalsFor;
+        matches.goalsAgainst += o.goalsAgainst;
+        matches[o.result]++;
       }
       tournaments.push({
         eventId: ev.id,
