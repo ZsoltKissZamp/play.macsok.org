@@ -795,3 +795,14 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .pq-break > .btn { align-self: flex-start; }
 .pq-break select { width: auto; flex: 1 1 140px; min-width: 0; }
 @media (max-width: 520px) { .pq-actions { grid-column: 2 / -1; justify-content: flex-start; } }
+
+/* tabs (Tabs.tsx) */
+.tabs { position: relative; display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 600; cursor: pointer; }
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 8px; }
+.tab-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: 12px; text-align: center; }
+.tab-panel[hidden] { display: none; }
+@media (max-width: 640px) { .log td { white-space: normal; overflow-wrap: anywhere; } }

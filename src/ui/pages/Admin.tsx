@@ -9,6 +9,7 @@ import { api, refreshMe } from '../../api';
 import { useT, type Key } from '../../i18n';
 import { Avatar, BackLink, fromHere, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, SportCounts, SportLabel, StateBadge, tableLink, UnofficialTag } from '../components';
 import { fmtDateTime, lockKey } from '../format';
+import { Tabs } from '../Tabs';
 import { useAction, useMe, usePoll } from '../hooks';
 
 /** A local admin's "Admin" button: their locations, each with its setup and its bar. */
@@ -151,6 +152,7 @@ export function AdminHomePage() {
   // Who can be the new location's bar: registered users who are not blocked (an admin too).
   const candidates = usePoll(() => api<AdminUserView[]>('GET', '/admin/users'), [], 0);
   const feedback = usePoll(() => api<AdminFeedbackView[]>('GET', '/admin/feedback'), [], 0);
+  const types = usePoll(() => api<TableTypesRes>('GET', '/table-types'), [], 0);
   const openFeedback = feedback.data?.filter((f) => !f.doneAt).length ?? 0;
   const act = useAction();
   const user = me?.user;
@@ -174,145 +176,165 @@ export function AdminHomePage() {
           </Link>
         </div>
       </div>
-      {pending.length > 0 && (
-        <Card className="card-accent">
-          <h2>{t('admin_pending_n', { n: pending.length })}</h2>
-          <ul className="list">
-            {pending.map((l) => (
-              <li key={l.id}>
-                <Link to={`/admin/l/${l.id}`} state={fromHere('/admin')}>
-                  <b>{l.name}</b>
-                </Link>{' '}
-                <span className="muted small">
-                  {l.address} · {t('admin_tables')}: {l.tables}
-                  {l.owner && ` · ${l.owner.name} <${l.owner.email}>`}
-                  {l.requestedAt && ` · ${fmtDateTime(t, l.requestedAt)}`}
-                </span>
-                {l.note && <p className="small pre">{l.note}</p>}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-      {changed.length > 0 && (
-        <Card>
-          <h2>{t('admin_changed_n', { n: changed.length })}</h2>
-          <ul className="list">
-            {changed.map((l) => (
-              <li key={l.id}>
-                <Link to={`/admin/l/${l.id}`} state={fromHere('/admin')}>
-                  <b>{l.name}</b>
-                </Link>{' '}
-                <span className="muted small">
-                  {l.address}
-                  {l.owner && ` · ${l.owner.name}`} · {fmtDateTime(t, l.changedAt!)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-      <AdminTableTypes />
-      <SignupSources />
-      <h2>{t('admin_locations')}</h2>
-      {!mine ? (
-        <Loading />
-      ) : (
-        <div className="grid">
-          {mine.map((l) => (
-            <Link key={l.id} to={`/admin/l/${l.id}`} state={fromHere('/admin')} className="card card-link tile">
-              <div className="tile-head">
-                <h3>{l.name}</h3>
-                <HiddenTag isPublic={l.public} />
-                <UnofficialTag official={l.official === 'approved'} />
-              </div>
-              {l.address && <p className="muted small">{l.address}</p>}
-              {l.owner && <p className="muted small">{t('off_owner', { name: l.owner.name })}</p>}
-              <div className="tile-foot">
-                <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
-                <span className="card-arrow" aria-hidden>
-                  →
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-      {deleted.length > 0 && (
-        <details>
-          <summary className="muted">{t('admin_deleted_n', { n: deleted.length })}</summary>
-          <div className="grid">
-            {deleted.map((l) => (
-              <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link deleted">
-                <h3>
-                  {l.name} <span className="badge badge-locked">{t('admin_deleted')}</span>
-                </h3>
-                <p className="muted small">{l.address}</p>
-              </Link>
-            ))}
-          </div>
-        </details>
-      )}
-      <Card>
-          <h3>{t('admin_new_location')}</h3>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void act
-                .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, tables: tableCount, sport }))
-                .then((r) => r && nav(`/admin/l/${r.location.id}`));
-            }}
-          >
-            <div className="form-row">
-              <label>
-                {t('admin_name')}
-                <input autoComplete="off" name="name" value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
-              </label>
-              <label>
-                {t('admin_address')}
-                <input autoComplete="off" name="address" value={address} onChange={(e) => setAddress(e.target.value)} />
-              </label>
-              <label>
-                {t('admin_bar_email')}
-                <input autoComplete="off" name="barEmail" type="email" list="bar-candidates" placeholder={t('optional_ph')} value={barEmail} onChange={(e) => setBarEmail(e.target.value)} />
-                <datalist id="bar-candidates">
-                  {candidates.data
-                    ?.filter((u) => !u.banned)
-                    .map((u) => (
-                      <option key={u.id} value={u.email}>
-                        {u.name}
-                      </option>
+      <Tabs
+        tabs={[
+          {
+            id: 'locations',
+            label: t('admin_locations'),
+            count: pending.length,
+            content: (
+              <>
+                {pending.length > 0 && (
+                  <Card className="card-accent">
+                    <h2>{t('admin_pending_n', { n: pending.length })}</h2>
+                    <ul className="list">
+                      {pending.map((l) => (
+                        <li key={l.id}>
+                          <Link to={`/admin/l/${l.id}`} state={fromHere('/admin')}>
+                            <b>{l.name}</b>
+                          </Link>{' '}
+                          <span className="muted small">
+                            {l.address} · {t('admin_tables')}: {l.tables}
+                            {l.owner && ` · ${l.owner.name} <${l.owner.email}>`}
+                            {l.requestedAt && ` · ${fmtDateTime(t, l.requestedAt)}`}
+                          </span>
+                          {l.note && <p className="small pre">{l.note}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                )}
+                {changed.length > 0 && (
+                  <Card>
+                    <h2>{t('admin_changed_n', { n: changed.length })}</h2>
+                    <ul className="list">
+                      {changed.map((l) => (
+                        <li key={l.id}>
+                          <Link to={`/admin/l/${l.id}`} state={fromHere('/admin')}>
+                            <b>{l.name}</b>
+                          </Link>{' '}
+                          <span className="muted small">
+                            {l.address}
+                            {l.owner && ` · ${l.owner.name}`} · {fmtDateTime(t, l.changedAt!)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                )}
+                {!mine ? (
+                  <Loading />
+                ) : (
+                  <div className="grid">
+                    {mine.map((l) => (
+                      <Link key={l.id} to={`/admin/l/${l.id}`} state={fromHere('/admin')} className="card card-link tile">
+                        <div className="tile-head">
+                          <h3>{l.name}</h3>
+                          <HiddenTag isPublic={l.public} />
+                          <UnofficialTag official={l.official === 'approved'} />
+                        </div>
+                        {l.address && <p className="muted small">{l.address}</p>}
+                        {l.owner && <p className="muted small">{t('off_owner', { name: l.owner.name })}</p>}
+                        <div className="tile-foot">
+                          <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
+                          <span className="card-arrow" aria-hidden>
+                            →
+                          </span>
+                        </div>
+                      </Link>
                     ))}
-                </datalist>
-              </label>
-              <label>
-                {t('admin_table_count')}
-                <input autoComplete="off"
-                  name="tables"
-                  type="number"
-                  min={0}
-                  max={MAX_NEW_TABLES}
-                  value={tableCount}
-                  onChange={(e) => setTableCount(Math.max(0, Math.min(MAX_NEW_TABLES, Math.floor(Number(e.target.value) || 0))))}
-                />
-              </label>
-              <label>
-                {t('tbl_sport')}
-                <SportSelect value={sport} onChange={setSport} />
-              </label>
-            </div>
-            <label className="check">
-              <input name="isPublic" type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
-              {t('admin_public')}
-            </label>
-            <p className="muted small">{t('admin_new_location_hint')}</p>
-            <ErrorBox error={act.error} />
-            <button className="btn btn-primary self-start" disabled={act.busy}>
-              {t('admin_create')}
-            </button>
-          </form>
-        </Card>
+                  </div>
+                )}
+                {deleted.length > 0 && (
+                  <details>
+                    <summary className="muted">{t('admin_deleted_n', { n: deleted.length })}</summary>
+                    <div className="grid">
+                      {deleted.map((l) => (
+                        <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link deleted">
+                          <h3>
+                            {l.name} <span className="badge badge-locked">{t('admin_deleted')}</span>
+                          </h3>
+                          <p className="muted small">{l.address}</p>
+                        </Link>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </>
+            ),
+          },
+          {
+            id: 'new',
+            label: t('admin_new_location'),
+            content: (
+              <>
+                <Card>
+                    <h3>{t('admin_new_location')}</h3>
+                    <form
+                      className="stack"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void act
+                          .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, tables: tableCount, sport }))
+                          .then((r) => r && nav(`/admin/l/${r.location.id}`));
+                      }}
+                    >
+                      <div className="form-row">
+                        <label>
+                          {t('admin_name')}
+                          <input autoComplete="off" name="name" value={name} required minLength={2} onChange={(e) => setName(e.target.value)} />
+                        </label>
+                        <label>
+                          {t('admin_address')}
+                          <input autoComplete="off" name="address" value={address} onChange={(e) => setAddress(e.target.value)} />
+                        </label>
+                        <label>
+                          {t('admin_bar_email')}
+                          <input autoComplete="off" name="barEmail" type="email" list="bar-candidates" placeholder={t('optional_ph')} value={barEmail} onChange={(e) => setBarEmail(e.target.value)} />
+                          <datalist id="bar-candidates">
+                            {candidates.data
+                              ?.filter((u) => !u.banned)
+                              .map((u) => (
+                                <option key={u.id} value={u.email}>
+                                  {u.name}
+                                </option>
+                              ))}
+                          </datalist>
+                        </label>
+                        <label>
+                          {t('admin_table_count')}
+                          <input autoComplete="off"
+                            name="tables"
+                            type="number"
+                            min={0}
+                            max={MAX_NEW_TABLES}
+                            value={tableCount}
+                            onChange={(e) => setTableCount(Math.max(0, Math.min(MAX_NEW_TABLES, Math.floor(Number(e.target.value) || 0))))}
+                          />
+                        </label>
+                        <label>
+                          {t('tbl_sport')}
+                          <SportSelect value={sport} onChange={setSport} />
+                        </label>
+                      </div>
+                      <label className="check">
+                        <input name="isPublic" type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+                        {t('admin_public')}
+                      </label>
+                      <p className="muted small">{t('admin_new_location_hint')}</p>
+                      <ErrorBox error={act.error} />
+                      <button className="btn btn-primary self-start" disabled={act.busy}>
+                        {t('admin_create')}
+                      </button>
+                    </form>
+                  </Card>
+              </>
+            ),
+          },
+          { id: 'types', label: t('tt_admin_title'), count: types.data?.requests.filter((x) => x.status === 'pending').length, content: <AdminTableTypes res={types} /> },
+          { id: 'signups', label: t('tab_signups'), content: <SignupSources /> },
+        ]}
+      />
     </div>
   );
 }
@@ -390,214 +412,246 @@ export function AdminLocationPage() {
         <OfficialBox official={official} ownerName={owner?.name} admin={admin} busy={act.busy} send={(path, body) => change('POST', path, body)} />
       )}
 
-      <Card>
-        <h2>{t('admin_visibility')}</h2>
-        <label className="check">
-          <input
-            name="public"
-            type="checkbox"
-            checked={loc.public}
-            disabled={act.busy || (!loc.official && !loc.public)}
-            onChange={(e) => change('PATCH', '', { public: e.target.checked })}
-          />
-          {t('admin_public')}
-        </label>
-        {!loc.official ? (
-          <p className="muted small">{t('off_public_locked')}</p>
-        ) : (
-          <p className={loc.public ? 'muted small' : 'alert alert-warn'}>{loc.public ? t('admin_public_on') : t('admin_public_off')}</p>
-        )}
-      </Card>
+      <Tabs
+        key={id}
+        tabs={[
+          {
+            id: 'details',
+            label: t('admin_details'),
+            content: (
+              <>
+                <Card>
+                  <h2>{t('admin_visibility')}</h2>
+                  <label className="check">
+                    <input
+                      name="public"
+                      type="checkbox"
+                      checked={loc.public}
+                      disabled={act.busy || (!loc.official && !loc.public)}
+                      onChange={(e) => change('PATCH', '', { public: e.target.checked })}
+                    />
+                    {t('admin_public')}
+                  </label>
+                  {!loc.official ? (
+                    <p className="muted small">{t('off_public_locked')}</p>
+                  ) : (
+                    <p className={loc.public ? 'muted small' : 'alert alert-warn'}>{loc.public ? t('admin_public_on') : t('admin_public_off')}</p>
+                  )}
+                </Card>
 
-      <Card>
-        <h2>{t('admin_details')}</h2>
-        <DetailsForm
-          key={loc.name + loc.address}
-          name={loc.name}
-          address={loc.address}
-          busy={act.busy}
-          onSave={(name, address) => change('PATCH', '', { name, address })}
-        />
-      </Card>
+                <Card>
+                  <h2>{t('admin_details')}</h2>
+                  <DetailsForm
+                    key={loc.name + loc.address}
+                    name={loc.name}
+                    address={loc.address}
+                    busy={act.busy}
+                    onSave={(name, address) => change('PATCH', '', { name, address })}
+                  />
+                </Card>
 
-      <Card>
-        <h2>{t('admin_tables')}</h2>
-        <ul className="list">
-          {loc.tables.map((tb) => (
-            <li key={tb.id} className="stack">
-              <div className="row between">
-                <span>
-                  <b>{tb.name}</b> {tb.active ? <StateBadge state={tb.state} /> : <span className="badge">{t('admin_inactive')}</span>}
-                  {tb.lockReason && <span className="muted small"> {t(lockKey(tb.lockReason))}</span>}
-                  <br />
-                  <span className="muted small">
-                    <SportLabel sport={tb.sport} />
-                    {tb.model && ` · ${tb.model}`}
-                    {tb.equipment && ` · ${tb.equipment.map((x) => `${x.count}× ${x.name}`).join(', ')}`}
-                  </span>
-                </span>
-                <span className="row">
-                  <button className="btn btn-sm btn-ghost" aria-expanded={editing === tb.id} onClick={() => setEditing(editing === tb.id ? null : tb.id)}>
-                    {t('tbl_details')}
-                  </button>
-                  <button
-                    className="btn btn-sm btn-ghost"
-                    onClick={() => {
-                      const name = prompt(t('admin_table_name'), tb.name);
-                      if (name?.trim()) void change('PATCH', `/tables/${tb.id}`, { name: name.trim() });
+                {canDelete && (
+                  <Card>
+                    <h2>{t('admin_delete_title')}</h2>
+                    <p className="muted small">{admin ? t('admin_delete_text') : t('own_delete_text')}</p>
+                    <button
+                      className="btn btn-danger self-start"
+                      disabled={act.busy}
+                      onClick={() =>
+                        confirm(t('admin_delete_confirm', { name: loc.name })) &&
+                        change('POST', '/delete').then(async (r) => {
+                          // Their own location: gone for them; back to the start, where a new one can be made.
+                          if (r && !admin) {
+                            await refreshMe().catch(() => undefined);
+                            nav('/');
+                          }
+                        })
+                      }
+                    >
+                      {t('admin_delete')}
+                    </button>
+                  </Card>
+                )}
+              </>
+            ),
+          },
+          {
+            id: 'tables',
+            label: t('admin_tables'),
+            content: (
+              <>
+                <Card>
+                  <h2>{t('admin_tables')}</h2>
+                  <ul className="list">
+                    {loc.tables.map((tb) => (
+                      <li key={tb.id} className="stack">
+                        <div className="row between">
+                          <span>
+                            <b>{tb.name}</b> {tb.active ? <StateBadge state={tb.state} /> : <span className="badge">{t('admin_inactive')}</span>}
+                            {tb.lockReason && <span className="muted small"> {t(lockKey(tb.lockReason))}</span>}
+                            <br />
+                            <span className="muted small">
+                              <SportLabel sport={tb.sport} />
+                              {tb.model && ` · ${tb.model}`}
+                              {tb.equipment && ` · ${tb.equipment.map((x) => `${x.count}× ${x.name}`).join(', ')}`}
+                            </span>
+                          </span>
+                          <span className="row">
+                            <button className="btn btn-sm btn-ghost" aria-expanded={editing === tb.id} onClick={() => setEditing(editing === tb.id ? null : tb.id)}>
+                              {t('tbl_details')}
+                            </button>
+                            <button
+                              className="btn btn-sm btn-ghost"
+                              onClick={() => {
+                                const name = prompt(t('admin_table_name'), tb.name);
+                                if (name?.trim()) void change('PATCH', `/tables/${tb.id}`, { name: name.trim() });
+                              }}
+                            >
+                              {t('admin_rename')}
+                            </button>
+                            <button className="btn btn-sm btn-ghost" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
+                              {tb.active ? t('admin_deactivate') : t('admin_activate')}
+                            </button>
+                            <button
+                              className="btn btn-sm btn-ghost"
+                              onClick={() => confirm(t('admin_new_qr_confirm')) && change('POST', `/tables/${tb.id}/qr`)}
+                            >
+                              {t('admin_new_qr')}
+                            </button>
+                          </span>
+                        </div>
+                        {editing === tb.id && (
+                          <TableInfoForm
+                            table={tb}
+                            catalog={types.data?.catalog}
+                            locationId={id}
+                            onTypes={types.set}
+                            busy={act.busy}
+                            onCancel={() => setEditing(null)}
+                            onSave={(info) => change('PATCH', `/tables/${tb.id}`, info).then((r) => r && setEditing(null))}
+                          />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <form
+                    className="form-row"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void change('POST', '/tables', { name: newTable, sport: newSport }).then(() => setNewTable(''));
                     }}
                   >
-                    {t('admin_rename')}
-                  </button>
-                  <button className="btn btn-sm btn-ghost" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
-                    {tb.active ? t('admin_deactivate') : t('admin_activate')}
-                  </button>
-                  <button
-                    className="btn btn-sm btn-ghost"
-                    onClick={() => confirm(t('admin_new_qr_confirm')) && change('POST', `/tables/${tb.id}/qr`)}
-                  >
-                    {t('admin_new_qr')}
-                  </button>
-                </span>
-              </div>
-              {editing === tb.id && (
-                <TableInfoForm
-                  table={tb}
-                  catalog={types.data?.catalog}
-                  locationId={id}
-                  onTypes={types.set}
-                  busy={act.busy}
-                  onCancel={() => setEditing(null)}
-                  onSave={(info) => change('PATCH', `/tables/${tb.id}`, info).then((r) => r && setEditing(null))}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-        <form
-          className="form-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void change('POST', '/tables', { name: newTable, sport: newSport }).then(() => setNewTable(''));
-          }}
-        >
-          <label>
-            {t('admin_table_name')}
-            <input autoComplete="off" name="newTable" value={newTable} required onChange={(e) => setNewTable(e.target.value)} placeholder={`#${loc.tables.length + 1}`} />
-          </label>
-          <label>
-            {t('tbl_sport')}
-            <SportSelect value={newSport} onChange={setNewSport} />
-          </label>
-          <button className="btn btn-primary" disabled={act.busy || tablesFull}>
-            {t('admin_add_table')}
-          </button>
-        </form>
-        {maxTables !== undefined && <p className="muted small">{t('off_tables_max', { n: maxTables })}</p>}
-      </Card>
+                    <label>
+                      {t('admin_table_name')}
+                      <input autoComplete="off" name="newTable" value={newTable} required onChange={(e) => setNewTable(e.target.value)} placeholder={`#${loc.tables.length + 1}`} />
+                    </label>
+                    <label>
+                      {t('tbl_sport')}
+                      <SportSelect value={newSport} onChange={setNewSport} />
+                    </label>
+                    <button className="btn btn-primary" disabled={act.busy || tablesFull}>
+                      {t('admin_add_table')}
+                    </button>
+                  </form>
+                  {maxTables !== undefined && <p className="muted small">{t('off_tables_max', { n: maxTables })}</p>}
+                </Card>
 
-      {!admin && !!types.data?.requests.length && (
-        <Card>
-          <h2>{t('tt_mine')}</h2>
-          <TypeRequestList items={types.data.requests} />
-        </Card>
-      )}
-
-      <Card>
-        <h2>{t('admin_bar_users')}</h2>
-        {barUsers.length === 0 ? (
-          loc.official && <p className="alert alert-warn">{t('admin_no_bar_users')}</p>
-        ) : (
-          <ul className="list">
-            {barUsers.map((u) => (
-              <li key={u.id} className="row between">
-                <span>
-                  <b>{u.name}</b> <span className="muted small">{u.email}</span>
-                </span>
-                {(admin || (u.id !== me?.user?.id && !managerIds.has(u.id))) && (
-                  <button
-                    className="btn btn-sm btn-ghost"
-                    disabled={act.busy}
-                    onClick={() => confirm(t('admin_bar_remove_confirm', { name: u.name })) && change('DELETE', `/bar-users/${u.id}`)}
-                  >
-                    {t('admin_remove')}
-                  </button>
+                {!admin && !!types.data?.requests.length && (
+                  <Card>
+                    <h2>{t('tt_mine')}</h2>
+                    <TypeRequestList items={types.data.requests} />
+                  </Card>
                 )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {admin || loc.official ? (
-          <EmailAdd name="barEmail" label={t('admin_bar_add')} busy={act.busy} onAdd={(email) => change('POST', '/bar-users', { email })} />
-        ) : (
-          <p className="muted small">{t('off_bar_hint')}</p>
-        )}
-        {admin && (
-          <Link className="btn btn-sm self-start" to="/admin/users">
-            {t('admin_users')}
-          </Link>
-        )}
-      </Card>
+              </>
+            ),
+          },
+          {
+            id: 'staff',
+            label: t('tab_staff'),
+            content: (
+              <>
+                <Card>
+                  <h2>{t('admin_bar_users')}</h2>
+                  {barUsers.length === 0 ? (
+                    loc.official && <p className="alert alert-warn">{t('admin_no_bar_users')}</p>
+                  ) : (
+                    <ul className="list">
+                      {barUsers.map((u) => (
+                        <li key={u.id} className="row between">
+                          <span>
+                            <b>{u.name}</b> <span className="muted small">{u.email}</span>
+                          </span>
+                          {(admin || (u.id !== me?.user?.id && !managerIds.has(u.id))) && (
+                            <button
+                              className="btn btn-sm btn-ghost"
+                              disabled={act.busy}
+                              onClick={() => confirm(t('admin_bar_remove_confirm', { name: u.name })) && change('DELETE', `/bar-users/${u.id}`)}
+                            >
+                              {t('admin_remove')}
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {admin || loc.official ? (
+                    <EmailAdd name="barEmail" label={t('admin_bar_add')} busy={act.busy} onAdd={(email) => change('POST', '/bar-users', { email })} />
+                  ) : (
+                    <p className="muted small">{t('off_bar_hint')}</p>
+                  )}
+                  {admin && (
+                    <Link className="btn btn-sm self-start" to="/admin/users">
+                      {t('admin_users')}
+                    </Link>
+                  )}
+                </Card>
 
-      {admin && (
-        <Card>
-          <h2>{t('admin_managers')}</h2>
-          <p className="muted small">{t('admin_managers_text')}</p>
-          {managers.length === 0 ? (
-            <p className="muted">{t('admin_no_managers')}</p>
-          ) : (
-            <ul className="list">
-              {managers.map((u) => (
-                <li key={u.id} className="row between">
-                  <span>
-                    <b>{u.name}</b> <span className="muted small">{u.email}</span>
-                  </span>
-                  <button
-                    className="btn btn-sm btn-ghost"
-                    disabled={act.busy}
-                    onClick={() => confirm(t('admin_manager_remove_confirm', { name: u.name })) && change('DELETE', `/managers/${u.id}`)}
-                  >
-                    {t('admin_remove')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <EmailAdd name="managerEmail" label={t('admin_manager_add')} busy={act.busy} onAdd={(email) => change('POST', '/managers', { email })} />
-        </Card>
-      )}
-
-      <Card>
-        <h2>{t('admin_settings')}</h2>
-        <SettingsForm key={JSON.stringify(loc.settings)} settings={loc.settings} busy={act.busy} onSave={(s) => change('PATCH', '', { settings: s })} />
-      </Card>
-
-      <LocationUsers id={id} />
-
-      <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
-
-      {canDelete && (
-        <Card>
-          <h2>{t('admin_delete_title')}</h2>
-          <p className="muted small">{admin ? t('admin_delete_text') : t('own_delete_text')}</p>
-          <button
-            className="btn btn-danger self-start"
-            disabled={act.busy}
-            onClick={() =>
-              confirm(t('admin_delete_confirm', { name: loc.name })) &&
-              change('POST', '/delete').then(async (r) => {
-                // Their own location: gone for them; back to the start, where a new one can be made.
-                if (r && !admin) {
-                  await refreshMe().catch(() => undefined);
-                  nav('/');
-                }
-              })
-            }
-          >
-            {t('admin_delete')}
-          </button>
-        </Card>
-      )}
+                {admin && (
+                  <Card>
+                    <h2>{t('admin_managers')}</h2>
+                    <p className="muted small">{t('admin_managers_text')}</p>
+                    {managers.length === 0 ? (
+                      <p className="muted">{t('admin_no_managers')}</p>
+                    ) : (
+                      <ul className="list">
+                        {managers.map((u) => (
+                          <li key={u.id} className="row between">
+                            <span>
+                              <b>{u.name}</b> <span className="muted small">{u.email}</span>
+                            </span>
+                            <button
+                              className="btn btn-sm btn-ghost"
+                              disabled={act.busy}
+                              onClick={() => confirm(t('admin_manager_remove_confirm', { name: u.name })) && change('DELETE', `/managers/${u.id}`)}
+                            >
+                              {t('admin_remove')}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <EmailAdd name="managerEmail" label={t('admin_manager_add')} busy={act.busy} onAdd={(email) => change('POST', '/managers', { email })} />
+                  </Card>
+                )}
+              </>
+            ),
+          },
+          {
+            id: 'rules',
+            label: t('admin_settings'),
+            content: (
+              <>
+                <Card>
+                  <h2>{t('admin_settings')}</h2>
+                  <SettingsForm key={JSON.stringify(loc.settings)} settings={loc.settings} busy={act.busy} onSave={(s) => change('PATCH', '', { settings: s })} />
+                </Card>
+              </>
+            ),
+          },
+          { id: 'guests', label: t('tab_guests'), content: <LocationUsers id={id} /> },
+          { id: 'log', label: t('admin_log'), content: <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} /> },
+        ]}
+      />
     </div>
   );
 }
@@ -717,9 +771,8 @@ function TypeRequestList({ items, onDecide }: { items: TableTypeView[]; onDecide
 }
 
 /** The admins' part: the requests to decide, the catalog by sport, a type added at once. */
-function AdminTableTypes() {
+function AdminTableTypes({ res }: { res: Pick<ReturnType<typeof usePoll<TableTypesRes>>, 'data' | 'set'> }) {
   const t = useT();
-  const res = usePoll(() => api<TableTypesRes>('GET', '/table-types'), [], 0);
   const act = useAction();
   const [adding, setAdding] = useState(false);
   if (!res.data) return null;
@@ -1585,7 +1638,7 @@ function SignupSources() {
               <ul className="list">
                 {r.data.locations.map((l) => (
                   <li key={l.locationId} className="row between">
-                    <Link to={`/admin/l/${l.locationId}`} state={fromHere('/admin')}>{l.name}</Link>
+                    <Link to={`/admin/l/${l.locationId}`} state={fromHere('/admin?tab=signups')}>{l.name}</Link>
                     <b>{l.n}</b>
                   </li>
                 ))}

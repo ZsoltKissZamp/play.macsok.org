@@ -9,6 +9,7 @@ import { useT } from '../../i18n';
 import { BackLink, fromHere, Avatar, Card, ErrorBox, Loading, StateBadge, tokenOfScan } from '../components';
 import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
+import { Tabs } from '../Tabs';
 import { Scanner } from '../Scanner';
 import { EventList } from './Event';
 
@@ -218,77 +219,6 @@ function BarView({
         </Card>
       )}
 
-      <div className="grid">
-        {tables.map((tb) => (
-          <Card key={tb.id} className={`bar-table state-${tb.state}`}>
-            <div className="row between">
-              <h2>{tb.name}</h2>
-              <StateBadge state={tb.state} />
-            </div>
-            {tb.state === 'busy' && tb.bookingId && (
-              <div className="stack">
-                <p className="big-text">
-                  <b>{tb.player}</b>
-                </p>
-                <p>
-                  {fmtTime(t, tb.startsAt!)}–{fmtTime(t, tb.endsAt!)} · {t('remaining', { time: fmtLeft(tb.endsAt! - now) })}
-                </p>
-                <div className="row">
-                  {tb.ball === 'out' && (
-                    <button className="btn btn-big" disabled={act.busy} onClick={() => post(`/bookings/${tb.bookingId}/ball`, { ball: 'back' })}>
-                      ↩ {t('bar_ball_back')}
-                    </button>
-                  )}
-                  <button
-                    className="btn btn-ghost"
-                    disabled={act.busy}
-                    onClick={() => confirm(t('bar_end_confirm', { name: tb.player ?? '' })) && post(`/bookings/${tb.bookingId}/end`)}
-                  >
-                    {t('bar_end')}
-                  </button>
-                </div>
-              </div>
-            )}
-            {tb.state === 'pending' && (
-              <p>
-                <b>{tb.player}</b> · {t('bar_pending_row', { length: fmtLength(t, tb.minutes ?? 30), time: fmtTime(t, tb.endsAt!) })}
-              </p>
-            )}
-            {tb.state === 'offered' && tb.offerUntil && (
-              <p>
-                {tb.waiting?.[0]} · {t('until', { time: fmtTime(t, tb.offerUntil) })}
-              </p>
-            )}
-            {tb.state === 'locked' && (
-              <p>
-                <b>{tb.lockReason && t(lockKey(tb.lockReason))}</b>
-                {tb.lockNote && ` – ${tb.lockNote}`}
-                {tb.lockUntil && <span className="muted"> · {t('bar_locked_until', { time: fmtTime(t, tb.lockUntil) })}</span>}
-              </p>
-            )}
-            {tb.state !== 'locked' && tb.eventSoon && (
-              <p className="muted small">{t('t_event_soon', { time: fmtTime(t, tb.eventSoon.at), name: tb.eventSoon.name })}</p>
-            )}
-            {tb.waiting && tb.waiting.length > 0 && <p className="muted small">{t('bar_waiting', { names: tb.waiting.join(', ') })}</p>}
-            <div className="row table-actions">
-              {tb.eventId ? (
-                <Link className="btn btn-sm" to={`/e/${tb.eventId}`}>
-                  {t('t_event_open')}
-                </Link>
-              ) : tb.state === 'locked' ? (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => post(`/tables/${tb.id}/unlock`)}>
-                  {t('bar_unlock')}
-                </button>
-              ) : (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => setLocking(tb)}>
-                  🔒 {t('bar_lock_table')}
-                </button>
-              )}
-            </div>
-          </Card>
-        ))}
-      </div>
-
       {scanning && (
         <Scanner
           error={scanError}
@@ -328,50 +258,148 @@ function BarView({
         />
       )}
 
-      <EventList locationId={id} manage />
-
-      <div className="two-col">
-        <Card>
-          <h2>{t('bar_balls')}</h2>
-          {data.ballsOut.length === 0 && <p className="muted">{t('bar_no_balls')}</p>}
-          <ul className="list">
-            {data.ballsOut.map((b) => (
-              <li key={b.bookingId} className={b.overdue ? 'overdue' : ''}>
-                <div>
-                  <b>{b.player}</b> · {b.tableName} · <span className="muted">{t('bar_ball_since', { time: fmtTime(t, b.since) })}</span>
-                  {b.overdue && <span className="badge badge-locked">{t('bar_overdue')}</span>}
+      <Tabs
+        key={id}
+        tabs={[
+          {
+            id: 'tables',
+            label: t('loc_tables'),
+            content: (
+              <>
+                <div className="grid">
+                  {tables.map((tb) => (
+                    <Card key={tb.id} className={`bar-table state-${tb.state}`}>
+                      <div className="row between">
+                        <h2>{tb.name}</h2>
+                        <StateBadge state={tb.state} />
+                      </div>
+                      {tb.state === 'busy' && tb.bookingId && (
+                        <div className="stack">
+                          <p className="big-text">
+                            <b>{tb.player}</b>
+                          </p>
+                          <p>
+                            {fmtTime(t, tb.startsAt!)}–{fmtTime(t, tb.endsAt!)} · {t('remaining', { time: fmtLeft(tb.endsAt! - now) })}
+                          </p>
+                          <div className="row">
+                            {tb.ball === 'out' && (
+                              <button className="btn btn-big" disabled={act.busy} onClick={() => post(`/bookings/${tb.bookingId}/ball`, { ball: 'back' })}>
+                                ↩ {t('bar_ball_back')}
+                              </button>
+                            )}
+                            <button
+                              className="btn btn-ghost"
+                              disabled={act.busy}
+                              onClick={() => confirm(t('bar_end_confirm', { name: tb.player ?? '' })) && post(`/bookings/${tb.bookingId}/end`)}
+                            >
+                              {t('bar_end')}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {tb.state === 'pending' && (
+                        <p>
+                          <b>{tb.player}</b> · {t('bar_pending_row', { length: fmtLength(t, tb.minutes ?? 30), time: fmtTime(t, tb.endsAt!) })}
+                        </p>
+                      )}
+                      {tb.state === 'offered' && tb.offerUntil && (
+                        <p>
+                          {tb.waiting?.[0]} · {t('until', { time: fmtTime(t, tb.offerUntil) })}
+                        </p>
+                      )}
+                      {tb.state === 'locked' && (
+                        <p>
+                          <b>{tb.lockReason && t(lockKey(tb.lockReason))}</b>
+                          {tb.lockNote && ` – ${tb.lockNote}`}
+                          {tb.lockUntil && <span className="muted"> · {t('bar_locked_until', { time: fmtTime(t, tb.lockUntil) })}</span>}
+                        </p>
+                      )}
+                      {tb.state !== 'locked' && tb.eventSoon && (
+                        <p className="muted small">{t('t_event_soon', { time: fmtTime(t, tb.eventSoon.at), name: tb.eventSoon.name })}</p>
+                      )}
+                      {tb.waiting && tb.waiting.length > 0 && <p className="muted small">{t('bar_waiting', { names: tb.waiting.join(', ') })}</p>}
+                      <div className="row table-actions">
+                        {tb.eventId ? (
+                          <Link className="btn btn-sm" to={`/e/${tb.eventId}`}>
+                            {t('t_event_open')}
+                          </Link>
+                        ) : tb.state === 'locked' ? (
+                          <button className="btn btn-sm" disabled={act.busy} onClick={() => post(`/tables/${tb.id}/unlock`)}>
+                            {t('bar_unlock')}
+                          </button>
+                        ) : (
+                          <button className="btn btn-sm" disabled={act.busy} onClick={() => setLocking(tb)}>
+                            🔒 {t('bar_lock_table')}
+                          </button>
+                        )}
+                      </div>
+                    </Card>
+                  ))}
                 </div>
-                <div className="row">
-                  <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => post(`/bookings/${b.bookingId}/ball`, { ball: 'back' })}>
-                    {t('bar_ball_back')}
-                  </button>
-                  <button
-                    className="btn btn-sm btn-ghost"
-                    disabled={act.busy}
-                    onClick={() => confirm(t('bar_ball_lost_confirm')) && post(`/bookings/${b.bookingId}/ball`, { ball: 'lost' })}
-                  >
-                    {t('bar_ball_lost')}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card>
-          <h2>{t('bar_reports')}</h2>
-          {data.reports.length === 0 && <p className="muted">{t('bar_no_reports')}</p>}
-          <ul className="list">
-            {data.reports.map((r, i) => (
-              <li key={i}>
-                <span className="muted small">
-                  {fmtDateTime(t, r.at)} · {r.tableName} · {r.userName}
-                </span>
-                <div>{r.note || '—'}</div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+              </>
+            ),
+          },
+          { id: 'events', label: t('ev_title'), content: <EventList locationId={id} manage /> },
+          {
+            id: 'balls',
+            label: t('bar_balls'),
+            count: data.ballsOut.length,
+            content: (
+              <>
+                <Card>
+                  <h2>{t('bar_balls')}</h2>
+                  {data.ballsOut.length === 0 && <p className="muted">{t('bar_no_balls')}</p>}
+                  <ul className="list">
+                    {data.ballsOut.map((b) => (
+                      <li key={b.bookingId} className={b.overdue ? 'overdue' : ''}>
+                        <div>
+                          <b>{b.player}</b> · {b.tableName} · <span className="muted">{t('bar_ball_since', { time: fmtTime(t, b.since) })}</span>
+                          {b.overdue && <span className="badge badge-locked">{t('bar_overdue')}</span>}
+                        </div>
+                        <div className="row">
+                          <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => post(`/bookings/${b.bookingId}/ball`, { ball: 'back' })}>
+                            {t('bar_ball_back')}
+                          </button>
+                          <button
+                            className="btn btn-sm btn-ghost"
+                            disabled={act.busy}
+                            onClick={() => confirm(t('bar_ball_lost_confirm')) && post(`/bookings/${b.bookingId}/ball`, { ball: 'lost' })}
+                          >
+                            {t('bar_ball_lost')}
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </>
+            ),
+          },
+          {
+            id: 'reports',
+            label: t('bar_reports'),
+            count: data.reports.length,
+            content: (
+              <>
+                <Card>
+                  <h2>{t('bar_reports')}</h2>
+                  {data.reports.length === 0 && <p className="muted">{t('bar_no_reports')}</p>}
+                  <ul className="list">
+                    {data.reports.map((r, i) => (
+                      <li key={i}>
+                        <span className="muted small">
+                          {fmtDateTime(t, r.at)} · {r.tableName} · {r.userName}
+                        </span>
+                        <div>{r.note || '—'}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
