@@ -1,0 +1,55 @@
+/* ---------- the event on a TV or projector (/e/:id/tv) ----------
+   Everything follows the size of the screen: the same on a laptop and on a wall. */
+.tv {
+  position: fixed; inset: 0; z-index: 40; background: var(--bg); color: var(--text);
+  font-size: min(2.4vh, 1.4vw); line-height: 1.25; padding: 1.2em 1.6em; display: flex; flex-direction: column; gap: 1em; overflow: hidden;
+}
+.tv h1, .tv h2, .tv p, .tv ul { margin: 0; padding: 0; }
+.tv header { display: flex; align-items: center; gap: 1em; }
+.tv header h1 { font-size: 2em; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tv h2 { font-size: 1.15em; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.tv-clock { font-size: 2em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tv-offline { color: var(--danger); }
+.tv-controls { display: flex; gap: 8px; }
+.tv-still { cursor: none; }
+.tv-still .tv-controls { display: none; }
+
+.tv-cols { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1.1fr) minmax(0, 1fr); gap: 1em 2em; }
+.tv-left { grid-row: 1 / 3; display: flex; flex-direction: column; gap: .7em; min-height: 0; overflow: hidden; }
+.tv ul { list-style: none; display: flex; flex-direction: column; gap: .5em; }
+.tv li { display: flex; align-items: center; gap: .8em; background: var(--card); border-radius: .5em; padding: .45em .7em; }
+.tv-now { font-size: 1.7em; }
+.tv-many .tv-now { font-size: 1.25em; }
+.tv-now li { border-left: .25em solid var(--accent); }
+.tv-next { font-size: 1.2em; }
+.tv-place { flex: 0 0 auto; min-width: 2em; max-width: 8em; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
+.tv-sides { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 .4em; overflow-wrap: anywhere; }
+.tv-sides i { font-style: normal; color: var(--muted); }
+.tv-sides small { flex-basis: 100%; font-size: .6em; color: var(--muted); }
+
+.tv-right { display: flex; flex-direction: column; gap: .7em; min-height: 0; }
+.tv-fit { flex: 1; min-height: 0; background: var(--card); border-radius: 12px; overflow: hidden; }
+.tv-fit > div { font-size: 16px; width: max-content; min-width: 340px; padding: 10px 14px; transform-origin: 0 0; }
+.tv-fit .bracket { overflow: visible; }
+.tv-fit .bracket .col { min-width: 170px; }
+.tv-dots { display: inline-flex; gap: .4em; }
+.tv-dots span { width: .6em; height: .6em; border-radius: 50%; background: var(--line); }
+.tv-dots .on { background: var(--accent); }
+.tv-follow { grid-column: 2; display: flex; align-items: center; justify-content: flex-end; gap: .8em; color: var(--muted); }
+.tv-follow .qr { width: 5.5em; height: 5.5em; border-radius: 6px; }
+
+.tv-middle { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2em; text-align: center; font-size: 1.5em; }
+.tv-middle .qr { width: 32vh; height: 32vh; border-radius: 12px; }
+.tv-middle .podium { font-size: 1.3em; justify-content: center; }
+.tv-middle h2 { justify-content: center; }
+.tv-when { font-size: 1.5em; font-weight: 700; }
+
+/* Upright (a phone, a standing screen): one under the other. */
+@media (max-aspect-ratio: 1/1) {
+  .tv { font-size: max(14px, 2.2vw); overflow: auto; }
+  .tv header { flex-wrap: wrap; }
+  .tv header h1 { font-size: 1.5em; white-space: normal; }
+  .tv-cols { display: flex; flex-direction: column; flex: none; }
+  .tv-left { overflow: visible; }
+  .tv-fit { flex: none; height: 60vh; }
+}

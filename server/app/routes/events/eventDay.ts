@@ -1,6 +1,6 @@
 // The day of an event: check-in, breaks, the match queue, tournaments and results.
 import type { Hono } from 'hono';
-import type { TournamentRes } from '../../../../shared/api';
+import type { PlayQueueRow, ScreenRes, TournamentRes } from '../../../../shared/api';
 import * as C from '../../../../shared/games/cup';
 import * as T from '../../../../shared/engine/tournament';
 import type { Tournament } from '../../../../shared/engine/types';
@@ -102,6 +102,36 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
       serverNow: now(),
     };
   }
+
+  /** The TV's page. Polled like a tournament: the version it has comes back, nothing changed, nothing sent. */
+  app.get('/api/events/:id/screen', async (c) => {
+    const { ev, doc } = await loadEvent(c);
+    if (c.req.query('v') && c.req.query('v') === String(ev.updatedAt)) return c.json({ unchanged: true, serverNow: now() });
+    const q = Q.queueView(ev, doc, '', false, now());
+    const row = (x: PlayQueueRow) => ({
+      matchId: x.matchId,
+      sides: x.sides,
+      ...(x.tableName ? { tableName: x.tableName } : {}),
+      ...(q!.several ? { tournamentName: x.tournamentName } : {}),
+    });
+    const all = ev.tournaments ?? [];
+    const running = all.filter((t) => t.status === 'running');
+    const res: ScreenRes = {
+      name: ev.name,
+      locationName: doc.name,
+      startsAt: ev.startsAt,
+      endsAt: ev.endsAt,
+      open: ev.access === 'open' && doc.public && ev.status === 'published',
+      now: q?.now.map(row) ?? [],
+      next: q?.next.map(row) ?? [],
+      tournaments: running.length ? running : all,
+      podiums: running.length ? {} : Object.fromEntries(all.map((t) => [t.id, E.podiumOf(t)])),
+      tables: doc.tables.map((t) => ({ id: t.id, name: t.name })),
+      version: ev.updatedAt,
+      serverNow: now(),
+    };
+    return c.json(res);
+  });
 
   const cleanSets = (raw: unknown) =>
     (Array.isArray(raw) && raw.length >= 1 && raw.length <= 9 ? raw : fail('err_bad_request')).map((s: unknown) => {

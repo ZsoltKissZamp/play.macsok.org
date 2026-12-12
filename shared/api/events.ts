@@ -138,6 +138,26 @@ export interface TournamentRes {
   serverNow: number;
 }
 
+/** The event on a TV (its page: /e/:id/tv): nothing about the viewer, or about who is on a break. */
+export interface ScreenRes {
+  name: string;
+  locationName: string;
+  startsAt: number;
+  endsAt: number;
+  /** Anyone may open the event: its QR code is shown. */
+  open: boolean;
+  now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName'> & { tournamentName?: string }>;
+  next: ScreenRes['now'];
+  /** The running ones; when none runs, the finished ones. */
+  tournaments: Tournament[];
+  /** Places 1–3 of the finished ones, by tournament. */
+  podiums: Record<Id, Placing[]>;
+  tables: Array<{ id: Id; name: string }>;
+  /** As TournamentRes.version. */
+  version: number;
+  serverNow: number;
+}
+
 /** An event that holds a booking's tournaments: its table, and whether the booking still runs. */
 export interface CupView {
   tableName: string;

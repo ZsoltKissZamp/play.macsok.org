@@ -40,6 +40,11 @@ export function TournamentList({ ev, canStart }: { ev: PlayEventView; canStart: 
         </Link>
       )}
     </div>
+    {ev.canManage && !ev.cup && ev.status === 'published' && (
+      <Link className="btn btn-sm self-start" to={`/e/${ev.id}/tv`}>
+        🖥 {t('tv_open')}
+      </Link>
+    )}
     {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}
     <ul className="list">
       {ev.tournaments.map((x) => (

@@ -1,6 +1,6 @@
 // The day of an event: check-in, tournaments, the match queue.
 import { describe, expect, it } from 'vitest';
-import type { AdminLocationRes, MeRes, PlayEventRes, PlayEventSummary, TableRes, TournamentRes, UserStatsRes } from '../../shared/api';
+import type { AdminLocationRes, MeRes, PlayEventRes, PlayEventSummary, ScreenRes, TableRes, TournamentRes, UserStatsRes } from '../../shared/api';
 import { anonGet, setup } from './setup';
 
 describe('API: eventDay', () => {
@@ -228,5 +228,48 @@ describe('API: eventDay', () => {
     expect(swapped.json.event.queue!.now).toMatchObject([{ matchId: other, away: ['cili'], overdue: true }]);
     expect((await cili<PlayEventRes>('DELETE', `${url}/break`)).json.event.queue!.now[0]).toMatchObject({ away: [], overdue: false });
     expect((await boss('POST', `${url}/queue`, { matchId: other, move: 'up' })).status).toBe(400);
+  });
+
+  it('the TV page: matches and tournaments for anyone who may see the event, nothing about breaks or the viewer', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const loc = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json.location;
+    const startsAt = Date.UTC(2026, 11, 7, 17, 30);
+    const make = async (access: string) => {
+      const b = { locationId: loc.id, type: 'tournament', name: 'Kupa', startsAt, endsAt: startsAt + 3 * 3600_000, tableIds: [loc.tables[0].id], teamForm: 'single', access };
+      const { id } = (await boss<PlayEventRes>('POST', '/api/events', b)).json.event;
+      await boss('PATCH', `/api/events/${id}`, { status: 'published' });
+      return id;
+    };
+    const id = await make('open');
+    const players: string[] = [];
+    for (const n of ['anna', 'bela', 'cili']) {
+      const p = await s.player(n);
+      await p('POST', `/api/events/${id}/register`);
+      players.push((await p<MeRes>('GET', '/api/me')).json.user!.id);
+    }
+    const tv = s.client();
+    const url = `/api/events/${id}/screen`;
+    const before = (await tv<ScreenRes>('GET', url)).json;
+    expect(before).toMatchObject({ name: 'Kupa', locationName: 'Klub', open: true, now: [], next: [], tournaments: [] });
+    const tn = (
+      await boss<TournamentRes>('POST', `/api/events/${id}/tournaments`, { name: 'Esti', mode: 'round_robin', formation: 'single', playerIds: players, tableIds: [loc.tables[0].id], settings: { goalsToWin: 5 } })
+    ).json.tournament;
+    const on = (await tv<ScreenRes>('GET', `${url}?v=${before.version}`)).json;
+    expect(on.now).toMatchObject([{ tableName: loc.tables[0].name }]);
+    expect(on.next).toHaveLength(2);
+    expect(on.tournaments.map((t) => t.name)).toEqual(['Esti']);
+    expect((await tv('GET', `${url}?v=${on.version}`)).json).toMatchObject({ unchanged: true });
+    await boss('POST', `/api/events/${id}/participants/${players[2]}/break`, { minutes: 5 });
+    const rested = JSON.stringify((await tv<ScreenRes>('GET', url)).json);
+    for (const key of ['breaks', 'away', 'people', 'mine', 'until']) expect(rested).not.toContain(`"${key}"`);
+    await boss('POST', `/api/events/${id}/tournaments/${tn.id}/finish`);
+    const over = (await tv<ScreenRes>('GET', url)).json;
+    expect(over.now).toEqual([]);
+    expect(Object.keys(over.podiums)).toEqual([tn.id]);
+    // An event for the invited is not for a TV nobody is logged in on.
+    const closed = await make('invite');
+    expect((await tv('GET', `/api/events/${closed}/screen`)).status).toBe(404);
+    expect((await boss<ScreenRes>('GET', `/api/events/${closed}/screen`)).json.open).toBe(false);
   });
 });

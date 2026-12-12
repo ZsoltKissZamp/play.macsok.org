@@ -21,7 +21,7 @@ import { TablePage } from '../ui/pages/table';
 const { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, NewOwnLocationPage, QrSheetPage } = pages(() => import('../ui/pages/admin'));
 const { BarListPage, BarPage, ConfirmLinkPage } = pages(() => import('../ui/pages/bar'));
 const { AdminFeedbackPage, FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));
-const { TournamentPage, TournamentWizardPage } = pages(() => import('../ui/pages/tournament'));
+const { ScreenPage, TournamentPage, TournamentWizardPage } = pages(() => import('../ui/pages/tournament'));
 const { PhotosPage } = pages(() => import('../ui/pages/location/Photos'));
 const { ProfilePage } = pages(() => import('../ui/pages/account/Profile'));
 const { StatsPage } = pages(() => import('../ui/pages/account/Stats'));
@@ -168,6 +168,7 @@ function Gate() {
           <Route path="/my-events" element={<MyEventsPage />} />
           <Route path="/e/:id" element={<EventPage />} />
           <Route path="/e/:id/poster" element={<EventPosterPage />} />
+          <Route path="/e/:id/tv" element={<ScreenPage />} />
           <Route path="/e/:id/edit" element={<EventFormPage />} />
           <Route path="/e/:id/tournament/new" element={<TournamentWizardPage />} />
           <Route path="/e/:id/t/:tid" element={<TournamentPage />} />
