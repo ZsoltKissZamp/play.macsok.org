@@ -13,8 +13,6 @@ import type { Game, Id, LogEvent, PlayEvent } from './types';
 const MIN = 60_000;
 /** The tournaments shown in the list (newest first); the counts cover all of them. */
 export const STATS_TOURNAMENT_LIST = 20;
-/** The most played tables shown. */
-export const STATS_TOP_TABLES = 3;
 
 /** The log entries a player's table time is made of. */
 export const SESSION_KINDS = ['approve', 'book', 'extend', 'end'] as const;
@@ -87,6 +85,13 @@ export function computeUserStats(
 ): UserStats {
   const matches = { played: 0, won: 0, lost: 0, drawn: 0, goalsFor: 0, goalsAgainst: 0 };
   const tournaments: TournamentPlace[] = [];
+  const byTable = new Map<string, { locationId: Id; tableId: Id; sessions: number; minutes: number; lastAt: number }>();
+  const playedAt = (locationId: Id, tableId: Id, at: number, minutes?: number) => {
+    const k = `${locationId}/${tableId}`;
+    const x = byTable.get(k) ?? { locationId, tableId, sessions: 0, minutes: 0, lastAt: 0 };
+    const own = minutes === undefined ? {} : { sessions: x.sessions + 1, minutes: x.minutes + minutes };
+    byTable.set(k, { ...x, ...own, lastAt: Math.max(x.lastAt, at) });
+  };
   let joined = 0;
   let attended = 0;
 
@@ -101,6 +106,7 @@ export function computeUserStats(
         if (m.status !== 'done' || m.bye || m.winner === null) continue;
         const side = sideOf(t, m.id, userId);
         if (side === null) continue;
+        if (m.tableId) playedAt(ev.locationId, m.tableId, ev.startsAt);
         // As at the games (PLAN.md 16.4): against local players only, it does not count.
         const other = new Set(m.sides[1 - side].participantIds);
         if (t.participants.filter((x) => other.has(x.id)).every((x) => x.playerIds.every((id) => id.startsWith('l:')))) continue;
@@ -133,14 +139,12 @@ export function computeUserStats(
 
   const sessions = sessionsOf(log, userId, now).filter((s) => inPeriod(s.startsAt, period));
   const byLoc = new Map<Id, { sessions: number; minutes: number }>();
-  const byTable = new Map<string, { locationId: Id; tableId: Id; sessions: number; minutes: number }>();
   for (const s of sessions) {
     const l = byLoc.get(s.locationId) ?? { sessions: 0, minutes: 0 };
     byLoc.set(s.locationId, { sessions: l.sessions + 1, minutes: l.minutes + s.minutes });
-    const k = `${s.locationId}/${s.tableId}`;
-    const x = byTable.get(k) ?? { locationId: s.locationId, tableId: s.tableId, sessions: 0, minutes: 0 };
-    byTable.set(k, { ...x, sessions: x.sessions + 1, minutes: x.minutes + s.minutes });
+    playedAt(s.locationId, s.tableId, s.startsAt, s.minutes);
   }
+  for (const g of games) if (inPeriod(g.at, period) && g.userIds.includes(userId)) playedAt(g.locationId, g.tableId, g.at);
   const casual = casualStats(
     games.filter((g) => inPeriod(g.at, period)),
     userId,
@@ -164,8 +168,7 @@ export function computeUserStats(
         .map(([id, v]) => ({ id, name: names.location(id) ?? '?', ...v }))
         .sort(most),
       top: [...byTable.values()]
-        .sort(most)
-        .slice(0, STATS_TOP_TABLES)
+        .sort((a, b) => most(a, b) || b.lastAt - a.lastAt)
         .map((x) => ({ ...x, locationName: names.location(x.locationId) ?? '?', tableName: names.table(x.locationId, x.tableId) ?? '?' })),
     },
     casual: { played: casual.played, won: casual.won, lost: casual.lost, drawn: casual.drawn, goalsFor: casual.goalsFor, goalsAgainst: casual.goalsAgainst },

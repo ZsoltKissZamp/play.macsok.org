@@ -1,5 +1,6 @@
 // The bar's screen: every table at a glance, the requests to approve, the balls, opening and
 // closing. For the location's bar users and for admins, logged in with their own accounts.
+import { locKey, useLocId } from '../where';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { BarRes, ConfirmView, LocationSummary, TableView } from '../../../shared/api';
@@ -19,7 +20,7 @@ export function BarListPage() {
   const me = useMe();
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
   const mine = (locs.data ?? []).filter((l) => me?.barOf.includes(l.id));
-  if (mine.length === 1) return <Navigate to={`/bar/${mine[0].id}`} replace />;
+  if (mine.length === 1) return <Navigate to={`/bar/${locKey(mine[0].id)}`} replace />;
   return (
     <div className="stack narrow">
       <h1>{t('bar_choose')}</h1>
@@ -31,7 +32,7 @@ export function BarListPage() {
         </Card>
       ) : (
         mine.map((l) => (
-          <Link key={l.id} to={`/bar/${l.id}`} state={fromHere('/bar')} className="card card-link">
+          <Link key={l.id} to={`/bar/${locKey(l.id)}`} state={fromHere('/bar')} className="card card-link">
             <h3>{l.name}</h3>
             <p className="muted small">{l.address}</p>
           </Link>
@@ -43,13 +44,13 @@ export function BarListPage() {
 
 export function BarPage() {
   const t = useT();
-  const { id = '' } = useParams();
+  const id = useLocId();
   const [q] = useSearchParams();
   const nav = useNavigate();
   const me = useMe();
   // A player's QR code opened with this device's own camera (via /c/<token>).
   const confirmToken = q.get('confirm');
-  const here = `/bar/${id}${confirmToken ? `?confirm=${encodeURIComponent(confirmToken)}` : ''}`;
+  const here = `/bar/${locKey(id)}${confirmToken ? `?confirm=${encodeURIComponent(confirmToken)}` : ''}`;
 
   const res = usePoll(
     async () => {
@@ -80,7 +81,7 @@ export function BarPage() {
   if (res.error && !res.data) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
   return (
-    <BarView id={id} data={res.data} set={res.set} initialToken={confirmToken} onTokenDone={() => nav(`/bar/${id}`, { replace: true })} />
+    <BarView id={id} data={res.data} set={res.set} initialToken={confirmToken} onTokenDone={() => nav(`/bar/${locKey(id)}`, { replace: true })} />
   );
 }
 
@@ -96,7 +97,7 @@ export function ConfirmLinkPage() {
   const [notBar, setNotBar] = useState(false);
   useEffect(() => {
     api<{ locationId: string }>('GET', `/confirm/${encodeURIComponent(token)}`)
-      .then((r) => nav(`/bar/${r.locationId}?confirm=${encodeURIComponent(token)}`, { replace: true }))
+      .then((r) => nav(`/bar/${locKey(r.locationId)}?confirm=${encodeURIComponent(token)}`, { replace: true }))
       .catch(() => setNotBar(true));
   }, [token, nav]);
   if (!notBar) return <Loading />;
@@ -154,15 +155,15 @@ function BarView({
 
   return (
     <div className="stack bar">
-      <BackLink to={`/l/${id}`} />
+      <BackLink to={`/l/${locKey(id)}`} />
       <div className="row between">
         <h1>{t('bar_title', { name: loc.name })}</h1>
         <span className="row">
           {/* The bar can show or reprint the table stickers (e.g. a torn one) itself. */}
-          <Link className="btn" to={`/bar/${id}/qr`}>
+          <Link className="btn" to={`/bar/${locKey(id)}/qr`}>
             {t('admin_qr_sheet')}
           </Link>
-          <Link className="btn" to={`/l/${id}/photos`}>
+          <Link className="btn" to={`/l/${locKey(id)}/photos`}>
             {t('photos_manage')}
           </Link>
           {loc.barOpen ? (

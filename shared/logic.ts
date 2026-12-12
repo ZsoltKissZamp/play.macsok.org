@@ -288,6 +288,7 @@ export function locationSummary(doc: LocationDoc, now: number, loggedIn = false)
   const cover = photosShown(doc, loggedIn) ? doc.photos?.[0] : undefined;
   return {
     id: doc.id,
+    slug: doc.slug ?? doc.id,
     name: doc.name,
     address: doc.address,
     public: doc.public,

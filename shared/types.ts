@@ -67,6 +67,8 @@ export interface Table {
   name: string;
   /** The token in the table's QR code. */
   qrToken: string;
+  /** When the QR code was last replaced: the links given out before do not follow. */
+  qrAt?: number;
   active: boolean;
   lock?: TableLock;
   /** When the lock was last lifted: the queue's offers count from then. */
@@ -250,6 +252,9 @@ export interface IntentJoiner {
 export interface LocationDoc {
   id: Id;
   name: string;
+  /** Its name in the address (/l/teszt-klub), and the ones before it was renamed (shared/slug.ts). */
+  slug?: string;
+  oldSlugs?: string[];
   address: string;
   createdAt: number;
   settings: Settings;

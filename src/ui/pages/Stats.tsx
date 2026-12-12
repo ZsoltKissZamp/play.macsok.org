@@ -1,11 +1,12 @@
 // The player's own summary: a card on the profile page, and the whole of it on /me/stats
 // (tournament matches and team goals, places, events, time at the tables). Only their own.
+import { locKey } from '../where';
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import type { UserStats, UserStatsRes } from '../../../shared/api';
+import type { PlayedTable, UserStats, UserStatsRes } from '../../../shared/api';
 import { api } from '../../api';
 import { useT, type T } from '../../i18n';
-import { BackLink, Card, ErrorBox, Loading } from '../components';
+import { BackLink, fromHere, Card, ErrorBox, Loading } from '../components';
 import { useMe, usePoll } from '../hooks';
 
 type Period = 'all' | 'year' | '30d';
@@ -57,7 +58,35 @@ function Headline({ s }: { s: UserStats }) {
   );
 }
 
-const isEmpty = (s: UserStats) => !s.matches.played && !s.casual.played && !s.tournaments.played && !s.tables.sessions && !s.events.joined;
+/** The tables played at, each leading to its page. */
+function PlayedTables({ tables, max, from = '/me/stats' }: { tables: PlayedTable[]; max?: number; from?: string }) {
+  const t = useT();
+  if (!tables.length) return null;
+  return (
+    <>
+      <h3>{t('st_top_tables')}</h3>
+      <ul className="list">
+        {tables.slice(0, max).map((x) => (
+          <li key={`${x.locationId}/${x.tableId}`} className="row between">
+            <span>
+              {x.qrToken ? (
+                <Link to={`/t/${encodeURIComponent(x.qrToken)}`} state={fromHere(from)}>
+                  <b>{x.tableName}</b>
+                </Link>
+              ) : (
+                <b>{x.tableName}</b>
+              )}{' '}
+              <span className="muted small">· {x.locationName}</span>
+            </span>
+            <span className="muted small nowrap">{x.sessions ? t('st_sessions_n', { n: x.sessions, time: hours(t, x.minutes) }) : fmtDate(t, x.lastAt)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+const isEmpty = (s: UserStats) => !s.matches.played && !s.casual.played && !s.tournaments.played && !s.tables.sessions && !s.tables.top.length && !s.events.joined;
 
 /** On the profile page: the main numbers of all time, and the way to the rest. */
 export function StatsCard() {
@@ -72,6 +101,7 @@ export function StatsCard() {
         </Link>
       </div>
       {res.error && !res.data ? <ErrorBox error={res.error} /> : !res.data ? <Loading /> : <Headline s={res.data.stats} />}
+      {res.data && <PlayedTables tables={res.data.stats.tables.top} max={5} from="/profile" />}
       <p className="muted small">{t('st_private')}</p>
     </Card>
   );
@@ -214,28 +244,14 @@ export function StatsPage() {
               <dt>{t('st_hours')}</dt>
               <dd>{hours(t, s.tables.minutes)}</dd>
             </dl>
-            {s.tables.top.length > 0 && (
-              <>
-                <h3>{t('st_top_tables')}</h3>
-                <ul className="list">
-                  {s.tables.top.map((x) => (
-                    <li key={`${x.locationId}/${x.tableId}`} className="row between">
-                      <span>
-                        <b>{x.tableName}</b> <span className="muted small">· {x.locationName}</span>
-                      </span>
-                      <span className="muted small nowrap">{t('st_sessions_n', { n: x.sessions, time: hours(t, x.minutes) })}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+            <PlayedTables tables={s.tables.top} />
             {s.tables.locations.length > 0 && (
               <>
                 <h3>{t('st_locations')}</h3>
                 <ul className="list">
                   {s.tables.locations.map((x) => (
                     <li key={x.id} className="row between">
-                      <Link to={`/l/${x.id}`}>{x.name}</Link>
+                      <Link to={`/l/${locKey(x.id)}`}>{x.name}</Link>
                       <span className="muted small nowrap">{t('st_sessions_n', { n: x.sessions, time: hours(t, x.minutes) })}</span>
                     </li>
                   ))}

@@ -824,7 +824,7 @@ export const sk: Record<Key, string> = {
   st_no_place: 'v skupinách, bez poradia',
   st_tables_title: 'Stoly a miesta',
   st_sessions: 'Rezervácie stolov',
-  st_top_tables: 'Obľúbené stoly',
+  st_top_tables: 'Stoly, pri ktorých si hral(a)',
   st_sessions_n: '{n}× · {time}',
 
   // the look

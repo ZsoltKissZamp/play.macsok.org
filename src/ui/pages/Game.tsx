@@ -209,7 +209,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
             >
               <label>
                 {t('gm_add_local')}
-                <input value={local} maxLength={30} placeholder={t('gm_add_local_ph')} onChange={(e) => setLocal(e.target.value)} />
+                <input autoComplete="off" value={local} maxLength={30} placeholder={t('gm_add_local_ph')} onChange={(e) => setLocal(e.target.value)} />
               </label>
               <button className="btn" disabled={act.busy || local.trim().length < 2}>
                 {t('gm_add')}
@@ -327,7 +327,7 @@ function NewGame({ g, busy, onSave }: { g: GameRes; busy: boolean; onSave: (body
     setB(y);
   };
   const score = (v: string, set: (s: string) => void) => (
-    <input type="number" inputMode="numeric" min={0} max={99} value={v} placeholder={String(g.target)} onChange={(e) => set(e.target.value)} />
+    <input autoComplete="off" type="number" inputMode="numeric" min={0} max={99} value={v} placeholder={String(g.target)} onChange={(e) => set(e.target.value)} />
   );
   return (
     <form

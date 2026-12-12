@@ -1,5 +1,6 @@
 // Talking to the server. Errors come back as translation keys.
 import type { MeRes } from '../shared/api';
+import { rememberLocation } from './slugs';
 import { adoptTheme } from './ui/theme';
 
 export class ApiError extends Error {
@@ -37,6 +38,8 @@ export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: 
   }
   // Every successful answer about the user refreshes the shared state.
   if (json && typeof json === 'object' && 'barOf' in json && 'serverNow' in json) setMe(json as MeRes);
+  // The lists of locations tell their names in the address: the links are written with those.
+  if (Array.isArray(json)) for (const x of json) if (x && typeof x.slug === 'string' && typeof x.id === 'string') rememberLocation(x.id, x.slug);
   return json as T;
 }
 

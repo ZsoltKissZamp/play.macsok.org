@@ -78,7 +78,7 @@ export function ProfilePage() {
                   >
                     <label>
                       {t('auth_name')}
-                      <input name="name" value={name} minLength={2} maxLength={60} onChange={(e) => (setName(e.target.value), setSaved(false))} />
+                      <input name="name" autoComplete="name" value={name} minLength={2} maxLength={60} onChange={(e) => (setName(e.target.value), setSaved(false))} />
                     </label>
                     <ErrorBox error={act.error} />
                     <div className="row">

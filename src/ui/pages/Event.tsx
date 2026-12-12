@@ -1,5 +1,6 @@
 // Events (tournaments, club nights…): the event page its QR code opens, the poster with that
 // code, the organizer's form, and the lists on the home, location and bar pages.
+import { locKey, useLocId, useLocationId } from '../where';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { BarRes, CupView, NowView, Placing, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
@@ -81,7 +82,7 @@ export function PastLogin({ next }: { next: string }) {
   );
 }
 
-const archiveLink = (locationId?: string) => `/events/past${locationId ? `?l=${encodeURIComponent(locationId)}` : ''}`;
+const archiveLink = (locationId?: string) => `/events/past${locationId ? `?l=${locKey(locationId)}` : ''}`;
 
 function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
   const t = useT();
@@ -142,7 +143,7 @@ export function EventList({ locationId, manage = false }: { locationId?: string;
       <div className="row between">
         <h2>{t('ev_title')}</h2>
         {manage && locationId && (
-          <Link className="btn btn-sm btn-primary" to={`/l/${locationId}/events/new`}>
+          <Link className="btn btn-sm btn-primary" to={`/l/${locKey(locationId)}/events/new`}>
             {t('ev_new')}
           </Link>
         )}
@@ -226,7 +227,7 @@ export function EventArchivePage() {
   const t = useT();
   const me = useMe();
   const [params] = useSearchParams();
-  const locationId = params.get('l') ?? '';
+  const locationId = useLocationId(params.get('l') ?? '');
   const [items, setItems] = useState<PlayEventSummary[] | null>(null);
   const [more, setMore] = useState(false);
   const act = useAction();
@@ -240,13 +241,13 @@ export function EventArchivePage() {
       setMore(r.length >= ARCHIVE_PAGE);
     });
   useEffect(() => {
-    if (me?.user) void load();
+    if (me?.user && locationId !== null) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locationId, me?.user?.id]);
-  const here = `/events/past${locationId ? `?l=${encodeURIComponent(locationId)}` : ''}`;
+  const here = archiveLink(locationId ?? undefined);
   if (!me) return <Loading />;
   if (!me.user) return <Navigate to={`/login?next=${encodeURIComponent(here)}`} replace />;
-  const back = locationId ? `/l/${encodeURIComponent(locationId)}` : '/';
+  const back = locationId ? `/l/${locKey(locationId)}` : '/';
   return (
     <div className="stack">
       <BackLink to={back} />
@@ -334,7 +335,7 @@ function CupPage({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEventR
       <BackLink to={table} />
       <div>
         <p className="muted small">
-          <Link to={`/l/${ev.locationId}`}>{ev.locationName}</Link>
+          <Link to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
         </p>
         <h1>{t('cup_title', { table: cup.tableName })}</h1>
         {cup.active && <p className="muted">{t('cup_until', { time: fmtTime(t, cup.until!) })}</p>}
@@ -415,10 +416,10 @@ export function EventPage() {
 
   return (
     <div className={ev.canManage ? 'stack ev-page' : 'stack narrow'}>
-      <BackLink to={`/l/${ev.locationId}`} />
+      <BackLink to={`/l/${locKey(ev.locationId)}`} />
       <div>
         <p className="muted small">
-          {t(evTypeKey(ev.type))} · <Link to={`/l/${ev.locationId}`}>{ev.locationName}</Link> <UnofficialTag official={ev.locationOfficial} />
+          {t(evTypeKey(ev.type))} · <Link to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link> <UnofficialTag official={ev.locationOfficial} />
         </p>
         <h1>
           {ev.name} <StatusBadge status={ev.status} announced={ev.announced} />
@@ -772,7 +773,7 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
             ✎ {t('ev_edit')}
           </Link>
         )}
-        <Link className="btn" to={`/bar/${ev.locationId}`} state={fromHere(`/e/${ev.id}`)}>
+        <Link className="btn" to={`/bar/${locKey(ev.locationId)}`} state={fromHere(`/e/${ev.id}`)}>
           {t('ev_to_bar')} →
         </Link>
       </div>
@@ -790,7 +791,7 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
           {ev.announced && ev.interestedCount > 0 && <p className="small">{t('ev_publish_interested', { n: ev.interestedCount })}</p>}
           {!ev.locationOfficial && (
             <div className="alert alert-warn">
-              {t('err_event_not_official')} <Link to={`/admin/l/${ev.locationId}`}>{ev.locationName}</Link>
+              {t('err_event_not_official')} <Link to={`/admin/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
             </div>
           )}
           <button
@@ -1134,9 +1135,10 @@ function formOf(ev: PlayEventView): Form {
 
 /** New event (/l/:id/events/new) or editing one (/e/:id/edit). */
 export function EventFormPage() {
-  const { id, locId } = useParams();
+  const { id } = useParams();
+  const locId = useLocId();
   const ev = usePoll(() => (id ? api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`) : Promise.resolve(null)), [id], 0);
-  const locationId = locId ?? ev.data?.event.locationId;
+  const locationId = locId || ev.data?.event.locationId;
   const bar = usePoll(() => (locationId ? api<BarRes>('GET', `/bar/${locationId}`) : Promise.resolve(null)), [locationId], 0);
   if (ev.error || bar.error) return <ErrorBox error={ev.error ?? bar.error} />;
   if ((id && !ev.data) || !bar.data) return <Loading />;
@@ -1255,7 +1257,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
       }}
     >
       <p className="muted small">{loc.name}</p>
-      <BackLink to={event ? `/e/${event.id}` : `/l/${locationId}`} />
+      <BackLink to={event ? `/e/${event.id}` : `/l/${locKey(locationId)}`} />
       <h1>{event ? t('ev_edit') : t('ev_new')}</h1>
       <ol className="steps">
         {EVENT_STEPS.map((x, i) => (
@@ -1428,7 +1430,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
             {event ? t('save') : t('ev_create')}
           </button>
         )}
-        <Link className="btn btn-ghost" to={event ? `/e/${event.id}` : `/bar/${locationId}`}>
+        <Link className="btn btn-ghost" to={event ? `/e/${event.id}` : `/bar/${locKey(locationId)}`}>
           {t('cancel')}
         </Link>
       </div>

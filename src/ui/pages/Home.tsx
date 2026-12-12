@@ -1,3 +1,4 @@
+import { locKey } from '../where';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
@@ -59,7 +60,7 @@ export function HomePage() {
         <Card>
           <h2>{t('home_my_intent')}</h2>
           <p>
-            <Link to={`/l/${act.intent.locationId}`}>{act.intent.locationName}</Link> ·{' '}
+            <Link to={`/l/${locKey(act.intent.locationId)}`}>{act.intent.locationName}</Link> ·{' '}
             {t('loc_intent_row', { time: fmtTime(t, act.intent.at), length: fmtLength(t, act.intent.minutes) })}
           </p>
         </Card>
@@ -113,7 +114,7 @@ export function HomePage() {
       {locs.data?.length === 0 && <p className="muted">{t('home_no_locations')}</p>}
       <div className="grid">
         {locs.data?.map((l) => (
-          <Link key={l.id} to={`/l/${l.id}`} className={`card card-link tile ${l.cover ? 'has-cover' : ''}`}>
+          <Link key={l.id} to={`/l/${locKey(l.id)}`} className={`card card-link tile ${l.cover ? 'has-cover' : ''}`}>
             {l.cover && <img className="cover" src={imgUrl(l.cover)} alt="" loading="lazy" />}
             <div className="tile-head">
               <h3>{l.name}</h3>

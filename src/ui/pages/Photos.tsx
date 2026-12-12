@@ -1,6 +1,6 @@
 // Photos of a location and its tables: the bar and the admins add, order and remove them, and
 // decide whether visitors who are not logged in may see them.
-import { useParams } from 'react-router-dom';
+import { locKey, useLocId } from '../where';
 import type { LocationView } from '../../../shared/api';
 import { MAX_LOCATION_PHOTOS, MAX_TABLE_PHOTOS } from '../../../shared/types';
 import { ApiError, api } from '../../api';
@@ -13,7 +13,7 @@ type Res = { location: LocationView; serverNow: number };
 
 export function PhotosPage() {
   const t = useT();
-  const { id = '' } = useParams();
+  const id = useLocId();
   const res = usePoll(() => api<Res>('GET', `/locations/${encodeURIComponent(id)}/photos`), [id], 60000);
   const act = useAction();
   const base = `/locations/${encodeURIComponent(id)}/photos`;
@@ -57,7 +57,7 @@ export function PhotosPage() {
 
   return (
     <div className="stack">
-      <BackLink fallback={`/l/${encodeURIComponent(id)}`} />
+      <BackLink fallback={`/l/${locKey(id)}`} />
       <h1>{t('photos_title', { name: loc.name })}</h1>
       <ErrorBox error={act.error} params={act.params} />
 

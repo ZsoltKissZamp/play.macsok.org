@@ -824,7 +824,7 @@ export const en: Record<Key, string> = {
   st_no_place: 'in groups, no order',
   st_tables_title: 'Tables and locations',
   st_sessions: 'Table bookings',
-  st_top_tables: 'Favourite tables',
+  st_top_tables: 'Tables you have played at',
   st_sessions_n: '{n} times · {time}',
 
   // the look

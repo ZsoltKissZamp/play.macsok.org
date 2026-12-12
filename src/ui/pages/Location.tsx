@@ -1,5 +1,6 @@
+import { locKey, useLocId } from '../where';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { LocationView } from '../../../shared/api';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../shared/types';
 import { api } from '../../api';
@@ -13,7 +14,7 @@ type Res = { location: LocationView; serverNow: number };
 
 export function LocationPage() {
   const t = useT();
-  const { id = '' } = useParams();
+  const id = useLocId();
   const me = useMe();
   const res = usePoll(() => api<Res>('GET', `/locations/${id}`), [id, me?.user?.id], 15000);
   const act = useAction();
@@ -39,12 +40,12 @@ export function LocationPage() {
         {(canEdit || canBar) && (
           <div className="row">
             {canBar && (
-              <Link className="btn" to={`/bar/${loc.id}`}>
+              <Link className="btn" to={`/bar/${locKey(loc.id)}`}>
                 {t('nav_bar')}
               </Link>
             )}
             {canEdit && (
-              <Link className="btn" to={`/admin/l/${loc.id}`}>
+              <Link className="btn" to={`/admin/l/${locKey(loc.id)}`}>
                 {t('loc_edit')}
               </Link>
             )}
@@ -54,7 +55,7 @@ export function LocationPage() {
       <Gallery ids={loc.photos} alt={loc.name} />
       {loc.photosHidden && !me?.user && (
         <p className="muted small">
-          {t('photos_login')} <Link to={`/login?next=/l/${id}`}>{t('auth_login')}</Link>
+          {t('photos_login')} <Link to={`/login?next=/l/${locKey(id)}`}>{t('auth_login')}</Link>
         </p>
       )}
       <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>{loc.barOpen ? t('bar_open') : t('bar_closed')}</div>
@@ -86,7 +87,7 @@ export function LocationPage() {
       {!me?.user ? (
         <Card>
           <p className="muted">{t('loc_intents_login')}</p>
-          <Link className="btn btn-primary" to={`/login?next=/l/${id}`}>
+          <Link className="btn btn-primary" to={`/login?next=/l/${locKey(id)}`}>
             {t('auth_login')}
           </Link>
         </Card>

@@ -1,4 +1,5 @@
 // The page a table's QR code opens: the most used screen of the app.
+import { locKey } from '../where';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { TableRes } from '../../../shared/api';
@@ -43,11 +44,11 @@ export function TablePage() {
 
   return (
     <div className="stack narrow">
-      <BackLink to={`/l/${location.id}`} />
+      <BackLink to={`/l/${locKey(location.id)}`} />
       <div className="row between">
         <div>
           <p className="muted small">
-            <Link to={`/l/${location.id}`}>{location.name}</Link>
+            <Link to={`/l/${locKey(location.id)}`}>{location.name}</Link>
           </p>
           <h1>{table.name}</h1>
         </div>
@@ -231,7 +232,7 @@ function BookFlow({
       {condition === 'bad' && (
         <label>
           {t('t_condition_note')}
-          <textarea name="note" value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} />
+          <textarea autoComplete="off" name="note" value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} />
         </label>
       )}
       <GameChoice format={game} onChange={setGame} />
@@ -354,7 +355,7 @@ function ReportBox({ path }: { path: string }) {
   return (
     <Card>
       <h3>{t('t_report_title')}</h3>
-      <textarea name="note" value={note} rows={3} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+      <textarea autoComplete="off" name="note" value={note} rows={3} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
       <div className="row">
         <button
           className="btn btn-primary"

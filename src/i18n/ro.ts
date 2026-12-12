@@ -824,7 +824,7 @@ export const ro: Record<Key, string> = {
   st_no_place: 'pe grupe, fără ordine',
   st_tables_title: 'Mese și locații',
   st_sessions: 'Rezervări de masă',
-  st_top_tables: 'Mese preferate',
+  st_top_tables: 'Mesele la care ai jucat',
   st_sessions_n: 'de {n} ori · {time}',
 
   // the look

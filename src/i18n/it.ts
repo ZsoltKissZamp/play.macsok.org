@@ -824,7 +824,7 @@ export const it: Record<Key, string> = {
   st_no_place: 'a gironi, senza ordine',
   st_tables_title: 'Tavoli e luoghi',
   st_sessions: 'Prenotazioni',
-  st_top_tables: 'Tavoli preferiti',
+  st_top_tables: 'Tavoli su cui hai giocato',
   st_sessions_n: '{n} volte · {time}',
 
   // the look

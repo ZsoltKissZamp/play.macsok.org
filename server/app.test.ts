@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, BarRes, SignupStatsRes, ConfirmView, LocationSummary, LocationView, MeRes, PlayEventRes, PlayEventSummary, TableRes, TableTypesRes, GameRes, GameRowView, MyGamesRes, TournamentRes, UserStatsRes } from '../shared/api';
 import { TERMS_VERSION } from '../shared/legal';
-import { INTENT_MINUTES, RULES_VERSION } from '../shared/types';
+import { DEFAULT_SETTINGS, INTENT_MINUTES, RULES_VERSION } from '../shared/types';
 import { createHash } from 'node:crypto';
 import { createApp } from './app';
 import type { Mail } from './mail';
@@ -1510,6 +1510,42 @@ describe('API', () => {
     expect((await pali<AdminLocationRes>('GET', `/api/admin/locations/${loc.id}`)).json.location.name).toBe('Pali garázs');
   });
 
+  it('a location by its name in the address; the tables played at, with their links', async () => {
+    const s = setup();
+    // One made before locations had a name in the address: gets it at the first request.
+    await s.storage.createLocation({ id: 'x1', name: 'Régi', address: '', createdAt: 0, settings: { ...DEFAULT_SETTINGS }, public: true, barOpen: false, barChangedAt: 0, tables: [], bookings: [], queue: [], intents: [] });
+    expect((await s.client()<LocationSummary[]>('GET', '/api/locations')).json[0].slug).toBe('regi');
+    const boss = await s.player('boss');
+    const anon = s.client();
+    const make = async (name: string, isPublic: boolean) =>
+      (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name, public: isPublic, tables: 2 })).json.location;
+    const loc = await make('Csocsó Klub', true);
+    const hidden = await make('Csocsó Klub', false);
+    type Where = { id: string; slug: string };
+    const where = (c: typeof boss, k: string) => c<Where>('GET', `/api/where/${k}`);
+    expect((await where(anon, 'csocso-klub')).json).toEqual({ id: loc.id, slug: 'csocso-klub' });
+    expect((await where(anon, loc.id)).json.slug).toBe('csocso-klub');
+    expect((await where(anon, 'csocso-klub-2')).status).toBe(404); // not public
+    expect((await where(boss, 'csocso-klub-2')).json.id).toBe(hidden.id);
+    await boss('PATCH', `/api/admin/locations/${loc.id}`, { name: 'Új Klub' });
+    expect((await where(anon, 'csocso-klub')).json).toEqual({ id: loc.id, slug: 'uj-klub' });
+
+    const anna = await s.player('anna');
+    const qr = loc.tables[0].qrToken!;
+    await boss('POST', `/api/bar/${loc.id}/open`, { open: true });
+    const asked = (await anna<TableRes>('POST', `/api/t/${qr}/book`, { minutes: 30, conditionOk: true })).json.table.mine!.pending!;
+    await boss('POST', `/api/bar/${loc.id}/confirm/${asked.token}`, { approve: true });
+    s.tick(2 * 60_000);
+    const top = async () => (await anna<UserStatsRes>('GET', '/api/me/stats')).json.stats.tables.top;
+    expect(await top()).toMatchObject([{ tableName: '#1', sessions: 1, qrToken: qr }]);
+    // The QR code is replaced: the new link is not given to those who played before.
+    await boss('POST', `/api/admin/locations/${loc.id}/tables/${loc.tables[0].id}/qr`);
+    s.tick(2 * 60_000);
+    const after = await top();
+    expect(after).toHaveLength(1);
+    expect(after[0].qrToken).toBeUndefined();
+  });
+
   it('playing together (PLAN.md 16.): joining a plan, the game for the stats, local players, confirming', async () => {
     const s = setup();
     const boss = await s.player('boss');
@@ -1978,7 +2014,10 @@ describe('API', () => {
     const url = `/api/events/${eventId}`;
     const ev = (await anna<PlayEventRes>('GET', url)).json.event;
     expect(ev).toMatchObject({ canManage: true, cup: { tableName: loc.tables[0].name, active: true } });
-    expect(ev.participants!.map((p) => [p.name, p.checkedIn])).toEqual([['anna', true], ['bela', true], ['Feri', true]]);
+    // Those added at the same moment are in no set order.
+    const order = ['anna', 'bela', 'Feri'];
+    const ordered = (x: PlayEventRes['event']) => x.participants!.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    expect(ordered(ev).map((p) => [p.name, p.checkedIn])).toEqual([['anna', true], ['bela', true], ['Feri', true]]);
     // In no list, and not for others; nothing of an event's organizer either.
     expect((await boss<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
     expect((await cili('GET', url)).status).toBe(404);
@@ -2006,7 +2045,7 @@ describe('API', () => {
     // Feri has no phone: Anna gives him a break. He leaves the game, but stays in the tournament.
     expect((await anna<PlayEventRes>('POST', `${url}/participants/${ids[2]}/break`, { minutes: 5 })).json.event.queue!.breaks).toMatchObject([{ name: 'Feri' }]);
     await anna('DELETE', `${game}/players/${encodeURIComponent(ids[2])}`);
-    expect((await anna<PlayEventRes>('GET', url)).json.event.participants!.map((p) => [p.name, p.checkedIn])).toEqual([['anna', true], ['bela', true], ['Feri', false]]);
+    expect(ordered((await anna<PlayEventRes>('GET', url)).json.event).map((p) => [p.name, p.checkedIn])).toEqual([['anna', true], ['bela', true], ['Feri', false]]);
 
     // The time is up: the tournament stays, a new one cannot be started.
     s.tick(61 * 60_000);

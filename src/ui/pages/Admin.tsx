@@ -1,7 +1,8 @@
 // Setup and oversight: locations, tables and their QR stickers, users and their roles, the log. Admins
 // see everything; a location's local admin sees its own page, without the admins' parts.
+import { locKey, useLocId } from '../where';
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import type { AdminFeedbackView, AdminLocationRes, TableTypesRes, TableTypeView, TableView, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, SignupStatsRes, UserFilter, UserSort } from '../../../shared/api';
 import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
 import { MAX_NEW_TABLES, MAX_OFFICIAL_TEXT, OWN_MAX_TABLES, ROLES, SPORTS, TABLE_INFO_LIMITS, type EquipmentItem, type Role, type Settings, type Sport } from '../../../shared/types';
@@ -42,10 +43,10 @@ export function ManagePage() {
             {l.id === me?.ownLocationId && <p className="muted small">{t('own_yours')}</p>}
             <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
             <div className="row">
-              <Link className="btn btn-primary" to={`/admin/l/${l.id}`} state={fromHere('/manage')}>
+              <Link className="btn btn-primary" to={`/admin/l/${locKey(l.id)}`} state={fromHere('/manage')}>
                 {t('manage_setup')}
               </Link>
-              <Link className="btn" to={`/bar/${l.id}`} state={fromHere('/manage')}>
+              <Link className="btn" to={`/bar/${locKey(l.id)}`} state={fromHere('/manage')}>
                 {t('nav_bar')} →
               </Link>
             </div>
@@ -84,7 +85,7 @@ export function NewOwnLocationPage() {
   const [tables, setTables] = useState(1);
   const [sport, setSport] = useState<Sport>('foosball');
   if (me && !me.user) return <Navigate to="/login?next=/new-location" replace />;
-  if (me?.ownLocationId) return <Navigate to={`/admin/l/${me.ownLocationId}`} replace />;
+  if (me?.ownLocationId) return <Navigate to={`/admin/l/${locKey(me.ownLocationId)}`} replace />;
   return (
     <div className="stack narrow">
       <h1>{t('own_create')}</h1>
@@ -100,21 +101,21 @@ export function NewOwnLocationPage() {
               .then(async (r) => {
                 if (!r) return;
                 await refreshMe().catch(() => undefined);
-                nav(`/admin/l/${r.location.id}`);
+                nav(`/admin/l/${locKey(r.location.id)}`);
               });
           }}
         >
           <label>
             {t('admin_name')}
-            <input name="name" value={name} required minLength={2} maxLength={100} onChange={(e) => setName(e.target.value)} />
+            <input autoComplete="off" name="name" value={name} required minLength={2} maxLength={100} onChange={(e) => setName(e.target.value)} />
           </label>
           <label>
             {t('admin_address')}
-            <input name="address" value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} />
+            <input autoComplete="off" name="address" value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} />
           </label>
           <label>
             {t('own_tables', { n: OWN_MAX_TABLES })}
-            <input
+            <input autoComplete="off"
               name="tables"
               type="number"
               min={1}
@@ -190,7 +191,7 @@ export function AdminHomePage() {
                     <ul className="list">
                       {pending.map((l) => (
                         <li key={l.id}>
-                          <Link to={`/admin/l/${l.id}`} state={fromHere('/admin')}>
+                          <Link to={`/admin/l/${locKey(l.id)}`} state={fromHere('/admin')}>
                             <b>{l.name}</b>
                           </Link>{' '}
                           <span className="muted small">
@@ -210,7 +211,7 @@ export function AdminHomePage() {
                     <ul className="list">
                       {changed.map((l) => (
                         <li key={l.id}>
-                          <Link to={`/admin/l/${l.id}`} state={fromHere('/admin')}>
+                          <Link to={`/admin/l/${locKey(l.id)}`} state={fromHere('/admin')}>
                             <b>{l.name}</b>
                           </Link>{' '}
                           <span className="muted small">
@@ -227,7 +228,7 @@ export function AdminHomePage() {
                 ) : (
                   <div className="grid">
                     {mine.map((l) => (
-                      <Link key={l.id} to={`/admin/l/${l.id}`} state={fromHere('/admin')} className="card card-link tile">
+                      <Link key={l.id} to={`/admin/l/${locKey(l.id)}`} state={fromHere('/admin')} className="card card-link tile">
                         <div className="tile-head">
                           <h3>{l.name}</h3>
                           <HiddenTag isPublic={l.public} />
@@ -250,7 +251,7 @@ export function AdminHomePage() {
                     <summary className="muted">{t('admin_deleted_n', { n: deleted.length })}</summary>
                     <div className="grid">
                       {deleted.map((l) => (
-                        <Link key={l.id} to={`/admin/l/${l.id}`} className="card card-link deleted">
+                        <Link key={l.id} to={`/admin/l/${locKey(l.id)}`} className="card card-link deleted">
                           <h3>
                             {l.name} <span className="badge badge-locked">{t('admin_deleted')}</span>
                           </h3>
@@ -276,7 +277,7 @@ export function AdminHomePage() {
                         e.preventDefault();
                         void act
                           .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, tables: tableCount, sport }))
-                          .then((r) => r && nav(`/admin/l/${r.location.id}`));
+                          .then((r) => r && nav(`/admin/l/${locKey(r.location.id)}`));
                       }}
                     >
                       <div className="form-row">
@@ -345,7 +346,7 @@ const SETTING_LIMITS: Partial<Record<keyof Settings, [number, number]>> = { conf
 
 export function AdminLocationPage() {
   const t = useT();
-  const { id = '' } = useParams();
+  const id = useLocId();
   const res = usePoll(() => api<AdminLocationRes>('GET', `/admin/locations/${id}`), [id], 0);
   const types = usePoll(() => api<TableTypesRes>('GET', '/table-types'), [id], 0);
   const act = useAction();
@@ -388,20 +389,20 @@ export function AdminLocationPage() {
 
   return (
     <div className="stack">
-      <BackLink to={`/l/${id}`} />
+      <BackLink to={`/l/${locKey(id)}`} />
       <div className="row between">
         <h1>
           {loc.name} <HiddenBadge isPublic={loc.public} /> <UnofficialTag official={loc.official} />
         </h1>
         <div className="row">
-          <Link className="btn btn-sm" to={`/admin/l/${id}/qr`}>
+          <Link className="btn btn-sm" to={`/admin/l/${locKey(id)}/qr`}>
             {t('admin_qr_sheet')}
           </Link>
           {/* Admins have no bar button in the menu, but may work any bar. */}
-          <Link className="btn btn-sm" to={`/bar/${id}`} state={fromHere(`/admin/l/${id}`)}>
+          <Link className="btn btn-sm" to={`/bar/${locKey(id)}`} state={fromHere(`/admin/l/${locKey(id)}`)}>
             {t('nav_bar')}
           </Link>
-          <Link className="btn btn-sm" to={`/l/${id}/photos`}>
+          <Link className="btn btn-sm" to={`/l/${locKey(id)}/photos`}>
             {t('photos_manage')}
           </Link>
         </div>
@@ -694,16 +695,16 @@ function TypeRequestForm({
       </label>
       <label>
         {t('tt_brand')}
-        <input value={brand} maxLength={40} onChange={(e) => setBrand(e.target.value)} />
+        <input autoComplete="off" value={brand} maxLength={40} onChange={(e) => setBrand(e.target.value)} />
       </label>
       <label>
         {t('tt_model')}
-        <input value={model} maxLength={40} onChange={(e) => setModel(e.target.value)} />
+        <input autoComplete="off" value={model} maxLength={40} onChange={(e) => setModel(e.target.value)} />
       </label>
       {locationId && (
         <label>
           {t('tt_note')}
-          <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea autoComplete="off" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       )}
       <ErrorBox error={act.error} />
@@ -925,11 +926,11 @@ function TableInfoForm({
           <div key={i} className="equip-row">
             <label>
               {t('tbl_item_name')}
-              <input value={it.name} maxLength={TABLE_INFO_LIMITS.itemName} placeholder={t('tbl_item_ph')} onChange={(e) => setItem(i, { name: e.target.value })} />
+              <input autoComplete="off" value={it.name} maxLength={TABLE_INFO_LIMITS.itemName} placeholder={t('tbl_item_ph')} onChange={(e) => setItem(i, { name: e.target.value })} />
             </label>
             <label>
               {t('tbl_count')}
-              <input
+              <input autoComplete="off"
                 type="number"
                 min={1}
                 max={TABLE_INFO_LIMITS.count}
@@ -950,7 +951,7 @@ function TableInfoForm({
       </fieldset>
       <label>
         {t('tbl_note')}
-        <textarea name="note" rows={2} maxLength={TABLE_INFO_LIMITS.note} placeholder={t('tbl_note_ph')} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea autoComplete="off" name="note" rows={2} maxLength={TABLE_INFO_LIMITS.note} placeholder={t('tbl_note_ph')} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="row">
         <button className="btn btn-primary" disabled={busy}>
@@ -1017,7 +1018,7 @@ function OfficialBox({
         >
           <label>
             {t('off_note')}
-            <textarea name="note" rows={3} maxLength={MAX_OFFICIAL_TEXT} value={note} onChange={(e) => setNote(e.target.value)} />
+            <textarea autoComplete="off" name="note" rows={3} maxLength={MAX_OFFICIAL_TEXT} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <button className="btn btn-primary self-start" disabled={busy}>
             {t('off_request')}
@@ -1321,7 +1322,7 @@ function UserLog({ id, name }: { id: string; name: string }) {
 /** One sticker per table, ready to print: for the admins, and for the location's bar. */
 export function QrSheetPage({ bar = false }: { bar?: boolean }) {
   const t = useT();
-  const { id = '' } = useParams();
+  const id = useLocId();
   const res = usePoll(
     (): Promise<{ location: AdminLocationRes['location'] | BarRes['location'] }> =>
       bar ? api<BarRes>('GET', `/bar/${id}`) : api<AdminLocationRes>('GET', `/admin/locations/${id}`),
@@ -1336,7 +1337,7 @@ export function QrSheetPage({ bar = false }: { bar?: boolean }) {
     <div className="stack">
       {tables.length === 0 && <div className="alert alert-warn">{t('admin_qr_none')}</div>}
       <div className="row no-print">
-        <BackLink to={bar ? `/bar/${id}` : `/admin/l/${id}`} />
+        <BackLink to={bar ? `/bar/${locKey(id)}` : `/admin/l/${locKey(id)}`} />
         <button className="btn btn-sm btn-primary" onClick={() => print()}>
           {t('print')}
         </button>
@@ -1448,7 +1449,7 @@ export function AdminUsersPage() {
                     </span>
                   )}
                   {u.locationBans.map((b) => (
-                    <Link key={b.locationId} to={`/admin/l/${b.locationId}`} state={fromHere('/admin/users')} className="badge badge-busy" title={b.note}>
+                    <Link key={b.locationId} to={`/admin/l/${locKey(b.locationId)}`} state={fromHere('/admin/users')} className="badge badge-busy" title={b.note}>
                       {t('loc_banned_at', { name: b.locationName })}
                     </Link>
                   ))}
@@ -1638,7 +1639,7 @@ function SignupSources() {
               <ul className="list">
                 {r.data.locations.map((l) => (
                   <li key={l.locationId} className="row between">
-                    <Link to={`/admin/l/${l.locationId}`} state={fromHere('/admin?tab=signups')}>{l.name}</Link>
+                    <Link to={`/admin/l/${locKey(l.locationId)}`} state={fromHere('/admin?tab=signups')}>{l.name}</Link>
                     <b>{l.n}</b>
                   </li>
                 ))}

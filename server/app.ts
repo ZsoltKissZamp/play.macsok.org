@@ -45,6 +45,7 @@ import * as Q from '../shared/playQueue';
 import * as C from '../shared/cup';
 import { applyTableInfo, parseTableInfo, sportOf, type TableInfoInput } from '../shared/tableInfo';
 import * as TT from '../shared/tableTypes';
+import { findLocation, freeSlug, setSlug } from '../shared/slug';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
 import { EVENT_MAX_MS, isMultiDay } from '../shared/eventForm';
 import { countSources, parseSourceToken, toSignupSource } from '../shared/source';
@@ -185,6 +186,14 @@ export function createApp(cfg: AppConfig): Hono {
       );
     c.header('X-Content-Type-Options', 'nosniff');
   });
+  app.use('/api/*', async (_c, next) => {
+    slugsDone ??= fillSlugs().catch((e) => {
+      slugsDone = null; // the next request tries again; until then the ids do
+      console.error('play: location names', e);
+    });
+    await slugsDone;
+    return next();
+  });
   app.use('/api/*', async (c, next) => {
     const googleForm = c.req.method === 'POST' && c.req.path === '/api/auth/google/callback';
     // GET and HEAD read; every change needs a JSON body.
@@ -268,6 +277,16 @@ export function createApp(cfg: AppConfig): Hono {
 
   /** The locations in use: the soft-deleted ones are left out. */
   const liveLocations = async () => (await storage.listLocations()).filter((d) => !d.deletedAt);
+  /** Those made before locations had a name in the address get theirs: once, at the first request. */
+  let slugsDone: Promise<void> | null = null;
+  const fillSlugs = async () => {
+    const all = (await storage.listLocations()).sort((a, b) => a.createdAt - b.createdAt);
+    for (const d of all) {
+      if (d.slug) continue;
+      d.slug = freeSlug(d.name, all, d.id);
+      await storage.updateLocation(d.id, (x) => void (x.slug ??= d.slug));
+    }
+  };
   /** A location; a soft-deleted one only when asked for (admin pages). */
   async function loadDoc(id: Id, withDeleted = false): Promise<LocationDoc> {
     const doc = await storage.getLocation(id);
@@ -648,6 +667,12 @@ export function createApp(cfg: AppConfig): Hono {
       from === null ? {} : { from },
       games,
     );
+    // The link to each table's page: not once its QR code was replaced (that is to stop the old links).
+    for (const x of stats.tables.top) {
+      const d = byId.get(x.locationId);
+      const table = d && !d.deletedAt && canSee(u, d) ? d.tables.find((y) => y.id === x.tableId && y.active) : undefined;
+      if (table && (table.qrAt ?? 0) <= x.lastAt) x.qrToken = table.qrToken;
+    }
     const res: UserStatsRes = { stats, from, serverNow: t };
     if (statsCache.size > 5000) statsCache.clear();
     statsCache.set(key, { at: t, res });
@@ -803,6 +828,14 @@ export function createApp(cfg: AppConfig): Hono {
         .map((d) => L.locationSummary(d, t, !!u))
         .map((s) => (u ? s : { ...s, intents: 0 })),
     );
+  });
+
+  /** The location behind what is in an address: its name (or a former one), or its id. */
+  app.get('/api/where/:key', async (c) => {
+    const u = await currentUser(c);
+    const doc = findLocation(await storage.listLocations(), c.req.param('key'));
+    if (!doc || !canSee(u, doc)) return fail('err_not_found', 404);
+    return c.json({ id: doc.id, slug: doc.slug ?? doc.id });
   });
 
   app.get('/api/locations/:id', async (c) => {
@@ -1796,6 +1829,7 @@ export function createApp(cfg: AppConfig): Hono {
     const doc: LocationDoc = {
       id: randomUUID(),
       name: b.name!.trim(),
+      slug: freeSlug(b.name!, await storage.listLocations()),
       address: isStr(b.address, 1, 200) ? b.address.trim() : '',
       createdAt: t,
       settings: { ...DEFAULT_SETTINGS },
@@ -1832,6 +1866,7 @@ export function createApp(cfg: AppConfig): Hono {
     const doc: LocationDoc = {
       id: randomUUID(),
       name: b.name!.trim(),
+      slug: freeSlug(b.name!, await storage.listLocations()),
       address: isStr(b.address, 1, 200) ? b.address.trim() : '',
       createdAt: t,
       settings: { ...DEFAULT_SETTINGS },
@@ -1884,7 +1919,7 @@ export function createApp(cfg: AppConfig): Hono {
     await log({ kind, locationId: doc.id, by: admin.id, data: { name: doc.name, ...(reason ? { reason } : {}), ...(doc.public ? { public: true } : {}) } });
     const owner = doc.createdBy ? await storage.getUser(doc.createdBy) : null;
     if (owner && owner.status !== 'banned') {
-      const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/admin/l/${doc.id}` });
+      const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/admin/l/${doc.slug ?? doc.id}` });
       try {
         await mailer({ to: owner.email, ...m });
       } catch (e) {
@@ -1995,7 +2030,9 @@ export function createApp(cfg: AppConfig): Hono {
       if (!range || !Number.isInteger(v) || v < range[0] || v > range[1]) fail('err_bad_request');
       settings[k as keyof Settings] = v;
     }
+    const all = b.name !== undefined ? await storage.listLocations() : [];
     return adminChange(c, (d, by) => {
+      if (b.name !== undefined && b.name.trim() !== d.name) setSlug(d, freeSlug(b.name, all, d.id));
       const before = `${d.name}\n${d.address}`;
       if (b.name !== undefined) d.name = b.name.trim();
       if (typeof b.address === 'string') d.address = b.address.trim().slice(0, 200);
@@ -2143,7 +2180,7 @@ export function createApp(cfg: AppConfig): Hono {
   // A new QR token: the old sticker stops working (e.g. it was copied and misused).
   app.post('/api/admin/locations/:id/tables/:tid/qr', async (c) =>
     adminChange(c, (d) => {
-      L.tableOf(d, c.req.param('tid')).qrToken = newKey(9);
+      Object.assign(L.tableOf(d, c.req.param('tid')), { qrToken: newKey(9), qrAt: now() });
     }),
   );
 

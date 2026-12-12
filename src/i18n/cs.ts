@@ -824,7 +824,7 @@ export const cs: Record<Key, string> = {
   st_no_place: 've skupinách, bez pořadí',
   st_tables_title: 'Stoly a místa',
   st_sessions: 'Rezervace stolů',
-  st_top_tables: 'Oblíbené stoly',
+  st_top_tables: 'Stoly, u kterých jsi hrál(a)',
   st_sessions_n: '{n}× · {time}',
 
   // the look

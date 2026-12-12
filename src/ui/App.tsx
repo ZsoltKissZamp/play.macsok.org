@@ -1,3 +1,4 @@
+import { AtLocation, locKey } from './where';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { TERMS_VERSION } from '../../shared/legal';
@@ -118,7 +119,7 @@ function Header() {
           </NavLink>
         )}
         {/* Bar users: straight to their bar, or a choice. A local admin's bars are on their Admin page. */}
-        {barsOnly.length > 0 && <NavLink to={barsOnly.length === 1 ? `/bar/${barsOnly[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
+        {barsOnly.length > 0 && <NavLink to={barsOnly.length === 1 ? `/bar/${locKey(barsOnly[0])}` : '/bar'}>{t('nav_bar')}</NavLink>}
         <NavLink to="/" end>
           {t('nav_locations')}
         </NavLink>
@@ -154,8 +155,8 @@ function Gate() {
       <Banners />
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/l/:id" element={<LocationPage />} />
-        <Route path="/l/:id/photos" element={<PhotosPage />} />
+        <Route path="/l/:id" element={<AtLocation><LocationPage /></AtLocation>} />
+        <Route path="/l/:id/photos" element={<AtLocation><PhotosPage /></AtLocation>} />
         <Route path="/t/:qr" element={<TablePage />} />
         <Route path="/events/past" element={<EventArchivePage />} />
         <Route path="/my-events" element={<MyEventsPage />} />
@@ -164,7 +165,7 @@ function Gate() {
         <Route path="/e/:id/edit" element={<EventFormPage />} />
         <Route path="/e/:id/tournament/new" element={<TournamentWizardPage />} />
         <Route path="/e/:id/t/:tid" element={<TournamentPage />} />
-        <Route path="/l/:locId/events/new" element={<EventFormPage />} />
+        <Route path="/l/:id/events/new" element={<AtLocation><EventFormPage /></AtLocation>} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot" element={<ForgotPage />} />
@@ -178,15 +179,15 @@ function Gate() {
         <Route path="/admin/feedback" element={<AdminFeedbackPage />} />
         <Route path="/me/stats" element={<StatsPage />} />
         <Route path="/bar" element={<BarListPage />} />
-        <Route path="/bar/:id" element={<BarPage />} />
-        <Route path="/bar/:id/qr" element={<QrSheetPage bar />} />
+        <Route path="/bar/:id" element={<AtLocation><BarPage /></AtLocation>} />
+        <Route path="/bar/:id/qr" element={<AtLocation><QrSheetPage bar /></AtLocation>} />
         <Route path="/c/:token" element={<ConfirmLinkPage />} />
         <Route path="/manage" element={<ManagePage />} />
         <Route path="/new-location" element={<NewOwnLocationPage />} />
         <Route path="/admin" element={<AdminHomePage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
-        <Route path="/admin/l/:id" element={<AdminLocationPage />} />
-        <Route path="/admin/l/:id/qr" element={<QrSheetPage />} />
+        <Route path="/admin/l/:id" element={<AtLocation><AdminLocationPage /></AtLocation>} />
+        <Route path="/admin/l/:id/qr" element={<AtLocation><QrSheetPage /></AtLocation>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

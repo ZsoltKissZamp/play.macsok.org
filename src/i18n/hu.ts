@@ -835,7 +835,7 @@ export const hu = {
   st_no_place: 'csoportos, nincs sorrend',
   st_tables_title: 'Asztalok és helyszínek',
   st_sessions: 'Asztalfoglalás',
-  st_top_tables: 'Kedvenc asztalok',
+  st_top_tables: 'Asztalok, amiken játszottál',
   st_sessions_n: '{n} alkalom · {time}',
 
   // the look

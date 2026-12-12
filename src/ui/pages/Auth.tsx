@@ -152,7 +152,7 @@ export function ForgotPage() {
           <p className="muted">{t('auth_forgot_text')}</p>
           <label>
             {t('auth_email')}
-            <input name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input autoComplete="email" name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <ErrorBox error={act.error} />
           <button className="btn btn-primary" disabled={act.busy}>

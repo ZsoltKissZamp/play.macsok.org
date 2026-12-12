@@ -112,6 +112,8 @@ export interface LocationView {
 
 export interface LocationSummary {
   id: Id;
+  /** Its name in the address. */
+  slug: string;
   name: string;
   address: string;
   public: boolean;
@@ -544,6 +546,18 @@ export interface TournamentPlace {
   of: number;
 }
 
+export interface PlayedTable {
+  locationId: Id;
+  tableId: Id;
+  locationName: string;
+  tableName: string;
+  sessions: number;
+  minutes: number;
+  lastAt: number;
+  /** For the link to its page. Missing: the table is out of use, or its QR code was replaced since. */
+  qrToken?: string;
+}
+
 /** GET /api/me/stats: only the player's own. Goals are the team's (who scored is not kept). */
 export interface UserStats {
   /** Tournament matches with a result (byes not counted). */
@@ -556,7 +570,11 @@ export interface UserStats {
     sessions: number;
     minutes: number;
     locations: Array<{ id: Id; name: string; sessions: number; minutes: number }>;
-    top: Array<{ locationId: Id; tableId: Id; locationName: string; tableName: string; sessions: number; minutes: number }>;
+    /**
+     * Every table they played at: by their own bookings (sessions, minutes), at someone else's
+     * game, or in a tournament. The most used first.
+     */
+    top: PlayedTable[];
   };
   /** Games at bookings (PLAN.md 16.4): wins, losses and draws only against a registered side. */
   casual: { played: number; won: number; lost: number; drawn: number; goalsFor: number; goalsAgainst: number };

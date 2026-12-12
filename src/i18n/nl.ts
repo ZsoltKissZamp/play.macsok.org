@@ -824,7 +824,7 @@ export const nl: Record<Key, string> = {
   st_no_place: 'in groepen, geen volgorde',
   st_tables_title: 'Tafels en locaties',
   st_sessions: 'Tafelboekingen',
-  st_top_tables: 'Favoriete tafels',
+  st_top_tables: 'Tafels waaraan je hebt gespeeld',
   st_sessions_n: '{n} keer · {time}',
 
   // the look

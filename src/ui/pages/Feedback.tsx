@@ -99,7 +99,7 @@ export function FeedbackPage() {
           </fieldset>
           <label>
             {t('fb_text')}
-            <textarea
+            <textarea autoComplete="off"
               name="feedback"
               rows={6}
               maxLength={MAX_FEEDBACK_TEXT}
