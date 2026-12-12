@@ -80,6 +80,7 @@ export function queueOf(doc: LocationDoc, tableId: Id, now: number): QueueEntry[
 
 export interface Offer {
   entry: QueueEntry;
+  from: number;
   until: number;
 }
 
@@ -100,7 +101,7 @@ export function offerState(doc: LocationDoc, table: Table, now: number): { offer
       lapsed.push(e);
       continue;
     }
-    if (now < end) return { offer: { entry: e, until: end }, lapsed };
+    if (now < end) return { offer: { entry: e, from: s, until: end }, lapsed };
     lapsed.push(e);
     start = end;
   }

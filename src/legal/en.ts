@@ -124,6 +124,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
             'The profile picture: voluntary, you can delete it at any time.',
             'Feedback: voluntary; fixing and improving the service, a legitimate interest (GDPR art. 6(1)(f)).',
             'Emails: only messages needed to run the service (confirming your email, password, event notices). No newsletters or advertising.',
+            'Notifications on your device: voluntary, based on your consent (GDPR art. 6(1)(a)); you can turn them off on each device at any time.',
           ],
         },
         {
@@ -139,9 +140,10 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '5. Processors and transfers',
           ul: [
-            `Hosting and database: ${op.hosting} (Germany, EU). Your data stays in the European Union.`,
+            `Hosting and database: ${op.hosting} (Germany, EU). The data stored here stays in the European Union.`,
             `Sending email: ${op.mail}.`,
             'Google: only if you sign in with “Continue with Google”; Google’s own privacy terms then apply too.',
+            'Notifications: only if you turn them on. We then store your browser’s address and keys, and the message is delivered by your browser maker’s service (Google, Apple, Mozilla or Microsoft, possibly outside the EU); its content is encrypted, they cannot read it.',
             'We do not sell data to third parties and use no advertising or tracking services.',
           ],
         },
@@ -167,7 +169,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             '“play_s” cookie: keeps you signed in (180 days).',
             '“play_g” cookie: during Google sign-in, at most 10 minutes.',
-            'Local storage: your chosen language, appearance, where you first opened the app from (for signing up), and that you closed the welcome notice and the home screen tip.',
+            'Local storage: your chosen language, appearance, where you first opened the app from (for signing up), whose notifications this device gets, and that you closed the welcome notice and the home screen tip.',
             'No analytics, no advertising, no third-party tracking.',
           ],
         },

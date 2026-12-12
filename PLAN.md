@@ -247,7 +247,7 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 
 **2. fázis**
 - Hibajelentés fotóval + admin kezelés, figyelmeztetés/tiltás munkafolyamat.
-- Web push (lejárat előtt, sorban: „te jössz”).
+- Web push (lejárat előtt, sorban: „te jössz”). **Kész**, meccshíváshoz és eseményekhez is.
 - Szándék-megbízhatóság, geolokációs ellenőrzés.
 - Statisztika: kihasználtság asztalonként/órára, szándékok vs. tényleges érkezés.
 

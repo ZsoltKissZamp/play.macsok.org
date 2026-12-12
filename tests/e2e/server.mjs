@@ -32,6 +32,7 @@ const app = spawn(process.execPath, ['app.cjs'], {
   cwd: dir,
   env: {
     PATH: process.env.PATH,
+    PUSH: 'log',
     PORT: port,
     DATA_FILE: data,
     PUBLIC_URL: `http://localhost:${port}`,

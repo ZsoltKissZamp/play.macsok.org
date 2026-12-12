@@ -5,7 +5,9 @@ import { LANGS, setLang, useT, type Lang } from '../../../i18n';
 import { Avatar, Card, ErrorBox, PhotoButton } from '../../components';
 import { toJpeg } from '../../lib/images';
 import { useAction, useMe } from '../../lib/hooks';
+import { PushCard } from '../../components/Push';
 import { Tabs } from '../../components/Tabs';
+import { disablePush } from '../../../app/push';
 import { StatsCard } from './Stats';
 import { THEMES, type Theme } from '../../../../shared/types';
 import { getTheme, setTheme } from '../../../app/theme';
@@ -33,7 +35,7 @@ export function ProfilePage() {
           <h1>{t('profile_title')}</h1>
           <p className="muted">{user.email}</p>
         </div>
-        <button className="btn btn-ghost" onClick={() => act.run(() => api('POST', '/auth/logout')).then(() => nav('/'))}>
+        <button className="btn btn-ghost" onClick={() => act.run(async () => (await disablePush().catch(() => undefined), api('POST', '/auth/logout'))).then(() => nav('/'))}>
           {t('auth_logout')}
         </button>
       </div>
@@ -89,6 +91,7 @@ export function ProfilePage() {
                     </div>
                   </form>
                 </Card>
+                <PushCard />
                 <StatsCard />
               </>
             ),

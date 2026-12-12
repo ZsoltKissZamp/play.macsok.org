@@ -3,6 +3,7 @@ import type { TournamentRes } from '../../../../shared/api';
 import type { Match, SetScore, Tournament } from '../../../../shared/engine/types';
 import { useT } from '../../../i18n';
 import { Card } from '../../components';
+import { PushOffer } from '../../components/Push';
 import { sideName } from '../../tournament';
 
 type Reports = TournamentRes['reports'];
@@ -44,6 +45,7 @@ export function MyMatchCard({
           <b>{m.tableId ? t('tn_my_match_table', { table: tableName(m.tableId) }) : t('tn_my_match_wait')}</b>
         </p>
       )}
+      {m.status === 'pending' && !m.tableId && <PushOffer />}
       {theirs && !mine ? (
         <>
           <p>{t('tn_other_reported', { name: theirs.name, score: fmtSets(theirs.sets) })}</p>

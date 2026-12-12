@@ -4,10 +4,12 @@ import { account } from './account';
 import { base } from './base';
 import { events } from './events';
 import { locations } from './locations';
+import { push } from './push';
 import { upkeep } from './upkeep';
 
 export function createContext(cfg: AppConfig) {
-  const b = base(cfg);
+  const b0 = base(cfg);
+  const b = { ...b0, ...push(b0) };
   const e = { ...b, ...events(b) };
   return { ...e, ...upkeep(b), ...account(e), ...locations(e) };
 }

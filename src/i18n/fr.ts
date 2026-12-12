@@ -888,6 +888,16 @@ export const fr: Record<Key, string> = {
   data_deleted: 'Ton compte a été supprimé.',
 
   // add to home screen (iOS)
+  push_title: 'Notifications',
+  push_text: 'Nous te prévenons quand c’est ton tour dans la file, quand ta réservation se termine dans 5 minutes, quand ton match est appelé à une table et quand l’un de tes événements change. À régler sur chaque appareil.',
+  push_turn_on: 'Activer sur cet appareil',
+  push_turn_off: 'Désactiver sur cet appareil',
+  push_is_on: 'Activées sur cet appareil.',
+  push_denied: 'Le navigateur bloque les notifications de ce site. Autorise-les dans les réglages du navigateur, puis active-les ici.',
+  push_install: 'Sur iPhone et iPad, cela ne marche que depuis l’écran d’accueil : ajoute l’app (Partager → Sur l’écran d’accueil), ouvre-la de là et active-les ici.',
+  push_none: 'Ce navigateur ne peut pas afficher de notifications.',
+  push_offer: 'Préviens-moi le moment venu',
+  err_push: 'Les notifications n’ont pas pu être activées. Réessaie.',
   install_title: 'Ajoute-la à ton écran d’accueil',
   install_text: 'Elle s’ouvre alors comme une app, d’un geste, sans barre d’adresse.',
   install_step1: 'Touche le bouton Partager',

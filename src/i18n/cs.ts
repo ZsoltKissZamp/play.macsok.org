@@ -888,6 +888,16 @@ export const cs: Record<Key, string> = {
   data_deleted: 'Tvůj účet byl smazán.',
 
   // add to home screen (iOS)
+  push_title: 'Oznámení',
+  push_text: 'Dáme ti vědět, když jsi ve frontě na řadě, když tvoje rezervace za 5 minut končí, když je tvůj zápas volán ke stolu a když se změní některá z tvých akcí. Nastavuje se na každém zařízení zvlášť.',
+  push_turn_on: 'Zapnout na tomto zařízení',
+  push_turn_off: 'Vypnout na tomto zařízení',
+  push_is_on: 'Na tomto zařízení zapnuto.',
+  push_denied: 'Prohlížeč blokuje oznámení z této stránky. Povol je v nastavení prohlížeče a pak je zapni tady.',
+  push_install: 'Na iPhonu a iPadu to funguje jen z plochy: přidej si tam aplikaci (Sdílet → Přidat na plochu), otevři ji odtud a zapni to tady.',
+  push_none: 'Tento prohlížeč neumí zobrazovat oznámení.',
+  push_offer: 'Dejte mi vědět, až bude čas',
+  err_push: 'Oznámení se nepodařilo zapnout. Zkus to znovu.',
   install_title: 'Přidej si ji na plochu',
   install_text: 'Pak se otevře jako aplikace, jedním klepnutím, bez adresního řádku.',
   install_step1: 'Klepni na tlačítko Sdílet',

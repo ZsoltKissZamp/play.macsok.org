@@ -888,6 +888,16 @@ export const pl: Record<Key, string> = {
   data_deleted: 'Twoje konto zostało usunięte.',
 
   // add to home screen (iOS)
+  push_title: 'Powiadomienia',
+  push_text: 'Damy ci znać, gdy przyjdzie twoja kolej w kolejce, gdy twoja rezerwacja kończy się za 5 minut, gdy twój mecz zostanie wezwany do stołu i gdy zmieni się jedno z twoich wydarzeń. Ustawiane osobno na każdym urządzeniu.',
+  push_turn_on: 'Włącz na tym urządzeniu',
+  push_turn_off: 'Wyłącz na tym urządzeniu',
+  push_is_on: 'Włączone na tym urządzeniu.',
+  push_denied: 'Przeglądarka blokuje powiadomienia z tej strony. Zezwól na nie w ustawieniach przeglądarki, a potem włącz je tutaj.',
+  push_install: 'Na iPhonie i iPadzie działa to tylko z ekranu początkowego: dodaj aplikację (Udostępnij → Do ekranu początkowego), otwórz ją stamtąd i włącz tutaj.',
+  push_none: 'Ta przeglądarka nie może pokazywać powiadomień.',
+  push_offer: 'Dajcie mi znać, gdy będzie czas',
+  err_push: 'Nie udało się włączyć powiadomień. Spróbuj ponownie.',
   install_title: 'Dodaj do ekranu początkowego',
   install_text: 'Wtedy otwiera się jak aplikacja, jednym dotknięciem, bez paska adresu.',
   install_step1: 'Stuknij przycisk Udostępnij',

@@ -47,6 +47,19 @@ export function tablesNow(ev: PlayEvent): Map<Id, Id> {
   return out;
 }
 
+/** The matches that got a table since `before` (they had none), with their players. */
+export function calledSince(ev: PlayEvent, before: Map<Id, Id>): Array<{ matchId: Id; tournamentId: Id; tableId: Id; players: Id[]; names: string[] }> {
+  return [...openMatches(ev).values()]
+    .filter(({ m }) => m.tableId && !before.has(m.id))
+    .map((r) => ({
+      matchId: r.m.id,
+      tournamentId: r.t.id,
+      tableId: r.m.tableId!,
+      players: playersOf(r),
+      names: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ')),
+    }));
+}
+
 const activeBreak = (ev: PlayEvent, userId: Id, now: number): EventBreak | undefined =>
   ev.breaks?.find((b) => b.userId === userId && !b.endedAt && b.until > now);
 

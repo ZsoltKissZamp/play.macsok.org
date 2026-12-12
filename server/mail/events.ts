@@ -200,12 +200,24 @@ export interface EventMailInfo {
   by?: string;
 }
 
-export function eventMailText(lang: string | undefined, kind: EventMailKind, i: EventMailInfo, timeZone: string): { subject: string; text: string } {
+/** An event message's language, its time, and the filling in of its texts. */
+function parts(lang: string | undefined, i: EventMailInfo, timeZone: string) {
   const l: MailLang = (lang as MailLang) in EVENT_TEXTS ? (lang as MailLang) : 'hu';
-  const t = EVENT_TEXTS[l];
   const when = new Intl.DateTimeFormat(LOCALES[l], { timeZone, dateStyle: 'full', timeStyle: 'short' }).format(i.startsAt);
   const fill = (s: string) =>
     s.replaceAll('{event}', i.event).replaceAll('{when}', when).replaceAll('{where}', i.where).replaceAll('{by}', i.by ?? '').replaceAll('{name}', i.name);
+  return { l, when, fill };
+}
+
+export function eventMailText(lang: string | undefined, kind: EventMailKind, i: EventMailInfo, timeZone: string): { subject: string; text: string } {
+  const { l, fill } = parts(lang, i, timeZone);
+  const t = EVENT_TEXTS[l];
   const [subject, body] = t[kind];
   return { subject: `${fill(subject)} – MACSOK Play`, text: `${fill(t.hello)}\n\n${fill(body)}\n\n${t.open}\n${i.link}\n\n${TEXTS[l].sign}` };
+}
+
+/** The same as a notification: the subject, and when and where it is. */
+export function eventPushText(lang: string | undefined, kind: EventMailKind, i: EventMailInfo, timeZone: string): { title: string; body: string } {
+  const { l, when, fill } = parts(lang, i, timeZone);
+  return { title: fill(EVENT_TEXTS[l][kind][0]), body: [when, i.where].filter(Boolean).join('\n') };
 }

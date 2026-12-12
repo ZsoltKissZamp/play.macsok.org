@@ -124,6 +124,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
             'Poza de profil: voluntară, o poți șterge oricând.',
             'Feedbackul: voluntar; remedierea erorilor și îmbunătățirea serviciului, interes legitim (art. 6 alin. (1) lit. f) GDPR).',
             'E-mailuri: doar mesajele necesare funcționării (confirmarea adresei, parolă, notificări despre evenimente). Nu trimitem newslettere sau reclame.',
+            'Notificări pe dispozitivul tău: voluntare, pe baza consimțământului tău (art. 6 alin. (1) lit. a) GDPR); le poți dezactiva oricând pe fiecare dispozitiv.',
           ],
         },
         {
@@ -139,9 +140,10 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '5. Persoane împuternicite și transferuri',
           ul: [
-            `Găzduire și bază de date: ${op.hosting} (Germania, UE). Datele tale rămân în Uniunea Europeană.`,
+            `Găzduire și bază de date: ${op.hosting} (Germania, UE). Datele stocate aici rămân în Uniunea Europeană.`,
             `Trimiterea e-mailurilor: ${op.mail}.`,
             'Google: doar dacă te autentifici cu „Continuă cu Google”; atunci se aplică și politica de confidențialitate Google.',
+            'Notificări: doar dacă le activezi. Atunci stocăm adresa și cheile browserului tău, iar mesajul este livrat de serviciul producătorului browserului (Google, Apple, Mozilla sau Microsoft, posibil în afara UE); conținutul este criptat, ei nu îl pot citi.',
             'Nu vindem date terților și nu folosim servicii de publicitate sau urmărire.',
           ],
         },
@@ -167,7 +169,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'Cookie-ul „play_s”: te menține autentificat (180 de zile).',
             'Cookie-ul „play_g”: în timpul autentificării cu Google, cel mult 10 minute.',
-            'Stocare locală: limba aleasă, aspectul, de unde ai deschis prima dată aplicația (pentru înregistrare) și faptul că ai închis mesajul de bun venit și sfatul despre ecranul principal.',
+            'Stocare locală: limba aleasă, aspectul, de unde ai deschis prima dată aplicația (pentru înregistrare), cui îi sunt destinate notificările pe acest dispozitiv și faptul că ai închis mesajul de bun venit și sfatul despre ecranul principal.',
             'Fără analiză, fără reclame, fără urmărire de către terți.',
           ],
         },

@@ -888,6 +888,16 @@ export const de: Record<Key, string> = {
   data_deleted: 'Dein Konto wurde gelöscht.',
 
   // add to home screen (iOS)
+  push_title: 'Benachrichtigungen',
+  push_text: 'Wir sagen dir, wenn du in der Warteschlange dran bist, wenn deine Buchung in 5 Minuten endet, wenn dein Spiel an einen Tisch gerufen wird und wenn sich eines deiner Events ändert. Für jedes Gerät einzeln einstellbar.',
+  push_turn_on: 'Auf diesem Gerät einschalten',
+  push_turn_off: 'Auf diesem Gerät ausschalten',
+  push_is_on: 'Auf diesem Gerät eingeschaltet.',
+  push_denied: 'Der Browser blockiert Benachrichtigungen dieser Seite. Erlaube sie in den Browsereinstellungen und schalte sie dann hier ein.',
+  push_install: 'Auf iPhone und iPad geht das nur vom Home-Bildschirm: Füge die App dort hinzu (Teilen → Zum Home-Bildschirm), öffne sie von dort und schalte es hier ein.',
+  push_none: 'Dieser Browser kann keine Benachrichtigungen anzeigen.',
+  push_offer: 'Sag mir Bescheid, wenn es so weit ist',
+  err_push: 'Die Benachrichtigungen konnten nicht eingeschaltet werden. Versuch es noch einmal.',
   install_title: 'Auf den Home-Bildschirm',
   install_text: 'Dann öffnet es sich wie eine App, mit einem Tipp, ohne Adressleiste.',
   install_step1: 'Tippe auf „Teilen“',

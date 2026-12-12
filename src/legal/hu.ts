@@ -124,6 +124,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
             'A profilkép: önkéntes, bármikor törölheted.',
             'A visszajelzés: önkéntes; a szolgáltatás hibáinak javítása és fejlesztése, ami jogos érdek (GDPR 6. cikk (1) f)).',
             'E-mailek: csak a működéshez szükséges üzenetek (e-mail-cím megerősítése, jelszó, eseményértesítések). Hírlevelet és reklámot nem küldünk.',
+            'Értesítések az eszközödön: önkéntes, a hozzájárulásod alapján (GDPR 6. cikk (1) a)); eszközönként bármikor kikapcsolhatod.',
           ],
         },
         {
@@ -139,9 +140,10 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '5. Adatfeldolgozók és továbbítás',
           ul: [
-            `Tárhely és adatbázis: ${op.hosting} (Németország, EU). Adataid az Európai Unión belül maradnak.`,
+            `Tárhely és adatbázis: ${op.hosting} (Németország, EU). Az itt tárolt adataid az Európai Unión belül maradnak.`,
             `E-mail-küldés: ${op.mail}.`,
             'Google: csak ha a „Folytatás Google-lel” gombbal lépsz be; ilyenkor a Google adatkezelése is vonatkozik rád.',
+            'Értesítések: csak ha bekapcsolod őket. Ilyenkor a böngésződ címét és kulcsait tároljuk, és az üzenetet a böngésződ gyártójának szolgáltatása (Google, Apple, Mozilla vagy Microsoft, akár az EU-n kívül) kézbesíti; a tartalma titkosított, ők nem tudják elolvasni.',
             'Adatot harmadik félnek nem adunk el, és nem használunk hirdetési vagy követő szolgáltatást.',
           ],
         },
@@ -167,7 +169,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             '„play_s” süti: a bejelentkezésed (180 napig).',
             '„play_g” süti: a Google-belépés közben, legfeljebb 10 percig.',
-            'Helyi tárolás: a választott nyelv, a megjelenés, honnan nyitottad meg először az appot (a regisztrációhoz), és hogy az üdvözlő tájékoztatót és a főképernyő-tippet már bezártad.',
+            'Helyi tárolás: a választott nyelv, a megjelenés, honnan nyitottad meg először az appot (a regisztrációhoz), hogy ezen az eszközön kinek szólnak az értesítések, és hogy az üdvözlő tájékoztatót és a főképernyő-tippet már bezártad.',
             'Nincs analitika, nincs reklám és nincs külső követés.',
           ],
         },

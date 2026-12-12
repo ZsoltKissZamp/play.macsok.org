@@ -888,6 +888,16 @@ export const es: Record<Key, string> = {
   data_deleted: 'Tu cuenta ha sido eliminada.',
 
   // add to home screen (iOS)
+  push_title: 'Notificaciones',
+  push_text: 'Te avisamos cuando te toca en la cola, cuando tu reserva termina en 5 minutos, cuando llaman tu partido a una mesa y cuando cambia uno de tus eventos. Se ajusta en cada dispositivo.',
+  push_turn_on: 'Activar en este dispositivo',
+  push_turn_off: 'Desactivar en este dispositivo',
+  push_is_on: 'Activadas en este dispositivo.',
+  push_denied: 'El navegador bloquea las notificaciones de este sitio. Permítelas en los ajustes del navegador y actívalas aquí.',
+  push_install: 'En iPhone y iPad solo funciona desde la pantalla de inicio: añade la app (Compartir → Añadir a pantalla de inicio), ábrela desde allí y actívalas aquí.',
+  push_none: 'Este navegador no puede mostrar notificaciones.',
+  push_offer: 'Avísame cuando sea la hora',
+  err_push: 'No se pudieron activar las notificaciones. Inténtalo de nuevo.',
   install_title: 'Añádela a tu pantalla de inicio',
   install_text: 'Así se abre como una app, con un toque y sin barra de direcciones.',
   install_step1: 'Toca el botón Compartir',

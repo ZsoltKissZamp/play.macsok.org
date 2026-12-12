@@ -10,4 +10,5 @@ export { MIN, statusOf, bookingEnd, isRunning, isPending, lockOf, holdOf, nextHo
 export { photosShown, tableView, locationView, locationSummary, activityOf, sessionsOf } from './views';
 export { bannedHere, checkPlayer, type BookRequest, book, extend, cancelOwn, endOwn, joinQueue, leaveQueue, addIntent, removeIntent } from './player';
 export { bookingOf, bookingOfToken, approve, reject, setBall, staffEnd, lockTable, unlockTable, setBarOpen, dueByHours, closesAt } from './bar';
+export { type Notice, noticesDue, takeNotices } from './notices';
 export { upgradeDoc, prune } from './upkeep';

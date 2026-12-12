@@ -888,6 +888,16 @@ export const en: Record<Key, string> = {
   data_deleted: 'Your account has been deleted.',
 
   // add to home screen (iOS)
+  push_title: 'Notifications',
+  push_text: 'We tell you when it is your turn in the queue, when your booking ends in 5 minutes, when your match is called to a table, and when one of your events changes. Set separately on each device.',
+  push_turn_on: 'Turn on on this device',
+  push_turn_off: 'Turn off on this device',
+  push_is_on: 'Turned on on this device.',
+  push_denied: 'The browser blocks notifications from this site. Allow them in the browser’s settings, then turn them on here.',
+  push_install: 'On iPhone and iPad it only works from the home screen: add the app to it (Share → Add to Home Screen), open it from there and turn this on.',
+  push_none: 'This browser cannot show notifications.',
+  push_offer: 'Notify me when it is time',
+  err_push: 'The notifications could not be turned on. Please try again.',
   install_title: 'Add it to your home screen',
   install_text: 'Then it opens like an app, in one tap, without the address bar.',
   install_step1: 'Tap the Share button',

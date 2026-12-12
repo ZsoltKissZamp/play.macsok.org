@@ -4,12 +4,17 @@ import { fail } from '../../shared/errors';
 import type { EventKind, Id } from '../../shared/types';
 import type { GoogleConfig } from '../google';
 import type { Mailer } from '../mail';
+import type { PushTransport } from '../push';
 import type { Storage } from '../storage';
 
 export interface AppConfig {
   storage: Storage;
   secret: string;
   mailer: Mailer;
+  /** Sends the notifications to the push services; missing: over the network. */
+  push?: PushTransport;
+  /** Starts a timer, for what is due while nobody asks for anything. */
+  every?: (ms: number, fn: () => void) => void;
   /** Links in emails and QR codes start with this, e.g. https://play.macsok.org */
   publicUrl: string;
   /** These users administer everything. */

@@ -28,6 +28,21 @@ export interface SignupSource {
   at: number;
 }
 
+/** Browsers of one user that get notifications, at most. */
+export const MAX_PUSH_DEVICES = 5;
+
+/** A browser's web push subscription. */
+export interface PushDevice {
+  /** The address at the browser's push service. */
+  endpoint: string;
+  /** The browser's keys, for encrypting to it. */
+  p256dh: string;
+  auth: string;
+  /** The user's sessionVersion then: logged out everywhere, it gets nothing more. */
+  session: number;
+  at: number;
+}
+
 export interface User {
   id: Id;
   email: string;
@@ -61,6 +76,8 @@ export interface User {
   theme?: Theme;
   /** The profile picture (an image id); shown to logged-in users only. */
   avatarId?: Id;
+  /** The devices where they asked for notifications. */
+  pushDevices?: PushDevice[];
   /** The Google account ("sub") the user logs in with, once they used it. */
   googleSub?: string;
 }

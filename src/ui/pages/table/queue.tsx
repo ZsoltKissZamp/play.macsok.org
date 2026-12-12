@@ -1,6 +1,7 @@
 // The table's state when it is taken, and its queue.
 import type { TableRes } from '../../../../shared/api';
 import { useT } from '../../../i18n';
+import { PushOffer } from '../../components/Push';
 import { fmtTime } from '../../lib/format';
 import type { OnAction } from './booking';
 
@@ -33,6 +34,7 @@ export function QueueBox({ res, busy, onAction }: { res: TableRes; busy: boolean
     return (
       <div className="stack">
         <div className="alert alert-ok big-text">{t('t_queue_pos', { n: q.position })}</div>
+        <PushOffer />
         <div className="row">
           <button className="btn" disabled={busy} onClick={() => onAction('POST', 'queue')}>
             {t('t_queue_still')}

@@ -112,6 +112,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
         language: u.lang ?? null,
         theme: u.theme ?? null,
         googleLinked: !!u.googleSub,
+        notificationDevices: (u.pushDevices ?? []).map((d) => ({ service: new URL(d.endpoint).hostname, since: new Date(d.at).toISOString() })),
         profilePicture: u.avatarId ? `${cfg.publicUrl}/api/img/${u.avatarId}` : null,
         rulesVersion: u.rulesVersion,
         rulesAcceptedAt: u.rulesAcceptedAt ? new Date(u.rulesAcceptedAt).toISOString() : null,

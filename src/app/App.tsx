@@ -7,6 +7,7 @@ import { api, refreshMe } from '../api';
 import { LANGS, setLang, useT, type Key, type Lang } from '../i18n';
 import { Avatar, Loading } from '../ui/components';
 import { pages } from './lazyPages';
+import { keepPush } from './push';
 import { useAction, useMe } from '../ui/lib/hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../ui/pages/account/Auth';
 import { EventArchivePage, MyEventsPage, NOW_KEYS, nowPath, EventFormPage, EventPage, EventPosterPage } from '../ui/pages/event';
@@ -102,6 +103,7 @@ function Header() {
   const userId = user?.id;
   useEffect(() => {
     if (!userId) return;
+    void keepPush(userId).catch(() => undefined);
     const refresh = () => void (document.visibilityState === 'visible' && refreshMe().catch(() => undefined));
     const timer = setInterval(refresh, 60_000);
     document.addEventListener('visibilitychange', refresh);

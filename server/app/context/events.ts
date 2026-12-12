@@ -7,11 +7,12 @@ import * as E from '../../../shared/events';
 import * as L from '../../../shared/logic';
 import * as Q from '../../../shared/events/playQueue';
 import type { EventKind, Id, LocationDoc, Participant, PlayEvent, User } from '../../../shared/types';
-import { type EventMailKind, eventMailText } from '../../mail';
+import { type EventMailKind, eventMailText, eventPushText } from '../../mail';
 import type { base } from './base';
+import type { push } from './push';
 
-export function events(ctx: ReturnType<typeof base>) {
-  const { cfg, storage, mailer, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update } = ctx;
+export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
+  const { cfg, storage, mailer, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
 
   /** Admins, the location's local admins and its bar users organize its events. */
   const canManage = (u: User | null, doc: LocationDoc) =>
@@ -63,15 +64,31 @@ export function events(ctx: ReturnType<typeof base>) {
 
   /** Every change moves the version on (updatedAt): pages that poll see it. */
   async function changeEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R }> {
+    let called: ReturnType<typeof Q.calledSince> = [];
     const r = await storage.updatePlayEvent(id, (ev) => {
       const before = ev.updatedAt;
       const tables = Q.tablesNow(ev);
       const result = fn(ev);
       Q.schedule(ev, now(), tables);
+      called = Q.calledSince(ev, tables);
       ev.updatedAt = Math.max(now(), before + 1, ev.updatedAt);
       return result;
     });
+    if (r && called.length) void pushCalled(r.ev, called);
     return r ?? fail('err_not_found', 404);
+  }
+
+  /** Those whose match just got a table are told where to go. */
+  async function pushCalled(ev: PlayEvent, called: ReturnType<typeof Q.calledSince>) {
+    const doc = await storage.getLocation(ev.locationId).catch(() => null);
+    for (const m of called) {
+      const table = doc?.tables.find((t) => t.id === m.tableId)?.name ?? '';
+      void pushTo(
+        m.players.filter((id) => !C.isLocalId(id)),
+        (u) => ({ title: pushText(u, 'match', { table }).title, body: m.names.join(' – '), url: `/#/e/${ev.id}/t/${m.tournamentId}`, tag: `match-${ev.id}` }),
+        10 * 60,
+      );
+    }
   }
 
   /** Puts the event's hold on its tables (or takes it off) in the location's document. */
@@ -91,16 +108,26 @@ export function events(ctx: ReturnType<typeof base>) {
   const logEvent = (kind: EventKind, ev: PlayEvent, by: Id, data?: Record<string, unknown>, userId?: Id) =>
     log({ kind, locationId: ev.locationId, userId, by, data: { eventId: ev.id, name: ev.name, ...data } });
 
-  /** Event emails, each in its reader's language. A failed mail does not fail the action. */
+  /** The answer to the player's own step needs no notification: they are looking at it. */
+  const OWN_STEP: EventMailKind[] = ['joined', 'waitlist'];
+
+  /** Event emails (and notifications), each in its reader's language. A failed mail does not fail the action. */
   async function mailEvent(kind: EventMailKind, ev: PlayEvent, userIds: Id[], by?: string, withInvite = false) {
     if (!userIds.length) return;
     const doc = await storage.getLocation(ev.locationId);
     const where = doc ? [doc.name, doc.address].filter(Boolean).join(', ') : '';
     const link = `${cfg.publicUrl}/?e=${encodeURIComponent(ev.id)}${withInvite && ev.inviteToken ? `&i=${ev.inviteToken}` : ''}`;
+    const info = { event: ev.name, startsAt: ev.startsAt, where, link, by };
+    if (!OWN_STEP.includes(kind))
+      void pushTo(
+        userIds,
+        (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, timeZone), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
+        12 * 3600,
+      );
     for (const id of new Set(userIds)) {
       const u = await storage.getUser(id);
       if (!u || u.status === 'banned') continue;
-      const m = eventMailText(u.lang, kind, { name: u.name, event: ev.name, startsAt: ev.startsAt, where, link, by }, timeZone);
+      const m = eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone);
       try {
         await mailer({ to: u.email, ...m });
       } catch (e) {

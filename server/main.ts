@@ -10,6 +10,7 @@
 //   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM – outgoing mail
 //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET – "Continue with Google" (Google Cloud: OAuth client,
 //                    redirect URI <PUBLIC_URL>/api/auth/google/callback); without them it is off
+//   PUSH           – 'log': print the notifications' addresses instead of sending them (the tests)
 //   PORT           – default 3002 (Passenger sets its own)
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -48,6 +49,8 @@ async function main() {
     storage,
     secret,
     mailer: createMailer(env),
+    push: env.PUSH === 'log' ? async (r) => (console.log(`play: push to ${r.url}`), 201) : undefined,
+    every: (ms, fn) => void setInterval(fn, ms).unref(),
     publicUrl: (env.PUBLIC_URL ?? (production ? 'https://play.macsok.org' : 'http://localhost:5174')).replace(/\/$/, ''),
     adminEmails: (env.ADMIN_EMAILS ?? '').split(','),
     secureCookies: production && env.COOKIE_SECURE !== '0',

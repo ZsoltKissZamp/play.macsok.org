@@ -888,6 +888,16 @@ export const nl: Record<Key, string> = {
   data_deleted: 'Je account is verwijderd.',
 
   // add to home screen (iOS)
+  push_title: 'Meldingen',
+  push_text: 'We laten het je weten als jij aan de beurt bent in de wachtrij, als je reservering over 5 minuten eindigt, als je wedstrijd naar een tafel wordt geroepen en als een van je evenementen verandert. Per apparaat in te stellen.',
+  push_turn_on: 'Inschakelen op dit apparaat',
+  push_turn_off: 'Uitschakelen op dit apparaat',
+  push_is_on: 'Ingeschakeld op dit apparaat.',
+  push_denied: 'De browser blokkeert meldingen van deze site. Sta ze toe in de browserinstellingen en schakel ze daarna hier in.',
+  push_install: 'Op iPhone en iPad werkt het alleen vanaf het beginscherm: zet de app daar neer (Deel → Zet op beginscherm), open hem daar en schakel het hier in.',
+  push_none: 'Deze browser kan geen meldingen tonen.',
+  push_offer: 'Laat het me weten als het zover is',
+  err_push: 'De meldingen konden niet worden ingeschakeld. Probeer het opnieuw.',
   install_title: 'Zet hem op je beginscherm',
   install_text: 'Dan opent hij als een app, met één tik, zonder adresbalk.',
   install_step1: 'Tik op de deelknop',

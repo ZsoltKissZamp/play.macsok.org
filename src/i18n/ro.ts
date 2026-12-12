@@ -888,6 +888,16 @@ export const ro: Record<Key, string> = {
   data_deleted: 'Contul tău a fost șters.',
 
   // add to home screen (iOS)
+  push_title: 'Notificări',
+  push_text: 'Te anunțăm când îți vine rândul, când rezervarea ta expiră în 5 minute, când meciul tău este chemat la masă și când se schimbă un eveniment al tău. Se setează separat pe fiecare dispozitiv.',
+  push_turn_on: 'Activează pe acest dispozitiv',
+  push_turn_off: 'Dezactivează pe acest dispozitiv',
+  push_is_on: 'Activate pe acest dispozitiv.',
+  push_denied: 'Browserul blochează notificările acestui site. Permite-le în setările browserului, apoi activează-le aici.',
+  push_install: 'Pe iPhone și iPad funcționează doar de pe ecranul principal: adaugă aplicația acolo (Partajare → Adaugă la ecranul principal), deschide-o de acolo și activează aici.',
+  push_none: 'Acest browser nu poate afișa notificări.',
+  push_offer: 'Anunță-mă când e timpul',
+  err_push: 'Notificările nu au putut fi activate. Încearcă din nou.',
   install_title: 'Adaug-o pe ecranul principal',
   install_text: 'Așa se deschide ca o aplicație, dintr-o atingere, fără bara de adrese.',
   install_step1: 'Atinge butonul Partajează',

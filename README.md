@@ -28,6 +28,7 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 - Nyitvatartás (nem kötelező, PLAN.md 20.): a helyszín kezelésénél naponta egy idősáv, éjfél után is; a helyszín oldalán mindenki látja. Kérhető, hogy a pult magától nyisson és zárjon; a kézi nyitás vagy zárás a következő váltásig érvényes.
 - Sebesség: a ritkábban használt oldalak (admin, pult, verseny, profil, statisztika) az első megnyitáskor töltődnek le; a `public/assets` fájlok egy évig tárolhatók a böngészőben. Ha frissítés után egy nyitva maradt oldal már nem létező fájlt kér, az app magától újratölt. A helyszínek és események listájához a szerver csak a megváltozott sorokat olvassa be újra (`server/docCache.ts`, az `updated_at` alapján: aki kézzel ír az adatbázisba, növelje azt is). A listákból kapott dokumentum csak olvasható.
 - Új verseny utolsó lépése: becsült időtartam a meccsek, az asztalok és a szabályok alapján (`shared/engine/estimate.ts`). Egy meccs hossza, a vég nélküli rendszereknél a körök száma is átállítható; a becslés a versenyt nem korlátozza. Ha a becslés szerint az esemény (vagy a foglalás) vége után érne véget, figyelmeztet.
+- Értesítések (web push): a Profil oldalon, illetve sorban állás, futó foglalás és meccsre várás közben egy gombbal kapcsolható be, eszközönként (legfeljebb 5). Szól, ha a sorban állóra kerül a sor, 5 perccel a foglalás lejárta előtt, ha a meccse asztalt kap, és eseménynél meghívás, bekerülés, változás, lemondás és emlékeztető esetén. Kilépéskor az adott eszközön megszűnik, jelszócsere és tiltás után a régi eszközök nem kapnak többet. iPhone-on csak a főképernyőre kitett appból működik. Külön beállítás nem kell hozzá: a kulcs a `SESSION_SECRET`-ből készül; a szerver csak a böngészőgyártók szolgáltatásait hívja (`server/push/`), az üzenet titkosítva megy. A megjelenítés: `public/sw.js`.
 - Hibajelzés képpel: az asztal oldalán a „Hibát jelzek” mellé egy fénykép is csatolható. A pult a Hibajelzések fülön, az adminok a naplóban látják, rajtuk kívül csak a beküldő nyithatja meg; a naplóbejegyzéssel együtt törlődik.
 - Főoldal: ha a helyszíneken legalább kétféle sportág van, a lista sportágra szűrhető (`?sport=`, a „← Vissza” megtartja).
 - Helyszín oldala: aki szerkesztheti, annak „Módosítás”, aki a pultját kezelheti, annak „Pult” gomb. Az egyedi oldalakon (helyszín, asztal, esemény, verseny, pult, kezelés) „← Vissza” visz a szülőoldalra, vagy arra a listára, ahonnan megnyitották.
@@ -48,7 +49,7 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 - Admin: helyszínek, asztalok (átnevezés, ki- és bekapcsolás, új QR-kód), nyomtatható QR-matricák, beállítások, napló (ki, mikor, melyik asztalnál, név szerint), felhasználók: szerepkör és tiltás.
 - Nyelvek: hu (forrás), ro, en, de, es, fr, it, pt, nl, pl, cs, sk – a felület és a levelek is. Új nyelv: `src/i18n/<kód>.ts` + `LANGS` (`src/i18n/index.ts`) + `server/mail/`; a fordító ellenőrzi, hogy minden kulcs megvan, a teszt pedig a `{paraméterek}`et. Minden nyelv külön fájl (chunk): a böngésző csak a használtat tölti le.
 
-A 2. fázis tervei a [PLAN.md](PLAN.md)-ben vannak: web push, statisztika.
+A 2. fázis tervei a [PLAN.md](PLAN.md)-ben vannak: statisztika.
 
 ## Fejlesztés
 
@@ -108,5 +109,7 @@ Környezeti változók:
 Ezután: **Node.js aktivieren**, és minden deploy után **App neu starten**. Ellenőrzés: `https://play.macsok.org/api/health` → `{"ok":true}`.
 
 Esemény-emlékeztetők (24 órával a kezdés előtt): a Pleskben **Geplante Aufgaben → Aufgabe hinzufügen → URL abrufen**, óránként: `https://play.macsok.org/api/cron?key=<CRON_SECRET>`. Többszöri hívás sem küld kétszer emlékeztetőt.
+
+Az időhöz kötött értesítéseket (lejáró foglalás, sorra kerülés) a szerver 20 másodpercenként és minden kérésnél nézi. Ha senki nem használja az appot, a Plesk leállíthatja; hogy ilyenkor se maradjon el értesítés, vegyél fel egy percenkénti **URL abrufen** feladatot erre: `https://play.macsok.org/api/health`.
 
 Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Admin oldalon hozd létre a helyszínt az asztalokkal együtt. Nyomtasd ki a QR-matricákat. Ha a pultos már regisztrált, a létrehozáskor megadhatod az e-mail-címét; különben később, az Admin → Felhasználók oldalon. További pultosokat az Admin → Felhasználók oldalon lehet hozzárendelni; a pult eszközén mindenki a saját fiókjával lép be.

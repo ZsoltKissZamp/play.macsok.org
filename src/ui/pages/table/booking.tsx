@@ -5,6 +5,7 @@ import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../
 import { useT } from '../../../i18n';
 import { Card, confirmLink, Qr } from '../../components';
 import { fmtLeft, fmtLength, fmtTime } from '../../lib/format';
+import { PushOffer } from '../../components/Push';
 import { useMe, useNow } from '../../lib/hooks';
 import { GameChoice } from './game';
 
@@ -117,6 +118,7 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
         </p>
       </Card>
       {soon && mine.ball === 'out' && <div className="alert alert-warn">{t('t_ending_soon')}</div>}
+      <PushOffer />
 
       <Card>
         <div className="row">

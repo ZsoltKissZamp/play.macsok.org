@@ -899,6 +899,16 @@ export const hu = {
   data_deleted: 'A fiókodat töröltük.',
 
   // add to home screen (iOS)
+  push_title: 'Értesítések',
+  push_text: 'Szólunk, ha te jössz a sorban, ha 5 perc múlva lejár a foglalásod, ha asztalhoz hívják a meccsedet, és ha változik egy eseményed. Eszközönként külön kapcsolható.',
+  push_turn_on: 'Bekapcsolás ezen az eszközön',
+  push_turn_off: 'Kikapcsolás ezen az eszközön',
+  push_is_on: 'Ezen az eszközön be van kapcsolva.',
+  push_denied: 'A böngésző letiltotta az értesítéseket ennek az oldalnak. A böngésző beállításaiban engedélyezheted, utána itt kapcsold be.',
+  push_install: 'iPhone-on és iPaden csak a főképernyőről működik: tedd ki az appot a főképernyőre (Megosztás → Főképernyőhöz adás), nyisd meg onnan, és itt kapcsold be.',
+  push_none: 'Ez a böngésző nem tud értesítést küldeni.',
+  push_offer: 'Szóljatok, ha idő van',
+  err_push: 'Az értesítéseket nem sikerült bekapcsolni. Próbáld újra.',
   install_title: 'Tedd ki a főképernyőre',
   install_text: 'Így appként, egy koppintással nyílik, címsor nélkül.',
   install_step1: 'Koppints a Megosztás gombra',

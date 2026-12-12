@@ -49,6 +49,8 @@ export interface Booking {
   ball: BallState;
   ballOutAt?: number;
   ballBackAt?: number;
+  /** The end its player was told about on their phone (shared/logic/notices.ts). */
+  toldEnd?: number;
   /** A game for the stats (PLAN.md 16.): its format and who is in it. */
   game?: GameSession;
   /** The event that holds the tournaments played at this booking. */
@@ -64,6 +66,8 @@ export interface QueueEntry {
   userName: string;
   joinedAt: number;
   refreshedAt: number;
+  /** When they were told on their phone that it is their turn. */
+  toldAt?: number;
 }
 
 export interface Intent {
