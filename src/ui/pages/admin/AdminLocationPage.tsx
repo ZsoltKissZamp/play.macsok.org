@@ -7,12 +7,14 @@ import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { HoursForm } from '../../components/Hours';
 import { ExceptionsForm } from '../../components/HoursExceptions';
+import { QrStickers } from '../../components/QrStickers';
 import { Tabs } from '../../components/Tabs';
 import { BackLink, Card, ErrorBox, fromHere, HiddenBadge, Loading, SportLabel, StateBadge, UnofficialTag } from '../../components';
 import { fmtDateTime, lockKey } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { locKey, useLocId } from '../../lib/where';
 import { EventList } from '../event';
+import { Photos } from '../location/Photos';
 import { FeaturesCard } from './Features';
 import { LocationUsers } from './LocationUsers';
 import { OfficialBox } from './OfficialBox';
@@ -73,15 +75,9 @@ export function AdminLocationPage() {
           {loc.name} <HiddenBadge isPublic={loc.public} /> <UnofficialTag official={loc.official} />
         </h1>
         <div className="row">
-          <Link className="btn btn-sm" to={`/admin/l/${locKey(id)}/qr`}>
-            {t('admin_qr_sheet')}
-          </Link>
           {/* Admins have no bar button in the menu, but may work any bar. */}
           <Link className="btn btn-sm" to={`/bar/${locKey(id)}`} state={fromHere(`/admin/l/${locKey(id)}`)}>
             {t('nav_bar')}
-          </Link>
-          <Link className="btn btn-sm" to={`/l/${locKey(id)}/photos`}>
-            {t('photos_manage')}
           </Link>
         </div>
       </div>
@@ -244,6 +240,8 @@ export function AdminLocationPage() {
               </>
             ),
           },
+          { id: 'qr', label: t('tab_qr'), content: <QrStickers name={loc.name} tables={loc.tables} /> },
+          { id: 'photos', label: t('photos_manage'), content: <Photos id={id} /> },
           { id: 'events', label: t('ev_title'), content: <EventList locationId={id} manage /> },
           {
             id: 'staff',
@@ -280,7 +278,7 @@ export function AdminLocationPage() {
                     <p className="muted small">{t('off_bar_hint')}</p>
                   )}
                   {admin && (
-                    <Link className="btn btn-sm self-start" to="/admin/users">
+                    <Link className="btn btn-sm self-start" to="/admin?tab=users">
                       {t('admin_users')}
                     </Link>
                   )}

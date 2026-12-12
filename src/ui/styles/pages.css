@@ -52,6 +52,8 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
   body, :root { background: #fff; }
   .main { padding: 0; max-width: none; }
   .stickers { grid-template-columns: repeat(2, 1fr); }
+  /* The stickers' tab: without the rest of its page. */
+  .stack:has(> .tab-panel:not([hidden]) .stickers) > :not(.tab-panel) { display: none !important; }
 }
 
 @media (max-width: 520px) {

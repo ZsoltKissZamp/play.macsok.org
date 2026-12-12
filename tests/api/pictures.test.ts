@@ -200,7 +200,7 @@ describe('API: pictures', () => {
     expect(mail.subject).toContain('Hiba');
     expect(mail.text).toContain('A foglalás gomb nem megy');
     expect(mail.text).toContain('Képek: 2 db');
-    expect(mail.text).toContain('https://play.test/#/admin/feedback');
+    expect(mail.text).toContain('https://play.test/#/admin?tab=feedback');
     s.tick(1000);
     await anna('POST', '/api/feedback', { kind: 'nonsense', text: 'Jó lenne sötét mód' });
 

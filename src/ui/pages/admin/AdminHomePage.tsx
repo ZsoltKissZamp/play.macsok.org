@@ -1,6 +1,6 @@
-// The admins' start page: every location, a new one, table types, sign-ups.
+// The admins' start page: every location and event, a new location, feedback, users, table types, sign-ups.
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, TableTypesRes } from '../../../../shared/api';
 import { MAX_NEW_TABLES } from '../../../../shared/types';
 import { api } from '../../../api';
@@ -11,6 +11,8 @@ import { fmtDateTime } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { EventList } from '../event';
+import { AdminFeedback } from '../info/Feedback';
+import { AdminUsers } from './AdminUsers';
 import { SignupSources } from './signups';
 import { AdminTableTypes } from './tableTypes';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
@@ -19,6 +21,7 @@ export function AdminHomePage() {
   const t = useT();
   const me = useMe();
   const nav = useNavigate();
+  const { search } = useLocation();
   const locs = usePoll(() => api<AdminLocationSummary[]>('GET', '/admin/locations'), [], 0);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -32,7 +35,7 @@ export function AdminHomePage() {
   const openFeedback = feedback.data?.filter((f) => !f.doneAt).length ?? 0;
   const act = useAction();
   const user = me?.user;
-  if (!user) return <Navigate to="/login?next=/admin" replace />;
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(`/admin${search}`)}`} replace />;
   if (user.role !== 'admin') return <ErrorBox error="err_forbidden" />;
   const mine = locs.data?.filter((l) => !l.deletedAt);
   const deleted = locs.data?.filter((l) => l.deletedAt) ?? [];
@@ -40,18 +43,7 @@ export function AdminHomePage() {
   const changed = mine?.filter((l) => l.changedAt) ?? [];
   return (
     <div className="stack">
-      <div className="row between">
-        <h1>{t('admin_title')}</h1>
-        <div className="row">
-          <Link className="btn btn-sm" to="/admin/feedback">
-            💬 {t('admin_feedback')}
-            {openFeedback > 0 && <span className="badge badge-warn">{t('admin_feedback_new', { n: openFeedback })}</span>}
-          </Link>
-          <Link className="btn btn-sm" to="/admin/users">
-            {t('admin_users')}
-          </Link>
-        </div>
-      </div>
+      <h1>{t('admin_title')}</h1>
       <Tabs
         tabs={[
           {
@@ -194,6 +186,8 @@ export function AdminHomePage() {
               </>
             ),
           },
+          { id: 'feedback', label: t('admin_feedback'), count: openFeedback, content: <AdminFeedback list={feedback} /> },
+          { id: 'users', label: t('admin_users'), content: <AdminUsers /> },
           { id: 'types', label: t('tt_admin_title'), count: types.data?.requests.filter((x) => x.status === 'pending').length, content: <AdminTableTypes res={types} /> },
           { id: 'signups', label: t('tab_signups'), content: <SignupSources /> },
         ]}

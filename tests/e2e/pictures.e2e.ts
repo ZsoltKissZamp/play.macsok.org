@@ -25,7 +25,7 @@ const widthOf = (page: Page, selector: string) =>
 
 test('a location’s photo: the list loads its small version', async ({ as }) => {
   const bar = await as('pult');
-  await bar.goto(`/#/l/${SLUG}/photos`);
+  await bar.goto(`/#/bar/${SLUG}?tab=photos`);
   await bar.locator('input[name=photo]').first().setInputFiles(await picture(bar, 2400, 1600));
   await expect(bar.locator('.photo-grid img')).toHaveCount(1);
 
@@ -48,7 +48,7 @@ test('a photo from before gets its small version when the bar opens the page', a
   const noSmall = async () => (await call<{ noSmall: string[] }>(bar, 'GET', path)).noSmall.length;
   await call(bar, 'POST', path, { data });
   expect(await noSmall()).toBe(1);
-  await bar.goto(`/#/l/${SLUG}/photos`);
+  await bar.goto(`/#/bar/${SLUG}?tab=photos`);
   await expect.poll(noSmall).toBe(0);
 });
 

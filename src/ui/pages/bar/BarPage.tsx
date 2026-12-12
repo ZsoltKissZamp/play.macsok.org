@@ -5,6 +5,7 @@ import type { BarRes, TableView } from '../../../../shared/api';
 import { api, noteServerTime } from '../../../api';
 import { useT } from '../../../i18n';
 import { BarAlert } from '../../components/Hours';
+import { QrStickers } from '../../components/QrStickers';
 import { Scanner } from '../../components/Scanner';
 import { Tabs } from '../../components/Tabs';
 import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, tokenOfScan } from '../../components';
@@ -12,6 +13,7 @@ import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../../lib/for
 import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
 import { locKey, useLocId } from '../../lib/where';
 import { EventList } from '../event';
+import { Photos } from '../location/Photos';
 import { CodeDialog, ConfirmDialog, LockDialog, type Post, RejectDialog } from './dialogs';
 
 export function BarPage() {
@@ -100,13 +102,6 @@ function BarView({
       <div className="row between">
         <h1>{t('bar_title', { name: loc.name })}</h1>
         <span className="row">
-          {/* The bar can show or reprint the table stickers (e.g. a torn one) itself. */}
-          <Link className="btn" to={`/bar/${locKey(id)}/qr`}>
-            {t('admin_qr_sheet')}
-          </Link>
-          <Link className="btn" to={`/l/${locKey(id)}/photos`}>
-            {t('photos_manage')}
-          </Link>
           {loc.barOpen ? (
             <button className="btn btn-danger" disabled={act.busy} onClick={() => confirm(t('bar_close_confirm')) && post('/open', { open: false })}>
               {t('bar_close_btn')}
@@ -342,6 +337,9 @@ function BarView({
               </>
             ),
           },
+          // The bar can show or reprint the table stickers (e.g. a torn one) itself.
+          { id: 'qr', label: t('tab_qr'), content: <QrStickers name={loc.name} tables={loc.tables} /> },
+          { id: 'photos', label: t('photos_manage'), content: <Photos id={id} /> },
         ]}
       />
     </div>

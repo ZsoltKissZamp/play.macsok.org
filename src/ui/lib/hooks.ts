@@ -17,6 +17,8 @@ export function useNow(ms = 1000): number {
  * Loads data and reloads it every `everyMs` while the page is visible. `set` lets an action
  * put a fresher answer in place right away.
  */
+export type Poll<T> = ReturnType<typeof usePoll<T>>;
+
 export function usePoll<T>(load: () => Promise<T>, deps: unknown[], everyMs = 8000) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);

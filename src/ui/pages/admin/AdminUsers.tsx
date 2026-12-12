@@ -1,10 +1,10 @@
-// Users: search, filters, sort.
+// The admins' users tab: search, filters, sort.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { type AdminUserView, type LocationSummary, USER_FILTERS, USER_SORTS, type UserFilter, type UserSort } from '../../../../shared/api';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { Avatar, BackLink, ErrorBox, fromHere } from '../../components';
+import { Avatar, ErrorBox, fromHere } from '../../components';
 import { fmtDateTime } from '../../lib/format';
 import { useMe, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
@@ -12,7 +12,7 @@ import { UserDialog } from './UserDialog';
 import { UserLog } from './logs';
 import { sourceText } from './signups';
 
-export function AdminUsersPage() {
+export function AdminUsers() {
   const t = useT();
   const me = useMe();
   const [q, setQ] = useState('');
@@ -30,9 +30,8 @@ export function AdminUsersPage() {
   const locName = (id: string) => locs.data?.find((l) => l.id === id)?.name ?? (locs.data ? t('admin_deleted') : '…');
   if (me?.user?.role !== 'admin') return <ErrorBox error="err_forbidden" />;
   return (
-    <div className="stack">
-      <BackLink fallback="/admin" />
-      <h1>{t('admin_users')}</h1>
+    <>
+      <h2>{t('admin_users')}</h2>
       <p className="muted small">{t('admin_roles_text')}</p>
       <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="row between user-tools">
@@ -96,7 +95,7 @@ export function AdminUsersPage() {
                     </span>
                   )}
                   {u.locationBans.map((b) => (
-                    <Link key={b.locationId} to={`/admin/l/${locKey(b.locationId)}`} state={fromHere('/admin/users')} className="badge badge-busy" title={b.note}>
+                    <Link key={b.locationId} to={`/admin/l/${locKey(b.locationId)}`} state={fromHere('/admin?tab=users')} className="badge badge-busy" title={b.note}>
                       {t('loc_banned_at', { name: b.locationName })}
                     </Link>
                   ))}
@@ -132,6 +131,6 @@ export function AdminUsersPage() {
           onClose={() => setEditing(null)}
         />
       )}
-    </div>
+    </>
   );
 }

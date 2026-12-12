@@ -3,5 +3,3 @@
 export { ManagePage, NewOwnLocationPage } from './own';
 export { AdminHomePage } from './AdminHomePage';
 export { AdminLocationPage } from './AdminLocationPage';
-export { QrSheetPage } from './QrSheetPage';
-export { AdminUsersPage } from './AdminUsersPage';

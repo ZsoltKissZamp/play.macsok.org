@@ -1,6 +1,6 @@
 import { AtLocation, locKey } from '../ui/lib/where';
 import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { TERMS_VERSION } from '../../shared/account/legal';
 import { RULES_VERSION } from '../../shared/types';
 import { api, refreshMe } from '../api';
@@ -18,11 +18,10 @@ import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
 
 // What players rarely (or never) open is downloaded when it is first opened.
-const { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, NewOwnLocationPage, QrSheetPage } = pages(() => import('../ui/pages/admin'));
+const { AdminHomePage, AdminLocationPage, ManagePage, NewOwnLocationPage } = pages(() => import('../ui/pages/admin'));
 const { BarListPage, BarPage, ConfirmLinkPage } = pages(() => import('../ui/pages/bar'));
-const { AdminFeedbackPage, FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));
+const { FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));
 const { ScreenPage, TournamentPage, TournamentWizardPage } = pages(() => import('../ui/pages/tournament'));
-const { PhotosPage } = pages(() => import('../ui/pages/location/Photos'));
 const { ProfilePage } = pages(() => import('../ui/pages/account/Profile'));
 const { StatsPage } = pages(() => import('../ui/pages/account/Stats'));
 
@@ -147,6 +146,12 @@ function Header() {
   );
 }
 
+/** The address of a page that is a tab now: old links and mails still find it. */
+function ToTab({ of, tab }: { of: string; tab: string }) {
+  const { id } = useParams();
+  return <Navigate to={`${of}${id ? `/${encodeURIComponent(id)}` : ''}?tab=${tab}`} replace />;
+}
+
 /** Banners about the account, and the terms and rules gates before anything a player does. */
 function Gate() {
   const me = useMe();
@@ -162,7 +167,7 @@ function Gate() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/l/:id" element={<AtLocation><LocationPage /></AtLocation>} />
-          <Route path="/l/:id/photos" element={<AtLocation><PhotosPage /></AtLocation>} />
+          <Route path="/l/:id/photos" element={<ToTab of="/bar" tab="photos" />} />
           <Route path="/t/:qr" element={<TablePage />} />
           <Route path="/events/past" element={<EventArchivePage />} />
           <Route path="/my-events" element={<MyEventsPage />} />
@@ -183,18 +188,18 @@ function Gate() {
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/feedback" element={<FeedbackPage />} />
-          <Route path="/admin/feedback" element={<AdminFeedbackPage />} />
+          <Route path="/admin/feedback" element={<ToTab of="/admin" tab="feedback" />} />
           <Route path="/me/stats" element={<StatsPage />} />
           <Route path="/bar" element={<BarListPage />} />
           <Route path="/bar/:id" element={<AtLocation><BarPage /></AtLocation>} />
-          <Route path="/bar/:id/qr" element={<AtLocation><QrSheetPage bar /></AtLocation>} />
+          <Route path="/bar/:id/qr" element={<ToTab of="/bar" tab="qr" />} />
           <Route path="/c/:token" element={<ConfirmLinkPage />} />
           <Route path="/manage" element={<ManagePage />} />
           <Route path="/new-location" element={<NewOwnLocationPage />} />
           <Route path="/admin" element={<AdminHomePage />} />
-          <Route path="/admin/users" element={<AdminUsersPage />} />
+          <Route path="/admin/users" element={<ToTab of="/admin" tab="users" />} />
           <Route path="/admin/l/:id" element={<AtLocation><AdminLocationPage /></AtLocation>} />
-          <Route path="/admin/l/:id/qr" element={<AtLocation><QrSheetPage /></AtLocation>} />
+          <Route path="/admin/l/:id/qr" element={<ToTab of="/admin/l" tab="qr" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

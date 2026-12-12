@@ -1,20 +1,18 @@
-// Photos of a location and its tables: the bar and the admins add, order and remove them, and
+// Photos of a location and its tables, a tab of its bar's and admin page: the bar and the admins add, order and remove them, and
 // decide whether visitors who are not logged in may see them.
 import { useEffect, useRef } from 'react';
-import { locKey, useLocId } from '../../lib/where';
 import type { LocationView } from '../../../../shared/api';
 import { MAX_LOCATION_PHOTOS, MAX_TABLE_PHOTOS } from '../../../../shared/types';
 import { ApiError, api } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, Card, ErrorBox, Loading, PhotoButton } from '../../components';
+import { Card, ErrorBox, Loading, PhotoButton } from '../../components';
 import { useAction, usePoll } from '../../lib/hooks';
 import { imgUrl, smallImgUrl, toJpeg, toSmallJpeg } from '../../lib/images';
 
 type Res = { location: LocationView; noSmall: string[]; serverNow: number };
 
-export function PhotosPage() {
+export function Photos({ id }: { id: string }) {
   const t = useT();
-  const id = useLocId();
   const res = usePoll(() => api<Res>('GET', `/locations/${encodeURIComponent(id)}/photos`), [id], 60000);
   const act = useAction();
   const base = `/locations/${encodeURIComponent(id)}/photos`;
@@ -71,9 +69,7 @@ export function PhotosPage() {
   );
 
   return (
-    <div className="stack">
-      <BackLink fallback={`/l/${locKey(id)}`} />
-      <h1>{t('photos_title', { name: loc.name })}</h1>
+    <>
       <ErrorBox error={act.error} params={act.params} />
 
       <Card>
@@ -111,6 +107,6 @@ export function PhotosPage() {
         );
       })}
       {act.busy && <p className="muted">{t('photos_uploading')}</p>}
-    </div>
+    </>
   );
 }

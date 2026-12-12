@@ -5,15 +5,16 @@ const PAGES: Record<Who, string[]> = {
   guest: ['/', `/l/${SLUG}`, '/login', '/register', '/forgot', '/terms', '/privacy', '/rules', '/events/past'],
   user: ['/', `/l/${SLUG}`, '/new-location', '/manage', '/profile', '/feedback', '/my-events', '/me/stats', '/rules'],
   jatekos: ['/', `/l/${SLUG}`, '/me/stats'],
-  pult: ['/bar', `/bar/${SLUG}`, `/bar/${SLUG}?tab=events`, `/bar/${SLUG}/qr`, `/l/${SLUG}/photos`, `/l/${SLUG}/events/new`],
+  pult: ['/bar', `/bar/${SLUG}`, `/bar/${SLUG}?tab=events`, `/bar/${SLUG}?tab=qr`, `/bar/${SLUG}?tab=photos`, `/l/${SLUG}/events/new`],
   admin: [
     '/admin',
-    '/admin/users',
-    '/admin/feedback',
+    '/admin?tab=users',
+    '/admin?tab=feedback',
     `/admin/l/${SLUG}`,
     `/admin/l/${SLUG}?tab=tables`,
     `/admin/l/${SLUG}?tab=staff`,
-    `/admin/l/${SLUG}/qr`,
+    `/admin/l/${SLUG}?tab=qr`,
+    `/admin/l/${SLUG}?tab=photos`,
     `/bar/${SLUG}`,
     `/l/${SLUG}/events/new`,
   ],
@@ -32,8 +33,7 @@ for (const who of Object.keys(PAGES) as Who[])
         await page.goto('about:blank');
         await page.goto(`/#${path}`);
         const main = page.locator('main');
-        // The QR sheets have no heading, only the stickers.
-        await expect(main.locator('h1, h2, .sticker').first()).toBeVisible();
+        await expect(main.locator('h1, h2').first()).toBeVisible();
         await page.waitForLoadState('networkidle');
         await expect(main).not.toContainText('Nem található');
         await expect(main).not.toContainText('Hiba történt az oldal megjelenítésekor');
@@ -41,6 +41,26 @@ for (const who of Object.keys(PAGES) as Who[])
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} is wider than the phone`).toBeLessThanOrEqual(0);
       });
   });
+
+test('the pages that became tabs: their old addresses, and only the stickers are printed', async ({ as }) => {
+  const page = await as('admin');
+  const tab = page.locator('[role=tab][aria-selected=true]');
+  for (const [path, name] of [
+    ['/admin/users', 'Felhasználók'],
+    ['/admin/feedback', 'Visszajelzések'],
+    [`/admin/l/${SLUG}/qr`, 'QR-matricák'],
+    [`/l/${SLUG}/photos`, 'Képek'],
+    [`/bar/${SLUG}/qr`, 'QR-matricák'],
+  ]) {
+    await page.goto(`/#${path}`);
+    await expect(tab).toContainText(name);
+  }
+  await expect(page.locator('.sticker').first()).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.sticker').first()).toBeVisible();
+  await expect(page.locator('main h1')).toBeHidden();
+  await expect(page.locator('.bar-scan')).toBeHidden();
+});
 
 test('an old address with the location’s id still opens it, under its name', async ({ as }) => {
   const page = await as('guest');

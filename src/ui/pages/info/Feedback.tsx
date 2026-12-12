@@ -1,7 +1,7 @@
 // Feedback: a logged-in user writes what is wrong or what they would like, with screenshots if
 // they want; the admins read it on their own page.
 import { useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { AdminFeedbackView } from '../../../../shared/api';
 import { OPERATOR } from '../../../../shared/account/legal';
 import { FEEDBACK_KINDS, MAX_FEEDBACK_IMAGES, MAX_FEEDBACK_TEXT, type FeedbackKind } from '../../../../shared/types';
@@ -9,7 +9,7 @@ import { ApiError, api } from '../../../api';
 import { useT, type Key } from '../../../i18n';
 import { Avatar, BackLink, Card, ErrorBox, Gallery, Loading, PhotoButton } from '../../components';
 import { fmtDateTime } from '../../lib/format';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { type Poll, useAction, useMe } from '../../lib/hooks';
 import { toJpeg } from '../../lib/images';
 
 const kindKey = (k: FeedbackKind): Key => `fb_kind_${k}` as Key;
@@ -139,28 +139,23 @@ export function FeedbackPage() {
   );
 }
 
-// ------------------------------------------------------------------ the admins' list
+// ------------------------------------------------------------------ the admins' tab
 
-export function AdminFeedbackPage() {
+/** `list`: the admins' page has it already, for the tab's count. */
+export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
   const t = useT();
-  const me = useMe();
   const [showDone, setShowDone] = useState(false);
-  const list = usePoll(() => api<AdminFeedbackView[]>('GET', '/admin/feedback'), [], 0);
   const act = useAction();
-  const user = me?.user;
-  if (!user) return <Navigate to="/login?next=/admin/feedback" replace />;
-  if (user.role !== 'admin') return <ErrorBox error="err_forbidden" />;
   const all = list.data;
   const open = all?.filter((f) => !f.doneAt).length ?? 0;
   const shown = all?.filter((f) => showDone || !f.doneAt);
   const change = (fn: () => Promise<unknown>) => void act.run(fn).then((r) => r && list.reload());
   return (
-    <div className="stack">
-      <BackLink to="/admin" />
+    <>
       <div className="row between">
-        <h1>
+        <h2>
           {t('admin_feedback')} {open > 0 && <span className="badge badge-warn">{t('admin_feedback_new', { n: open })}</span>}
-        </h1>
+        </h2>
         <label className="check-row">
           <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
           {t('admin_feedback_show_done')}
@@ -214,6 +209,6 @@ export function AdminFeedbackPage() {
           </Card>
         ))
       )}
-    </div>
+    </>
   );
 }
