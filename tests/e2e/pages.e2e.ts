@@ -2,8 +2,8 @@
 import { call, expect, LOCATION, SLUG, inHours, test, tournamentEvent, type Who } from './fixtures';
 
 const PAGES: Record<Who, string[]> = {
-  guest: ['/', `/l/${SLUG}`, '/login', '/register', '/forgot', '/terms', '/privacy', '/rules', '/events/past'],
-  user: ['/', `/l/${SLUG}`, '/new-location', '/manage', '/profile', '/feedback', '/my-events', '/me/stats', '/rules'],
+  guest: ['/', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/login', '/register', '/forgot', '/terms', '/privacy', '/rules', '/events/past'],
+  user: ['/', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/new-location', '/manage', '/profile', '/feedback', '/my-events', '/me/stats', '/rules'],
   jatekos: ['/', `/l/${SLUG}`, '/me/stats'],
   pult: ['/bar', `/bar/${SLUG}`, `/bar/${SLUG}?tab=events`, `/bar/${SLUG}?tab=qr`, `/bar/${SLUG}?tab=photos`, `/l/${SLUG}/events/new`],
   admin: [

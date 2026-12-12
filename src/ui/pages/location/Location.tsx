@@ -1,4 +1,6 @@
+// A location, for its visitors: its tables, events, and who is coming, in tabs.
 import { BarAlert, HoursCard } from '../../components/Hours';
+import { Tabs } from '../../components/Tabs';
 import { locKey, useLocId } from '../../lib/where';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -62,93 +64,111 @@ export function LocationPage() {
       )}
       <BarAlert loc={loc} />
 
-      <EventList locationId={loc.id} />
+      <Tabs
+        key={id}
+        tabs={[
+          {
+            id: 'tables',
+            label: t('loc_tables'),
+            content: (
+              <>
+                <div className="grid">
+                  {loc.tables.map((tb) => (
+                    <Card key={tb.id}>
+                      <div className="row between">
+                        <h3>{tb.name}</h3>
+                        <StateBadge state={tb.state} />
+                      </div>
+                      <p className="muted small">
+                        {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt) })}
+                        {tb.state === 'locked' && tb.lockReason && t(lockKey(tb.lockReason))}
+                        {tb.lockNote && tb.eventId && ` – ${tb.lockNote}`}
+                        {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
+                        {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
+                      </p>
+                      <TableDetails table={tb} />
+                      {tb.photos && <Gallery ids={tb.photos} alt={tb.name} small />}
+                    </Card>
+                  ))}
+                </div>
 
-      <h2>{t('loc_tables')}</h2>
-      <div className="grid">
-        {loc.tables.map((tb) => (
-          <Card key={tb.id}>
-            <div className="row between">
-              <h3>{tb.name}</h3>
-              <StateBadge state={tb.state} />
-            </div>
-            <p className="muted small">
-              {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt) })}
-              {tb.state === 'locked' && tb.lockReason && t(lockKey(tb.lockReason))}
-              {tb.lockNote && tb.eventId && ` – ${tb.lockNote}`}
-              {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
-              {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
-            </p>
-            <TableDetails table={tb} />
-            {tb.photos && <Gallery ids={tb.photos} alt={tb.name} small />}
-          </Card>
-        ))}
-      </div>
+                {loc.hours && <HoursCard hours={loc.hours} />}
 
-      {loc.hours && <HoursCard hours={loc.hours} />}
-
-      {me?.user && loc.features.ranking && <RankingCard id={loc.id} />}
-
-      <h2>{t('loc_intents')}</h2>
-      {!me?.user ? (
-        <Card>
-          <p className="muted">{t('loc_intents_login')}</p>
-          <Link className="btn btn-primary" to={`/login?next=/l/${locKey(id)}`}>
-            {t('auth_login')}
-          </Link>
-        </Card>
-      ) : (
-      <Card>
-        {loc.intents.length === 0 && <p className="muted">{t('loc_no_intents')}</p>}
-        <ul className="list">
-          {loc.intents.map((i) => (
-            <li key={i.id} className="stack">
-              <div className="row between">
-                <span>
-                  <b>{i.userName}</b> {i.mine && <span className="muted">{t('loc_intent_mine')}</span>}
-                </span>
-                <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at), length: fmtLength(t, i.minutes) })}</span>
-                {i.mine ? (
-                  <button
-                    className="btn btn-sm"
-                    disabled={act.busy}
-                    onClick={() => act.run(() => api<Res>('DELETE', `/locations/${id}/intents/${i.id}`)).then((r) => r && res.set(r))}
-                  >
-                    {t('loc_intent_remove')}
-                  </button>
+                {me?.user && loc.features.ranking && <RankingCard id={loc.id} />}
+              </>
+            ),
+          },
+          { id: 'events', label: t('ev_title'), content: <EventList locationId={loc.id} /> },
+          {
+            id: 'intents',
+            label: t('loc_intents'),
+            count: loc.intents.length,
+            content: (
+              <>
+                {!me?.user ? (
+                  <Card>
+                    <p className="muted">{t('loc_intents_login')}</p>
+                    <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent(`/l/${locKey(id)}?tab=intents`)}`}>
+                      {t('auth_login')}
+                    </Link>
+                  </Card>
                 ) : (
-                  <button
-                    className={`btn btn-sm ${i.joined ? '' : 'btn-primary'}`}
-                    disabled={act.busy}
-                    aria-pressed={i.joined}
-                    onClick={() =>
-                      act.run(() => api<Res>(i.joined ? 'DELETE' : 'POST', `/locations/${id}/intents/${i.id}/join`)).then((r) => r && res.set(r))
-                    }
-                  >
-                    {i.joined ? t('loc_join_leave') : t('loc_join')}
-                  </button>
+                <Card>
+                  {loc.intents.length === 0 && <p className="muted">{t('loc_no_intents')}</p>}
+                  <ul className="list">
+                    {loc.intents.map((i) => (
+                      <li key={i.id} className="stack">
+                        <div className="row between">
+                          <span>
+                            <b>{i.userName}</b> {i.mine && <span className="muted">{t('loc_intent_mine')}</span>}
+                          </span>
+                          <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at), length: fmtLength(t, i.minutes) })}</span>
+                          {i.mine ? (
+                            <button
+                              className="btn btn-sm"
+                              disabled={act.busy}
+                              onClick={() => act.run(() => api<Res>('DELETE', `/locations/${id}/intents/${i.id}`)).then((r) => r && res.set(r))}
+                            >
+                              {t('loc_intent_remove')}
+                            </button>
+                          ) : (
+                            <button
+                              className={`btn btn-sm ${i.joined ? '' : 'btn-primary'}`}
+                              disabled={act.busy}
+                              aria-pressed={i.joined}
+                              onClick={() =>
+                                act.run(() => api<Res>(i.joined ? 'DELETE' : 'POST', `/locations/${id}/intents/${i.id}/join`)).then((r) => r && res.set(r))
+                              }
+                            >
+                              {i.joined ? t('loc_join_leave') : t('loc_join')}
+                            </button>
+                          )}
+                        </div>
+                        {i.joiners.length > 0 && <p className="muted small">{t('loc_joiners', { names: i.joiners.join(', ') })}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
                 )}
-              </div>
-              {i.joiners.length > 0 && <p className="muted small">{t('loc_joiners', { names: i.joiners.join(', ') })}</p>}
-            </li>
-          ))}
-        </ul>
-      </Card>
-      )}
 
-      {me?.user && (
-        <IntentForm
-          key={mine?.id ?? 'new'}
-          busy={act.busy}
-          onSend={(at, minutes) =>
-            act.run(() => api<Res>('POST', `/locations/${id}/intents`, { at, minutes })).then((r) => {
-              if (r) res.set(r);
-              void api('GET', '/me');
-            })
-          }
-        />
-      )}
-      <ErrorBox error={act.error} />
+                {me?.user && (
+                  <IntentForm
+                    key={mine?.id ?? 'new'}
+                    busy={act.busy}
+                    onSend={(at, minutes) =>
+                      act.run(() => api<Res>('POST', `/locations/${id}/intents`, { at, minutes })).then((r) => {
+                        if (r) res.set(r);
+                        void api('GET', '/me');
+                      })
+                    }
+                  />
+                )}
+                <ErrorBox error={act.error} />
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

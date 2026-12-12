@@ -154,8 +154,12 @@ test('"My event" in the header opens it without "Back"; from a list "Back" leads
   await expect(player.locator('.back-link')).toHaveCount(0);
 
   await player.goto(`/#/l/${SLUG}`);
+  await player.getByRole('tab', { name: 'Események' }).click();
   await player.locator('main a.card-link', { hasText: 'Egyetlen kupa' }).click();
   await expect(player.locator('.back-link')).toBeVisible();
+  // Back on the tab it was opened from.
+  await player.locator('.back-link').click();
+  await expect(player.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
   // Not signed up: an event like any other.
   await call(player, 'DELETE', `/events/${id}/register`);
   await player.goto(`/#/e/${id}`);

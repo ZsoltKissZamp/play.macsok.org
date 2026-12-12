@@ -107,7 +107,8 @@ export function EventList({ locationId, manage = false, locations }: { locationI
     </p>
   ) : null;
   if (!list.data) return null;
-  if (!list.data.length && !at.length) return archive;
+  // On the home page the list is only there when it has something.
+  if (!list.data.length && !at.length && !locationId) return archive;
   return (
     <>
       <div className="row between">
