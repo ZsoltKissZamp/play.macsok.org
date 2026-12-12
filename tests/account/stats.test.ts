@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canEditMatch, canStartNextRound, isComplete, startNextRound } from '../../shared/engine/tournament';
 import * as E from '../../shared/events';
-import { computeUserStats, placeOf, sessionsOf } from '../../shared/stats';
+import { computeUserStats, placeOf, sessionsOf } from '../../shared/account/stats';
 import { DEFAULT_SETTINGS, RULES_VERSION, type LocationDoc, type LogEvent, type User } from '../../shared/types';
 
 const MIN = 60_000;

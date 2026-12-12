@@ -1,6 +1,6 @@
 // The checks of an event's form, one message for each mistake: the form shows them at the
 // fields, and the server refuses with the same ones (shared/events parseEventInput).
-import type { ErrKey } from './errors';
+import type { ErrKey } from '../errors';
 
 const DAY = 24 * 60 * 60_000;
 /** The longest event there is (the texts of err_event_long_public say the 7 days too). */

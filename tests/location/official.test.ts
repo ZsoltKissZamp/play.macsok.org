@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Fail } from '../../shared/errors';
-import * as O from '../../shared/official';
+import * as O from '../../shared/location/official';
 import { DEFAULT_SETTINGS, OWN_MAX_TABLES, type LocationDoc } from '../../shared/types';
 
 const T0 = Date.UTC(2026, 11, 10, 12, 0);

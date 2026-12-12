@@ -3,12 +3,12 @@ import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import type { AdminLocationSummary, LocationUserView } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
-import { EVENT_MAX_MS } from '../../../../shared/eventForm';
-import { parseHours } from '../../../../shared/hours';
+import { EVENT_MAX_MS } from '../../../../shared/events/eventForm';
+import { parseHours } from '../../../../shared/location/hours';
 import * as L from '../../../../shared/logic';
-import * as O from '../../../../shared/official';
-import { freeSlug, setSlug } from '../../../../shared/slug';
-import { parseTableInfo } from '../../../../shared/tableInfo';
+import * as O from '../../../../shared/location/official';
+import { freeSlug, setSlug } from '../../../../shared/location/slug';
+import { parseTableInfo } from '../../../../shared/location/tableInfo';
 import {
   DEFAULT_SETTINGS,
   type Id,

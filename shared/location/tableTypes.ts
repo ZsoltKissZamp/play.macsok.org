@@ -1,7 +1,7 @@
 // The table type catalog (PLAN.md 15.), per sport: built-in brands, and the types a local admin
 // asked for and an admin approved. A table's make (Table.model) is one of its sport's labels.
-import { fail } from './errors';
-import { SPORTS, type Id, type Sport, type TableType } from './types';
+import { fail } from '../errors';
+import { SPORTS, type Id, type Sport, type TableType } from '../types';
 
 const builtin = (sport: Sport, brand: string): TableType => ({
   id: `builtin-${sport}-${brand.toLowerCase()}`,

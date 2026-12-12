@@ -1,14 +1,14 @@
 // A player's own summary: tournament matches and goals (team goals: who scored is not kept),
 // places, events, and the time at the tables. Pure functions over the log and the event
 // documents; the server reads those and caches the answer for a short while.
-import type { TournamentPlace, UserStats } from './api';
-import { bracketPlaces, modeById } from './engine/modes';
-import { goals } from './engine/result';
-import { computeStandings } from './engine/standings';
-import type { Tournament } from './engine/types';
-import { isActive, sideOf } from './events';
-import { casualStats } from './games';
-import type { Game, Id, LogEvent, PlayEvent } from './types';
+import type { TournamentPlace, UserStats } from '../api';
+import { bracketPlaces, modeById } from '../engine/modes';
+import { goals } from '../engine/result';
+import { computeStandings } from '../engine/standings';
+import type { Tournament } from '../engine/types';
+import { isActive, sideOf } from '../events';
+import { casualStats } from '../games/games';
+import type { Game, Id, LogEvent, PlayEvent } from '../types';
 
 const MIN = 60_000;
 /** The tournaments shown in the list (newest first); the counts cover all of them. */

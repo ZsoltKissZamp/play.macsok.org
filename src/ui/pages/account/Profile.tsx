@@ -10,7 +10,7 @@ import { StatsCard } from './Stats';
 import { THEMES, type Theme } from '../../../../shared/types';
 import { getTheme, setTheme } from '../../../app/theme';
 import type { Key } from '../../../i18n';
-import { LOG_RETENTION_DAYS } from '../../../../shared/legal';
+import { LOG_RETENTION_DAYS } from '../../../../shared/account/legal';
 
 export function ProfilePage() {
   const t = useT();

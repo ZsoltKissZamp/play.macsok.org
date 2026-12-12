@@ -1,6 +1,6 @@
 // A location's address is made of its name: /l/teszt-klub instead of its id. The ids stay what
 // everything is stored under, and work in an address too.
-import type { Id, LocationDoc } from './types';
+import type { Id, LocationDoc } from '../types';
 
 const LETTERS: Record<string, string> = { ł: 'l', ß: 'ss', đ: 'd', ð: 'd', ø: 'o', æ: 'ae', œ: 'oe', ı: 'i', þ: 'th' };
 

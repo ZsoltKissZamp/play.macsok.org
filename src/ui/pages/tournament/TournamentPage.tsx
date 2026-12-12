@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { TournamentRes } from '../../../../shared/api';
-import { isLocalId } from '../../../../shared/cup';
+import { isLocalId } from '../../../../shared/games/cup';
 import { modeById } from '../../../../shared/engine/modes';
 import { canStartNextRound, isComplete, roundComplete } from '../../../../shared/engine/tournament';
 import type { Match, SetScore } from '../../../../shared/engine/types';

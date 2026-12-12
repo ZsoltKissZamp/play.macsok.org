@@ -1,11 +1,11 @@
 // Events: who sees and who runs one, changing it, its emails and log.
 import type { Context } from 'hono';
 import type { PlayEventRes } from '../../../shared/api';
-import * as C from '../../../shared/cup';
+import * as C from '../../../shared/games/cup';
 import { fail } from '../../../shared/errors';
 import * as E from '../../../shared/events';
 import * as L from '../../../shared/logic';
-import * as Q from '../../../shared/playQueue';
+import * as Q from '../../../shared/events/playQueue';
 import type { EventKind, Id, LocationDoc, Participant, PlayEvent, User } from '../../../shared/types';
 import { type EventMailKind, eventMailText } from '../../mail';
 import type { base } from './base';

@@ -3,7 +3,7 @@
 // gate itself. The texts are in Hungarian, Romanian and English; the other languages get English.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LOG_RETENTION_DAYS, MIN_AGE, NOTICE_VERSION, OPERATOR, TERMS_VERSION } from '../../../../shared/legal';
+import { LOG_RETENTION_DAYS, MIN_AGE, NOTICE_VERSION, OPERATOR, TERMS_VERSION } from '../../../../shared/account/legal';
 import { api } from '../../../api';
 import { useT, type Lang } from '../../../i18n';
 import type { LegalSource, LegalTexts } from '../../../legal/types';

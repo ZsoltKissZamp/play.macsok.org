@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anonymizeEvent, anonymizeLocation, blocksDeletion, DELETED_NAME } from '../../shared/privacy';
+import { anonymizeEvent, anonymizeLocation, blocksDeletion, DELETED_NAME } from '../../shared/account/privacy';
 import { DEFAULT_SETTINGS, type Booking, type LocationDoc, type PlayEvent } from '../../shared/types';
 
 const MIN = 60_000;

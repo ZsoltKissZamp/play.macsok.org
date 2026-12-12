@@ -76,7 +76,7 @@ export interface Storage {
   updateFeedback(id: Id, fn: (f: Feedback) => Feedback): Promise<Feedback | null>;
   deleteFeedback(id: Id): Promise<void>;
 
-  /** The table type catalog's own entries (the built-in ones are in shared/tableTypes.ts) and the requests. */
+  /** The table type catalog's own entries (the built-in ones are in shared/location/tableTypes.ts) and the requests. */
   listTableTypes(): Promise<TableType[]>;
   putTableType(t: TableType): Promise<void>;
   deleteTableType(id: Id): Promise<void>;

@@ -5,10 +5,10 @@
 //
 // The engine also puts matches on tables, but each tournament for itself (it does not know of
 // the others): schedule() takes those off and decides on its own.
-import type { PlayQueueRow, PlayQueueView } from './api';
-import type { Match, Tournament } from './engine/types';
-import { fail } from './errors';
-import type { EventBreak, Id, LocationDoc, PlayEvent } from './types';
+import type { PlayQueueRow, PlayQueueView } from '../api';
+import type { Match, Tournament } from '../engine/types';
+import { fail } from '../errors';
+import type { EventBreak, Id, LocationDoc, PlayEvent } from '../types';
 
 export const BREAK_MINUTES = [5, 10, 15] as const;
 /** Breaks a player may ask for, per tournament (the organizer may give more). */

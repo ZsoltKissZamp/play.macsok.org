@@ -1,6 +1,6 @@
 // In memory, and in a JSON file if one is given: for development and the tests.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { clearLocalNames } from '../../shared/games';
+import { clearLocalNames } from '../../shared/games/games';
 import { upgradeDoc } from '../../shared/logic';
 import type { Feedback, Game, Id, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../../shared/types';
 import { deepFreeze } from '../docCache';

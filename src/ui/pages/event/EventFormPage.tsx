@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { BarRes, PlayEventRes, PlayEventView } from '../../../../shared/api';
-import { checkEventForm, EVENT_CAPACITY, type EventField, eventMaxMs, isMultiDay } from '../../../../shared/eventForm';
+import { checkEventForm, EVENT_CAPACITY, type EventField, eventMaxMs, isMultiDay } from '../../../../shared/events/eventForm';
 import {
   EVENT_MODES,
   EVENT_TYPES,

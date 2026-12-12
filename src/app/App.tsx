@@ -1,7 +1,7 @@
 import { AtLocation, locKey } from '../ui/lib/where';
 import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { TERMS_VERSION } from '../../shared/legal';
+import { TERMS_VERSION } from '../../shared/account/legal';
 import { RULES_VERSION } from '../../shared/types';
 import { api, refreshMe } from '../api';
 import { LANGS, setLang, useT, type Key, type Lang } from '../i18n';

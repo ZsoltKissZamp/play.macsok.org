@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Fail } from '../../shared/errors';
-import * as G from '../../shared/games';
+import * as G from '../../shared/games/games';
 import { DEFAULT_SETTINGS, RULES_VERSION, type Booking, type Game, type LocationDoc, type User } from '../../shared/types';
 
 const MIN = 60_000;

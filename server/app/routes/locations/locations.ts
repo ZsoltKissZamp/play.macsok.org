@@ -2,9 +2,9 @@
 import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import { fail } from '../../../../shared/errors';
-import * as G from '../../../../shared/games';
+import * as G from '../../../../shared/games/games';
 import * as L from '../../../../shared/logic';
-import { findLocation } from '../../../../shared/slug';
+import { findLocation } from '../../../../shared/location/slug';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
 import { body } from '../../config';
 import type { Ctx } from '../../context';

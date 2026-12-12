@@ -2,7 +2,7 @@
 // code, or none (they simply opened the app). The browser keeps the first one as a short token;
 // it goes with the sign-up, and the server turns it into ids. Never the whole link: an event's
 // invite key is a secret, only that there was one is kept.
-import type { Id, SignupSource } from './types';
+import type { Id, SignupSource } from '../types';
 
 export const SOURCE_KINDS = ['table', 'event', 'code', 'direct'] as const;
 

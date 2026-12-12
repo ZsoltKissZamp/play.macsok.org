@@ -1,7 +1,7 @@
 // The opening hours of a location: what visitors see, and the form of its admins (PLAN.md 20.).
 import { useState } from 'react';
 import type { LocationView } from '../../../shared/api';
-import { clock, weekdayAt, type DayHours, type OpeningHours } from '../../../shared/hours';
+import { clock, weekdayAt, type DayHours, type OpeningHours } from '../../../shared/location/hours';
 import { serverNow } from '../../api';
 import { useT, type T } from '../../i18n';
 import { Card } from '.';

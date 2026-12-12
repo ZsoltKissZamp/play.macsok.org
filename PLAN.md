@@ -440,17 +440,17 @@ Nem hivatalos helyszín eseménye csak piszkozat lehet (korábban meghívásosk�
 - Asztalkorlát a jóváhagyásig: **10** (elég egy garázsnak, de nem lehet vele tömegesen QR-t gyártani).
 - A tulajdonos kinevezhet-e további helyszín-admint? **Javaslat: nem** (marad az adminé, 12. pont); pultost igen.
 
-**Kész (2026-12-10):** szabályok a `shared/official.ts`-ben (tesztek: `tests/rules/official.test.ts`), `LocationDoc.createdBy` és `official`, `POST /api/locations`, `…/official-request`, `…/official` (`approve` / `reject` / `revoke` / `ack`), a tulajdonos törölheti a nem hivatalos helyszínét, a `public` és a 10 asztal korlátja, levelek (`officialRequestMailText` magyarul az `ADMIN_EMAILS` címekre, `locationMailText` 12 nyelven a tulajdonosnak), napló (`location_create`, `location_request`, `location_approve`, `location_reject`, `location_revoke`). Felület: „Saját helyszín létrehozása” a Helyszínek és a Kezelés oldal alján (`/new-location`), „Hivatalos jóváhagyás” doboz a helyszín kezelőoldalán, „Nem hivatalos” címke a helyszín, az esemény oldalán és a plakáton, az Admin oldalon „Jóváhagyásra vár” és „Változott hivatalos helyszínek”. Eltérés a tervtől: a hivatalos helyszín asztalszáma nincs korlátozva (ma sincs; a 30 csak a létrehozáskor egyszerre készíthető asztalok száma).
+**Kész (2026-12-10):** szabályok a `shared/location/official.ts`-ben (tesztek: `tests/location/official.test.ts`), `LocationDoc.createdBy` és `official`, `POST /api/locations`, `…/official-request`, `…/official` (`approve` / `reject` / `revoke` / `ack`), a tulajdonos törölheti a nem hivatalos helyszínét, a `public` és a 10 asztal korlátja, levelek (`officialRequestMailText` magyarul az `ADMIN_EMAILS` címekre, `locationMailText` 12 nyelven a tulajdonosnak), napló (`location_create`, `location_request`, `location_approve`, `location_reject`, `location_revoke`). Felület: „Saját helyszín létrehozása” a Helyszínek és a Kezelés oldal alján (`/new-location`), „Hivatalos jóváhagyás” doboz a helyszín kezelőoldalán, „Nem hivatalos” címke a helyszín, az esemény oldalán és a plakáton, az Admin oldalon „Jóváhagyásra vár” és „Változott hivatalos helyszínek”. Eltérés a tervtől: a hivatalos helyszín asztalszáma nincs korlátozva (ma sincs; a 30 csak a létrehozáskor egyszerre készíthető asztalok száma).
 
 ## 14. Sportágak és asztal-adatok (2026-12-10)
 
-**1. kör – kész:** `Table.sport` (`SPORTS`: foosball, table_tennis, teqball, billiards, darts, air_hockey, other; hiányzó = csocsó), `model`, `equipment` (`{name, count}`, legfeljebb 10 tétel), `note`; szabályok a `shared/tableInfo.ts`-ben (márkajavaslatok sportáganként), a `PATCH/POST …/tables` fogadja; a `TableView` és a `LocationSummary.sports` mutatja. A foglalás, a pult és a versenyek változatlanok.
+**1. kör – kész:** `Table.sport` (`SPORTS`: foosball, table_tennis, teqball, billiards, darts, air_hockey, other; hiányzó = csocsó), `model`, `equipment` (`{name, count}`, legfeljebb 10 tétel), `note`; szabályok a `shared/location/tableInfo.ts`-ben (márkajavaslatok sportáganként), a `PATCH/POST …/tables` fogadja; a `TableView` és a `LocationSummary.sports` mutatja. A foglalás, a pult és a versenyek változatlanok.
 
 **2. kör – ötletek:** sportágra szűrés a helyszínlistán; sportághoz igazított szövegek („eszköz kiadva” a „labda kiadva” helyett, darts: „nyilak”); esemény és verseny sportága (az esemény asztalaiból), a DYP csak csocsónál; ping-pong szettek (11 pont) ellenőrzése a motorban.
 
 ## 15. Asztaltípus-katalógus (2026-12-10) – kész
 
-Az asztal típusa (`Table.model`) nem szabad szöveg, hanem a sportág katalógusából választható. **Beépített** (nem törölhető, `shared/tableTypes.ts`): csocsó – Garlando, Bonzini, Tornado, Leonhart; ping-pong – Butterfly; teqball – Teqball; biliárd – Brunswick; darts – Winmau; léghoki – Dynamo. **Kérés:** ha nincs a listában, a helyszín-admin az asztal „Részletek” űrlapjáról kéri (sportág, márka, modell, megjegyzés; `POST /api/table-types` a helyszínével; legfeljebb 5 függő kérés), az adminok levelet kapnak. **Admin:** az Admin oldal „Asztaltípusok” kártyáján jóváhagyja vagy indoklással elutasítja (`POST /api/admin/table-types/:id`), maga is felvehet típust, és kiveheti a hozzáadottakat (`DELETE`; a beállított asztalok megtartják a címkét). Tárolás: `play_table_types` (MySQL) / `tableTypes` a JSON-fájlban. Az asztal mentésekor a szerver ellenőrzi, hogy a típus a sportág katalógusában van-e (a meglévő, változatlan címke maradhat). A kérő a döntést a helyszín oldalán látja („Kért asztaltípusok”, az indoklással); levelet nem kap.
+Az asztal típusa (`Table.model`) nem szabad szöveg, hanem a sportág katalógusából választható. **Beépített** (nem törölhető, `shared/location/tableTypes.ts`): csocsó – Garlando, Bonzini, Tornado, Leonhart; ping-pong – Butterfly; teqball – Teqball; biliárd – Brunswick; darts – Winmau; léghoki – Dynamo. **Kérés:** ha nincs a listában, a helyszín-admin az asztal „Részletek” űrlapjáról kéri (sportág, márka, modell, megjegyzés; `POST /api/table-types` a helyszínével; legfeljebb 5 függő kérés), az adminok levelet kapnak. **Admin:** az Admin oldal „Asztaltípusok” kártyáján jóváhagyja vagy indoklással elutasítja (`POST /api/admin/table-types/:id`), maga is felvehet típust, és kiveheti a hozzáadottakat (`DELETE`; a beállított asztalok megtartják a címkét). Tárolás: `play_table_types` (MySQL) / `tableTypes` a JSON-fájlban. Az asztal mentésekor a szerver ellenőrzi, hogy a típus a sportág katalógusában van-e (a meglévő, változatlan címke maradhat). A kérő a döntést a helyszín oldalán látja („Kért asztaltípusok”, az indoklással); levelet nem kap.
 
 A helyszín-admin törlése csak soft delete (az adatok megmaradnak, csak admin állíthatja vissza; teszt: „a local admin's delete is only a soft delete”).
 
@@ -510,7 +510,7 @@ A helyszín-admin törlése csak soft delete (az adatok megmaradnak, csak admin 
 4. Statisztika: „Szabad játékok” blokk; adatvédelmi takarítás; fióktörlés.
 5. Fordítások (12 nyelv), README.
 
-**Kész (2026-12-10):** szabályok a `shared/games.ts`-ben (tesztek: `tests/rules/games.test.ts`), játékok külön tárolva (`play_games` tábla, fejlesztéskor a JSON-fájlban), végpontok: `…/intents/:id/join`, `/api/t/:qr/game` (`GET`/`PATCH`, `join`, `locals`, `players/:key`, `results`), `/api/games/:id/confirm`, `DELETE /api/games/:id`, `/api/me/games`. A statisztika új „Szabad játékok” kártyája; a lokális becenevek 30 nap után törlődnek (cron); fióktörléskor a játékok névtelenítve maradnak, az adatexport tartalmazza őket. Felület: csatlakozás a helyszín szándéklistájában, a foglalásnál „Statisztikás játék” + formátum, az asztal oldalán a játékkártya (beszállás, lokális játékos, új játék, DYP-sorsolás, eredmény), a kezdőlapon a megerősítésre váró játékok.
+**Kész (2026-12-10):** szabályok a `shared/games/games.ts`-ben (tesztek: `tests/games/games.test.ts`), játékok külön tárolva (`play_games` tábla, fejlesztéskor a JSON-fájlban), végpontok: `…/intents/:id/join`, `/api/t/:qr/game` (`GET`/`PATCH`, `join`, `locals`, `players/:key`, `results`), `/api/games/:id/confirm`, `DELETE /api/games/:id`, `/api/me/games`. A statisztika új „Szabad játékok” kártyája; a lokális becenevek 30 nap után törlődnek (cron); fióktörléskor a játékok névtelenítve maradnak, az adatexport tartalmazza őket. Felület: csatlakozás a helyszín szándéklistájában, a foglalásnál „Statisztikás játék” + formátum, az asztal oldalán a játékkártya (beszállás, lokális játékos, új játék, DYP-sorsolás, eredmény), a kezdőlapon a megerősítésre váró játékok.
 
 ## 17. Honnan jött a felhasználó (2026-12-10) – kész
 
@@ -523,7 +523,7 @@ Döntések:
 - A `register` naplóbejegyzés is tartalmazza a forrás fajtáját és a helyszínt. Az adatexportban benne van; fióktörléskor a felhasználóval együtt törlődik.
 - A korábbi felhasználóknál ismeretlen. Az adatkezelési tájékoztató (hu, ro, en) kiegészült; a `TERMS_VERSION` nem változott (nem kell újra elfogadni).
 
-**Kész (2026-12-10):** `shared/source.ts` (tesztek: `tests/rules/source.test.ts`), `src/app/source.ts`, a `POST /api/auth/register` `source` mezője, a `GET /api/auth/google/start` `src` paramétere (a Google-süti viszi tovább), `AdminUserView.source`, `GET /api/admin/signups?days=`.
+**Kész (2026-12-10):** `shared/account/source.ts` (tesztek: `tests/account/source.test.ts`), `src/app/source.ts`, a `POST /api/auth/register` `source` mezője, a `GET /api/auth/google/start` `src` paramétere (a Google-süti viszi tovább), `AdminUserView.source`, `GET /api/admin/signups?days=`.
 
 ## 18. Előzetes esemény és „Érdekel” (2026-12-10) – kész
 
@@ -552,7 +552,7 @@ Döntések:
 - Fordulós rendszernél csak az aktuális forduló meccsei vannak a sorban, kieséses rendszernél csak azok, ahol mindkét fél ismert. DYP-párba nem ugrik be helyettes.
 - A szüneteket nem naplózzuk, és az utolsó futó verseny lezárásakor törlődnek.
 
-**Kész (2026-12-12):** `shared/playQueue.ts` (tesztek: `tests/events/playQueue.test.ts`), a szerver minden eseményváltozás után lefuttatja (`changeEvent`), a lejárt szünetet az első lekérés zárja le. Végpontok: `POST`/`DELETE /api/events/:id/break`, `…/participants/:uid/break`, `POST /api/events/:id/queue`. Felület: `src/ui/PlayQueue.tsx` az esemény és a verseny oldalán.
+**Kész (2026-12-12):** `shared/events/playQueue.ts` (tesztek: `tests/events/playQueue.test.ts`), a szerver minden eseményváltozás után lefuttatja (`changeEvent`), a lejárt szünetet az első lekérés zárja le. Végpontok: `POST`/`DELETE /api/events/:id/break`, `…/participants/:uid/break`, `POST /api/events/:id/queue`. Felület: `src/ui/PlayQueue.tsx` az esemény és a verseny oldalán.
 
 ### 19.1 Verseny foglaláson belül (2. fázis)
 
@@ -562,7 +562,7 @@ Döntések:
 - A foglalás lejártakor az asztal felszabadul, a verseny megmarad. A foglaló 24 órán belül ugyanazon a helyszínen egy új foglalásnál folytathatja, akár másik asztalon.
 - A lokális becenevek 30 nap után innen is törlődnek (cron).
 
-**Kész (2026-12-12):** `shared/cup.ts`, `POST /api/t/:qr/game/cup` (`resume: true`: folytatás), `GameRes.cup` / `resumable`, `Booking.cupId`; felület: a játékkártya „Versenyek” része és a verseny gyűjtőoldala (`CupPage`).
+**Kész (2026-12-12):** `shared/games/cup.ts`, `POST /api/t/:qr/game/cup` (`resume: true`: folytatás), `GameRes.cup` / `resumable`, `Booking.cupId`; felület: a játékkártya „Versenyek” része és a verseny gyűjtőoldala (`CupPage`).
 
 ## 20. Nyitvatartás (2026-12-12) – kész
 

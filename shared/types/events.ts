@@ -66,7 +66,7 @@ export interface Participant {
 export interface PlayEvent {
   id: Id;
   locationId: Id;
-  /** The tournaments of a booking (shared/cup.ts): in no list, run by the booker, on this table. */
+  /** The tournaments of a booking (shared/games/cup.ts): in no list, run by the booker, on this table. */
   booking?: { id: Id; tableId: Id };
   type: EventType;
   name: string;

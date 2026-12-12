@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoursAround, parseHours, weekdayAt, type DayHours, type OpeningHours } from '../../shared/hours';
+import { hoursAround, parseHours, weekdayAt, type DayHours, type OpeningHours } from '../../shared/location/hours';
 
 const tz = 'Europe/Budapest';
 const at = (s: string) => Date.parse(s);

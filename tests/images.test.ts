@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Fail } from '../../shared/errors';
-import { cleanJpeg } from '../../shared/images';
-import { makeJpeg } from '../helpers/jpeg';
+import { Fail } from '../shared/errors';
+import { cleanJpeg } from '../shared/images';
+import { makeJpeg } from './helpers/jpeg';
 
 const str = (b: Uint8Array) => Buffer.from(b).toString('latin1');
 const err = (fn: () => unknown) => {

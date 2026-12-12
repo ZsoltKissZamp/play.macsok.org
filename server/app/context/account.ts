@@ -1,10 +1,10 @@
 // The user's own state (/api/me), and the account's emails.
 import type { Context } from 'hono';
 import type { MeRes, MeUser, UserStatsRes } from '../../../shared/api';
-import { EVENT_MAX_MS } from '../../../shared/eventForm';
+import { EVENT_MAX_MS } from '../../../shared/events/eventForm';
 import * as E from '../../../shared/events';
 import * as L from '../../../shared/logic';
-import * as O from '../../../shared/official';
+import * as O from '../../../shared/location/official';
 import type { LocationDoc, User } from '../../../shared/types';
 import { mailText } from '../../mail';
 import { MIN } from '../config';

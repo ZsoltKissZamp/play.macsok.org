@@ -1,8 +1,8 @@
 // What is due by the clock, or only once: opening and closing by the opening hours, and names in the
 // address for old locations. Nothing runs between requests, so the next request does it.
-import { hoursAround } from '../../../shared/hours';
+import { hoursAround } from '../../../shared/location/hours';
 import * as L from '../../../shared/logic';
-import { freeSlug } from '../../../shared/slug';
+import { freeSlug } from '../../../shared/location/slug';
 import type { Booking, EventKind, Id } from '../../../shared/types';
 import { MIN } from '../config';
 import type { base } from './base';

@@ -1,11 +1,11 @@
 // What a scheduled call does: reminders, and deleting what is past its time.
 import type { Hono } from 'hono';
-import * as C from '../../../shared/cup';
+import * as C from '../../../shared/games/cup';
 import { fail } from '../../../shared/errors';
 import * as E from '../../../shared/events';
-import * as G from '../../../shared/games';
-import { LOG_RETENTION_DAYS } from '../../../shared/legal';
-import { DELETED_NAME } from '../../../shared/privacy';
+import * as G from '../../../shared/games/games';
+import { LOG_RETENTION_DAYS } from '../../../shared/account/legal';
+import { DELETED_NAME } from '../../../shared/account/privacy';
 import { DAY } from '../config';
 import type { Ctx } from '../context';
 

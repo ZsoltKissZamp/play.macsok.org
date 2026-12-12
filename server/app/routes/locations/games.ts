@@ -2,10 +2,10 @@
 import type { Context, Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import type { GameRes, GameRowView, MyGamesRes } from '../../../../shared/api';
-import * as C from '../../../../shared/cup';
+import * as C from '../../../../shared/games/cup';
 import { fail } from '../../../../shared/errors';
 import * as E from '../../../../shared/events';
-import * as G from '../../../../shared/games';
+import * as G from '../../../../shared/games/games';
 import * as L from '../../../../shared/logic';
 import {
   type Booking,

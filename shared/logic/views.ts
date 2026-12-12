@@ -1,8 +1,8 @@
 // What a visitor gets to see: a table, a location, one's own activity.
 import type { Activity, IntentView, LocationSummary, LocationView, MyBooking, NowView, TableView } from '../api';
-import { hoursAround } from '../hours';
-import { isOfficial } from '../official';
-import { sportCounts, sportOf } from '../tableInfo';
+import { hoursAround } from '../location/hours';
+import { isOfficial } from '../location/official';
+import { sportCounts, sportOf } from '../location/tableInfo';
 import type { Booking, Id, LocationDoc, Table } from '../types';
 import {
   bookingEnd,

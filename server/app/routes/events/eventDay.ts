@@ -1,13 +1,13 @@
 // The day of an event: check-in, breaks, the match queue, tournaments and results.
 import type { Hono } from 'hono';
 import type { TournamentRes } from '../../../../shared/api';
-import * as C from '../../../../shared/cup';
+import * as C from '../../../../shared/games/cup';
 import * as T from '../../../../shared/engine/tournament';
 import type { Tournament } from '../../../../shared/engine/types';
 import { fail } from '../../../../shared/errors';
 import * as E from '../../../../shared/events';
 import * as L from '../../../../shared/logic';
-import * as Q from '../../../../shared/playQueue';
+import * as Q from '../../../../shared/events/playQueue';
 import type { Id, User } from '../../../../shared/types';
 import { body, isStr } from '../../config';
 import type { Ctx } from '../../context';

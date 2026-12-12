@@ -1,7 +1,7 @@
 // The seeded people (server/seed.ts), each with their own browser, logged in. A page that throws,
 // or an answer of the server's that says it failed (5xx), fails the test.
 import { test as base, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { TERMS_VERSION } from '../../shared/legal';
+import { TERMS_VERSION } from '../../shared/account/legal';
 
 export type Who = 'admin' | 'pult' | 'jatekos' | 'user' | 'guest';
 

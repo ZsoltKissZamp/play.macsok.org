@@ -1,13 +1,13 @@
 // A location and its tables: the table page, the bar's and the admin's view, visits, pictures.
 import type { Context } from 'hono';
 import type { AdminLocationRes, BarRes, ReportView, TableRes } from '../../../shared/api';
-import * as C from '../../../shared/cup';
+import * as C from '../../../shared/games/cup';
 import { fail } from '../../../shared/errors';
 import { cleanJpeg } from '../../../shared/images';
 import * as L from '../../../shared/logic';
-import * as O from '../../../shared/official';
-import type { TableInfoInput } from '../../../shared/tableInfo';
-import * as TT from '../../../shared/tableTypes';
+import * as O from '../../../shared/location/official';
+import type { TableInfoInput } from '../../../shared/location/tableInfo';
+import * as TT from '../../../shared/location/tableTypes';
 import {
   type Feedback,
   type Id,

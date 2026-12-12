@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recordResult, setTables, startNextRound } from '../../shared/engine/tournament';
 import * as E from '../../shared/events';
-import * as Q from '../../shared/playQueue';
+import * as Q from '../../shared/events/playQueue';
 import type { ModeId } from '../../shared/engine/types';
 import type { LocationDoc, PlayEvent } from '../../shared/types';
 

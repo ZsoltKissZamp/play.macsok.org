@@ -1,8 +1,8 @@
 // Playing together at a booking (PLAN.md 16.): joining someone's plan, the game for the stats,
 // registered and local players, results and their confirmation, the DYP draw. Pure rules; the
 // server keeps them.
-import { fail } from './errors';
-import { bannedHere, isRunning } from './logic';
+import { fail } from '../errors';
+import { bannedHere, isRunning } from '../logic';
 import {
   GAME_FORMATS,
   RULES_VERSION,
@@ -15,7 +15,7 @@ import {
   type Intent,
   type LocationDoc,
   type User,
-} from './types';
+} from '../types';
 
 /** Joiners of one plan, and players at one booking (local ones included). */
 export const MAX_INTENT_JOINERS = 7;

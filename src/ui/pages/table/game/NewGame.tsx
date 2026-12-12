@@ -1,7 +1,7 @@
 // Entering the result of a game.
 import { useState } from 'react';
 import type { GameRes } from '../../../../../shared/api';
-import { drawDyp } from '../../../../../shared/games';
+import { drawDyp } from '../../../../../shared/games/games';
 import type { GameFormat } from '../../../../../shared/types';
 import { useT } from '../../../../i18n';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Fail } from '../../shared/errors';
-import { applyTableInfo, parseTableInfo, sportCounts, sportOf } from '../../shared/tableInfo';
+import { applyTableInfo, parseTableInfo, sportCounts, sportOf } from '../../shared/location/tableInfo';
 import type { Table } from '../../shared/types';
 
 const errKey = (fn: () => unknown) => {

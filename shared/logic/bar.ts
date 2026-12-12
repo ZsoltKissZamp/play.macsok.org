@@ -1,7 +1,7 @@
 // What the bar does: deciding on requests, the ball, locks, opening and closing.
 import type { Activity } from '../api';
 import { fail } from '../errors';
-import { hoursAround, type HoursChange } from '../hours';
+import { hoursAround, type HoursChange } from '../location/hours';
 import type { Booking, Id, LocationDoc, LockReason, RejectReason, User } from '../types';
 import { checkPlayer, checkTableOpen } from './player';
 import { checkBeforeEvent, holdingBooking, isPending, isRunning, MIN, statusOf, tableOf } from './state';

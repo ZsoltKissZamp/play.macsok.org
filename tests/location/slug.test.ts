@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findLocation, freeSlug, setSlug, slugify } from '../../shared/slug';
+import { findLocation, freeSlug, setSlug, slugify } from '../../shared/location/slug';
 import type { LocationDoc } from '../../shared/types';
 
 describe('names in the address', () => {

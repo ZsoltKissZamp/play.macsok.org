@@ -3,12 +3,12 @@
 // is in no list: only its players and the location's staff see it. The booker runs it. It plays on
 // the booked table only. When the booking ends the tournament stays, and the booker may go on with
 // it at their next booking. Pure rules; the server keeps them.
-import type { CupView } from './api';
-import { setTables } from './engine/tournament';
-import { fail } from './errors';
-import { changeTournament } from './events';
-import { isRunning } from './logic';
-import type { Booking, Id, LocationDoc, Participant, PlayEvent, TeamForm } from './types';
+import type { CupView } from '../api';
+import { setTables } from '../engine/tournament';
+import { fail } from '../errors';
+import { changeTournament } from '../events';
+import { isRunning } from '../logic';
+import type { Booking, Id, LocationDoc, Participant, PlayEvent, TeamForm } from '../types';
 
 /** An unfinished one can be taken over to a new booking for this long. */
 export const CUP_RESUME_MS = 24 * 60 * 60_000;

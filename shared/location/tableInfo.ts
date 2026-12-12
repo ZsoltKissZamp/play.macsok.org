@@ -1,6 +1,6 @@
 // A table's details: its sport, make and model, the equipment that goes with it, a note.
-import { fail } from './errors';
-import { SPORTS, TABLE_INFO_LIMITS as LIM, type EquipmentItem, type Sport, type Table } from './types';
+import { fail } from '../errors';
+import { SPORTS, TABLE_INFO_LIMITS as LIM, type EquipmentItem, type Sport, type Table } from '../types';
 
 /** Every table before sports existed is a foosball table. */
 export const sportOf = (t: Pick<Table, 'sport'>): Sport => t.sport ?? 'foosball';

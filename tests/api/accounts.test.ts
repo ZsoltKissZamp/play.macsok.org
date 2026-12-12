@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { AdminUserView, BarRes, MeRes, PlayEventRes, SignupStatsRes, TableRes } from '../../shared/api';
-import { TERMS_VERSION } from '../../shared/legal';
+import { TERMS_VERSION } from '../../shared/account/legal';
 import { INTENT_MINUTES } from '../../shared/types';
 import { setup, TERMS } from './setup';
 

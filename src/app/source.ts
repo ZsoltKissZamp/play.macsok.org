@@ -1,6 +1,6 @@
 // Where this browser first came from (PLAN.md 17): kept until a sign-up sends it along. The first
 // link wins; later links (another table, an event) do not change it.
-import { sourceToken } from '../../shared/source';
+import { sourceToken } from '../../shared/account/source';
 
 const KEY = 'macsok.source';
 

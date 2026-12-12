@@ -1,5 +1,5 @@
 // A location: one document with its tables, bookings and settings.
-import type { OpeningHours } from '../hours';
+import type { OpeningHours } from '../location/hours';
 import type { Booking, Intent, QueueEntry } from './bookings';
 import type { Id } from './common';
 import type { Table } from './tables';
@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export interface LocationDoc {
   id: Id;
   name: string;
-  /** Its name in the address (/l/teszt-klub), and the ones before it was renamed (shared/slug.ts). */
+  /** Its name in the address (/l/teszt-klub), and the ones before it was renamed (shared/location/slug.ts). */
   slug?: string;
   oldSlugs?: string[];
   address: string;

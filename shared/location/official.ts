@@ -1,6 +1,6 @@
 // A user's own location and its official approval (PLAN.md 13.): pure rules, the server keeps them.
-import { fail } from './errors';
-import { MAX_OFFICIAL_TEXT, OWN_MAX_TABLES, type Id, type LocationDoc, type OfficialState } from './types';
+import { fail } from '../errors';
+import { MAX_OFFICIAL_TEXT, OWN_MAX_TABLES, type Id, type LocationDoc, type OfficialState } from '../types';
 
 const DAY = 24 * 60 * 60_000;
 /** After a refusal the request can be sent again this much later. */

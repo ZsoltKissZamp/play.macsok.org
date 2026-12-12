@@ -1,5 +1,5 @@
 // Locations and tables as visitors and the bar see them.
-import type { HoursChange, OpeningHours } from '../hours';
+import type { HoursChange, OpeningHours } from '../location/hours';
 import type {
   BallState,
   BookingMinutes,

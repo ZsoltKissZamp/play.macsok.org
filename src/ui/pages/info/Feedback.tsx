@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import type { AdminFeedbackView } from '../../../../shared/api';
-import { OPERATOR } from '../../../../shared/legal';
+import { OPERATOR } from '../../../../shared/account/legal';
 import { FEEDBACK_KINDS, MAX_FEEDBACK_IMAGES, MAX_FEEDBACK_TEXT, type FeedbackKind } from '../../../../shared/types';
 import { ApiError, api } from '../../../api';
 import { useT, type Key } from '../../../i18n';

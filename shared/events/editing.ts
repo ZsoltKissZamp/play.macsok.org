@@ -1,6 +1,6 @@
 // Making and changing an event, and its way from draft to finished.
 import { fail } from '../errors';
-import { checkEventForm, EVENT_FIELDS } from '../eventForm';
+import { checkEventForm, EVENT_FIELDS } from './eventForm';
 import {
   EVENT_MODES,
   EVENT_TYPES,

@@ -1,6 +1,6 @@
 // MySQL / MariaDB: production.
 import mysql from 'mysql2/promise';
-import { clearLocalNames } from '../../shared/games';
+import { clearLocalNames } from '../../shared/games/games';
 import { upgradeDoc } from '../../shared/logic';
 import type { EventKind, Feedback, Game, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../../shared/types';
 import { docCache } from '../docCache';

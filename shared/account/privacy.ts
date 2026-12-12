@@ -1,8 +1,8 @@
 // A user deletes their account: their name goes from everything that keeps a copy of it (the
 // bookings of the last days, queues, plans, events and their tournaments), so nothing points
 // at them any more. The log keeps only the bare id until the retention period ends.
-import { isPending, isRunning } from './logic';
-import type { Booking, Id, LocationDoc, PlayEvent } from './types';
+import { isPending, isRunning } from '../logic';
+import type { Booking, Id, LocationDoc, PlayEvent } from '../types';
 
 /** What stands in place of a deleted user's name. */
 export const DELETED_NAME = '—';

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PlayEventRes, PlayQueueRow, PlayQueueView } from '../../../shared/api';
-import { BREAK_MINUTES } from '../../../shared/playQueue';
+import { BREAK_MINUTES } from '../../../shared/events/playQueue';
 import { api } from '../../api';
 import { useT } from '../../i18n';
 import { Card, ErrorBox } from '.';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countSources, parseSourceToken, sourceToken, toSignupSource } from '../../shared/source';
+import { countSources, parseSourceToken, sourceToken, toSignupSource } from '../../shared/account/source';
 
 describe('sign-up source (PLAN.md 17.)', () => {
   it('a link becomes a short token; never the invite key', () => {

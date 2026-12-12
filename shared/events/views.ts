@@ -1,7 +1,7 @@
 // What a visitor gets to see of an event.
 import type { PlayEventParticipantView, PlayEventSummary, PlayEventView } from '../api';
-import { isOfficial } from '../official';
-import { queueView } from '../playQueue';
+import { isOfficial } from '../location/official';
+import { queueView } from './playQueue';
 import type { Id, LocationDoc, Participant, PlayEvent } from '../types';
 import { byAt, counts, isActive, isInvited } from './common';
 import { interestOpen } from './interest';
