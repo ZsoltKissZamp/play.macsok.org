@@ -2154,6 +2154,28 @@ export function createApp(cfg: AppConfig): Hono {
     return c.json(views.filter(keep[filter]).sort(order[sort]).slice(0, 300));
   });
 
+  /** One user's log, at every location, newest first (without the IP addresses kept with acceptances). */
+  app.get('/api/admin/users/:uid/events', async (c) => {
+    await needAdmin(c);
+    const u = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
+    const limit = Math.min(Math.max(1, Math.floor(Number(c.req.query('limit')) || 50)), 1000);
+    const [events, docs] = await Promise.all([storage.events({ userId: u.id, limit }), storage.listLocations()]);
+    const n = await names(events.map((e) => e.by));
+    const out: EventView[] = events.map((e) => {
+      const doc = docs.find((d) => d.id === e.locationId);
+      const { ip: _ip, ...data } = e.data ?? {};
+      return {
+        ...e,
+        data,
+        userName: u.name,
+        byName: e.by ? n.get(e.by) : undefined,
+        locationName: doc?.name,
+        tableName: doc?.tables.find((t) => t.id === e.tableId)?.name,
+      };
+    });
+    return c.json(out);
+  });
+
   /** Sign-ups by where they came from (PLAN.md 17): in the last `days` days, or all (0). */
   app.get('/api/admin/signups', async (c) => {
     await needAdmin(c);

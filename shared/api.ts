@@ -254,6 +254,8 @@ export interface EventView extends LogEvent {
   userName?: string;
   byName?: string;
   tableName?: string;
+  /** In a user's log (it spans locations). */
+  locationName?: string;
 }
 
 export interface AdminUserView {

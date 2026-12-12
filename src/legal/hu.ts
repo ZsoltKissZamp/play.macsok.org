@@ -133,7 +133,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
             'A bejelentkezett játékosok a nevedet látják a tervezett érkezéseknél, az események résztvevői között és a tornákon.',
             'A statisztikádat csak te látod.',
             'A visszajelzéseidet csak az üzemeltető adminjai látják.',
-            'A helyszín adminisztrátorai és az üzemeltető adminjai a saját helyszínük naplóját látják; a helyszín adminja azoknak a nevét és profilképét is, akik nála jártak (e-mail-címet nem), hogy a helyszínről kitilthassa őket.',
+            'A helyszín adminisztrátorai és az üzemeltető adminjai a saját helyszínük naplóját látják; a helyszín adminja azoknak a nevét és profilképét is, akik nála jártak (e-mail-címet nem), hogy a helyszínről kitilthassa őket. Az üzemeltető adminjai egy felhasználó naplóját is megnézhetik, minden helyszínről.',
           ],
         },
         {

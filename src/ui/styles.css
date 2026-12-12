@@ -432,6 +432,8 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
 .user-id { min-width: 0; }
 .user-email { overflow-wrap: anywhere; }
 .user-avatar-remove { padding-left: 0; margin-left: 50px; }
+.user-log { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--line); padding-top: 8px; max-height: 60vh; overflow: auto; }
+.user-log td { overflow-wrap: anywhere; }
 .user-role { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .user-role > .badge { align-self: flex-start; }
 .user-ban { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }

@@ -1752,6 +1752,29 @@ describe('API', () => {
     // Not for players.
     expect((await cili<PlayEventRes>('GET', url)).json.event.gone).toBeUndefined();
   });
+
+  it("an admin reads one user's log: only theirs, without IPs, newest first", async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    s.tick(60_000);
+    await s.player('bea');
+    const users = (await boss<AdminUserView[]>('GET', '/api/admin/users')).json;
+    const annaId = users.find((u) => u.name === 'anna')!.id;
+    const url = `/api/admin/users/${annaId}/events`;
+    type Row = { kind: string; at: number; userId: string; byName?: string; locationName?: string; data?: Record<string, unknown> };
+    const made = (await boss<{ location: { id: string } }>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'anna@x.hu' })).json;
+    expect(made.location.id).toBeTruthy();
+    const log = (await boss<Row[]>('GET', url)).json;
+    expect(log[0]).toMatchObject({ kind: 'role', locationName: 'Klub', byName: 'boss' });
+    expect(log.map((e) => e.kind)).toEqual(expect.arrayContaining(['register', 'terms_accept', 'rules_accept']));
+    expect(log.every((e) => e.userId === annaId)).toBe(true);
+    expect(JSON.stringify(log)).not.toContain('"ip"');
+    expect((await boss<Row[]>('GET', `${url}?limit=2`)).json).toHaveLength(2);
+    expect((await anna('GET', url)).status).toBe(403);
+    expect((await s.client()('GET', url)).status).toBe(401);
+    expect((await boss('GET', '/api/admin/users/nincs/events')).status).toBe(404);
+  });
 });
 
 async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {

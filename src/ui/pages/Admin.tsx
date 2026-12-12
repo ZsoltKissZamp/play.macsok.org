@@ -1189,11 +1189,7 @@ function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name
               <td className="nowrap">{fmtDateTime(t, e.at)}</td>
               <td>{e.tableName ?? ''}</td>
               <td>
-                <b>{t(`ev_${e.kind}` as Key)}</b>
-                {typeof e.data?.minutes === 'number' && ` · ${t('min', { n: e.data.minutes })}`}
-                {typeof e.data?.note === 'string' && e.data.note && ` · „${e.data.note}”`}
-                {typeof e.data?.reason === 'string' && ` · ${e.data.reason}`}
-                {typeof e.data?.name === 'string' && ` · ${e.data.name}`}
+                <LogText e={e} />
               </td>
               <td>{e.userName ?? ''}</td>
               <td className="muted small">{e.by === 'bar' ? t('nav_bar') : e.byName && e.byName !== e.userName ? t('admin_log_by', { name: e.byName }) : ''}</td>
@@ -1202,6 +1198,59 @@ function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name
         </tbody>
       </table>
     </Card>
+  );
+}
+
+/** What happened, with its details. */
+function LogText({ e }: { e: EventView }) {
+  const t = useT();
+  return (
+    <>
+      <b>{t(`ev_${e.kind}` as Key)}</b>
+      {typeof e.data?.minutes === 'number' && ` · ${t('min', { n: e.data.minutes })}`}
+      {typeof e.data?.note === 'string' && e.data.note && ` · „${e.data.note}”`}
+      {typeof e.data?.reason === 'string' && ` · ${e.data.reason}`}
+      {typeof e.data?.name === 'string' && ` · ${e.data.name}`}
+    </>
+  );
+}
+
+const USER_LOG_PAGE = 50;
+const USER_LOG_MAX = 1000;
+
+/** One user's log, opened under their card in the admin's list. */
+function UserLog({ id, name }: { id: string; name: string }) {
+  const t = useT();
+  const [limit, setLimit] = useState(USER_LOG_PAGE);
+  const log = usePoll(() => api<EventView[]>('GET', `/admin/users/${id}/events?limit=${limit}`), [id, limit], 0);
+  return (
+    <section className="user-log" id={`log-${id}`} aria-label={`${t('admin_log')}: ${name}`}>
+      <ErrorBox error={log.error} />
+      {!log.data && !log.error && <Loading />}
+      {log.data?.length === 0 && <p className="muted">{t('admin_log_empty')}</p>}
+      <table className="log">
+        <tbody>
+          {log.data?.map((e, i) => (
+            <tr key={i}>
+              <td className="nowrap">{fmtDateTime(t, e.at)}</td>
+              <td>
+                <LogText e={e} />
+                <div className="muted small">
+                  {[e.locationName, e.tableName, e.by === 'bar' ? t('nav_bar') : e.byName && e.by !== id ? t('admin_log_by', { name: e.byName }) : '']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {log.data && log.data.length >= limit && limit < USER_LOG_MAX && (
+        <button type="button" className="btn btn-sm" onClick={() => setLimit(Math.min(limit * 2, USER_LOG_MAX))}>
+          {t('ev_archive_more')}
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -1253,6 +1302,8 @@ export function AdminUsersPage() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<UserFilter>('all');
   const [sort, setSort] = useState<UserSort>('new');
+  // Whose log is open: one at a time.
+  const [logOf, setLogOf] = useState<string | null>(null);
   const users = usePoll(
     () => api<AdminUserView[]>('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&sort=${sort}`),
     [q, filter, sort],
@@ -1344,6 +1395,15 @@ export function AdminUsersPage() {
                   )}
                 </div>
                 <div className="user-ban">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-expanded={logOf === u.id}
+                    aria-controls={`log-${u.id}`}
+                    onClick={() => setLogOf(logOf === u.id ? null : u.id)}
+                  >
+                    {t('admin_log')} {logOf === u.id ? '▴' : '▾'}
+                  </button>
                   {u.banned && (
                     <span className="badge badge-locked">
                       {t('admin_banned')}
@@ -1378,6 +1438,7 @@ export function AdminUsersPage() {
                       </button>
                     ))}
                 </div>
+                {logOf === u.id && <UserLog id={u.id} name={u.name} />}
               </li>
             );
           })}
