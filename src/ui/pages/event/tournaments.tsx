@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { CupView, PlayEventRes, PlayEventView } from '../../../../shared/api';
 import { useT } from '../../../i18n';
 import { PlayQueue } from '../../components/PlayQueue';
-import { BackLink, Card } from '../../components';
+import { BackLink, Card, SportLabel } from '../../components';
 import { fmtTime } from '../../lib/format';
 import { modeLabel } from '../../tournament/labels';
 import { locKey } from '../../lib/where';
@@ -53,6 +53,11 @@ export function TournamentList({ ev, canStart }: { ev: PlayEventView; canStart: 
             <b>{x.name}</b>
           </Link>
           <span className="muted small">
+            {x.sport !== 'foosball' && (
+              <>
+                <SportLabel sport={x.sport} /> ·{' '}
+              </>
+            )}
             {modeLabel(t, x.mode)} · {x.status === 'finished' ? t('tn_finished') : t('tn_round_n', { n: x.round })}
           </span>
           {x.podium.length > 0 && (

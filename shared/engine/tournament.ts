@@ -14,12 +14,15 @@ import type {
 import { fail, msg, type Msg } from './msg';
 import { modeById } from './modes';
 import { evaluateSets } from './result';
+import type { Sport } from '../types';
 import { newId, type Rng, shuffle } from './util';
 
 export interface NewTournamentInput {
   name: string;
   eventId: Id;
   mode: ModeId;
+  /** Missing: foosball. */
+  sport?: Sport;
   formation: Formation;
   /** Players in starting order (strongest first when seeding is 'order'). */
   players: Player[];
@@ -99,6 +102,7 @@ export function createTournament(input: NewTournamentInput, rng: Rng = Math.rand
     name: input.name,
     eventId: input.eventId,
     mode: input.mode,
+    ...(input.sport && input.sport !== 'foosball' ? { sport: input.sport } : {}),
     formation: input.formation,
     participants: buildParticipants(input, rng),
     tableIds: input.tableIds,

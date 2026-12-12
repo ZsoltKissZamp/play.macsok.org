@@ -1,6 +1,7 @@
 // What a visitor gets to see of an event.
 import type { PlayEventParticipantView, PlayEventSummary, PlayEventView } from '../api';
 import { isOfficial } from '../location/official';
+import { sportOf } from '../location/tableInfo';
 import { queueView } from './playQueue';
 import type { Id, LocationDoc, Participant, PlayEvent } from '../types';
 import { byAt, counts, isActive, isInvited } from './common';
@@ -77,7 +78,10 @@ export function eventView(
     startsAt: ev.startsAt,
     endsAt: ev.endsAt,
     registrationEndsAt: ev.registrationEndsAt,
-    tables: ev.tableIds.map((id) => ({ id, name: loc.tables.find((t) => t.id === id)?.name ?? '?' })),
+    tables: ev.tableIds.map((id) => {
+      const table = loc.tables.find((t) => t.id === id);
+      return { id, name: table?.name ?? '?', sport: sportOf(table ?? {}) };
+    }),
     setupMin: ev.setupMin,
     capacity: ev.capacity,
     teamForm: ev.teamForm,

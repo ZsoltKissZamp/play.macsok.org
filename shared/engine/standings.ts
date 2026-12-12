@@ -1,5 +1,6 @@
 import type { Id, Match, Tournament } from './types';
 import { goals } from './result';
+import { setsDecide } from './sports';
 
 export interface StandingRow {
   participantId: Id;
@@ -11,6 +12,8 @@ export interface StandingRow {
   lost: number;
   goalsFor: number;
   goalsAgainst: number;
+  /** Sets won less sets lost. */
+  sets: number;
   points: number;
   byes: number;
   /** Sum of opponents' points (Swiss tie-break). */
@@ -31,6 +34,7 @@ const blank = (participantId: Id, name: string): StandingRow => ({
   lost: 0,
   goalsFor: 0,
   goalsAgainst: 0,
+  sets: 0,
   points: 0,
   byes: 0,
   buchholz: 0,
@@ -64,6 +68,7 @@ export function computeStandings(t: Tournament): StandingRow[] {
       continue;
     }
     const [ga, gb] = goals(m, settings);
+    const sets = m.sets.reduce((n, s) => n + Math.sign(s.a - s.b), 0);
     m.sides.forEach((side, i) => {
       const other = m.sides[1 - i];
       for (const id of side.participantIds) {
@@ -72,6 +77,7 @@ export function computeStandings(t: Tournament): StandingRow[] {
         r.played++;
         r.goalsFor += i === 0 ? ga : gb;
         r.goalsAgainst += i === 0 ? gb : ga;
+        r.sets += i === 0 ? sets : -sets;
         if (m.winner === 'draw') {
           r.drawn++;
           r.points += settings.pointsDraw;
@@ -124,6 +130,7 @@ export function computeStandings(t: Tournament): StandingRow[] {
 
 /** Sporting order only (0 = tied). */
 function compareRows(t: Tournament) {
+  const bySets = setsDecide(t);
   return (a: StandingRow, b: StandingRow): number => {
     if ((a.group ?? 0) !== (b.group ?? 0)) return (a.group ?? 0) - (b.group ?? 0);
     if (t.mode === 'last_one_standing') {
@@ -136,6 +143,7 @@ function compareRows(t: Tournament) {
     return (
       b.points - a.points ||
       (t.mode === 'swiss' ? b.buchholz - a.buchholz : 0) ||
+      (bySets ? b.sets - a.sets : 0) ||
       b.goalsFor - b.goalsAgainst - (a.goalsFor - a.goalsAgainst) ||
       b.goalsFor - a.goalsFor ||
       b.won - a.won

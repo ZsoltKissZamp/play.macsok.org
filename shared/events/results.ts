@@ -3,7 +3,7 @@ import type { NowView, PlayEventView } from '../api';
 import { evaluateSets } from '../engine/result';
 import { canEditMatch, clearResult, recordResult } from '../engine/tournament';
 import type { SetScore, Tournament } from '../engine/types';
-import { fail } from '../errors';
+import { Fail, fail } from '../errors';
 import type { Id, LocationDoc, MatchReport, PlayEvent, ResultConfirm } from '../types';
 import { changeTournament, openForPlay, tournamentOf } from './tournaments';
 
@@ -63,7 +63,7 @@ export function reportResult(
   if (!staff && side === null) fail('err_not_your_match', 403);
   if (t.status !== 'running' || !canEditMatch(t, m)) fail('err_locked');
   const check = evaluateSets(sets, t.settings);
-  if (!check.ok) fail(check.error!.key);
+  if (!check.ok) throw new Fail(check.error!.key, 400, check.error!.params);
   const others = (ev.matchReports ?? []).filter((r) => !(r.tournamentId === tid && r.matchId === matchId));
   const old = reportsOf(ev, tid, matchId);
   const report: MatchReport = { tournamentId: tid, matchId, userId: user.id, name: user.name, side, sets, at: now };

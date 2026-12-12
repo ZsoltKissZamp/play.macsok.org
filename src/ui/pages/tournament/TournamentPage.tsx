@@ -11,7 +11,7 @@ import type { Match, SetScore } from '../../../../shared/engine/types';
 import { api, noteServerTime, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { PlayQueue } from '../../components/PlayQueue';
-import { BackLink, Card, ErrorBox, Loading } from '../../components';
+import { BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { Bracket, RoundList, sideName, StandingsTable, tournamentSummary } from '../../tournament';
 import { CupOver, PastLogin } from '../event';
@@ -141,7 +141,14 @@ export function TournamentPage() {
             <Link to={`/e/${event.id}`}>{event.name}</Link>
           </p>
           <h1>{tn.name}</h1>
-          <p className="muted small">{tournamentSummary(t, tn)}</p>
+          <p className="muted small">
+            {tn.sport && (
+              <>
+                <SportLabel sport={tn.sport} /> ·{' '}
+              </>
+            )}
+            {tournamentSummary(t, tn)}
+          </p>
           <p className="muted small">{t(single ? 'rc_single_short' : 'rc_both_short')}</p>
         </div>
         <div className="row">
@@ -230,7 +237,7 @@ export function TournamentPage() {
       {showTables && canManage && running && (
         <div className="people">
           {tables
-            .filter((x) => x.active)
+            .filter((x) => x.active && (x.sport === (tn.sport ?? 'foosball') || tn.tableIds.includes(x.id)))
             .map((x) => {
               const on = tn.tableIds.includes(x.id);
               return (

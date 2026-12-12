@@ -5,16 +5,17 @@ import { computeStandings } from '../engine/standings';
 import { createTournament, type NewTournamentInput } from '../engine/tournament';
 import {
   DEFAULT_OPTIONS,
-  DEFAULT_SETTINGS,
   type Formation,
   type MatchSettings,
   type ModeId,
   type ModeOptions,
   type Tournament,
 } from '../engine/types';
+import { settingsFor, tournamentSport } from '../engine/sports';
 import type { Rng } from '../engine/util';
 import { fail } from '../errors';
-import type { Id, LocationDoc, PlayEvent } from '../types';
+import { sportOf } from '../location/tableInfo';
+import type { Id, LocationDoc, PlayEvent, Sport } from '../types';
 import { isActive } from './common';
 import { text } from './editing';
 
@@ -23,13 +24,15 @@ const FORMATIONS: Formation[] = ['single', 'fixed_pairs', 'draw_pairs', 'rotatin
 const between = (x: unknown, lo: number, hi: number, def: number) =>
   typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi ? x : def;
 
-function parseSettings(raw: unknown): MatchSettings {
+function parseSettings(raw: unknown, sport: Sport): MatchSettings {
   const b = (raw ?? {}) as Partial<Record<keyof MatchSettings, unknown>>;
-  const d = DEFAULT_SETTINGS;
+  const d = settingsFor(sport);
+  const winBy = b.winBy === undefined ? d.winBy : b.winBy;
   return {
     scoring: b.scoring === 'quick' ? 'quick' : 'goals',
     goalsToWin: between(b.goalsToWin, 1, 21, d.goalsToWin),
     winningSets: between(b.winningSets, 1, 5, d.winningSets),
+    ...(winBy === 2 ? { winBy } : {}),
     allowDraw: b.allowDraw === true,
     pointsWin: between(b.pointsWin, 1, 5, d.pointsWin),
     pointsDraw: between(b.pointsDraw, 0, 3, d.pointsDraw),
@@ -69,16 +72,21 @@ export function parseTournamentInput(raw: unknown, ev: PlayEvent, loc: LocationD
     bad();
   const active = new Set(loc.tables.filter((t) => t.active).map((t) => t.id));
   if (!Array.isArray(b.tableIds) || !b.tableIds.every((x) => typeof x === 'string' && active.has(x))) bad();
+  // One sport's tables: the rules, and what is counted, are that sport's.
+  const sports = new Set(loc.tables.filter((t) => (b.tableIds as string[]).includes(t.id)).map(sportOf));
+  if (sports.size > 1) fail('err_table_sports');
+  const sport = [...sports][0] ?? 'foosball';
   const name = text(b.name, 100) || ev.name;
   return {
     name,
     eventId: ev.id,
     mode: b.mode as ModeId,
+    sport,
     formation: b.formation as Formation,
     players: playerIds.map((id) => ({ id, name: people.get(id)!.name, level: null, position: 'any', archived: false, createdAt: 0 })),
     pairs: pairs as Array<[Id, Id]> | undefined,
     tableIds: [...new Set(b.tableIds as string[])],
-    settings: parseSettings(b.settings),
+    settings: parseSettings(b.settings, sport),
     options: parseOptions(b.options),
   };
 }
@@ -130,6 +138,7 @@ export const tournamentSummary = (t: Tournament): TournamentSummary => ({
   id: t.id,
   name: t.name,
   mode: t.mode,
+  sport: tournamentSport(t),
   formation: t.formation,
   status: t.status,
   round: t.round,

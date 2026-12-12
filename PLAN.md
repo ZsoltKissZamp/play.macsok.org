@@ -446,7 +446,9 @@ Nem hivatalos helyszín eseménye csak piszkozat lehet (korábban meghívásosk�
 
 **1. kör – kész:** `Table.sport` (`SPORTS`: foosball, table_tennis, teqball, billiards, darts, air_hockey, other; hiányzó = csocsó), `model`, `equipment` (`{name, count}`, legfeljebb 10 tétel), `note`; szabályok a `shared/location/tableInfo.ts`-ben (márkajavaslatok sportáganként), a `PATCH/POST …/tables` fogadja; a `TableView` és a `LocationSummary.sports` mutatja. A foglalás, a pult és a versenyek változatlanok.
 
-**2. kör – ötletek:** sportágra szűrés a helyszínlistán; sportághoz igazított szövegek („eszköz kiadva” a „labda kiadva” helyett, darts: „nyilak”); esemény és verseny sportága (az esemény asztalaiból), a DYP csak csocsónál; ping-pong szettek (11 pont) ellenőrzése a motorban.
+**2. kör – ötletek:** sportágra szűrés a helyszínlistán; sportághoz igazított szövegek („eszköz kiadva” a „labda kiadva” helyett, darts: „nyilak”); a DYP csak csocsónál; a közös játék (nem verseny) gólszámlálója más sportágak asztalán.
+
+**Versenyek sportága – kész (2026-12-12):** `Tournament.sport` (hiányzó = csocsó) a verseny asztalaiból, alapszabályok és mértékegység a `shared/engine/sports.ts`-ben, `MatchSettings.winBy` (2: a szett a célpontszámnál vagy azon túl pontosan két ponttal ér véget, a szerver is ellenőrzi). Futó verseny és foglaláson belüli verseny folytatása csak azonos sportágú asztalon.
 
 ## 15. Asztaltípus-katalógus (2026-12-10) – kész
 

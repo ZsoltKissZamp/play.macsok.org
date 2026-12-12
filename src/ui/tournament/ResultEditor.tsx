@@ -1,6 +1,6 @@
 // Entering a match's result.
 import { useEffect, useMemo, useState } from 'react';
-import { evaluateSets } from '../../../shared/engine/result';
+import { endsByTwo, evaluateSets } from '../../../shared/engine/result';
 import type { Match, SetScore, Tournament } from '../../../shared/engine/types';
 import { useT } from '../../i18n';
 import { sideName } from './words';
@@ -14,6 +14,16 @@ interface EditorProps {
 }
 
 type Partial = { a: number | null; b: number | null };
+
+/** The other side's score to go with the one picked, where a set is won two ahead. */
+function byTwo(v: number, other: number | null, target: number): number | null {
+  if (other !== null && endsByTwo({ a: v, b: other }, target)) return other;
+  // Picked the loser's: the winner's follows. Just the target: the loser's is still to come.
+  if (v <= target - 2) return target;
+  if (v === target && (other === null || other < target)) return null;
+  // Past the target: this side won it, unless the other one is ahead already.
+  return v > target && (other === null || other < v) ? v - 2 : v + 2;
+}
 
 export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel }: EditorProps) {
   const t = useT();
@@ -37,6 +47,10 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
         if (k !== i) return s;
         const other = side === 'a' ? 'b' : 'a';
         const next = { ...s, [side]: v };
+        if (settings.winBy === 2) {
+          next[other] = byTwo(v, s[other], settings.goalsToWin);
+          return next;
+        }
         // Picking the loser's score fills in the winner's.
         if (next[other] === null && v < settings.goalsToWin) next[other] = settings.goalsToWin;
         return next;
@@ -81,7 +95,9 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
       </>
     );
 
-  const scores = Array.from({ length: settings.goalsToWin + 1 }, (_, i) => i);
+  // Two ahead: past the target as far as the set has gone, and one step on.
+  const top = (s: Partial) => (settings.winBy === 2 ? Math.max(settings.goalsToWin, s.a ?? 0, s.b ?? 0) + 2 : settings.goalsToWin);
+  const scores = (s: Partial) => Array.from({ length: top(s) + 1 }, (_, i) => i);
   return (
     <>
       <div className="sheet-backdrop" onClick={onCancel} />
@@ -96,7 +112,7 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
             <div>
               <div className="score-name">{nameA}</div>
               <div className="score-btns">
-                {scores.map((v) => (
+                {scores(s).map((v) => (
                   <button key={v} className={s.a === v ? 'on' : ''} onClick={() => pick(i, 'a', v)}>
                     {v}
                   </button>
@@ -110,7 +126,7 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
             <div>
               <div className="score-name">{nameB}</div>
               <div className="score-btns b">
-                {scores.map((v) => (
+                {scores(s).map((v) => (
                   <button key={v} className={s.b === v ? 'on' : ''} onClick={() => pick(i, 'b', v)}>
                     {v}
                   </button>

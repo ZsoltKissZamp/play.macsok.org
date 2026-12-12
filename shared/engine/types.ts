@@ -3,6 +3,7 @@
 //
 // Every mode shares the same Match/Side/result model, so the engine and the UI only differ
 // in how the next matches are generated.
+import type { Sport } from '../types';
 
 export type Id = string;
 
@@ -21,10 +22,12 @@ export interface Player {
 }
 
 export interface MatchSettings {
-  /** 'goals': enter the score of each set; 'quick': only pick the winner. */
+  /** 'goals': enter the score of each set (goals, points… by the sport); 'quick': only pick the winner. */
   scoring: 'goals' | 'quick';
   goalsToWin: number;
   winningSets: number;
+  /** A set is won only this far ahead (table tennis: 11:9, 12:10). 1 or missing: one is enough, and any score is taken. */
+  winBy?: 1 | 2;
   allowDraw: boolean;
   pointsWin: number;
   pointsDraw: number;
@@ -115,6 +118,8 @@ export interface Tournament {
   /** The Play event it belongs to. */
   eventId: Id;
   mode: ModeId;
+  /** The sport of its tables (shared/engine/sports.ts); missing: foosball. */
+  sport?: Sport;
   formation: Formation;
   participants: Participant[];
   tableIds: Id[];

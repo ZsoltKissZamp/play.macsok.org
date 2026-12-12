@@ -4,6 +4,7 @@
 import type { TournamentPlace, UserStats } from '../api';
 import { bracketPlaces, modeById } from '../engine/modes';
 import { goals } from '../engine/result';
+import { tournamentSport, unitOf } from '../engine/sports';
 import { computeStandings } from '../engine/standings';
 import type { Match, Tournament } from '../engine/types';
 import { isActive, sideOf } from '../events';
@@ -69,7 +70,7 @@ export function placeOf(t: Tournament, userId: Id): number | null {
 }
 
 /**
- * How a tournament match went for the player; null when it does not count: not played yet, a bye,
+ * How a tournament match went for the player (goals only where goals are counted: 11 points at table tennis are none); null when it does not count: not played yet, a bye,
  * not theirs, or (as at the games, PLAN.md 16.4) against local players only.
  */
 export function matchOutcome(t: Tournament, m: Match, userId: Id): { result: 'won' | 'lost' | 'drawn'; goalsFor: number; goalsAgainst: number } | null {
@@ -78,7 +79,7 @@ export function matchOutcome(t: Tournament, m: Match, userId: Id): { result: 'wo
   if (side === null) return null;
   const other = new Set(m.sides[1 - side].participantIds);
   if (t.participants.filter((x) => other.has(x.id)).every((x) => x.playerIds.every((id) => id.startsWith('l:')))) return null;
-  const [a, b] = goals(m, t.settings);
+  const [a, b] = unitOf(tournamentSport(t)) === 'goals' ? goals(m, t.settings) : [0, 0];
   return {
     result: m.winner === 'draw' ? 'drawn' : m.winner === side ? 'won' : 'lost',
     goalsFor: side === 0 ? a : b,

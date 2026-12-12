@@ -1,7 +1,9 @@
 // About how long a tournament takes, before it starts: how many matches it has, and how many times
 // the tables are filled one after the other ("turns") when every match is equally long.
 import { modeById } from './modes';
+import { minutesPerUnit } from './sports';
 import { canStartNextRound, createTournament, recordResult, startNextRound, validateInput, type NewTournamentInput } from './tournament';
+import type { Sport } from '../types';
 import type { Match, MatchSettings, Tournament } from './types';
 import { type Rng, seededRng } from './util';
 
@@ -87,9 +89,9 @@ export function endsLate(minutes: number, time: { startsAt: number; endsAt: numb
 }
 
 /** About how many minutes one match takes with these rules, with changing over to the next one. */
-export function matchMinutes(s: Pick<MatchSettings, 'scoring' | 'goalsToWin' | 'winningSets'>): number {
+export function matchMinutes(s: Pick<MatchSettings, 'scoring' | 'goalsToWin' | 'winningSets'>, sport: Sport = 'foosball'): number {
   if (s.scoring === 'quick') return 10;
   // Best of three is not always three sets.
   const sets = 1 + (s.winningSets - 1) * 1.5;
-  return Math.min(60, Math.max(3, Math.round(sets * s.goalsToWin * 0.8 + 2)));
+  return Math.min(60, Math.max(3, Math.round(sets * s.goalsToWin * minutesPerUnit(sport) + 2)));
 }

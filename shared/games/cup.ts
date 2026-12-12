@@ -4,9 +4,11 @@
 // the booked table only. When the booking ends the tournament stays, and the booker may go on with
 // it at their next booking. Pure rules; the server keeps them.
 import type { CupView } from '../api';
+import { tournamentSport } from '../engine/sports';
 import { setTables } from '../engine/tournament';
 import { fail } from '../errors';
 import { changeTournament } from '../events';
+import { sportOf } from '../location/tableInfo';
 import { isRunning } from '../logic';
 import type { Booking, Id, LocationDoc, Participant, PlayEvent, TeamForm } from '../types';
 
@@ -85,6 +87,8 @@ export const canResume = (ev: PlayEvent, b: Booking, loc: LocationDoc, now: numb
   ev.organizerId === b.userId &&
   now - ev.endsAt < CUP_RESUME_MS &&
   unfinished(ev).length > 0 &&
+  // On a table of the same sport.
+  unfinished(ev).every((t) => tournamentSport(t) === sportOf(loc.tables.find((x) => x.id === b.tableId) ?? {})) &&
   // Not while its own booking still runs.
   !loc.bookings.some((x) => x.id === ev.booking!.id && isRunning(x, now));
 

@@ -1,6 +1,6 @@
 // Events, their tournaments, and the match queue.
 import type { Formation, ModeId, Tournament } from '../engine/types';
-import type { EventAccess, EventMode, EventStatus, EventType, Id, MatchReport, ParticipantStatus, ResultConfirm, TeamForm } from '../types';
+import type { EventAccess, EventMode, EventStatus, EventType, Id, MatchReport, ParticipantStatus, ResultConfirm, Sport, TeamForm } from '../types';
 
 export interface PlayEventSummary {
   id: Id;
@@ -60,7 +60,7 @@ export interface PlayEventView {
   startsAt: number;
   endsAt: number;
   registrationEndsAt: number;
-  tables: Array<{ id: Id; name: string }>;
+  tables: Array<{ id: Id; name: string; sport: Sport }>;
   setupMin: number;
   capacity: number | null;
   teamForm: TeamForm;
@@ -110,6 +110,7 @@ export interface TournamentSummary {
   id: Id;
   name: string;
   mode: ModeId;
+  sport: Sport;
   formation: Formation;
   status: 'running' | 'finished';
   round: number;
@@ -123,7 +124,7 @@ export interface TournamentRes {
   tournament: Tournament;
   event: { id: Id; name: string; locationId: Id; status: EventStatus; cup?: CupView };
   /** Names of the location's tables (the matches name them). */
-  tables: Array<{ id: Id; name: string; active: boolean }>;
+  tables: Array<{ id: Id; name: string; sport: Sport; active: boolean }>;
   canManage: boolean;
   /** Who entered what (shown at the matches). */
   reports: Array<Pick<MatchReport, 'matchId' | 'side' | 'name' | 'sets' | 'at'> & { staff: boolean }>;

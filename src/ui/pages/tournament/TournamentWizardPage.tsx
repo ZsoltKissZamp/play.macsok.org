@@ -7,17 +7,17 @@ import { modeById, MODES } from '../../../../shared/engine/modes';
 import { type NewTournamentInput, validateInput } from '../../../../shared/engine/tournament';
 import {
   DEFAULT_OPTIONS,
-  DEFAULT_SETTINGS,
   type Formation,
   type MatchSettings,
   type ModeId,
   type ModeOptions,
   type Player,
 } from '../../../../shared/engine/types';
-import type { TeamForm } from '../../../../shared/types';
+import { settingsFor } from '../../../../shared/engine/sports';
+import { type Sport, SPORTS, type TeamForm } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, Card, ErrorBox, Loading, Steps } from '../../components';
+import { BackLink, Card, ErrorBox, Loading, SportLabel, Steps } from '../../components';
 import { fmtDateTime, fmtDuration, fmtTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
@@ -48,7 +48,7 @@ export function TournamentWizardPage() {
   return <Wizard res={ev.data} tablesAll={tables} />;
 }
 
-function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: string; name: string }> }) {
+function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: string; name: string; sport: Sport }> }) {
   const t = useT();
   const nav = useNavigate();
   const act = useAction();
@@ -68,8 +68,20 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
     return out;
   });
   const [pickFirst, setPickFirst] = useState<string | null>(null);
-  const [tableIds, setTableIds] = useState<string[]>(() => (ev.tables.length ? ev.tables.map((x) => x.id) : tablesAll.map((x) => x.id)));
-  const [settings, setSettings] = useState<MatchSettings>(DEFAULT_SETTINGS);
+  // One sport at a time: its tables, and its usual rules. First the sport the event has the most tables of.
+  const offered = ev.tables.length ? ev.tables : tablesAll;
+  const tablesOf = (x: Sport) => (offered.some((y) => y.sport === x) ? offered : tablesAll).filter((y) => y.sport === x).map((y) => y.id);
+  const sports = SPORTS.filter((x) => tablesAll.some((y) => y.sport === x));
+  const [sport, setSport] = useState<Sport>(() => [...SPORTS].sort((a, b) => offered.filter((x) => x.sport === b).length - offered.filter((x) => x.sport === a).length)[0]);
+  const [tableIds, setTableIds] = useState<string[]>(() => tablesOf(sport));
+  const [settings, setSettings] = useState<MatchSettings>(() => settingsFor(sport));
+  const chooseSport = (x: Sport) => {
+    if (x === sport) return;
+    setSport(x);
+    setTableIds(tablesOf(x));
+    setSettings(settingsFor(x));
+    setPerMatch(null);
+  };
   const [name, setName] = useState('');
   /** For the estimate: what the organizer set, else a guess from the rules and the players. */
   const [perMatch, setPerMatch] = useState<number | null>(null);
@@ -94,6 +106,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
     name: finalName,
     eventId: ev.id,
     mode,
+    sport,
     formation: fm,
     players: chosen,
     pairs: fm === 'fixed_pairs' ? validPairs : undefined,
@@ -127,7 +140,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
     setPairs((ps) => [...ps, ...extra]);
   };
   const perRound = matchesPerRound(n, fm);
-  const minutes = perMatch ?? matchMinutes(settings);
+  const minutes = perMatch ?? matchMinutes(settings, sport);
   const rounds = roundsToPlay ?? usualRounds(mode, unitsFor(n, fm));
   // Only on the step that shows it, and not on every poll or key press in the name.
   const est = useMemo(
@@ -192,6 +205,19 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
 
       {step === 0 && (
         <>
+          {sports.length > 1 && (
+            <Card>
+              <h2>{t('tbl_sport')}</h2>
+              <div className="people" role="group" aria-label={t('tbl_sport')}>
+                {sports.map((x) => (
+                  <button key={x} type="button" className={`chip ${sport === x ? 'on' : ''}`} aria-pressed={sport === x} onClick={() => chooseSport(x)}>
+                    <SportLabel sport={x} />
+                  </button>
+                ))}
+              </div>
+              <p className="muted small">{t('tn_wiz_sport_hint')}</p>
+            </Card>
+          )}
           <div className="tn-cols">
             <Card>
               <div className="row between">
@@ -379,7 +405,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
             {!ev.cup && (<Card>
               <h2>{t('tn_wiz_tables')}</h2>
               <div className="people">
-                {tablesAll.map((x) => (
+                {tablesAll.filter((x) => x.sport === sport).map((x) => (
                   <button
                     key={x.id}
                     className={`chip ${tableIds.includes(x.id) ? 'on' : ''}`}
@@ -397,7 +423,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
             </Card>)}
             <Card>
               <h2>{t('tn_wiz_rules')}</h2>
-              <SettingsForm value={settings} onChange={setSettings} usesPoints={def.usesPoints} allowsDraw={def.allowsDraw} />
+              <SettingsForm sport={sport} value={settings} onChange={setSettings} usesPoints={def.usesPoints} allowsDraw={def.allowsDraw} />
             </Card>
           </div>
 
@@ -447,7 +473,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
               <input autoComplete="off" name="name" placeholder={finalName} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
             </label>
             <p className="muted small">
-              {modeLabel(t, mode)} · {formationLabel(t, fm)} · {settingsSummary(t, settings)} · {n}
+              {modeLabel(t, mode)} · {formationLabel(t, fm)} · {settingsSummary(t, settings, sport)} · {n}
             </p>
           </Card>
         </>

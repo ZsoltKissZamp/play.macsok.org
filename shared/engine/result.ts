@@ -7,6 +7,13 @@ export interface ResultCheck {
   error?: Msg;
 }
 
+/** Whether a set can end like this when it has to be won by two: at the target, or exactly two ahead past it. */
+export function endsByTwo(s: SetScore, target: number): boolean {
+  const high = Math.max(s.a, s.b);
+  const low = Math.min(s.a, s.b);
+  return high === target ? low <= target - 2 : high > target && high - low === 2;
+}
+
 /**
  * Decides the winner of a match from its set scores.
  * In 'quick' scoring a set is just 1:0, 0:1 or (if allowed) 0:0 for a draw.
@@ -19,6 +26,9 @@ export function evaluateSets(sets: SetScore[], settings: MatchSettings): ResultC
   for (const s of sets) {
     if (s.a < 0 || s.b < 0 || !Number.isInteger(s.a) || !Number.isInteger(s.b)) {
       return { ok: false, winner: null, error: msg('err_bad_score') };
+    }
+    if (settings.winBy === 2 && settings.scoring === 'goals' && !endsByTwo(s, settings.goalsToWin)) {
+      return { ok: false, winner: null, error: msg('err_set_by_two', { n: settings.goalsToWin }) };
     }
     if (s.a > s.b) wonA++;
     else if (s.b > s.a) wonB++;

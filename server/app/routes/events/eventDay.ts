@@ -2,10 +2,12 @@
 import type { Hono } from 'hono';
 import type { PlayQueueRow, ScreenRes, TournamentRes } from '../../../../shared/api';
 import * as C from '../../../../shared/games/cup';
+import { tournamentSport } from '../../../../shared/engine/sports';
 import * as T from '../../../../shared/engine/tournament';
 import type { Tournament } from '../../../../shared/engine/types';
 import { fail } from '../../../../shared/errors';
 import * as E from '../../../../shared/events';
+import { sportOf } from '../../../../shared/location/tableInfo';
 import * as L from '../../../../shared/logic';
 import * as Q from '../../../../shared/events/playQueue';
 import type { Id, User } from '../../../../shared/types';
@@ -92,7 +94,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
       tournament: E.tournamentOf(ev, tid),
       event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status, cup: C.cupView(ev, doc, now()) },
       // A booking's tournament has the booked table only.
-      tables: doc.tables.map((t) => ({ id: t.id, name: t.name, active: t.active && (!ev.booking || t.id === ev.booking.tableId) })),
+      tables: doc.tables.map((t) => ({ id: t.id, name: t.name, sport: sportOf(t), active: t.active && (!ev.booking || t.id === ev.booking.tableId) })),
       canManage: runsEvent(u, ev, doc),
       reports: E.reportsOf(ev, tid).map((r) => ({ matchId: r.matchId, side: r.side, name: r.name, sets: r.sets, at: r.at, staff: r.side === null })),
       disputes: E.disputedMatches(ev, tid),
@@ -207,6 +209,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
           const active = new Set(doc.tables.filter((d) => d.active).map((d) => d.id));
           const ids = Array.isArray(b.tableIds) && b.tableIds.every((y) => typeof y === 'string' && active.has(y)) ? (b.tableIds as string[]) : [];
           if (!ids.length) fail('err_no_table');
+          if (doc.tables.some((d) => ids.includes(d.id) && sportOf(d) !== tournamentSport(x) && !x.tableIds.includes(d.id))) fail('err_table_sports');
           return T.setTables(x, ids);
         }
         default:

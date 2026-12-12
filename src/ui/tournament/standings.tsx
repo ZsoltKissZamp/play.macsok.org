@@ -1,6 +1,7 @@
 // The standings table, and the places of a knockout.
 import { bracketPlaces, modeById } from '../../../shared/engine/modes';
 import { computeStandings } from '../../../shared/engine/standings';
+import { setsDecide, tournamentSport, unitOf } from '../../../shared/engine/sports';
 import type { Tournament } from '../../../shared/engine/types';
 import { useT } from '../../i18n';
 
@@ -10,6 +11,9 @@ export function StandingsTable({ t: tn }: { t: Tournament }) {
   if (mode.bracket) return <EliminationPlaces t={tn} />;
   const rows = computeStandings(tn);
   const showGoals = tn.settings.scoring === 'goals';
+  const showSets = setsDecide(tn);
+  const unit = unitOf(tournamentSport(tn));
+  const signed = (n: number) => (n > 0 ? `+${n}` : n);
   const groups = [...new Set(rows.map((r) => r.group ?? 0))];
   return (
     <div className="stack">
@@ -36,9 +40,10 @@ export function StandingsTable({ t: tn }: { t: Tournament }) {
                 <th className="num" title={t('tn_col_lost_t')}>
                   {t('tn_col_lost')}
                 </th>
+                {showSets && <th className="num">{t('tn_col_sets')}</th>}
                 {showGoals && (
-                  <th className="num" title={t('tn_col_gd_t')}>
-                    {t('tn_col_gd')}
+                  <th className={showSets ? 'num opt' : 'num'} title={t(unit === 'goals' ? 'tn_col_gd_t' : `tn_col_${unit}_t`)}>
+                    {unit === 'goals' ? t('tn_col_gd') : '+/−'}
                   </th>
                 )}
                 {tn.mode === 'swiss' && (
@@ -61,12 +66,8 @@ export function StandingsTable({ t: tn }: { t: Tournament }) {
                     <td className="num">{r.won}</td>
                     {tn.settings.allowDraw && <td className="num">{r.drawn}</td>}
                     <td className="num">{r.lost}</td>
-                    {showGoals && (
-                      <td className="num">
-                        {r.goalsFor - r.goalsAgainst > 0 ? '+' : ''}
-                        {r.goalsFor - r.goalsAgainst}
-                      </td>
-                    )}
+                    {showSets && <td className="num">{signed(r.sets)}</td>}
+                    {showGoals && <td className={showSets ? 'num opt' : 'num'}>{signed(r.goalsFor - r.goalsAgainst)}</td>}
                     {tn.mode === 'swiss' && <td className="num opt">{r.buchholz}</td>}
                     {mode.usesPoints && (
                       <td className="num">

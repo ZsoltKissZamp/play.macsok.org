@@ -102,6 +102,8 @@ export const ERR_KEYS = [
   'err_min_pairs',
   'err_min_players',
   'err_need_sets',
+  'err_set_by_two',
+  'err_table_sports',
   'err_next_round',
   'err_no_draw',
   'err_no_match',
