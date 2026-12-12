@@ -1,8 +1,9 @@
 // Events (tournaments, club nights…): the event page its QR code opens, the poster with that
 // code, the organizer's form, and the lists on the home, location and bar pages.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { BarRes, Placing, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
+import { checkEventForm, EVENT_CAPACITY, eventMaxMs, isMultiDay, type EventField } from '../../../shared/eventForm';
 import {
   ARCHIVE_PAGE,
   EVENT_MODES,
@@ -303,7 +304,7 @@ export function EventPage() {
             <Signup ev={ev} now={now} loginPath={path} busy={act.busy} onSend={send} loggedIn={!!user} invite={invite} />
           )}
           {ev.announced && <Interest ev={ev} loginPath={path} loggedIn={!!user} busy={act.busy} onSend={send} />}
-          <ErrorBox error={act.error} />
+          <ErrorBox error={act.error} params={act.params} />
 
           {ev.myMatch && (
             <Card className="card-accent">
@@ -597,7 +598,8 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
   const open = ev.status === 'draft' || ev.status === 'published';
   const canUnpublish = ev.status === 'published' && ev.registered + ev.waitlist === 0;
   const now = useNow(15000);
-  const canReopen = ev.status === 'cancelled' && now < ev.endsAt;
+  // An unofficial location's event stays a draft: not published again either.
+  const canReopen = ev.status === 'cancelled' && now < ev.endsAt && ev.locationOfficial;
   return (
     <Card>
       <h2>{t('ev_manage')}</h2>
@@ -624,9 +626,14 @@ function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend
           )}
           {ev.access === 'open' && <p className="muted small">{t(ev.announced ? 'ev_announce_on' : 'ev_announce_hint')}</p>}
           {ev.announced && ev.interestedCount > 0 && <p className="small">{t('ev_publish_interested', { n: ev.interestedCount })}</p>}
+          {!ev.locationOfficial && (
+            <div className="alert alert-warn">
+              {t('err_event_not_official')} <Link to={`/admin/l/${ev.locationId}`}>{ev.locationName}</Link>
+            </div>
+          )}
           <button
             className="btn btn-primary btn-wide"
-            disabled={busy}
+            disabled={busy || !ev.locationOfficial}
             onClick={() =>
               (!ev.interestedCount || confirm(t('ev_publish_interested', { n: ev.interestedCount }))) && onSend('PATCH', '', { status: 'published' })
             }
@@ -974,11 +981,22 @@ export function EventFormPage() {
   return <EventForm locationId={locationId!} bar={bar.data} event={ev.data?.event} />;
 }
 
+/** The form's steps, and the checked fields on each. */
+const EVENT_STEPS: Array<{ title: Key; fields: EventField[] }> = [
+  { title: 'ev_step_basics', fields: ['name'] },
+  { title: 'ev_step_when', fields: ['startsAt', 'endsAt', 'registrationEndsAt'] },
+  { title: 'ev_step_signup', fields: ['capacity'] },
+];
+
 function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes; event?: PlayEventView }) {
   const t = useT();
   const nav = useNavigate();
   const act = useAction();
   const [f, setF] = useState<Form>(() => (event ? formOf(event) : newForm()));
+  const [step, setStep] = useState(0);
+  // The steps left (or saved) once: all their mistakes show.
+  const [tried, setTried] = useState<number[]>([]);
+  const top = useRef<HTMLHeadingElement>(null);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const loc = bar.location;
   const tables = loc.tables.filter((x) => x.active);
@@ -995,7 +1013,7 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
           startsAt: fromInput(f.startsAt),
           endsAt: fromInput(f.endsAt),
           registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt) : null,
-          tableIds: f.tableIds,
+          tableIds: f.tableIds.filter((x) => tables.some((y) => y.id === x)), // not one switched off since
           setupMin: f.setupMin,
           capacity: f.capacity ? Number(f.capacity) : null,
           teamForm: f.teamForm,
@@ -1004,136 +1022,254 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
         };
         return event ? api<PlayEventRes>('PATCH', `/events/${event.id}`, body) : api<PlayEventRes>('POST', '/events', body);
       })
-      .then((r) => r && nav(`/e/${r.event.id}`));
+      .then((r) => (r ? nav(`/e/${r.event.id}`) : undefined));
+
+  const errors = checkEventForm(
+    {
+      name: f.name,
+      startsAt: fromInput(f.startsAt),
+      endsAt: fromInput(f.endsAt),
+      registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt) : null,
+      capacity: f.capacity ? Number(f.capacity) : null,
+    },
+    !!loc.public,
+    event ? undefined : Date.now(),
+  );
+  const stepBad = (i: number) => EVENT_STEPS[i].fields.some((k) => errors[k]);
+  /** A mistake shows once its step was left, or (but for the name) as soon as it is made. */
+  const shown = (k: EventField) =>
+    errors[k] && (tried.some((i) => EVENT_STEPS[i].fields.includes(k)) || (k !== 'name' && f[k] !== '')) ? errors[k] : undefined;
+  const msg = (k: EventField) => {
+    const e = shown(k);
+    return e && (
+      <span className="field-err" id={`err-${k}`} role="alert">
+        {t(e)}
+      </span>
+    );
+  };
+  const bad = (k: EventField) => (shown(k) ? { 'aria-invalid': true as const, 'aria-describedby': `err-${k}` } : {});
+  /** Moving the start moves the end along: the event stays as long as it was. */
+  const setStart = (v: string) =>
+    setF((x) => {
+      const long = fromInput(x.endsAt) - fromInput(x.startsAt);
+      const from = fromInput(v);
+      return { ...x, startsAt: v, endsAt: Number.isFinite(from) && long > 0 && long <= eventMaxMs(!!loc.public) ? toInput(from + long) : x.endsAt };
+    });
+  const go = (i: number) => {
+    setStep(i);
+    // After the new step is drawn: from its top.
+    requestAnimationFrame(() => {
+      top.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0 });
+    });
+  };
+  /** To a later step only over good ones: else to the first mistake, shown. */
+  const goTo = (i: number, then?: () => void) => {
+    const upTo = then ? EVENT_STEPS.length : i;
+    const first = EVENT_STEPS.findIndex((_, n) => n < upTo && stepBad(n));
+    if (first < 0) {
+      if (then) then();
+      else go(i);
+      return;
+    }
+    setTried((x) => [...new Set([...x, first])]);
+    if (first !== step) setStep(first);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.ev-form [aria-invalid="true"]')?.focus());
+  };
+  const last = step === EVENT_STEPS.length - 1;
+  // The tables are taken: that is on the second step.
+  useEffect(() => {
+    if (act.error === 'err_event_table_taken') setStep(1);
+  }, [act.error]);
 
   return (
-    <div className="stack narrow">
+    <form
+      className="stack narrow ev-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (last) goTo(step, save);
+        else goTo(step + 1);
+      }}
+    >
       <p className="muted small">{loc.name}</p>
       <h1>{event ? t('ev_edit') : t('ev_new')}</h1>
-      <Card>
-        <div className="form-row">
-          <label>
-            {t('ev_type')}
-            <select name="type" value={f.type} onChange={(e) => set('type', e.target.value as EventType)}>
-              {EVENT_TYPES.map((x) => (
-                <option key={x} value={x}>
-                  {t(evTypeKey(x))}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grow">
-            {t('ev_name')}
-            <input autoComplete="off" name="name" value={f.name} maxLength={100} onChange={(e) => set('name', e.target.value)} />
-          </label>
-        </div>
-        <label>
-          {t('ev_description')}
-          <textarea autoComplete="off" name="description" rows={4} maxLength={4000} value={f.description} onChange={(e) => set('description', e.target.value)} />
-        </label>
-        <label>
-          {t('ev_prizes')}
-          <textarea autoComplete="off" name="prizes" rows={2} maxLength={1000} value={f.prizes} onChange={(e) => set('prizes', e.target.value)} />
-        </label>
-        <label>
-          {t('ev_fee')}
-          <input autoComplete="off" name="fee" value={f.fee} maxLength={200} onChange={(e) => set('fee', e.target.value)} />
-        </label>
-      </Card>
-
-      <Card>
-        <div className="form-row">
-          <label>
-            {t('ev_starts')}
-            <input autoComplete="off" name="startsAt" type="datetime-local" value={f.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
-          </label>
-          <label>
-            {t('ev_ends')}
-            <input autoComplete="off" name="endsAt" type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
-          </label>
-        </div>
-        <label>
-          {t('ev_reg_until')}
-          <input autoComplete="off" name="registrationEndsAt" type="datetime-local" value={f.registrationEndsAt} onChange={(e) => set('registrationEndsAt', e.target.value)} />
-          <span className="muted small">{t('ev_reg_until_hint')}</span>
-        </label>
-      </Card>
-
-      <Card>
-        <h3>{t('ev_tables')}</h3>
-        <p className="muted small">{t('ev_tables_hint')}</p>
-        <div className="row">
-          {tables.map((x) => (
-            <label key={x.id} className="check">
-              <input name="tableIds"
-                type="checkbox"
-                checked={f.tableIds.includes(x.id)}
-                onChange={(e) => set('tableIds', e.target.checked ? [...f.tableIds, x.id] : f.tableIds.filter((y) => y !== x.id))}
-              />
-              {x.name}
+      <ol className="steps">
+        {EVENT_STEPS.map((x, i) => (
+          <li key={x.title}>
+            <button
+              type="button"
+              className={`step ${i === step ? 'on' : ''} ${tried.includes(i) && stepBad(i) ? 'bad' : ''}`}
+              aria-current={i === step ? 'step' : undefined}
+              onClick={() => (i <= step ? go(i) : goTo(i))}
+            >
+              <span className="step-n">{i + 1}</span>
+              {t(x.title)}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <h2 ref={top} tabIndex={-1} className="step-title">
+        {t(EVENT_STEPS[step].title)}
+      </h2>
+      {step > 0 && (
+        <p className="muted small">
+          <b>{f.name}</b>
+          {step > 1 && ` · ${fmtSpan(t, fromInput(f.startsAt), fromInput(f.endsAt))}`}
+        </p>
+      )}
+      {step === 0 && (
+        <>
+          <Card>
+            <div className="form-row">
+              <label>
+                {t('ev_type')}
+                <select name="type" value={f.type} onChange={(e) => set('type', e.target.value as EventType)}>
+                  {EVENT_TYPES.map((x) => (
+                    <option key={x} value={x}>
+                      {t(evTypeKey(x))}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grow">
+                {t('ev_name')}
+                <input autoComplete="off" name="name" {...bad('name')} value={f.name} maxLength={100} onChange={(e) => set('name', e.target.value)} />
+                {msg('name')}
+              </label>
+            </div>
+            <label>
+              {t('ev_description')}
+              <textarea autoComplete="off" name="description" rows={4} maxLength={4000} value={f.description} onChange={(e) => set('description', e.target.value)} />
             </label>
-          ))}
-        </div>
-        <label>
-          {t('ev_setup')}
-          <select name="setupMin" value={f.setupMin} onChange={(e) => set('setupMin', Number(e.target.value))}>
-            {[0, 15, 30, 60, 90, 120].map((m) => (
-              <option key={m} value={m}>
-                {t('min', { n: m })}
-              </option>
-            ))}
-          </select>
-        </label>
-      </Card>
-
-      <Card>
-        <div className="form-row">
-          <label>
-            {t('ev_team_form')}
-            <select name="teamForm" value={f.teamForm} onChange={(e) => set('teamForm', e.target.value as TeamForm)}>
-              {TEAM_FORMS.map((x) => (
-                <option key={x} value={x}>
-                  {t(teamKey(x))}
-                </option>
+            <label>
+              {t('ev_prizes')}
+              <textarea autoComplete="off" name="prizes" rows={2} maxLength={1000} value={f.prizes} onChange={(e) => set('prizes', e.target.value)} />
+            </label>
+            <label>
+              {t('ev_fee')}
+              <input autoComplete="off" name="fee" value={f.fee} maxLength={200} onChange={(e) => set('fee', e.target.value)} />
+            </label>
+          </Card>
+        </>
+      )}
+      {step === 1 && (
+        <>
+          <Card>
+            <div className="form-row form-row-top">
+              <label>
+                {t('ev_starts')}
+                <input autoComplete="off" name="startsAt" {...bad('startsAt')} type="datetime-local" value={f.startsAt} onChange={(e) => setStart(e.target.value)} />
+                {msg('startsAt')}
+              </label>
+              <label>
+                {t('ev_ends')}
+                <input autoComplete="off" name="endsAt" {...bad('endsAt')} type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
+                {msg('endsAt')}
+              </label>
+            </div>
+            <label>
+              {t('ev_reg_until')}
+              <input autoComplete="off" name="registrationEndsAt" {...bad('registrationEndsAt')} type="datetime-local" value={f.registrationEndsAt} onChange={(e) => set('registrationEndsAt', e.target.value)} />
+              {msg('registrationEndsAt')}
+              <span className="muted small">{t('ev_reg_until_hint')}</span>
+            </label>
+          </Card>
+          <Card>
+            <h3>{t('ev_tables')}</h3>
+            <p className="muted small">{t('ev_tables_hint')}</p>
+            <div className="row">
+              {tables.map((x) => (
+                <label key={x.id} className="check">
+                  <input name="tableIds"
+                    type="checkbox"
+                    checked={f.tableIds.includes(x.id)}
+                    onChange={(e) => set('tableIds', e.target.checked ? [...f.tableIds, x.id] : f.tableIds.filter((y) => y !== x.id))}
+                  />
+                  {x.name}
+                </label>
               ))}
-            </select>
-          </label>
-          <label>
-            {t('ev_mode')}
-            <select name="mode" value={f.mode} onChange={(e) => set('mode', e.target.value as EventMode | '')}>
-              <option value="">{t('ev_mode_none')}</option>
-              {EVENT_MODES.map((x) => (
-                <option key={x} value={x}>
-                  {t(modeKey(x))}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t('ev_capacity')}
-            <input autoComplete="off" name="capacity" type="number" min={2} max={512} placeholder={t('ev_capacity_none')} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} />
-          </label>
-        </div>
-        <label>
-          {t('ev_access')}
-          <select name="access" value={loc.public ? f.access : 'invite'} disabled={!loc.public} onChange={(e) => set('access', e.target.value as EventAccess)}>
-            <option value="open">{t('ev_access_open')}</option>
-            <option value="invite">{t('ev_access_invite')}</option>
-          </select>
-          {!loc.public && <span className="muted small">{t('ev_access_hidden_loc')}</span>}
-        </label>
-      </Card>
-
-      <ErrorBox error={act.error} />
+            </div>
+            {!errors.endsAt && isMultiDay(fromInput(f.startsAt), fromInput(f.endsAt)) && <p className="alert alert-warn">{t('ev_multi_hint')}</p>}
+            {act.error === 'err_event_table_taken' && <ErrorBox error={act.error} params={act.params} />}
+            <label>
+              {t('ev_setup')}
+              <select name="setupMin" value={f.setupMin} onChange={(e) => set('setupMin', Number(e.target.value))}>
+                {[0, 15, 30, 60, 90, 120].map((m) => (
+                  <option key={m} value={m}>
+                    {t('min', { n: m })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </Card>
+        </>
+      )}
+      {step === 2 && (
+        <>
+          <Card>
+            <div className="form-row form-row-top">
+              <label>
+                {t('ev_team_form')}
+                <select name="teamForm" value={f.teamForm} onChange={(e) => set('teamForm', e.target.value as TeamForm)}>
+                  {TEAM_FORMS.map((x) => (
+                    <option key={x} value={x}>
+                      {t(teamKey(x))}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('ev_mode')}
+                <select name="mode" value={f.mode} onChange={(e) => set('mode', e.target.value as EventMode | '')}>
+                  <option value="">{t('ev_mode_none')}</option>
+                  {EVENT_MODES.map((x) => (
+                    <option key={x} value={x}>
+                      {t(modeKey(x))}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('ev_capacity')}
+                <input autoComplete="off" name="capacity" {...bad('capacity')} type="number" min={EVENT_CAPACITY.min} max={EVENT_CAPACITY.max} placeholder={t('ev_capacity_none')} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} />
+                {msg('capacity')}
+              </label>
+            </div>
+            <label>
+              {t('ev_access')}
+              <select name="access" value={loc.public ? f.access : 'invite'} disabled={!loc.public} onChange={(e) => set('access', e.target.value as EventAccess)}>
+                <option value="open">{t('ev_access_open')}</option>
+                <option value="invite">{t('ev_access_invite')}</option>
+              </select>
+              {!loc.public && <span className="muted small">{t('ev_access_hidden_loc')}</span>}
+            </label>
+          </Card>
+        </>
+      )}
+      {act.error !== 'err_event_table_taken' && <ErrorBox error={act.error} params={act.params} />}
       <div className="row">
-        <button className="btn btn-primary" disabled={act.busy || f.name.trim().length < 2} onClick={save}>
-          {event ? t('save') : t('ev_create')}
-        </button>
+        {step > 0 && (
+          <button type="button" className="btn" onClick={() => go(step - 1)}>
+            ← {t('back')}
+          </button>
+        )}
+        {/* Keyed: a double tap on "Next" must not land on "Create". */}
+        {!last && (
+          <button key="next" className={event ? 'btn' : 'btn btn-primary'}>
+            {t('ev_next')} →
+          </button>
+        )}
+        {(last || event) && (
+          <button key="save" type="button" className="btn btn-primary" disabled={act.busy} onClick={() => goTo(step, save)}>
+            {event ? t('save') : t('ev_create')}
+          </button>
+        )}
         <Link className="btn btn-ghost" to={event ? `/e/${event.id}` : `/bar/${locationId}`}>
           {t('cancel')}
         </Link>
       </div>
-      {!event && <p className="muted small">{t('ev_create_hint')}</p>}
-    </div>
+      {!event && last && <p className="muted small">{t('ev_create_hint')}</p>}
+    </form>
   );
 }

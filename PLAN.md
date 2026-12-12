@@ -429,6 +429,10 @@ A saját helyszín a jóváhagyásig nem nyilvános, így a fő kockázat a megh
 
 Nem hivatalos saját helyszínhez a helyszín-admin nem adhat pultost (`err_bar_not_official`): a pultot maga kezeli. Jóváhagyás után adhat; az admin bármikor adhat. Visszavonáskor a meglévő pultosok maradnak (az admin dönt róluk).
 
+### 13.7c Események a jóváhagyásig (2026-12-12)
+
+Nem hivatalos helyszín eseménye csak piszkozat lehet (korábban meghívásosként közzétehető volt): a közzététel és a lemondott esemény újranyitása `err_event_not_official`, az adminnak is (előbb a helyszínt hagyja jóvá). A már közzétett események futnak tovább, szerkeszthetők, lezárhatók és lemondhatók.
+
 ### 13.8 Döntések (2026-12-10: a javaslatok szerint)
 
 - Hivatalos helyszín után hozhat-e még egy saját helyszínt? **Javaslat: nem**, a további helyszínt az admin hozza létre.

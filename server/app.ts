@@ -44,6 +44,7 @@ import * as G from '../shared/games';
 import { applyTableInfo, parseTableInfo, sportOf, type TableInfoInput } from '../shared/tableInfo';
 import * as TT from '../shared/tableTypes';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
+import { EVENT_MAX_MS, isMultiDay } from '../shared/eventForm';
 import { countSources, parseSourceToken, toSignupSource } from '../shared/source';
 import { LOG_RETENTION_DAYS, TERMS_VERSION } from '../shared/legal';
 import { anonymizeEvent, anonymizeLocation, blocksDeletion, DELETED_NAME } from '../shared/privacy';
@@ -615,8 +616,8 @@ export function createApp(cfg: AppConfig): Hono {
     limit(actionLimit(u.id));
     const [log, events, docs, games] = await Promise.all([
       storage.events({ userId: u.id, kinds: [...SESSION_KINDS], from: from ?? undefined, limit: 20_000 }),
-      // Events last at most a day: one starting a day before the period cannot be in it.
-      storage.listPlayEvents(from === null ? {} : { startsFrom: from - DAY }),
+      // One starting earlier than the longest event before the period cannot be in it.
+      storage.listPlayEvents(from === null ? {} : { startsFrom: from - EVENT_MAX_MS }),
       storage.listLocations(),
       storage.listGames({ userId: u.id, from: from ?? undefined }),
     ]);
@@ -1665,7 +1666,7 @@ export function createApp(cfg: AppConfig): Hono {
     // A local admin deletes only their own location, while it is not official (PLAN.md 13.2/8.).
     if (!isAdmin(admin) && (doc0.createdBy !== admin.id || O.isOfficial(doc0))) fail('err_forbidden', 403);
     const t = now();
-    const ahead = (await storage.listPlayEvents({ locationId: doc0.id, startsFrom: t - DAY })).filter(
+    const ahead = (await storage.listPlayEvents({ locationId: doc0.id, startsFrom: t - EVENT_MAX_MS })).filter(
       (ev) => ev.status === 'published' && ev.endsAt > t,
     );
     if (ahead.length) fail('err_location_events');
@@ -1706,12 +1707,17 @@ export function createApp(cfg: AppConfig): Hono {
   // A new location. Its bar may be given right away to a registered user, who gets the bar
   // role for it; an admin needs no role (admins can open every bar), and it may be left empty.
   // Its first tables can be made at once: "#1", "#2"… (renamed later on the location page).
+  /** A new location's tables: #1, #2…, all of one sport (each can be changed later). */
+  const newTables = (n: number, sport?: Sport) =>
+    Array.from({ length: n }, (_, i) => ({ id: randomUUID(), name: `#${i + 1}`, qrToken: newKey(9), active: true, ...(sport ? { sport } : {}) }));
+
   app.post('/api/admin/locations', async (c) => {
     const admin = await needAdmin(c);
-    const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tables?: number }>(c);
+    const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tables?: number; sport?: unknown }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
     const tableCount = b.tables ?? 0;
     if (!Number.isInteger(tableCount) || tableCount < 0 || tableCount > MAX_NEW_TABLES) fail('err_bad_request');
+    const { sport } = parseTableInfo({ sport: b.sport });
     const barEmail = typeof b.barEmail === 'string' ? b.barEmail.trim() : '';
     const barUser = barEmail ? await storage.getUserByEmail(barEmail) : null;
     if (barEmail && (!barUser || barUser.status === 'banned')) fail('err_bar_user');
@@ -1726,7 +1732,7 @@ export function createApp(cfg: AppConfig): Hono {
       public: b.public === true,
       barOpen: false,
       barChangedAt: t,
-      tables: Array.from({ length: tableCount }, (_, i) => ({ id: randomUUID(), name: `#${i + 1}`, qrToken: newKey(9), active: true })),
+      tables: newTables(tableCount, sport),
       bookings: [],
       queue: [],
       intents: [],
@@ -1745,10 +1751,11 @@ export function createApp(cfg: AppConfig): Hono {
     const u = await needActive(c);
     if (!u.verified) fail('err_not_verified', 403);
     if (isAdmin(u)) fail('err_forbidden', 403);
-    const b = await body<{ name?: string; address?: string; tables?: number }>(c);
+    const b = await body<{ name?: string; address?: string; tables?: number; sport?: unknown }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
     const tableCount = b.tables ?? 1;
     if (!Number.isInteger(tableCount) || tableCount < 0 || tableCount > OWN_MAX_TABLES) fail('err_too_many_tables');
+    const { sport } = parseTableInfo({ sport: b.sport });
     if (!O.canCreateOwn(await storage.listLocations(), u.id)) fail('err_own_location_limit');
     const t = now();
     const doc: LocationDoc = {
@@ -1762,7 +1769,7 @@ export function createApp(cfg: AppConfig): Hono {
       official: { state: 'none' },
       barOpen: false,
       barChangedAt: t,
-      tables: Array.from({ length: tableCount }, (_, i) => ({ id: randomUUID(), name: `#${i + 1}`, qrToken: newKey(9), active: true })),
+      tables: newTables(tableCount, sport),
       bookings: [],
       queue: [],
       intents: [],
@@ -2357,9 +2364,9 @@ export function createApp(cfg: AppConfig): Hono {
       }
       return c.json(list);
     }
-    // Events last at most a day: one that started two days ago is over by more than a day.
+    // One that started earlier than the longest event and a day ago is over by more than a day.
     // Logged-in users still see them for a day after the end; visitors only what is ahead.
-    for (const ev of await storage.listPlayEvents({ locationId, startsFrom: t - 2 * DAY })) {
+    for (const ev of await storage.listPlayEvents({ locationId, startsFrom: t - EVENT_MAX_MS - DAY })) {
       const doc = (u ? ev.endsAt >= t - DAY : ev.endsAt > t) ? visible(ev) : null;
       if (doc) list.push(E.eventSummary(ev, doc, u?.id ?? null));
     }
@@ -2391,6 +2398,10 @@ export function createApp(cfg: AppConfig): Hono {
     const status = b.status as PlayEvent['status'] | undefined;
     if (status !== undefined && !['draft', 'published', 'finished', 'cancelled'].includes(status)) fail('err_bad_request');
     if (b.announced !== undefined && typeof b.announced !== 'boolean') fail('err_bad_request');
+    // An unofficial location's events stay drafts (PLAN.md 13.7c); one already published runs on.
+    if (status === 'published' && old.status !== 'published' && !O.isOfficial(doc)) fail('err_event_not_official', 403);
+    // More than a day only at a public location: one drafted before it was hidden cannot be published.
+    if (status === 'published' && old.status !== 'published' && !input && !doc.public && isMultiDay(old.startsAt, old.endsAt)) fail('err_event_long');
     const announce = b.announced as boolean | undefined;
     const t = now();
     // Published from an announced draft: the interested are signed up (PLAN.md 18).

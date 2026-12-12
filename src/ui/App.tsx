@@ -93,11 +93,11 @@ function Header() {
         <BrandIcon />
       </Link>
       <nav>
+        {/* Bar users: straight to their bar, or a choice. A local admin's bars are on their Admin page. */}
+        {barsOnly.length > 0 && <NavLink to={barsOnly.length === 1 ? `/bar/${barsOnly[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
         <NavLink to="/" end>
           {t('nav_locations')}
         </NavLink>
-        {/* Bar users: straight to their bar, or a choice. A local admin's bars are on their Admin page. */}
-        {barsOnly.length > 0 && <NavLink to={barsOnly.length === 1 ? `/bar/${barsOnly[0]}` : '/bar'}>{t('nav_bar')}</NavLink>}
         {localAdmin && (
           <NavLink to="/manage" className={({ isActive }) => (isActive || onManaged ? 'active' : undefined)}>
             {t('nav_admin')}

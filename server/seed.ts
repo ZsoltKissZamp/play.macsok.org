@@ -1,4 +1,4 @@
-// Local test data: an admin, a bar user, a player, and a location with three tables.
+// Local test data: an admin, a bar user, two players, and a location with three tables.
 // Writes a fresh server-data.json (the dev server's file); run it while the dev server is stopped.
 //
 //   npm run seed
@@ -39,6 +39,7 @@ async function user(id: string, name: string, email: string, role: Role = 'user'
 await user('dev-admin', 'Admin', 'admin@example.com');
 await user('dev-bar', 'Pultos', 'pult@example.com', 'bar');
 await user('dev-player', 'Játékos', 'jatekos@example.com');
+await user('dev-user', 'Felhasználó', 'user@example.com');
 
 const doc: LocationDoc = {
   id: LOCATION_ID,
@@ -72,6 +73,7 @@ console.log(`Kész: ${FILE}
   Admin    admin@example.com / ${PASSWORD}     ${APP}/#/admin
   Pultos   pult@example.com / ${PASSWORD}      ${APP}/#/bar/${LOCATION_ID}
   Játékos  jatekos@example.com / ${PASSWORD}
+  Játékos  user@example.com / ${PASSWORD}
 
   Asztalok (a QR-kódok linkjei):
 ${doc.tables.map((t) => `    ${t.name}: ${APP}/?t=${t.qrToken}`).join('\n')}

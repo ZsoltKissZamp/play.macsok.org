@@ -1775,6 +1775,71 @@ describe('API', () => {
     expect((await s.client()('GET', url)).status).toBe(401);
     expect((await boss('GET', '/api/admin/users/nincs/events')).status).toBe(404);
   });
+
+  it("a new location's tables get the chosen sport", async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    type Made = { location: { tables: Array<{ sport?: string }> } };
+    const sports = (r: { json: Made }) => r.json.location.tables.map((t) => t.sport);
+    expect(sports(await boss<Made>('POST', '/api/admin/locations', { name: 'Pingpong', tables: 2, sport: 'table_tennis' }))).toEqual(['table_tennis', 'table_tennis']);
+    expect((await boss('POST', '/api/admin/locations', { name: 'Rossz', tables: 1, sport: 'sakk' })).status).toBe(400);
+    expect((await anna('POST', '/api/locations', { name: 'Anna', tables: 1, sport: 'sakk' })).status).toBe(400);
+    expect(sports(await anna<Made>('POST', '/api/locations', { name: 'Anna', tables: 1, sport: 'darts' }))).toEqual(['darts']);
+  });
+
+  it('an unofficial location only has drafts (PLAN.md 13.7c): published once approved; running ones go on', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const pali = await s.player('pali');
+    type Err = { error: string };
+    type Res = { location: { id: string } };
+    const id = (await pali<Res>('POST', '/api/locations', { name: 'Garázs', address: 'Fő utca 1', tables: 1 })).json.location.id;
+    const at = Date.UTC(2026, 11, 9, 17, 0);
+    const form = { locationId: id, type: 'tournament', name: 'Kupa', startsAt: at, endsAt: at + 3600_000, tableIds: [], setupMin: 0, capacity: null, teamForm: 'single', access: 'invite' };
+    const ev = (await pali<PlayEventRes>('POST', '/api/events', form)).json.event;
+    expect(ev.status).toBe('draft');
+    const url = `/api/events/${ev.id}`;
+    for (const c of [pali, boss])
+      expect(await c<Err>('PATCH', url, { status: 'published' })).toMatchObject({ status: 403, json: { error: 'err_event_not_official' } });
+    expect((await pali('PATCH', url, { ...form, name: 'Kupa 2' })).status).toBe(200);
+    // Approved: it can be published.
+    const official = (state: 'approved' | 'none') => s.storage.updateLocation(id, (d) => void (d.official = { ...d.official, state }));
+    await official('approved');
+    expect((await pali<PlayEventRes>('PATCH', url, { status: 'published' })).json.event.status).toBe('published');
+    // Not official any more: the published one can still be edited and called off, but not reopened.
+    await official('none');
+    expect((await pali<PlayEventRes>('PATCH', url, { ...form, name: 'Kupa 3', status: 'published' })).json.event.name).toBe('Kupa 3');
+    expect((await pali('PATCH', url, { status: 'cancelled' })).status).toBe(200);
+    expect((await pali<Err>('PATCH', url, { status: 'published' })).json.error).toBe('err_event_not_official');
+  });
+
+  it('an event of several days: only at a public location, listed and holding its table to the end', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const H = 3600_000;
+    type Res = { location: { id: string; tables: Array<{ id: string; qrToken: string }> } };
+    const mk = async (name: string, isPublic: boolean) => (await boss<Res>('POST', '/api/admin/locations', { name, public: isPublic, tables: 1 })).json.location;
+    const [open, hidden] = [await mk('Nyílt', true), await mk('Rejtett', false)];
+    const at = Date.UTC(2026, 11, 8, 9, 0);
+    const form = (l: Res['location']) => ({ locationId: l.id, type: 'tournament', name: 'Maraton', startsAt: at, endsAt: at + 5 * 24 * H, tableIds: [l.tables[0].id], setupMin: 0, capacity: null, teamForm: 'single', access: 'open' });
+    expect((await boss<{ error: string }>('POST', '/api/events', form(hidden))).json.error).toBe('err_event_long');
+    const ev = (await boss<PlayEventRes>('POST', '/api/events', form(open))).json.event;
+    // Hidden since it was drafted: not published until it is public again.
+    await s.storage.updateLocation(open.id, (d) => void (d.public = false));
+    expect((await boss<{ error: string }>('PATCH', `/api/events/${ev.id}`, { status: 'published' })).json.error).toBe('err_event_long');
+    await s.storage.updateLocation(open.id, (d) => void (d.public = true));
+    expect((await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' })).status).toBe(200);
+    // The fifth day, at night: still listed, the table still held.
+    s.tick(at + 4.6 * 24 * H - Date.UTC(2026, 11, 7, 17, 0));
+    const anon = s.client();
+    expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json.map((e) => e.name)).toEqual(['Maraton']);
+    expect((await s.storage.getLocation(open.id))!.eventHolds).toHaveLength(1);
+    // Its location cannot be deleted meanwhile.
+    expect((await boss('POST', `/api/admin/locations/${open.id}/delete`)).status).toBe(400);
+    s.tick(10 * H);
+    expect((await anon<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
+  });
 });
 
 async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {

@@ -17,7 +17,8 @@ import {
   type Tournament,
 } from './engine/types';
 import type { Rng } from './engine/util';
-import { fail } from './errors';
+import { fail, Fail } from './errors';
+import { checkEventForm, EVENT_FIELDS } from './eventForm';
 import { isOfficial } from './official';
 import {
   CHECKIN_MIN,
@@ -71,24 +72,22 @@ export interface EventInput {
 const text = (x: unknown, max: number) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
 const int = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) ? x : NaN);
 
-/** Reads an organizer's form; anything out of range fails with err_event_invalid. */
+/** Reads an organizer's form; fails with the first field's own mistake, or err_event_invalid. */
 export function parseEventInput(raw: unknown, loc: LocationDoc): EventInput {
   const b = (raw ?? {}) as Record<string, unknown>;
   const bad = (): never => fail('err_event_invalid');
   if (!EVENT_TYPES.includes(b.type as EventType)) bad();
   const name = text(b.name, 100);
-  if (name.length < 2) bad();
   const startsAt = int(b.startsAt);
   const endsAt = int(b.endsAt);
-  if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || endsAt <= startsAt || endsAt - startsAt > DAY) bad();
   const registrationEndsAt = b.registrationEndsAt === undefined || b.registrationEndsAt === null ? startsAt : int(b.registrationEndsAt);
-  if (!Number.isFinite(registrationEndsAt) || registrationEndsAt > endsAt) bad();
+  const capacity = b.capacity === null || b.capacity === undefined ? null : int(b.capacity);
+  const wrong = checkEventForm({ name, startsAt, endsAt, registrationEndsAt, capacity }, !!loc.public);
+  for (const k of EVENT_FIELDS) if (wrong[k]) fail(wrong[k]!);
   const active = new Set(loc.tables.filter((t) => t.active).map((t) => t.id));
   if (!Array.isArray(b.tableIds) || !b.tableIds.every((x) => typeof x === 'string' && active.has(x))) bad();
   const setupMin = int(b.setupMin ?? 30);
   if (!(setupMin >= 0 && setupMin <= 180)) bad();
-  const capacity = b.capacity === null || b.capacity === undefined ? null : int(b.capacity);
-  if (capacity !== null && !(capacity >= 2 && capacity <= 512)) bad();
   if (!TEAM_FORMS.includes(b.teamForm as TeamForm)) bad();
   if (b.mode !== undefined && b.mode !== null && !EVENT_MODES.includes(b.mode as EventMode)) bad();
   if (b.access !== 'open' && b.access !== 'invite') bad();
@@ -113,7 +112,7 @@ export function parseEventInput(raw: unknown, loc: LocationDoc): EventInput {
 
 /** A new event starts as a draft: only staff see it until it is published. */
 export function createEvent(input: EventInput, loc: LocationDoc, organizerId: Id, now: number, id: Id): PlayEvent {
-  if (input.endsAt <= now) fail('err_event_invalid');
+  if (input.endsAt <= now) fail('err_event_past');
   return { id, locationId: loc.id, ...input, status: 'draft', organizerId, createdAt: now, updatedAt: now, participants: [] };
 }
 
@@ -143,7 +142,7 @@ const NEXT: Record<EventStatus, EventStatus[]> = {
  */
 export function setStatus(ev: PlayEvent, status: EventStatus, now: number) {
   if (!NEXT[ev.status].includes(status)) fail('err_event_closed');
-  if (status === 'published' && ev.endsAt <= now) fail('err_event_invalid');
+  if (status === 'published' && ev.endsAt <= now) fail('err_event_past');
   if (status === 'draft' && ev.participants.some(isActive)) fail('err_event_closed');
   if (status === 'finished' && now < ev.endsAt) ev.endsAt = Math.max(now, ev.startsAt);
   ev.status = status;
@@ -750,5 +749,5 @@ export function eventView(
 export function checkHoldFree(doc: LocationDoc, h: EventHold) {
   for (const o of doc.eventHolds ?? [])
     if (o.eventId !== h.eventId && o.from < h.until && h.from < o.until && o.tableIds.some((t) => h.tableIds.includes(t)))
-      fail('err_event_invalid');
+      throw new Fail('err_event_table_taken', 400, { name: o.name });
 }

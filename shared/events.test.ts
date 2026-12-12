@@ -74,10 +74,22 @@ function published(d = doc(), extra: Record<string, unknown> = {}) {
 describe('events', () => {
   it('checks the form', () => {
     const d = doc();
-    expect(errKey(() => E.parseEventInput(input({ name: 'x' }), d))).toBe('err_event_invalid');
-    expect(errKey(() => E.parseEventInput(input({ endsAt: T0 }), d))).toBe('err_event_invalid');
+    expect(errKey(() => E.parseEventInput(input({ name: 'x' }), d))).toBe('err_event_name');
+    expect(errKey(() => E.parseEventInput(input({ endsAt: T0 }), d))).toBe('err_event_order');
+    const at = E.parseEventInput(input(), d).startsAt;
+    expect(errKey(() => E.parseEventInput(input({ endsAt: at + 24 * 60 * MIN }), d))).toBeNull();
+    expect(errKey(() => E.parseEventInput(input({ endsAt: at + 7 * 24 * 60 * MIN }), d))).toBeNull();
+    expect(errKey(() => E.parseEventInput(input({ endsAt: at + 7 * 24 * 60 * MIN + 1 }), d))).toBe('err_event_long_public');
+    // Several days only at a public location.
+    const hidden = { ...d, public: false };
+    expect(errKey(() => E.parseEventInput(input({ endsAt: at + 24 * 60 * MIN }), hidden))).toBeNull();
+    expect(errKey(() => E.parseEventInput(input({ endsAt: at + 24 * 60 * MIN + 1 }), hidden))).toBe('err_event_long');
+    expect(errKey(() => E.parseEventInput(input({ startsAt: null }), d))).toBe('err_event_start');
+    expect(errKey(() => E.parseEventInput(input({ endsAt: null }), d))).toBe('err_event_end');
+    expect(errKey(() => E.parseEventInput(input({ registrationEndsAt: at + 1000 * MIN }), d))).toBe('err_event_reg');
+    expect(errKey(() => E.createEvent(E.parseEventInput(input(), d), d, 'org', at + 1000 * MIN, 'x'))).toBe('err_event_past');
     expect(errKey(() => E.parseEventInput(input({ tableIds: ['nope'] }), d))).toBe('err_event_invalid');
-    expect(errKey(() => E.parseEventInput(input({ capacity: 1 }), d))).toBe('err_event_invalid');
+    expect(errKey(() => E.parseEventInput(input({ capacity: 1 }), d))).toBe('err_event_capacity');
     expect(E.parseEventInput(input(), d).registrationEndsAt).toBe(T0 + 120 * MIN);
     // A hidden location's events are by invitation.
     expect(E.parseEventInput(input(), { ...d, public: false }).access).toBe('invite');
@@ -152,7 +164,7 @@ describe('events', () => {
     expect(E.holdOf(ev)).not.toBeNull();
     // Once over, it stays cancelled.
     E.setStatus(ev, 'cancelled', T0);
-    expect(errKey(() => E.setStatus(ev, 'published', T0 + 400 * MIN))).toBe('err_event_invalid');
+    expect(errKey(() => E.setStatus(ev, 'published', T0 + 400 * MIN))).toBe('err_event_past');
   });
 
   it('invitation-only: the invited and those with the link sign up; declining and inviting again', () => {
@@ -322,7 +334,7 @@ describe('events', () => {
     E.applyHold(d, published(d));
     const other = published(d, { startsAt: T0 + 300 * MIN, endsAt: T0 + 400 * MIN });
     other.id = 'ev2';
-    expect(errKey(() => E.checkHoldFree(d, E.holdOf(other)!))).toBe('err_event_invalid');
+    expect(errKey(() => E.checkHoldFree(d, E.holdOf(other)!))).toBe('err_event_table_taken');
     other.tableIds = ['t2'];
     expect(errKey(() => E.checkHoldFree(d, E.holdOf(other)!))).toBeNull();
   });

@@ -1,6 +1,6 @@
 // Setup and oversight: locations, tables and their QR stickers, users and their roles, the log. Admins
 // see everything; a location's local admin sees its own page, without the admins' parts.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { AdminFeedbackView, AdminLocationRes, TableTypesRes, TableTypeView, TableView, AdminLocationSummary, AdminUserView, BarRes, EventView, LocationSummary, LocationUserView, SignupStatsRes, UserFilter, UserSort } from '../../../shared/api';
 import { USER_FILTERS, USER_SORTS } from '../../../shared/api';
@@ -81,6 +81,7 @@ export function NewOwnLocationPage() {
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [tables, setTables] = useState(1);
+  const [sport, setSport] = useState<Sport>('foosball');
   if (me && !me.user) return <Navigate to="/login?next=/new-location" replace />;
   if (me?.ownLocationId) return <Navigate to={`/admin/l/${me.ownLocationId}`} replace />;
   return (
@@ -94,7 +95,7 @@ export function NewOwnLocationPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void act
-              .run(() => api<AdminLocationRes>('POST', '/locations', { name, address, tables }))
+              .run(() => api<AdminLocationRes>('POST', '/locations', { name, address, tables, sport }))
               .then(async (r) => {
                 if (!r) return;
                 await refreshMe().catch(() => undefined);
@@ -121,6 +122,10 @@ export function NewOwnLocationPage() {
               onChange={(e) => setTables(Math.max(1, Math.min(OWN_MAX_TABLES, Math.floor(Number(e.target.value) || 1))))}
             />
           </label>
+          <label>
+            {t('tbl_sport')}
+            <SportSelect value={sport} onChange={setSport} />
+          </label>
           <ErrorBox error={act.error} />
           <button className="btn btn-primary" disabled={act.busy || !me?.canCreateLocation}>
             {t('own_submit')}
@@ -142,6 +147,7 @@ export function AdminHomePage() {
   const [barEmail, setBarEmail] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [tableCount, setTableCount] = useState(1);
+  const [sport, setSport] = useState<Sport>('foosball');
   // Who can be the new location's bar: registered users who are not blocked (an admin too).
   const candidates = usePoll(() => api<AdminUserView[]>('GET', '/admin/users'), [], 0);
   const feedback = usePoll(() => api<AdminFeedbackView[]>('GET', '/admin/feedback'), [], 0);
@@ -254,7 +260,7 @@ export function AdminHomePage() {
             onSubmit={(e) => {
               e.preventDefault();
               void act
-                .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, tables: tableCount }))
+                .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, tables: tableCount, sport }))
                 .then((r) => r && nav(`/admin/l/${r.location.id}`));
             }}
           >
@@ -290,6 +296,10 @@ export function AdminHomePage() {
                   value={tableCount}
                   onChange={(e) => setTableCount(Math.max(0, Math.min(MAX_NEW_TABLES, Math.floor(Number(e.target.value) || 0))))}
                 />
+              </label>
+              <label>
+                {t('tbl_sport')}
+                <SportSelect value={sport} onChange={setSport} />
               </label>
             </div>
             <label className="check">
@@ -1287,6 +1297,10 @@ export function QrSheetPage({ bar = false }: { bar?: boolean }) {
               {loc.name} · {x.name}
             </div>
             <Qr value={tableLink(x.qrToken!)} size={210} />
+            {/* The same link in writing, for a phone that cannot scan. */}
+            <a className="sticker-link" href={tableLink(x.qrToken!)}>
+              {tableLink(x.qrToken!).replace(/^https?:\/\//, '')}
+            </a>
             <div className="sticker-hint">{t('admin_qr_hint')}</div>
             <div className="sticker-rules">🦾 🦵 🍺 🔧 ⚽</div>
           </div>
@@ -1304,13 +1318,14 @@ export function AdminUsersPage() {
   const [sort, setSort] = useState<UserSort>('new');
   // Whose log is open: one at a time.
   const [logOf, setLogOf] = useState<string | null>(null);
+  const [editing, setEditing] = useState<AdminUserView | null>(null);
   const users = usePoll(
     () => api<AdminUserView[]>('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&sort=${sort}`),
     [q, filter, sort],
     0,
   );
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
-  const act = useAction();
+  const locName = (id: string) => locs.data?.find((l) => l.id === id)?.name ?? (locs.data ? t('admin_deleted') : '…');
   if (me?.user?.role !== 'admin') return <ErrorBox error="err_forbidden" />;
   return (
     <div className="stack">
@@ -1319,13 +1334,16 @@ export function AdminUsersPage() {
       <p className="muted small">{t('admin_roles_text')}</p>
       <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="row between user-tools">
-        <div className="chips" role="group" aria-label={t('uf_label')}>
-          {USER_FILTERS.map((f) => (
-            <button key={f} type="button" className={`chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {t(`uf_${f}` as Key)}
-            </button>
-          ))}
-        </div>
+        <label className="check user-sort">
+          {t('uf_label')}
+          <select name="filter" value={filter} onChange={(e) => setFilter(e.target.value as UserFilter)}>
+            {USER_FILTERS.map((f) => (
+              <option key={f} value={f}>
+                {t(`uf_${f}` as Key)}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="check user-sort">
           {t('us_label')}
           <select name="sort" value={sort} onChange={(e) => setSort(e.target.value as UserSort)}>
@@ -1337,7 +1355,7 @@ export function AdminUsersPage() {
           </select>
         </label>
       </div>
-      <ErrorBox error={users.error ?? act.error} />
+      <ErrorBox error={users.error ?? locs.error} />
       {users.data && <p className="muted small">{t('uf_count', { n: users.data.length })}</p>}
       <ul className="user-list">
           {users.data?.map((u) => {
@@ -1357,53 +1375,18 @@ export function AdminUsersPage() {
                       <div className="muted small">{t('src_came', { what: sourceText(t, u.source) })}</div>
                     </div>
                   </div>
-                  {u.avatarId && (
-                    <button
-                      className="btn btn-sm btn-ghost user-avatar-remove"
-                      disabled={act.busy}
-                      onClick={() =>
-                        confirm(t('admin_avatar_remove_confirm', { name: u.name })) &&
-                        void act.run(() => api('DELETE', `/admin/users/${u.id}/avatar`)).then((r) => r && users.reload())
-                      }
-                    >
-                      {t('admin_avatar_remove')}
-                    </button>
-                  )}
                 </div>
-                <div className="user-role">
+                <div className="user-role small">
+                  <span className={u.role === 'user' ? 'badge badge-closed' : 'badge badge-ok'}>
+                    {t(`role_${u.role}`)}
+                    {u.fixedAdmin && ` · ${t('admin_role_fixed')}`}
+                  </span>
+                  {u.role === 'bar' && <span>{u.barOf.map(locName).join(', ')}</span>}
                   {u.managerOf.length > 0 && (
-                    <div className="small">
-                      {t('role_manager')}:{' '}
-                      {u.managerOf.map((x) => locs.data?.find((l) => l.id === x)?.name ?? '…').join(', ')}
-                    </div>
-                  )}
-                  {locked ? (
-                    <span className="badge">
-                      {t(`role_${u.role}`)}
-                      {u.fixedAdmin && ` · ${t('admin_role_fixed')}`}
+                    <span>
+                      {t('role_manager')}: {u.managerOf.map(locName).join(', ')}
                     </span>
-                  ) : (
-                    <RoleEditor
-                      key={u.role + u.barOf.join()}
-                      user={u}
-                      locations={locs.data ?? []}
-                      busy={act.busy}
-                      onSave={(role, barOf) =>
-                        act.run(() => api('POST', `/admin/users/${u.id}/role`, { role, barOf })).then((r) => r && users.reload())
-                      }
-                    />
                   )}
-                </div>
-                <div className="user-ban">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    aria-expanded={logOf === u.id}
-                    aria-controls={`log-${u.id}`}
-                    onClick={() => setLogOf(logOf === u.id ? null : u.id)}
-                  >
-                    {t('admin_log')} {logOf === u.id ? '▴' : '▾'}
-                  </button>
                   {u.banned && (
                     <span className="badge badge-locked">
                       {t('admin_banned')}
@@ -1415,35 +1398,139 @@ export function AdminUsersPage() {
                       {t('loc_banned_at', { name: b.locationName })}
                     </Link>
                   ))}
-                  {!locked &&
-                    (u.banned ? (
-                      <button
-                        className="btn btn-sm"
-                        disabled={act.busy}
-                        onClick={() => act.run(() => api('POST', `/admin/users/${u.id}/ban`, { banned: false })).then(() => users.reload())}
-                      >
-                        {t('admin_unban')}
-                      </button>
-                    ) : (
-                      <button
-                        className="btn btn-sm btn-danger-outline"
-                        disabled={act.busy}
-                        onClick={() => {
-                          const note = prompt(t('admin_ban_note'));
-                          if (note !== null)
-                            void act.run(() => api('POST', `/admin/users/${u.id}/ban`, { banned: true, note })).then(() => users.reload());
-                        }}
-                      >
-                        {t('admin_ban')}
-                      </button>
-                    ))}
+                </div>
+                <div className="user-actions">
+                  {(!locked || u.avatarId) && (
+                    <button type="button" className="btn btn-sm" onClick={() => setEditing(u)}>
+                      ✎ {t('ev_edit')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-expanded={logOf === u.id}
+                    aria-controls={`log-${u.id}`}
+                    onClick={() => setLogOf(logOf === u.id ? null : u.id)}
+                  >
+                    {t('admin_log')} {logOf === u.id ? '▴' : '▾'}
+                  </button>
                 </div>
                 {logOf === u.id && <UserLog id={u.id} name={u.name} />}
               </li>
             );
           })}
       </ul>
+      {editing && locs.data && (
+        <UserDialog
+          key={editing.id}
+          user={editing}
+          locked={editing.fixedAdmin || editing.id === me.user.id}
+          locations={locs.data}
+          onChange={() => users.reload()}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** Changing one user, in a window of its own: role, profile picture, ban. Closes once saved. */
+function UserDialog({
+  user,
+  locked,
+  locations,
+  onChange,
+  onClose,
+}: {
+  user: AdminUserView;
+  /** An ADMIN_EMAILS admin, or the admin themselves: only the picture can go. */
+  locked: boolean;
+  locations: LocationSummary[];
+  onChange: () => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const act = useAction();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [note, setNote] = useState('');
+  // The native dialog: keeps the focus inside, and Escape closes it.
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+  const save = (method: 'POST' | 'DELETE', sub: string, body?: unknown) =>
+    act
+      .run(async () => {
+        await api(method, `/admin/users/${user.id}/${sub}`, body);
+        return true;
+      })
+      .then((ok) => {
+        if (!ok) return;
+        onChange();
+        onClose();
+      });
+  return (
+    <dialog ref={ref} className="card stack user-dialog" aria-labelledby="user-dialog-title" onClose={onClose}>
+      <div className="user-head">
+        <Avatar id={user.avatarId} name={user.name} size={48} />
+        <div className="user-id">
+          <h2 id="user-dialog-title">{user.name}</h2>
+          <div className="muted small user-email">{user.email}</div>
+        </div>
+        <button type="button" className="btn btn-sm btn-ghost user-dialog-close" aria-label={t('close')} onClick={onClose}>
+          ✕
+        </button>
+      </div>
+      <ErrorBox error={act.error} params={act.params} />
+      {!locked && (
+        <section className="manage-section">
+          <h3>{t('admin_role')}</h3>
+          <RoleEditor user={user} locations={locations} busy={act.busy} onSave={(role, barOf) => void save('POST', 'role', { role, barOf })} />
+        </section>
+      )}
+      {user.avatarId && (
+        <section className="manage-section">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() => confirm(t('admin_avatar_remove_confirm', { name: user.name })) && void save('DELETE', 'avatar')}
+          >
+            {t('admin_avatar_remove')}
+          </button>
+        </section>
+      )}
+      {!locked && (
+        <section className="manage-section">
+          {user.banned ? (
+            <>
+              <span className="badge badge-locked">
+                {t('admin_banned')}
+                {user.banNote && `: ${user.banNote}`}
+              </span>
+              <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => void save('POST', 'ban', { banned: false })}>
+                {t('admin_unban')}
+              </button>
+            </>
+          ) : (
+            <>
+              <label>
+                {t('admin_ban_note')}
+                <input autoComplete="off" name="banNote" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+              </label>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger-outline"
+                disabled={act.busy}
+                onClick={() => void save('POST', 'ban', { banned: true, note: note.trim() })}
+              >
+                {t('admin_ban')}
+              </button>
+            </>
+          )}
+        </section>
+      )}
+    </dialog>
   );
 }
 
@@ -1524,7 +1611,7 @@ function RoleEditor({
 }) {
   const t = useT();
   const [role, setRole] = useState<Role>(user.role);
-  const [barOf, setBarOf] = useState<string[]>(user.barOf);
+  const [barOf, setBarOf] = useState<string[]>(() => user.barOf.filter((id) => locations.some((l) => l.id === id)));
   const changed = role !== user.role || (role === 'bar' && barOf.slice().sort().join() !== user.barOf.slice().sort().join());
   return (
     <div className="stack role-editor">
@@ -1551,15 +1638,14 @@ function RoleEditor({
           ))}
         </fieldset>
       )}
-      {changed && (
-        <button
-          className="btn btn-sm btn-primary"
-          disabled={busy || (role === 'bar' && barOf.length === 0)}
-          onClick={() => (role !== 'admin' || confirm(t('admin_make_admin_confirm', { name: user.name }))) && onSave(role, role === 'bar' ? barOf : [])}
-        >
-          {t('save')}
-        </button>
-      )}
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={!changed || busy || (role === 'bar' && barOf.length === 0)}
+        onClick={() => (role !== 'admin' || confirm(t('admin_make_admin_confirm', { name: user.name }))) && onSave(role, role === 'bar' ? barOf : [])}
+      >
+        {t('save')}
+      </button>
     </div>
   );
 }
