@@ -806,3 +806,11 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .tab-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: 12px; text-align: center; }
 .tab-panel[hidden] { display: none; }
 @media (max-width: 640px) { .log td { white-space: normal; overflow-wrap: anywhere; } }
+
+/* a new location: how many tables of each sport */
+.sport-counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 4px 24px; }
+.sport-counts > div { flex-wrap: nowrap; padding: 4px 0; color: var(--muted); }
+.sport-counts > .on { color: var(--text); font-weight: 600; }
+.sport-counts .row { flex-wrap: nowrap; gap: 6px; }
+.sport-counts .btn { min-width: 40px; min-height: 40px; justify-content: center; }
+.sport-counts input { width: 52px; text-align: center; }

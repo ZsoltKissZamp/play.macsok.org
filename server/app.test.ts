@@ -1820,6 +1820,15 @@ describe('API', () => {
     const sports = (r: { json: Made }) => r.json.location.tables.map((t) => t.sport);
     expect(sports(await boss<Made>('POST', '/api/admin/locations', { name: 'Pingpong', tables: 2, sport: 'table_tennis' }))).toEqual(['table_tennis', 'table_tennis']);
     expect((await boss('POST', '/api/admin/locations', { name: 'Rossz', tables: 1, sport: 'sakk' })).status).toBe(400);
+    // Several sports at once.
+    const mixed = [{ sport: 'table_tennis', count: 2 }, { sport: 'foosball', count: 1 }];
+    const made = await boss<Made>('POST', '/api/admin/locations', { name: 'Vegyes', sports: mixed });
+    expect(sports(made)).toEqual(['table_tennis', 'table_tennis', 'foosball']);
+    for (const bad of [[{ sport: 'sakk', count: 1 }], [{ sport: 'darts', count: 1.5 }], [{ sport: 'darts', count: 31 }], [null], 'darts'])
+      expect((await boss('POST', '/api/admin/locations', { name: 'Rossz', sports: bad })).status).toBe(400);
+    const zoli = await s.player('zoli');
+    expect((await zoli<{ error: string }>('POST', '/api/locations', { name: 'Garázs', sports: [{ sport: 'darts', count: 6 }, { sport: 'foosball', count: 5 }] })).json.error).toBe('err_too_many_tables');
+    expect(sports(await zoli<Made>('POST', '/api/locations', { name: 'Garázs', sports: mixed }))).toEqual(['table_tennis', 'table_tennis', 'foosball']);
     expect((await anna('POST', '/api/locations', { name: 'Anna', tables: 1, sport: 'sakk' })).status).toBe(400);
     expect(sports(await anna<Made>('POST', '/api/locations', { name: 'Anna', tables: 1, sport: 'darts' }))).toEqual(['darts']);
   });

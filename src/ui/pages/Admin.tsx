@@ -82,8 +82,7 @@ export function NewOwnLocationPage() {
   const act = useAction();
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
-  const [tables, setTables] = useState(1);
-  const [sport, setSport] = useState<Sport>('foosball');
+  const [sports, setSports] = useState<SportCounts>({ foosball: 1 });
   if (me && !me.user) return <Navigate to="/login?next=/new-location" replace />;
   if (me?.ownLocationId) return <Navigate to={`/admin/l/${locKey(me.ownLocationId)}`} replace />;
   return (
@@ -97,7 +96,7 @@ export function NewOwnLocationPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void act
-              .run(() => api<AdminLocationRes>('POST', '/locations', { name, address, tables, sport }))
+              .run(() => api<AdminLocationRes>('POST', '/locations', { name, address, sports: sportRows(sports) }))
               .then(async (r) => {
                 if (!r) return;
                 await refreshMe().catch(() => undefined);
@@ -113,23 +112,9 @@ export function NewOwnLocationPage() {
             {t('admin_address')}
             <input autoComplete="off" name="address" value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} />
           </label>
-          <label>
-            {t('own_tables', { n: OWN_MAX_TABLES })}
-            <input autoComplete="off"
-              name="tables"
-              type="number"
-              min={1}
-              max={OWN_MAX_TABLES}
-              value={tables}
-              onChange={(e) => setTables(Math.max(1, Math.min(OWN_MAX_TABLES, Math.floor(Number(e.target.value) || 1))))}
-            />
-          </label>
-          <label>
-            {t('tbl_sport')}
-            <SportSelect value={sport} onChange={setSport} />
-          </label>
+          <SportCountsField label={t('own_tables', { n: OWN_MAX_TABLES })} max={OWN_MAX_TABLES} value={sports} onChange={setSports} />
           <ErrorBox error={act.error} />
-          <button className="btn btn-primary" disabled={act.busy || !me?.canCreateLocation}>
+          <button className="btn btn-primary" disabled={act.busy || !me?.canCreateLocation || !sportRows(sports).length}>
             {t('own_submit')}
           </button>
         </form>
@@ -148,8 +133,7 @@ export function AdminHomePage() {
   const [address, setAddress] = useState('');
   const [barEmail, setBarEmail] = useState('');
   const [isPublic, setIsPublic] = useState(false);
-  const [tableCount, setTableCount] = useState(1);
-  const [sport, setSport] = useState<Sport>('foosball');
+  const [sports, setSports] = useState<SportCounts>({ foosball: 1 });
   // Who can be the new location's bar: registered users who are not blocked (an admin too).
   const candidates = usePoll(() => api<AdminUserView[]>('GET', '/admin/users'), [], 0);
   const feedback = usePoll(() => api<AdminFeedbackView[]>('GET', '/admin/feedback'), [], 0);
@@ -276,7 +260,7 @@ export function AdminHomePage() {
                       onSubmit={(e) => {
                         e.preventDefault();
                         void act
-                          .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, tables: tableCount, sport }))
+                          .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, sports: sportRows(sports) }))
                           .then((r) => r && nav(`/admin/l/${locKey(r.location.id)}`));
                       }}
                     >
@@ -302,22 +286,8 @@ export function AdminHomePage() {
                               ))}
                           </datalist>
                         </label>
-                        <label>
-                          {t('admin_table_count')}
-                          <input autoComplete="off"
-                            name="tables"
-                            type="number"
-                            min={0}
-                            max={MAX_NEW_TABLES}
-                            value={tableCount}
-                            onChange={(e) => setTableCount(Math.max(0, Math.min(MAX_NEW_TABLES, Math.floor(Number(e.target.value) || 0))))}
-                          />
-                        </label>
-                        <label>
-                          {t('tbl_sport')}
-                          <SportSelect value={sport} onChange={setSport} />
-                        </label>
                       </div>
+                      <SportCountsField label={t('admin_table_count')} max={MAX_NEW_TABLES} value={sports} onChange={setSports} />
                       <label className="check">
                         <input name="isPublic" type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
                         {t('admin_public')}
@@ -824,6 +794,55 @@ function AdminTableTypes({ res }: { res: Pick<ReturnType<typeof usePoll<TableTyp
         </button>
       )}
     </Card>
+  );
+}
+
+type SportCounts = Partial<Record<Sport, number>>;
+/** For the server: only those there are any of. */
+const sportRows = (c: SportCounts) => SPORTS.flatMap((sport) => (c[sport] ? [{ sport, count: c[sport] }] : []));
+
+/** How many tables of each sport a new location has: 2 ping-pong, 1 foosball… */
+function SportCountsField({ label, max, value, onChange }: { label: string; max: number; value: SportCounts; onChange: (c: SportCounts) => void }) {
+  const t = useT();
+  const total = sportRows(value).reduce((n, x) => n + x.count, 0);
+  const set = (sport: Sport, n: number) => {
+    const now = value[sport] ?? 0;
+    onChange({ ...value, [sport]: Math.max(0, Math.min(now + max - total, Math.floor(n) || 0)) });
+  };
+  return (
+    <fieldset className="stack">
+      <legend>
+        {label}: {total}
+      </legend>
+      <div className="sport-counts">
+        {SPORTS.map((sport) => {
+          const n = value[sport] ?? 0;
+          const name = t(`sport_${sport}`);
+          return (
+            <div key={sport} className={`row between ${n ? 'on' : ''}`} role="group" aria-label={name}>
+              <span>{name}</span>
+              <span className="row">
+                <button type="button" className="btn btn-sm" aria-label={`${name} −1`} disabled={!n} onClick={() => set(sport, n - 1)}>
+                  −
+                </button>
+                <input
+                  autoComplete="off"
+                  name={`count_${sport}`}
+                  aria-label={name}
+                  inputMode="numeric"
+                  value={n}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => set(sport, Number(e.target.value.replace(/\D/g, '')))}
+                />
+                <button type="button" className="btn btn-sm" aria-label={`${name} +1`} disabled={total >= max} onClick={() => set(sport, n + 1)}>
+                  +
+                </button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

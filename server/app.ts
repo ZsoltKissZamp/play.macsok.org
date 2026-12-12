@@ -62,6 +62,7 @@ import {
   MAX_LOCATION_PHOTOS,
   MAX_NEW_TABLES,
   OWN_MAX_TABLES,
+  SPORTS,
   MAX_TABLE_PHOTOS,
   DEFAULT_SETTINGS,
   INTENT_MINUTES,
@@ -1811,17 +1812,33 @@ export function createApp(cfg: AppConfig): Hono {
   // A new location. Its bar may be given right away to a registered user, who gets the bar
   // role for it; an admin needs no role (admins can open every bar), and it may be left empty.
   // Its first tables can be made at once: "#1", "#2"… (renamed later on the location page).
-  /** A new location's tables: #1, #2…, all of one sport (each can be changed later). */
-  const newTables = (n: number, sport?: Sport) =>
-    Array.from({ length: n }, (_, i) => ({ id: randomUUID(), name: `#${i + 1}`, qrToken: newKey(9), active: true, ...(sport ? { sport } : {}) }));
+  /**
+   * The sport of each of a new location's tables: so many of each sport (`sports`), or a number of
+   * one sport (`tables`, `sport`).
+   */
+  function tableSports(b: { tables?: unknown; sport?: unknown; sports?: unknown }, missing: number, max: number): Array<Sport | undefined> | 'too_many' {
+    const rows = b.sports === undefined ? [{ sport: b.sport, count: b.tables ?? missing }] : b.sports;
+    if (!Array.isArray(rows) || rows.length > SPORTS.length) return fail('err_bad_request');
+    const out: Array<Sport | undefined> = [];
+    for (const x of rows as Array<{ sport?: unknown; count?: unknown } | null>) {
+      const n = x?.count;
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return fail('err_bad_request');
+      const { sport } = parseTableInfo({ sport: x!.sport });
+      if (out.length + n > max) return 'too_many';
+      for (let i = 0; i < n; i++) out.push(sport);
+    }
+    return out;
+  }
+  /** A new location's tables: #1, #2… (each can be changed later). */
+  const newTables = (sports: Array<Sport | undefined>) =>
+    sports.map((sport, i) => ({ id: randomUUID(), name: `#${i + 1}`, qrToken: newKey(9), active: true, ...(sport ? { sport } : {}) }));
 
   app.post('/api/admin/locations', async (c) => {
     const admin = await needAdmin(c);
-    const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tables?: number; sport?: unknown }>(c);
+    const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tables?: number; sport?: unknown; sports?: unknown }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
-    const tableCount = b.tables ?? 0;
-    if (!Number.isInteger(tableCount) || tableCount < 0 || tableCount > MAX_NEW_TABLES) fail('err_bad_request');
-    const { sport } = parseTableInfo({ sport: b.sport });
+    const sports = tableSports(b, 0, MAX_NEW_TABLES);
+    if (sports === 'too_many') return fail('err_bad_request');
     const barEmail = typeof b.barEmail === 'string' ? b.barEmail.trim() : '';
     const barUser = barEmail ? await storage.getUserByEmail(barEmail) : null;
     if (barEmail && (!barUser || barUser.status === 'banned')) fail('err_bar_user');
@@ -1837,7 +1854,7 @@ export function createApp(cfg: AppConfig): Hono {
       public: b.public === true,
       barOpen: false,
       barChangedAt: t,
-      tables: newTables(tableCount, sport),
+      tables: newTables(sports),
       bookings: [],
       queue: [],
       intents: [],
@@ -1856,11 +1873,10 @@ export function createApp(cfg: AppConfig): Hono {
     const u = await needActive(c);
     if (!u.verified) fail('err_not_verified', 403);
     if (isAdmin(u)) fail('err_forbidden', 403);
-    const b = await body<{ name?: string; address?: string; tables?: number; sport?: unknown }>(c);
+    const b = await body<{ name?: string; address?: string; tables?: number; sport?: unknown; sports?: unknown }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
-    const tableCount = b.tables ?? 1;
-    if (!Number.isInteger(tableCount) || tableCount < 0 || tableCount > OWN_MAX_TABLES) fail('err_too_many_tables');
-    const { sport } = parseTableInfo({ sport: b.sport });
+    const sports = tableSports(b, 1, OWN_MAX_TABLES);
+    if (sports === 'too_many') return fail('err_too_many_tables');
     if (!O.canCreateOwn(await storage.listLocations(), u.id)) fail('err_own_location_limit');
     const t = now();
     const doc: LocationDoc = {
@@ -1875,7 +1891,7 @@ export function createApp(cfg: AppConfig): Hono {
       official: { state: 'none' },
       barOpen: false,
       barChangedAt: t,
-      tables: newTables(tableCount, sport),
+      tables: newTables(sports),
       bookings: [],
       queue: [],
       intents: [],
