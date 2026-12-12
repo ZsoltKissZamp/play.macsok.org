@@ -428,6 +428,7 @@ export interface PlayEventView {
   /** The viewer's next (or current) match in a running tournament. */
   myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string };
   tournaments: TournamentSummary[];
+  cup?: CupView;
   /** Logged-in viewers, while a tournament runs: the matches of all of them. */
   queue?: PlayQueueView;
   /** The viewer was invited (or came with the invitation link): may sign up to an invitation-only event. */
@@ -465,7 +466,7 @@ export interface TournamentSummary {
 /** A tournament of an event, with what its page needs around it. */
 export interface TournamentRes {
   tournament: Tournament;
-  event: { id: Id; name: string; locationId: Id; status: EventStatus };
+  event: { id: Id; name: string; locationId: Id; status: EventStatus; cup?: CupView };
   /** Names of the location's tables (the matches name them). */
   tables: Array<{ id: Id; name: string; active: boolean }>;
   canManage: boolean;
@@ -480,6 +481,14 @@ export interface TournamentRes {
   /** Changes with every change of the event: polling sends it back and gets `unchanged`. */
   version: number;
   serverNow: number;
+}
+
+/** An event that holds a booking's tournaments: its table, and whether the booking still runs. */
+export interface CupView {
+  tableName: string;
+  qrToken: string;
+  active: boolean;
+  until?: number;
 }
 
 export interface PlayQueueRow {
@@ -622,6 +631,10 @@ export interface GameRes {
   /** The usual target, for the form. */
   target: number;
   maxPlayers: number;
+  /** The tournaments started at this booking. */
+  cup?: { eventId: Id; tournaments: TournamentSummary[] };
+  /** The booker's unfinished ones from an earlier booking: may go on here. */
+  resumable?: { eventId: Id; names: string[] };
   serverNow: number;
 }
 

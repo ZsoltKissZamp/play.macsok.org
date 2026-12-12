@@ -543,7 +543,12 @@ export function reportResult(
   const mine = old.filter((r) => r.side === side).at(-1);
   if (theirs && mine && sameSets(theirs.sets, mine.sets)) fail('err_result_confirmed'); // both agreed: only staff change it now
   ev.matchReports = [...others, ...old.filter((r) => r.side !== side), report];
-  if (!theirs) return 'recorded'; // waits for the other side
+  if (!theirs) {
+    // Only local players on the other side: nobody there could confirm it.
+    const other = new Set(m.sides[1 - side!].participantIds);
+    if (t.participants.filter((p) => other.has(p.id)).every((p) => p.playerIds.every((id) => id.startsWith('l:')))) record();
+    return 'recorded'; // else waits for the other side
+  }
   if (!sameSets(theirs.sets, sets)) return 'disputed';
   if (m.status !== 'done' || !sameSets(m.sets, sets)) record();
   return 'confirmed';
@@ -649,7 +654,7 @@ export function podiumOf(t: Tournament): Placing[] {
   return rows.filter((r) => r.place <= 3).sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
 }
 
-const tournamentSummary = (t: Tournament): TournamentSummary => ({
+export const tournamentSummary = (t: Tournament): TournamentSummary => ({
   id: t.id,
   name: t.name,
   mode: t.mode,

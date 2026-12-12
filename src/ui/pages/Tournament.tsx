@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { BarRes, PlayEventRes, TournamentRes } from '../../../shared/api';
+import { isLocalId } from '../../../shared/cup';
 import { MODES, modeById } from '../../../shared/engine/modes';
 import { canStartNextRound, isComplete, roundComplete, validateInput, type NewTournamentInput } from '../../../shared/engine/tournament';
 import {
@@ -23,7 +24,7 @@ import type { TeamForm } from '../../../shared/types';
 import { api, noteServerTime, refreshMe } from '../../api';
 import { useT } from '../../i18n';
 import { Card, ErrorBox, Loading } from '../components';
-import { PastLogin } from './Event';
+import { CupOver, PastLogin } from './Event';
 import { useAction, useMe, usePoll } from '../hooks';
 import { PlayQueue } from '../PlayQueue';
 import {
@@ -109,6 +110,8 @@ export function TournamentPage() {
   const settled = (m: Match) => {
     if (reports.some((r) => r.matchId === m.id && r.staff)) return true;
     if (single && (m.status === 'done' || reports.some((r) => r.matchId === m.id))) return true;
+    // Only local players (nicknames) on the other side: one entry is enough.
+    if (m.status === 'done' && m.sides.some((x) => x.participantIds.every((pid) => tn.participants.find((p) => p.id === pid)?.playerIds.every(isLocalId)))) return true;
     const a = lastOf(reports, m.id, 0);
     const b = lastOf(reports, m.id, 1);
     return !!a && !!b && fmtSets(a.sets) === fmtSets(b.sets);
@@ -190,6 +193,7 @@ export function TournamentPage() {
           onConfirm={(sets) => save(myMatch.id, sets)}
         />
       )}
+      {event.cup && <CupOver cup={event.cup} running={running} />}
       {running && res.data.queue && (
         <PlayQueue eventId={event.id} q={res.data.queue} canManage={canManage} onChange={() => void res.reload()} />
       )}
@@ -244,7 +248,7 @@ export function TournamentPage() {
               {t('tn_reopen')}
             </button>
           )}
-          {running && (
+          {running && !event.cup && (
             <button className="btn btn-sm" onClick={() => setShowTables((v) => !v)}>
               {t('tn_tables_btn', { n: tn.tableIds.length })}
             </button>
@@ -374,14 +378,17 @@ export function TournamentWizardPage() {
   const { id = '' } = useParams();
   const ev = usePoll(() => api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`), [id], 0);
   const locId = ev.data?.event.locationId;
-  const bar = usePoll(() => (locId ? api<BarRes>('GET', `/bar/${locId}`) : Promise.resolve(null)), [locId], 0);
+  // A booking's tournament is played on its table; the booker has no access to the bar's page.
+  const cup = !!ev.data?.event.cup;
+  const bar = usePoll(() => (locId && !cup ? api<BarRes>('GET', `/bar/${locId}`) : Promise.resolve(null)), [locId, cup], 0);
   if (ev.error || bar.error) return <ErrorBox error={ev.error ?? bar.error} />;
-  if (!ev.data || !bar.data) return <Loading />;
+  if (!ev.data || (!bar.data && !cup)) return <Loading />;
   if (!ev.data.event.canManage) return <ErrorBox error="err_forbidden" />;
-  return <Wizard res={ev.data} bar={bar.data} />;
+  const tables = cup ? ev.data.event.tables : bar.data!.location.tables.filter((x) => x.active);
+  return <Wizard res={ev.data} tablesAll={tables} />;
 }
 
-function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
+function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: string; name: string }> }) {
   const t = useT();
   const nav = useNavigate();
   const act = useAction();
@@ -401,7 +408,6 @@ function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
     return out;
   });
   const [pickFirst, setPickFirst] = useState<string | null>(null);
-  const tablesAll = bar.location.tables.filter((x) => x.active);
   const [tableIds, setTableIds] = useState<string[]>(() => (ev.tables.length ? ev.tables.map((x) => x.id) : tablesAll.map((x) => x.id)));
   const [settings, setSettings] = useState<MatchSettings>(DEFAULT_SETTINGS);
   const [name, setName] = useState('');
@@ -414,7 +420,8 @@ function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
     .filter((p) => !!p)
     .map((p) => ({ id: p!.userId, name: p!.name, level: null, position: 'any', archived: false, createdAt: 0 }));
   const n = chosen.length;
-  const finalName = name.trim() || (ev.tournaments.length ? `${ev.name} – ${modeLabel(t, mode)} #${ev.tournaments.length + 1}` : ev.name);
+  const nth = ev.tournaments.length ? ` #${ev.tournaments.length + 1}` : '';
+  const finalName = name.trim() || (ev.cup ? modeLabel(t, mode) + nth : ev.tournaments.length ? `${ev.name} – ${modeLabel(t, mode)} #${ev.tournaments.length + 1}` : ev.name);
   const validPairs = pairs.filter(([a, b]) => selected.includes(a) && selected.includes(b));
   const input: NewTournamentInput = {
     name: finalName,
@@ -499,7 +506,7 @@ function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
               </button>
             ))}
           </div>
-          <p className="muted small">{t('tn_wiz_add_hint')}</p>
+          <p className="muted small">{t(ev.cup ? 'cup_players_hint' : 'tn_wiz_add_hint')}</p>
         </Card>
         <Card>
           <h2>{t('tn_wiz_order')}</h2>
@@ -657,7 +664,7 @@ function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
       </div>
 
       <div className="tn-cols">
-        <Card>
+        {!ev.cup && (<Card>
           <h2>{t('tn_wiz_tables')}</h2>
           <div className="people">
             {tablesAll.map((x) => (
@@ -675,7 +682,7 @@ function Wizard({ res, bar }: { res: PlayEventRes; bar: BarRes }) {
             {waiting > 0 ? ` ${t('tn_tables_wait', { n: waiting })}` : ''}
             {tableIds.length > perRound && perRound > 0 ? ` ${t('tn_tables_idle', { n: tableIds.length - perRound })}` : ''}
           </p>
-        </Card>
+        </Card>)}
         <Card>
           <h2>{t('tn_wiz_rules')}</h2>
           <SettingsForm value={settings} onChange={setSettings} usesPoints={def.usesPoints} allowsDraw={def.allowsDraw} />

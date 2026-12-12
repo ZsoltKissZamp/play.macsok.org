@@ -160,6 +160,8 @@ export interface Booking {
   ballBackAt?: number;
   /** A game for the stats (PLAN.md 16.): its format and who is in it. */
   game?: GameSession;
+  /** The event that holds the tournaments played at this booking. */
+  cupId?: Id;
   /** Those who said they would join the player's plan ("Jövök"), kept from it at booking. */
   joiners?: IntentJoiner[];
 }
@@ -423,6 +425,8 @@ export interface Participant {
 export interface PlayEvent {
   id: Id;
   locationId: Id;
+  /** The tournaments of a booking (shared/cup.ts): in no list, run by the booker, on this table. */
+  booking?: { id: Id; tableId: Id };
   type: EventType;
   name: string;
   description: string;

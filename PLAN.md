@@ -540,7 +540,7 @@ Döntések:
 
 **Kiegészítés (2026-12-11): „Nem jönnek” lista a szervezőknek.** Az esemény oldalán a szervezők (admin, a helyszín pultosai és helyszín-adminjai) külön kártyán látják, ki lépett vissza, ki lépett le a várólistáról, ki utasította el a meghívót, és kit vettek le a listáról, időponttal (`Participant.leftAt`, `leftFrom`; a korábbi visszalépéseknél az idő hiányzik). A játékosok nem látják.
 
-## 19. Közös meccssor, szünet, halasztás (2026-12-12) – 1. fázis kész
+## 19. Közös meccssor, szünet, halasztás; verseny foglaláson belül (2026-12-12) – kész
 
 Kérés: egy eseményen belül több verseny is futhasson ugyanazon az asztalon, és ha valakinek ki kell mennie, jöhessen előre egy másik meccs.
 
@@ -554,4 +554,12 @@ Döntések:
 
 **Kész (2026-12-12):** `shared/playQueue.ts` (tesztek: `shared/playQueue.test.ts`), a szerver minden eseményváltozás után lefuttatja (`changeEvent`), a lejárt szünetet az első lekérés zárja le. Végpontok: `POST`/`DELETE /api/events/:id/break`, `…/participants/:uid/break`, `POST /api/events/:id/queue`. Felület: `src/ui/PlayQueue.tsx` az esemény és a verseny oldalán.
 
-**2. fázis (terv):** verseny indítása foglaláson belül, ugyanezzel a sorral.
+### 19.1 Verseny foglaláson belül (2. fázis)
+
+- A foglaló az asztal oldalán, a játékkártyán indít versenyt (akár többet is), amíg a foglalás fut. Ő a szervező; a résztvevők a játékba beszálltak és a felvett lokális játékosok (legfeljebb 8 fő, mint a játéknál). Csak a lefoglalt asztalon folyik.
+- A versenyek egy rejtett eseményben vannak (`PlayEvent.booking`), így a versenyoldal, a meccssor, a szünet és a statisztika ugyanaz. Egyetlen listában sem szerepel, csak a játékosai és a helyszín pultja / adminjai látják; az esemény szervezői műveletei (szerkesztés, meghívás, jelentkezés) nem érhetők el rajta.
+- A foglaló által beírt eredmény végleges. Lokális ellenfél ellen egy beírás elég, és a meccs nem számít a statisztikába (mint a 16.4-ben).
+- A foglalás lejártakor az asztal felszabadul, a verseny megmarad. A foglaló 24 órán belül ugyanazon a helyszínen egy új foglalásnál folytathatja, akár másik asztalon.
+- A lokális becenevek 30 nap után innen is törlődnek (cron).
+
+**Kész (2026-12-12):** `shared/cup.ts`, `POST /api/t/:qr/game/cup` (`resume: true`: folytatás), `GameRes.cup` / `resumable`, `Booking.cupId`; felület: a játékkártya „Versenyek” része és a verseny gyűjtőoldala (`CupPage`).

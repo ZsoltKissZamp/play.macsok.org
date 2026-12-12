@@ -1,6 +1,7 @@
 // Playing together at a booking (PLAN.md 16.): the game for the stats on the table's page, and the
 // games waiting for the viewer's confirmation.
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { GameRes, GameRowView, MyGamesRes, TableRes } from '../../../shared/api';
 import { drawDyp } from '../../../shared/games';
 import { GAME_FORMATS, type GameFormat } from '../../../shared/types';
@@ -217,6 +218,8 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
           )}
           {g.isBooker && <p className="muted small">{t('gm_local_hint')}</p>}
 
+          <CupStart qr={qr} g={g} inPlay={info.inPlay} />
+
           {info.inPlay && <NewGame g={g} busy={act.busy} onSave={(body) => send('POST', '/results', body)} />}
 
           {g.games.length > 0 && (
@@ -237,6 +240,53 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
         </>
       )}
     </Card>
+  );
+}
+
+/** The booking's tournaments: a link for everyone in the game; the booker starts (or goes on with) them. */
+function CupStart({ qr, g, inPlay }: { qr: string; g: GameRes; inPlay: boolean }) {
+  const t = useT();
+  const nav = useNavigate();
+  const act = useAction();
+  const open = (resume: boolean) =>
+    void act
+      .run(() => api<{ eventId: string }>('POST', `/t/${encodeURIComponent(qr)}/game/cup`, { resume }))
+      .then((r) => r && nav(resume ? `/e/${r.eventId}` : `/e/${r.eventId}/tournament/new`));
+  const start = g.isBooker && inPlay;
+  if (!g.cup?.tournaments.length && !start) return null;
+  return (
+    <div className="stack card-inset">
+      <h3>{t('ev_tournaments')}</h3>
+      {!!g.cup?.tournaments.length && (
+        <ul className="list">
+          {g.cup.tournaments.map((x) => (
+            <li key={x.id} className="row between">
+              <Link to={`/e/${g.cup!.eventId}/t/${x.id}`}>
+                <b>{x.name}</b>
+              </Link>
+              <span className="muted small">{x.status === 'finished' ? t('tn_finished') : t('tn_round_n', { n: x.round })}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {start &&
+        (g.players.length < 2 ? (
+          <p className="muted small">{t('gm_need_players', { n: 2 })}</p>
+        ) : (
+          <button type="button" className="btn btn-primary self-start" disabled={act.busy} onClick={() => open(false)}>
+            {t('ev_tournament_new')}
+          </button>
+        ))}
+      {start && g.resumable && (
+        <>
+          <p className="small">{t('cup_resume_text', { names: g.resumable.names.join(', ') })}</p>
+          <button type="button" className="btn self-start" disabled={act.busy} onClick={() => open(true)}>
+            {t('cup_resume')}
+          </button>
+        </>
+      )}
+      <ErrorBox error={act.error} />
+    </div>
   );
 }
 

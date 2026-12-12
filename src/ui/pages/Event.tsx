@@ -2,7 +2,7 @@
 // code, the organizer's form, and the lists on the home, location and bar pages.
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { BarRes, NowView, Placing, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
+import type { BarRes, CupView, NowView, Placing, PlayEventRes, PlayEventSummary, PlayEventView } from '../../../shared/api';
 import { checkEventForm, EVENT_CAPACITY, eventMaxMs, isMultiDay, type EventField } from '../../../shared/eventForm';
 import {
   ARCHIVE_PAGE,
@@ -270,6 +270,97 @@ export function EventArchivePage() {
   );
 }
 
+/** The viewer's match at the event now, with the way to it. */
+function MyMatch({ ev }: { ev: PlayEventView }) {
+  const t = useT();
+  if (!ev.myMatch) return null;
+  return (
+  <Card className="card-accent">
+    <p className="muted small">
+      {t('tn_my_match')} · {ev.myMatch.tournamentName}
+    </p>
+    <h2>{ev.myMatch.tableName ? t('tn_my_match_table', { table: ev.myMatch.tableName }) : t('tn_my_match_wait')}</h2>
+    <p>{t('ev_my_match_vs', { name: ev.myMatch.opponent })}</p>
+    <Link className="btn btn-primary btn-big" to={`/e/${ev.id}/t/${ev.myMatch.tournamentId}`}>
+      {t('ev_my_match_open')}
+    </Link>
+  </Card>
+  );
+}
+
+function TournamentList({ ev, canStart }: { ev: PlayEventView; canStart: boolean }) {
+  const t = useT();
+  if (!ev.tournaments.length && !canStart) return null;
+  return (
+    <Card>
+    <div className="row between">
+      <h2>{t('ev_tournaments')}</h2>
+      {canStart && (
+        <Link className="btn btn-sm btn-primary" to={`/e/${ev.id}/tournament/new`}>
+          {t('ev_tournament_new')}
+        </Link>
+      )}
+    </div>
+    {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}
+    <ul className="list">
+      {ev.tournaments.map((x) => (
+        <li key={x.id} className="row between">
+          <Link to={`/e/${ev.id}/t/${x.id}`}>
+            <b>{x.name}</b>
+          </Link>
+          <span className="muted small">
+            {modeLabel(t, x.mode)} · {x.status === 'finished' ? t('tn_finished') : t('tn_round_n', { n: x.round })}
+          </span>
+          {x.podium.length > 0 && (
+            <span className="small full">
+              <Podium podium={x.podium} />
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  </Card>
+  );
+}
+
+/** The tournaments of a booking (PLAN.md 19.): no sign-up, no organizer's tools, the booker runs them. */
+function CupPage({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEventRes) => void }) {
+  const t = useT();
+  const cup = ev.cup!;
+  const table = `/t/${encodeURIComponent(cup.qrToken)}`;
+  return (
+    <div className="stack narrow">
+      <BackLink to={table} />
+      <div>
+        <p className="muted small">
+          <Link to={`/l/${ev.locationId}`}>{ev.locationName}</Link>
+        </p>
+        <h1>{t('cup_title', { table: cup.tableName })}</h1>
+        {cup.active && <p className="muted">{t('cup_until', { time: fmtTime(t, cup.until!) })}</p>}
+      </div>
+      <CupOver cup={cup} running={ev.tournaments.some((x) => x.status === 'running')} />
+      <MyMatch ev={ev} />
+      {ev.queue && <PlayQueue eventId={ev.id} q={ev.queue} canManage={ev.canManage} onChange={onChange} />}
+      <TournamentList ev={ev} canStart={ev.canManage && cup.active} />
+      <Card>
+        <h2>{t('gm_players')}</h2>
+        <p>{(ev.participants ?? []).map((p) => p.name).join(', ')}</p>
+        {ev.canManage && cup.active && (
+          <p className="muted small">
+            {t('cup_players_hint')} <Link to={table}>{t('home_open_table')}</Link>
+          </p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** The booking is over, its tournament is not: the table may be someone else's by now. */
+export function CupOver({ cup, running }: { cup: CupView; running: boolean }) {
+  const t = useT();
+  return cup.active || !running ? null : <div className="alert alert-warn">{t('cup_over', { table: cup.tableName })}</div>;
+}
+
 // ------------------------------------------------------------------ the event page
 
 export function EventPage() {
@@ -299,7 +390,7 @@ export function EventPage() {
 
   // Signed up, left, published, called off…: the header's "My event" button follows at once.
   const loaded = res.data?.event;
-  const takesPart = loaded && loaded.status === 'published' && now < loaded.endsAt && (loaded.me?.status === 'registered' || loaded.me?.status === 'waitlist');
+  const takesPart = loaded && !loaded.cup && loaded.status === 'published' && now < loaded.endsAt && (loaded.me?.status === 'registered' || loaded.me?.status === 'waitlist');
   const userId = me?.user?.id;
   useEffect(() => {
     if (takesPart !== undefined && userId && takesPart !== getMe()?.myEvents.includes(loaded!.id)) refreshMe().catch(() => undefined);
@@ -316,6 +407,7 @@ export function EventPage() {
   if (res.error && !res.data) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
   const ev = res.data.event;
+  if (ev.cup) return <CupPage ev={ev} onChange={res.set} />;
   const user = me?.user;
 
   return (
@@ -384,51 +476,11 @@ export function EventPage() {
           {ev.announced && <Interest ev={ev} loginPath={path} loggedIn={!!user} busy={act.busy} onSend={send} />}
           <ErrorBox error={act.error} params={act.params} />
 
-          {ev.myMatch && (
-            <Card className="card-accent">
-              <p className="muted small">
-                {t('tn_my_match')} · {ev.myMatch.tournamentName}
-              </p>
-              <h2>{ev.myMatch.tableName ? t('tn_my_match_table', { table: ev.myMatch.tableName }) : t('tn_my_match_wait')}</h2>
-              <p>{t('ev_my_match_vs', { name: ev.myMatch.opponent })}</p>
-              <Link className="btn btn-primary btn-big" to={`/e/${ev.id}/t/${ev.myMatch.tournamentId}`}>
-                {t('ev_my_match_open')}
-              </Link>
-            </Card>
-          )}
+          <MyMatch ev={ev} />
 
           {ev.queue && <PlayQueue eventId={ev.id} q={ev.queue} canManage={ev.canManage} onChange={res.set} />}
 
-          {(ev.tournaments.length > 0 || (ev.canManage && (ev.status === 'published' || ev.status === 'finished'))) && (
-            <Card>
-              <div className="row between">
-                <h2>{t('ev_tournaments')}</h2>
-                {ev.canManage && (ev.status === 'published' || ev.status === 'finished') && (
-                  <Link className="btn btn-sm btn-primary" to={`/e/${ev.id}/tournament/new`}>
-                    {t('ev_tournament_new')}
-                  </Link>
-                )}
-              </div>
-              {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}
-              <ul className="list">
-                {ev.tournaments.map((x) => (
-                  <li key={x.id} className="row between">
-                    <Link to={`/e/${ev.id}/t/${x.id}`}>
-                      <b>{x.name}</b>
-                    </Link>
-                    <span className="muted small">
-                      {modeLabel(t, x.mode)} · {x.status === 'finished' ? t('tn_finished') : t('tn_round_n', { n: x.round })}
-                    </span>
-                    {x.podium.length > 0 && (
-                      <span className="small full">
-                        <Podium podium={x.podium} />
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
+          <TournamentList ev={ev} canStart={ev.canManage && (ev.status === 'published' || ev.status === 'finished')} />
 
           {ev.participants && ev.participants.length > 0 && (
             <Card>

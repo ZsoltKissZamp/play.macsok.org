@@ -49,6 +49,7 @@ export const ERR_KEYS = [
   'err_event_long',
   'err_event_long_public',
   'err_event_past',
+  'err_cup_resume',
   'err_break_none',
   'err_break_on',
   'err_break_limit',

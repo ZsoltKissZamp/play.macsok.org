@@ -101,6 +101,9 @@ export function computeUserStats(
         if (m.status !== 'done' || m.bye || m.winner === null) continue;
         const side = sideOf(t, m.id, userId);
         if (side === null) continue;
+        // As at the games (PLAN.md 16.4): against local players only, it does not count.
+        const other = new Set(m.sides[1 - side].participantIds);
+        if (t.participants.filter((x) => other.has(x.id)).every((x) => x.playerIds.every((id) => id.startsWith('l:')))) continue;
         const [a, b] = goals(m, t.settings);
         matches.played++;
         matches.goalsFor += side === 0 ? a : b;
@@ -120,6 +123,8 @@ export function computeUserStats(
         of: t.participants.length,
       });
     }
+    // A booking's tournaments are no event one goes to.
+    if (ev.booking) continue;
     if ((p && (isActive(p) || p.checkedInAt)) || played) joined++;
     if (p?.checkedInAt || played) attended++;
   }

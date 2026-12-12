@@ -1952,6 +1952,82 @@ describe('API', () => {
     expect((await cili<PlayEventRes>('DELETE', `${url}/break`)).json.event.queue!.now[0]).toMatchObject({ away: [], overdue: false });
     expect((await boss('POST', `${url}/queue`, { matchId: other, move: 'up' })).status).toBe(400);
   });
+
+  it('tournaments at a booking (PLAN.md 19.): the booker runs them, local players too, in no list, continued later', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const [anna, bela, cili] = [await s.player('anna'), await s.player('bela'), await s.player('cili')];
+    const loc = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 2 })).json.location;
+    await boss('POST', `/api/bar/${loc.id}/open`, { open: true });
+    type Err = { error: string };
+    type Made = { eventId: string };
+    const book = async (c: typeof anna, i: number) => {
+      const qr = loc.tables[i].qrToken!;
+      const r = await c<TableRes>('POST', `/api/t/${qr}/book`, { minutes: 60, conditionOk: true, game: 'singles' });
+      await boss('POST', `/api/bar/${loc.id}/confirm/${r.json.table.mine!.pending!.token}`, { approve: true });
+      return `/api/t/${qr}/game`;
+    };
+    const game = await book(anna, 0);
+    await bela('POST', `${game}/join`);
+    expect((await bela<Err>('POST', `${game}/cup`, {})).json.error).toBe('err_not_yours');
+    expect((await anna<Err>('POST', `${game}/cup`, { resume: true })).json.error).toBe('err_cup_resume');
+    const { eventId } = (await anna<Made>('POST', `${game}/cup`, {})).json;
+    expect((await anna<Made>('POST', `${game}/cup`, {})).json.eventId).toBe(eventId); // once
+    // Who comes later can be chosen too.
+    await anna('POST', `${game}/locals`, { name: 'Feri' });
+    const url = `/api/events/${eventId}`;
+    const ev = (await anna<PlayEventRes>('GET', url)).json.event;
+    expect(ev).toMatchObject({ canManage: true, cup: { tableName: loc.tables[0].name, active: true } });
+    expect(ev.participants!.map((p) => [p.name, p.checkedIn])).toEqual([['anna', true], ['bela', true], ['Feri', true]]);
+    // In no list, and not for others; nothing of an event's organizer either.
+    expect((await boss<PlayEventSummary[]>('GET', '/api/events')).json).toEqual([]);
+    expect((await cili('GET', url)).status).toBe(404);
+    expect((await s.client()('GET', url)).status).toBe(404);
+    for (const [m, p] of [['PATCH', ''], ['POST', '/invite-link'], ['POST', '/participants'], ['GET', '/candidates'], ['DELETE', '/register'], ['POST', '/checkin'], ['POST', '/result-confirm']] as const)
+      for (const c of [anna, boss]) expect((await c(m, `${url}${p}`, m === 'GET' ? undefined : { status: 'cancelled', mode: 'single' })).status).toBe(403);
+
+    // The booked table only, whatever is asked for; Béla cannot start one.
+    const ids = ev.participants!.map((p) => p.userId);
+    const body = { name: 'Esti', mode: 'round_robin', formation: 'single', playerIds: ids, tableIds: [loc.tables[1].id], settings: { goalsToWin: 5 }, options: { seeding: 'order' } };
+    expect((await bela('POST', `${url}/tournaments`, body)).status).toBe(403);
+    const made = (await anna<TournamentRes>('POST', `${url}/tournaments`, body)).json;
+    expect(made.tournament.tableIds).toEqual([loc.tables[0].id]);
+    expect((await anna('POST', `${url}/tournaments/${made.tournament.id}/tables`, { tableIds: [loc.tables[1].id] })).status).toBe(403);
+    expect((await bela<MeRes>('GET', '/api/me')).json).toMatchObject({ myEvents: [], myNow: [{ kind: 'game' }, { kind: 'tournament', name: 'Esti' }] });
+    expect((await bela<GameRes>('GET', game)).json.cup).toMatchObject({ eventId, tournaments: [{ name: 'Esti', status: 'running' }] });
+    // Béla's result against Feri counts at once (nobody could confirm it), against Anna it waits.
+    const side = (x: { participantIds: string[] }) => made.tournament.participants.find((p) => x.participantIds.includes(p.id))!.playerIds[0];
+    const of = (p: string, q: string) => made.tournament.matches.find((m) => m.sides.map(side).sort().join() === [p, q].sort().join())!;
+    const report = async (id: string) =>
+      (await bela<TournamentRes>('POST', `${url}/tournaments/${made.tournament.id}/report`, { matchId: id, sets: [{ a: 5, b: 2 }] })).json.tournament.matches.find((m) => m.id === id)!.status;
+    expect(await report(of(ids[1], ids[2]).id)).toBe('done');
+    expect(await report(of(ids[0], ids[1]).id)).toBe('pending');
+    expect((await bela<UserStatsRes>('GET', '/api/me/stats')).json.stats).toMatchObject({ matches: { played: 0 }, tournaments: { played: 1 }, events: { joined: 0 } });
+    // Feri has no phone: Anna gives him a break. He leaves the game, but stays in the tournament.
+    expect((await anna<PlayEventRes>('POST', `${url}/participants/${ids[2]}/break`, { minutes: 5 })).json.event.queue!.breaks).toMatchObject([{ name: 'Feri' }]);
+    await anna('DELETE', `${game}/players/${encodeURIComponent(ids[2])}`);
+    expect((await anna<PlayEventRes>('GET', url)).json.event.participants!.map((p) => [p.name, p.checkedIn])).toEqual([['anna', true], ['bela', true], ['Feri', false]]);
+
+    // The time is up: the tournament stays, a new one cannot be started.
+    s.tick(61 * 60_000);
+    expect((await anna<PlayEventRes>('GET', url)).json.event.cup!.active).toBe(false);
+    expect((await anna<Err>('POST', `${url}/tournaments`, body)).json.error).toBe('err_no_game');
+    expect((await bela<MeRes>('GET', '/api/me')).json.myNow).toMatchObject([{ kind: 'tournament' }]);
+    // The ball is back; Anna's next booking is at the other table: she goes on with it there.
+    for (const b of (await s.storage.getLocation(loc.id))!.bookings) await boss('POST', `/api/bar/${loc.id}/bookings/${b.id}/ball`, { ball: 'back' });
+    const game2 = await book(anna, 1);
+    expect((await anna<GameRes>('GET', game2)).json.resumable).toEqual({ eventId, names: ['Esti'] });
+    expect((await anna<Made>('POST', `${game2}/cup`, { resume: true })).json.eventId).toBe(eventId);
+    const again = (await anna<PlayEventRes>('GET', url)).json.event;
+    expect(again.cup).toMatchObject({ tableName: loc.tables[1].name, active: true });
+    expect(again.queue!.now).toMatchObject([{ tableName: loc.tables[1].name }]);
+    expect((await anna<GameRes>('GET', game2)).json.resumable).toBeUndefined();
+    // The location can be deleted: it is no event ahead. The nickname goes after 30 days.
+    s.tick(31 * 86400_000);
+    await s.client()('GET', '/api/cron?key=cron-secret-cron-secret');
+    const kept = (await s.storage.getPlayEvent(eventId))!;
+    expect(JSON.stringify(kept)).not.toContain('Feri');
+  });
 });
 
 async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {

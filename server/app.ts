@@ -42,6 +42,7 @@ import * as L from '../shared/logic';
 import * as O from '../shared/official';
 import * as G from '../shared/games';
 import * as Q from '../shared/playQueue';
+import * as C from '../shared/cup';
 import { applyTableInfo, parseTableInfo, sportOf, type TableInfoInput } from '../shared/tableInfo';
 import * as TT from '../shared/tableTypes';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
@@ -318,7 +319,7 @@ export function createApp(cfg: AppConfig): Hono {
       if (!doc || !canSeeEvent(u, ev, doc)) continue;
       res.myNow.push(...E.tournamentsNow(ev, doc, u.id, t));
       // Waiting in line counts too.
-      if (ev.status === 'published' && ev.endsAt > t && E.isSignedUp(ev, u.id)) res.myEvents.push(ev.id);
+      if (!ev.booking && ev.status === 'published' && ev.endsAt > t && E.isSignedUp(ev, u.id)) res.myEvents.push(ev.id);
     }
     return res;
   }
@@ -1159,7 +1160,11 @@ export function createApp(cfg: AppConfig): Hono {
     const g = b.game!;
     const joinedPlan = new Set((b.joiners ?? []).map((j) => j.userId));
     const games = await storage.listGames({ bookingId: b.id, limit: 200 });
+    const cup = b.cupId ? await storage.getPlayEvent(b.cupId) : null;
+    const old = !cup && b.userId === viewer.id && L.isRunning(b, now()) ? await resumable(b) : null;
     return {
+      ...(cup ? { cup: { eventId: cup.id, tournaments: (cup.tournaments ?? []).map(E.tournamentSummary) } } : {}),
+      ...(old ? { resumable: { eventId: old.id, names: (old.tournaments ?? []).filter((x) => x.status === 'running').map((x) => x.name) } } : {}),
       format: g.format,
       isBooker: b.userId === viewer.id,
       booker: b.userName,
@@ -1170,6 +1175,15 @@ export function createApp(cfg: AppConfig): Hono {
       maxPlayers: G.MAX_GAME_PLAYERS,
       serverNow: now(),
     };
+  }
+
+  /** The booker's unfinished tournaments from an earlier booking here, the latest. */
+  async function resumable(b: Booking): Promise<PlayEvent | null> {
+    const doc = (await liveLocations()).find((d) => d.bookings.some((x) => x.id === b.id));
+    if (!doc) return null;
+    const t = now();
+    const list = await storage.listPlayEvents({ locationId: doc.id, startsFrom: t - 7 * DAY, newestFirst: true });
+    return list.find((ev) => C.canResume(ev, b, doc, t)) ?? null;
   }
 
   /** A change to the game at the table's booking; `booker`: only its booker may. */
@@ -1183,7 +1197,13 @@ export function createApp(cfg: AppConfig): Hono {
       if (booker && (!b || b.userId !== u.id)) fail('err_not_yours');
       return { b, out: fn(d, b, u, t) };
     });
-    return { u, tableId, doc: r.doc, b: r.result.b, out: r.result.out };
+    const b = r.result.b;
+    // Its tournaments choose from the game's players.
+    if (b?.cupId) {
+      const cup = await storage.getPlayEvent(b.cupId);
+      if (cup && cup.booking?.id === b.id && C.syncCup(structuredClone(cup), b, t)) await changeEvent(cup.id, (ev) => void C.syncCup(ev, b, t));
+    }
+    return { u, tableId, doc: r.doc, b, out: r.result.out };
   }
 
   app.get('/api/t/:qr/game', async (c) => {
@@ -1208,6 +1228,40 @@ export function createApp(cfg: AppConfig): Hono {
     const r = await gameAction(c, false, (d, b, u, t) => G.joinGame(d, b, u, t));
     await log({ kind: 'game_join', locationId: r.doc.id, tableId: r.tableId, userId: r.u.id, by: r.u.id, bookingId: r.b?.id });
     return c.json(await gameRes(r.b!, r.u));
+  });
+
+  /**
+   * The booker starts tournaments at the booking (PLAN.md 19.): makes the event that holds them
+   * (once), or takes over the unfinished ones of their earlier booking.
+   */
+  app.post('/api/t/:qr/game/cup', async (c) => {
+    const resume = (await body<{ resume?: unknown }>(c)).resume === true;
+    const r = await gameAction(c, true, (d, b, _u, t) => {
+      if (!b?.game || !L.isRunning(b, t)) fail('err_no_game');
+      return d.id;
+    });
+    const b = r.b!;
+    let id = b.cupId;
+    if (!id) {
+      const t = now();
+      if (resume) {
+        const old = (await resumable(b)) ?? fail('err_cup_resume');
+        id = old.id;
+        await changeEvent(id, (ev) => C.resumeCup(ev, b, r.doc, t));
+      } else {
+        const ev = C.createCup(r.doc, b, t, randomUUID());
+        id = ev.id;
+        await storage.createPlayEvent(ev);
+      }
+      const eventId = id;
+      // Pressed twice: the first one stays.
+      const linked = await update(r.doc.id, (d) => {
+        const x = d.bookings.find((y) => y.id === b.id);
+        return x ? (x.cupId ??= eventId) : eventId;
+      });
+      id = linked.result;
+    }
+    return c.json({ eventId: id });
   });
 
   app.delete('/api/t/:qr/game/join', async (c) => {
@@ -1592,7 +1646,7 @@ export function createApp(cfg: AppConfig): Hono {
     const note = (id: Id | undefined, at: number) => id && at > (seen.get(id) ?? 0) && seen.set(id, at);
     for (const e of await storage.events({ locationId: doc.id, kinds: [...VISIT_KINDS], limit: 100_000 })) note(e.userId, e.at);
     for (const ev of await storage.listPlayEvents({ locationId: doc.id }))
-      for (const p of ev.participants) note(p.userId, Math.min(ev.startsAt, now()));
+      for (const p of ev.participants) if (!C.isLocalId(p.userId)) note(p.userId, Math.min(ev.startsAt, now()));
     for (const b of doc.bans ?? []) note(b.userId, b.at);
     return seen;
   }
@@ -1684,7 +1738,7 @@ export function createApp(cfg: AppConfig): Hono {
     if (!isAdmin(admin) && (doc0.createdBy !== admin.id || O.isOfficial(doc0))) fail('err_forbidden', 403);
     const t = now();
     const ahead = (await storage.listPlayEvents({ locationId: doc0.id, startsFrom: t - EVENT_MAX_MS })).filter(
-      (ev) => ev.status === 'published' && ev.endsAt > t,
+      (ev) => !ev.booking && ev.status === 'published' && ev.endsAt > t,
     );
     if (ahead.length) fail('err_location_events');
     const { doc, result: ended } = await update(doc0.id, (d) => {
@@ -2272,6 +2326,13 @@ export function createApp(cfg: AppConfig): Hono {
   const canManage = (u: User | null, doc: LocationDoc) =>
     !!u && u.status !== 'banned' && (isAdmin(u) || barLocations(u, [doc]).length > 0);
 
+  /** Who runs this event: the staff, and at a booking's tournaments the booker too. */
+  const runsEvent = (u: User | null, ev: PlayEvent, doc: LocationDoc) =>
+    canManage(u, doc) || (!!u && !!ev.booking && ev.organizerId === u.id && u.status !== 'banned' && !L.bannedHere(doc, u.id));
+
+  /** What there is to do at a booking's tournaments; the rest of an event's actions is not for them. */
+  const CUP_PATHS = /^\/api\/events\/[^/]+(\/break|\/queue|\/participants\/[^/]+\/break|\/tournaments(\/.*)?)?$/;
+
   /** The viewer came with the event's invitation link. */
   const linkOk = (ev: PlayEvent, token: string | undefined | null) => !!ev.inviteToken && !!token && token === ev.inviteToken;
 
@@ -2281,7 +2342,7 @@ export function createApp(cfg: AppConfig): Hono {
    * with its invitation link.
    */
   function canSeeEvent(u: User | null, ev: PlayEvent, doc: LocationDoc, token?: string | null): boolean {
-    if (canManage(u, doc)) return true;
+    if (runsEvent(u, ev, doc)) return true;
     // A draft shown ahead (PLAN.md 18): like a published open event.
     if (ev.status === 'draft') return !!ev.announced && ev.access === 'open' && doc.public;
     if (ev.access === 'open' && doc.public) return true;
@@ -2295,6 +2356,7 @@ export function createApp(cfg: AppConfig): Hono {
     const doc = await loadDoc(ev.locationId);
     const u = await currentUser(c);
     if (!canSeeEvent(u, ev, doc, token ?? c.req.query('i'))) fail('err_not_found', 404);
+    if (ev.booking && (!CUP_PATHS.test(c.req.path) || c.req.method === 'PATCH')) fail('err_forbidden', 403);
     // Past events (and their results) are for logged-in users.
     if (!u && ev.endsAt <= now()) fail('err_login_required', 401);
     // A break ran out since: whoever looks first moves the matches on.
@@ -2303,7 +2365,7 @@ export function createApp(cfg: AppConfig): Hono {
   }
   async function needManager(c: Context) {
     const r = await loadEvent(c);
-    if (!r.u || !canManage(r.u, r.doc)) return fail('err_forbidden', 403);
+    if (!r.u || !runsEvent(r.u, r.ev, r.doc)) return fail('err_forbidden', 403);
     return { ...r, u: r.u };
   }
 
@@ -2326,8 +2388,8 @@ export function createApp(cfg: AppConfig): Hono {
   async function eventRes(id: Id, u: User | null, withLink = false): Promise<PlayEventRes> {
     const ev = (await storage.getPlayEvent(id)) ?? fail('err_not_found', 404);
     const doc = await loadDoc(ev.locationId);
-    const view = E.eventView(ev, doc, u?.id ?? null, canManage(u, doc), now(), withLink);
-    return { event: { ...view, canSetResultConfirm: canSetResultConfirm(u, doc) }, serverNow: now() };
+    const view = E.eventView(ev, doc, u?.id ?? null, runsEvent(u, ev, doc), now(), withLink);
+    return { event: { ...view, cup: C.cupView(ev, doc, now()), canSetResultConfirm: canSetResultConfirm(u, doc) }, serverNow: now() };
   }
 
   /** Admins and the location's local admins decide how players' results count. */
@@ -2367,6 +2429,7 @@ export function createApp(cfg: AppConfig): Hono {
     const list: PlayEventSummary[] = [];
     const visible = (ev: PlayEvent) => {
       const doc = docs.get(ev.locationId);
+      if (ev.booking) return null; // a booking's tournaments: in no list
       return doc && canSeeEvent(u, ev, doc) ? doc : null;
     };
     if (c.req.query('past')) {
@@ -2658,13 +2721,14 @@ export function createApp(cfg: AppConfig): Hono {
     const doc = await loadDoc(ev.locationId);
     return {
       tournament: E.tournamentOf(ev, tid),
-      event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status },
-      tables: doc.tables.map((t) => ({ id: t.id, name: t.name, active: t.active })),
-      canManage: canManage(u, doc),
+      event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status, cup: C.cupView(ev, doc, now()) },
+      // A booking's tournament has the booked table only.
+      tables: doc.tables.map((t) => ({ id: t.id, name: t.name, active: t.active && (!ev.booking || t.id === ev.booking.tableId) })),
+      canManage: runsEvent(u, ev, doc),
       reports: E.reportsOf(ev, tid).map((r) => ({ matchId: r.matchId, side: r.side, name: r.name, sets: r.sets, at: r.at, staff: r.side === null })),
       disputes: E.disputedMatches(ev, tid),
       resultConfirm: E.resultConfirmOf(ev),
-      queue: u ? Q.queueView(ev, doc, u.id, canManage(u, doc), now()) : undefined,
+      queue: u ? Q.queueView(ev, doc, u.id, runsEvent(u, ev, doc), now()) : undefined,
       version: ev.updatedAt,
       serverNow: now(),
     };
@@ -2695,8 +2759,12 @@ export function createApp(cfg: AppConfig): Hono {
   /** The wizard: a new tournament from the players here. */
   app.post('/api/events/:id/tournaments', async (c) => {
     const { ev: old, doc, u } = await needManager(c);
-    const b = await body<unknown>(c);
-    const { ev, result: t } = await changeEvent(old.id, (ev) => E.addTournament(ev, E.parseTournamentInput(b, ev, doc), now()));
+    const b = await body<Record<string, unknown>>(c);
+    limit(actionLimit(u.id));
+    const { ev, result: t } = await changeEvent(old.id, (ev) => {
+      if (ev.booking && !C.cupView(ev, doc, now())!.active) fail('err_no_game');
+      return E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now());
+    });
     await logEvent('event_change', ev, u.id, { change: 'tournament', tournament: t.name });
     return c.json(await tournamentRes(ev.id, t.id, u));
   });
@@ -2736,6 +2804,7 @@ export function createApp(cfg: AppConfig): Hono {
         case 'reopen':
           return T.reopenTournament(x);
         case 'tables': {
+          if (old.booking) fail('err_forbidden', 403);
           const active = new Set(doc.tables.filter((d) => d.active).map((d) => d.id));
           const ids = Array.isArray(b.tableIds) && b.tableIds.every((y) => typeof y === 'string' && active.has(y)) ? (b.tableIds as string[]) : [];
           if (!ids.length) fail('err_no_table');
@@ -2780,7 +2849,12 @@ export function createApp(cfg: AppConfig): Hono {
     // The log is kept for the retention period (the privacy notice says so), then it goes.
     const purged = await storage.purgeLog(t - LOG_RETENTION_DAYS * DAY);
     // The local players' nicknames go after LOCAL_NAME_DAYS (the privacy notice).
-    const locals = await storage.clearLocalNames(t - G.LOCAL_NAME_DAYS * DAY);
+    let locals = await storage.clearLocalNames(t - G.LOCAL_NAME_DAYS * DAY);
+    for (const old of await storage.listPlayEvents({ startsFrom: t - (G.LOCAL_NAME_DAYS + 60) * DAY, startsBefore: t - G.LOCAL_NAME_DAYS * DAY }))
+      if (C.clearCupLocals(structuredClone(old), DELETED_NAME)) {
+        await storage.updatePlayEvent(old.id, (ev) => void C.clearCupLocals(ev, DELETED_NAME));
+        locals++;
+      }
     // Feedback goes after the same time.
     for (const f of await storage.listFeedback({ limit: 100_000 })) if (f.createdAt < t - LOG_RETENTION_DAYS * DAY) await dropFeedback(f);
     return c.json({ ok: true, reminded, purged, locals });
