@@ -1,0 +1,34 @@
+// Browser tests of the built app (npm run e2e). They start their own server with fresh data in a
+// temporary folder: the dev server and its server-data.json are not touched.
+import { defineConfig } from '@playwright/test';
+
+const PORT = Number(process.env.E2E_PORT ?? 3977);
+const URL = `http://localhost:${PORT}`;
+
+export default defineConfig({
+  testDir: 'e2e',
+  // Not *.test.ts: those are vitest's.
+  testMatch: '*.e2e.ts',
+  // One server and one set of data for all of them.
+  workers: 1,
+  timeout: 30_000,
+  expect: { timeout: 8_000 },
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
+  use: {
+    baseURL: URL,
+    locale: 'hu-HU',
+    timezoneId: 'Europe/Budapest',
+    viewport: { width: 390, height: 850 },
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  webServer: {
+    command: 'node e2e/server.mjs',
+    env: { PORT: String(PORT) },
+    // Its own word, not a look at the port: under WSL a connection to a closed port can hang.
+    wait: { stdout: /listening on \d+/ },
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
+  },
+});

@@ -62,6 +62,12 @@ describe('result', () => {
     expect(evaluateSets([{ a: 3, b: 3 }], DEFAULT_SETTINGS).ok).toBe(false);
     expect(evaluateSets([{ a: 3, b: 3 }], { ...DEFAULT_SETTINGS, allowDraw: true }).winner).toBe('draw');
   });
+  it('takes one pick of the winner, however many sets were set', () => {
+    const s = { ...DEFAULT_SETTINGS, scoring: 'quick' as const, winningSets: 3 };
+    expect(evaluateSets([{ a: 0, b: 1 }], s)).toEqual({ ok: true, winner: 1 });
+    expect(evaluateSets([{ a: 0, b: 0 }], s).ok).toBe(false);
+    expect(evaluateSets([{ a: 0, b: 0 }], { ...s, allowDraw: true }).winner).toBe('draw');
+  });
 });
 
 describe('circle schedule', () => {

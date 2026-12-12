@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { BarRes, PlayEventRes, TournamentRes } from '../../../shared/api';
 import { isLocalId } from '../../../shared/cup';
+import { endless, estimate, matchMinutes, usualRounds } from '../../../shared/engine/estimate';
 import { MODES, modeById } from '../../../shared/engine/modes';
 import { canStartNextRound, isComplete, roundComplete, validateInput, type NewTournamentInput } from '../../../shared/engine/tournament';
 import {
@@ -25,6 +26,7 @@ import { api, noteServerTime, refreshMe } from '../../api';
 import { useT } from '../../i18n';
 import { BackLink, Card, ErrorBox, Loading, Steps } from '../components';
 import { CupOver, PastLogin } from './Event';
+import { fmtDuration } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
 import { PlayQueue } from '../PlayQueue';
 import {
@@ -366,6 +368,8 @@ function MyMatchCard({
 
 // ------------------------------------------------------------------ the wizard
 
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
 /** Teams/units for a player count in a formation. */
 const unitsFor = (n: number, f: Formation) => (f === 'fixed_pairs' || f === 'draw_pairs' ? Math.floor(n / 2) : n);
 /** Matches played at the same time in one round. */
@@ -410,6 +414,9 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
   const [tableIds, setTableIds] = useState<string[]>(() => (ev.tables.length ? ev.tables.map((x) => x.id) : tablesAll.map((x) => x.id)));
   const [settings, setSettings] = useState<MatchSettings>(DEFAULT_SETTINGS);
   const [name, setName] = useState('');
+  /** For the estimate: what the organizer set, else a guess from the rules and the players. */
+  const [perMatch, setPerMatch] = useState<number | null>(null);
+  const [roundsToPlay, setRoundsToPlay] = useState<number | null>(null);
   const [step, setStep] = useState(0);
   /** The steps one could not go on from: what is wrong shows there. */
   const [tried, setTried] = useState<number[]>([]);
@@ -463,6 +470,14 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
     setPairs((ps) => [...ps, ...extra]);
   };
   const perRound = matchesPerRound(n, fm);
+  const minutes = perMatch ?? matchMinutes(settings);
+  const rounds = roundsToPlay ?? usualRounds(mode, unitsFor(n, fm));
+  // Only on the step that shows it, and not on every poll or key press in the name.
+  const est = useMemo(
+    () => (step === 2 ? estimate(input, rounds) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [step, rounds, mode, fm, selected, pairs, tableIds, settings, options],
+  );
   const waiting = Math.max(0, perRound - tableIds.length);
   const start = () =>
     act
@@ -726,6 +741,41 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
               <SettingsForm value={settings} onChange={setSettings} usesPoints={def.usesPoints} allowsDraw={def.allowsDraw} />
             </Card>
           </div>
+
+          {est && (
+            <Card>
+              <h2>{t('tn_est_title')}</h2>
+              <p className="big-text" role="status">
+                <b>{t('tn_est_about', { time: fmtDuration(t, est.turns * minutes) })}</b>
+              </p>
+              <p className="muted small">{t('tn_est_sum', { matches: est.matches, tables: tableIds.length })}</p>
+              <div className="form-row">
+                {endless(input) && (
+                  <label>
+                    {t('tn_est_rounds')}
+                    <select name="estRounds" value={rounds} onChange={(e) => setRoundsToPlay(Number(e.target.value))}>
+                      {upTo(15).map((x) => (
+                        <option key={x} value={x}>
+                          {x}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label>
+                  {t('tn_est_match')}
+                  <select name="estMatch" value={minutes} onChange={(e) => setPerMatch(Number(e.target.value))}>
+                    {upTo(60).map((x) => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="muted small">{t('tn_est_hint')}</p>
+            </Card>
+          )}
 
           <Card>
             <label>

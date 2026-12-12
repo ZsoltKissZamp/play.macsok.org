@@ -3,3 +3,5 @@ dist/
 dist-server/
 server-data.json
 *.tsbuildinfo
+test-results/
+playwright-report/

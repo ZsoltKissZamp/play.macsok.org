@@ -14,7 +14,7 @@ import { formationLabel, modeLabel } from './tnWords';
 export function settingsSummary(t: T, s: MatchSettings): string {
   const parts = [
     s.scoring === 'quick' ? t('tn_sum_quick') : t('tn_sum_goals', { n: s.goalsToWin }),
-    s.winningSets > 1 ? t('tn_sum_sets', { n: s.winningSets }) : null,
+    s.scoring === 'goals' && s.winningSets > 1 ? t('tn_sum_sets', { n: s.winningSets }) : null,
     s.allowDraw ? t('tn_sum_draw') : null,
   ];
   return parts.filter(Boolean).join(', ');
@@ -512,11 +512,13 @@ export function SettingsForm({
           {select('goalsToWin', 1, 21)}
         </div>
       )}
-      <div className="row between">
-        <span>{t('tn_set_win_sets')}</span>
-        {select('winningSets', 1, 5)}
-      </div>
-      {allowsDraw && value.winningSets === 1 && (
+      {value.scoring === 'goals' && (
+        <div className="row between">
+          <span>{t('tn_set_win_sets')}</span>
+          {select('winningSets', 1, 5)}
+        </div>
+      )}
+      {allowsDraw && (value.scoring === 'quick' || value.winningSets === 1) && (
         <label className="check">
           <input name="allowDraw" type="checkbox" checked={value.allowDraw} onChange={(e) => set('allowDraw', e.target.checked)} />
           {t('tn_set_allow_draw')}

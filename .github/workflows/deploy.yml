@@ -30,6 +30,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run build:server
+      # The built app in a real browser (e2e/): what fails here is not published.
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright test
       - name: Assemble the deploy folder
         run: |
           mkdir deploy

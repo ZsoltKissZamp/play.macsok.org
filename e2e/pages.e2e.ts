@@ -1,0 +1,89 @@
+// Every page opens for the people it is for: no "not found", no crash, nothing wider than the phone.
+import { call, expect, LOCATION, SLUG, inHours, test, tournamentEvent, type Who } from './fixtures';
+
+const PAGES: Record<Who, string[]> = {
+  guest: ['/', `/l/${SLUG}`, '/login', '/register', '/forgot', '/terms', '/privacy', '/rules', '/events/past'],
+  user: ['/', `/l/${SLUG}`, '/new-location', '/manage', '/profile', '/feedback', '/my-events', '/me/stats', '/rules'],
+  jatekos: ['/', `/l/${SLUG}`, '/me/stats'],
+  pult: ['/bar', `/bar/${SLUG}`, `/bar/${SLUG}?tab=events`, `/bar/${SLUG}/qr`, `/l/${SLUG}/photos`, `/l/${SLUG}/events/new`],
+  admin: [
+    '/admin',
+    '/admin/users',
+    '/admin/feedback',
+    `/admin/l/${SLUG}`,
+    `/admin/l/${SLUG}?tab=tables`,
+    `/admin/l/${SLUG}?tab=staff`,
+    `/admin/l/${SLUG}/qr`,
+    `/bar/${SLUG}`,
+    `/l/${SLUG}/events/new`,
+  ],
+};
+
+for (const who of Object.keys(PAGES) as Who[])
+  test(`pages of ${who}`, async ({ as }) => {
+    const page = await as(who);
+    const paths = [...PAGES[who]];
+    if (who === 'admin') {
+      const id = await tournamentEvent(page, 'Oldalak kupa', inHours(40));
+      paths.push(`/e/${id}`, `/e/${id}/edit`, `/e/${id}/poster`, `/e/${id}/tournament/new`);
+    }
+    for (const path of paths)
+      await test.step(path, async () => {
+        await page.goto('about:blank');
+        await page.goto(`/#${path}`);
+        const main = page.locator('main');
+        // The QR sheets have no heading, only the stickers.
+        await expect(main.locator('h1, h2, .sticker').first()).toBeVisible();
+        await page.waitForLoadState('networkidle');
+        await expect(main).not.toContainText('Nem található');
+        await expect(main).not.toContainText('Hiba történt az oldal megjelenítésekor');
+        await expect(main.locator('.alert-danger')).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} is wider than the phone`).toBeLessThanOrEqual(0);
+      });
+  });
+
+test('an old address with the location’s id still opens it, under its name', async ({ as }) => {
+  const page = await as('guest');
+  await page.goto(`/#/l/${LOCATION}`);
+  await expect(page.locator('main h1')).toContainText('Teszt Klub');
+  await expect(page).toHaveURL(new RegExp(`#/l/${SLUG}$`));
+});
+
+test('a location that does not exist is said so', async ({ as }) => {
+  const page = await as('guest');
+  await page.goto('/#/l/nincs-ilyen');
+  await expect(page.locator('main')).toContainText('Nem található');
+});
+
+test('logging in on the login page', async ({ as }) => {
+  const page = await as('guest');
+  await page.goto('/#/login');
+  await page.locator('main input[type=email]').fill('user@example.com');
+  await page.locator('main input[type=password]').fill('rossz-jelszo');
+  await page.locator('main form button.btn-primary').click();
+  await expect(page.locator('main .alert-danger')).toBeVisible();
+  await page.locator('main input[type=password]').fill('jelszo123');
+  await page.locator('main form button.btn-primary').click();
+  await expect(page.locator('header')).toContainText('Felhasználó');
+});
+
+test('the locations can be filtered by sport, and "Back" keeps it', async ({ as }) => {
+  const admin = await as('admin');
+  await call(admin, 'POST', '/admin/locations', { name: 'Pingpong Pince', address: 'Alagsor', public: true, sports: [{ sport: 'table_tennis', count: 2 }] });
+  const page = await as('guest');
+  await page.goto('/');
+  const tiles = page.locator('main a.tile[href*="#/l/"]');
+  const chip = (name: string) => page.locator('.chips .chip', { hasText: name });
+  await expect(tiles).toHaveCount(2);
+  await chip('Ping-pong').click();
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles).toContainText('Pingpong Pince');
+  await expect(page).toHaveURL(/sport=table_tennis/);
+  await tiles.click();
+  await expect(page.locator('main h1')).toContainText('Pingpong Pince');
+  await page.locator('.back-link').click();
+  await expect(chip('Ping-pong')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tiles).toHaveCount(1);
+  await chip('Mind').click();
+  await expect(tiles).toHaveCount(2);
+});

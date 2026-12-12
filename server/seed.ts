@@ -58,10 +58,13 @@ const doc: LocationDoc = {
 await storage.createLocation(doc);
 
 // A running dev server still has the old data in memory, and would write it back on its next change.
-const running = await fetch('http://localhost:3002/api/health').then(
-  (r) => r.ok,
-  () => false,
-);
+// (Another file is not the dev server's.)
+const running =
+  FILE === 'server-data.json' &&
+  (await fetch('http://localhost:3002/api/health', { signal: AbortSignal.timeout(3000) }).then(
+    (r) => r.ok,
+    () => false,
+  ));
 if (running)
   console.warn(`
   !! A dev szerver fut (3002): még a régi adatokat látja, és a következő mentéskor visszaírja őket.

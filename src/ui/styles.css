@@ -478,6 +478,9 @@ label.check input { width: auto; margin: 0; }
 .poster-page { max-width: 640px; margin: 0 auto; width: 100%; }
 .poster { max-width: 640px; margin: 0 auto; padding: 32px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; border: 2px solid #000; background: #fff; color: #000; }
 .poster .sticker-brand { font-size: 28px; }
+/* The QR code and a long name: not wider than a phone. */
+.poster svg { max-width: 100%; height: auto; }
+.poster-name { overflow-wrap: anywhere; }
 .poster-type { text-transform: uppercase; letter-spacing: .1em; margin: 0; }
 .poster-name { font-size: 44px; margin: 0; line-height: 1.1; }
 .poster-when { font-size: 24px; font-weight: 700; margin: 0; }

@@ -27,6 +27,8 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 - Statisztika: a játékos látja azokat az asztalokat, amiken játszott (foglalás, közös játék, verseny), linkkel az asztal oldalára. Új QR-kód kiadása után a korábbi játékosok nem kapják meg az új linket.
 - Nyitvatartás (nem kötelező, PLAN.md 20.): a helyszín kezelésénél naponta egy idősáv, éjfél után is; a helyszín oldalán mindenki látja. Kérhető, hogy a pult magától nyisson és zárjon; a kézi nyitás vagy zárás a következő váltásig érvényes.
 - Sebesség: a ritkábban használt oldalak (admin, pult, verseny, profil, statisztika) az első megnyitáskor töltődnek le; a `public/assets` fájlok egy évig tárolhatók a böngészőben. Ha frissítés után egy nyitva maradt oldal már nem létező fájlt kér, az app magától újratölt. A helyszínek és események listájához a szerver csak a megváltozott sorokat olvassa be újra (`server/docCache.ts`, az `updated_at` alapján: aki kézzel ír az adatbázisba, növelje azt is). A listákból kapott dokumentum csak olvasható.
+- Új verseny utolsó lépése: becsült időtartam a meccsek, az asztalok és a szabályok alapján (`shared/engine/estimate.ts`). Egy meccs hossza, a vég nélküli rendszereknél a körök száma is átállítható; a becslés a versenyt nem korlátozza.
+- Főoldal: ha a helyszíneken legalább kétféle sportág van, a lista sportágra szűrhető (`?sport=`, a „← Vissza” megtartja).
 - Helyszín oldala: aki szerkesztheti, annak „Módosítás”, aki a pultját kezelheti, annak „Pult” gomb. Az egyedi oldalakon (helyszín, asztal, esemény, verseny, pult, kezelés) „← Vissza” visz a szülőoldalra, vagy arra a listára, ahonnan megnyitották.
 - Fejléc, ami éppen zajlik: akinek foglalása van (kért vagy futó), beszállt más játékába, vagy futó versenyen játszik, annak az első gomb oda visz („Foglalásom”, „Játékom”, „Versenyem”); ha több is van, akár egy helyszínen, „Most zajlik”, listával.
 - Fejléc, ha épp nem zajlik semmi: aki közzétett, még véget nem ért eseményre jelentkezett (vagy várólistán van), annak az első gomb az „Eseményem”, ami egyből az eseményt nyitja; több eseménynél „Eseményeim”, listával.
@@ -54,8 +56,11 @@ npm install
 npm run dev:server      # API a 3002-es porton, adatok a server-data.json-ban, admin: ADMIN_EMAILS
 npm run dev             # app: http://localhost:5174
 npm test                # szabályok és API (vitest)
+npm run e2e             # böngészős tesztek a lefordított appon (Playwright, e2e/)
 npm run typecheck
 ```
+
+A böngészős tesztek saját szervert indítanak (3977-es port, `E2E_PORT`) friss adatokkal egy ideiglenes mappában; a dev szervert és a `server-data.json`-t nem érintik. Első használat előtt egyszer: `npx playwright install --only-shell chromium`. A GitHub is lefuttatja őket feltöltéskor: ha valamelyik elbukik, az új verzió nem kerül ki.
 
 Helyi tesztadatok (admin, pultos, két játékos, egy helyszín három asztallal): `npm run seed`, utána indítsd újra a `dev:server`-t. A belépések: `admin@example.com`, `pult@example.com`, `jatekos@example.com`, `user@example.com`, a jelszó mind a négy fióknál `jelszo123`.
 

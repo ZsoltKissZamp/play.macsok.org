@@ -1,11 +1,12 @@
 import { OwnLocationCta } from '../OwnLocationCta';
 import { locKey } from '../where';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
+import { SPORTS } from '../../../shared/types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { BarStatus, Card, ErrorBox, HiddenTag, Loading, SportCounts } from '../components';
+import { BarStatus, Card, ErrorBox, HiddenTag, Loading, fromHere, SPORT_ICONS, SportCounts } from '../components';
 import { imgUrl } from '../images';
 import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
@@ -21,6 +22,20 @@ export function HomePage() {
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [me?.user?.id], 15000);
   const act = me?.activity;
   const nav = useNavigate();
+  // In the address: "← Back" from a location, and a reload, keep it.
+  const [query, setQuery] = useSearchParams();
+  const sports = SPORTS.filter((s) => locs.data?.some((l) => l.sports.some((x) => x.sport === s)));
+  const sport = sports.length > 1 ? sports.find((s) => s === query.get('sport')) : undefined;
+  const pickSport = (s?: string) =>
+    setQuery(
+      (q) => {
+        if (s) q.set('sport', s);
+        else q.delete('sport');
+        return q;
+      },
+      { replace: true },
+    );
+  const shown = locs.data?.filter((l) => !sport || l.sports.some((x) => x.sport === sport));
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   /** A scanned code: one of ours opens its page (a table, an event…), anything else is said so. */
@@ -112,9 +127,24 @@ export function HomePage() {
       <ErrorBox error={locs.error} />
       {!locs.data && !locs.error && <Loading />}
       {locs.data?.length === 0 && <p className="muted">{t('home_no_locations')}</p>}
+      {sports.length > 1 && (
+        <div className="chips" role="group" aria-label={t('home_sport_filter')}>
+          {[undefined, ...sports].map((s) => (
+            <button key={s ?? 'all'} type="button" className={`chip ${sport === s ? 'on' : ''}`} aria-pressed={sport === s} onClick={() => pickSport(s)}>
+              {s ? (
+                <>
+                  <span aria-hidden>{SPORT_ICONS[s]}</span> {t(`sport_${s}`)}
+                </>
+              ) : (
+                t('home_sport_all')
+              )}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid">
-        {locs.data?.map((l) => (
-          <Link key={l.id} to={`/l/${locKey(l.id)}`} className={`card card-link tile ${l.cover ? 'has-cover' : ''}`}>
+        {shown?.map((l) => (
+          <Link key={l.id} to={`/l/${locKey(l.id)}`} state={sport && fromHere(`/?sport=${sport}`)} className={`card card-link tile ${l.cover ? 'has-cover' : ''}`}>
             {l.cover && <img className="cover" src={imgUrl(l.cover)} alt="" loading="lazy" />}
             <div className="tile-head">
               <h3>{l.name}</h3>

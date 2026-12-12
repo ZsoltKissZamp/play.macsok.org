@@ -1,0 +1,39 @@
+// Booking a table: the player asks, the bar approves with the code, the ball goes back.
+import { call, expect, LOCATION, SLUG, test } from './fixtures';
+
+test('a booking from the QR code to the returned ball', async ({ as }) => {
+  const admin = await as('admin');
+  const { location } = await call<{ location: { tables: Array<{ id: string; name: string; qrToken: string }> } }>(admin, 'GET', `/admin/locations/${LOCATION}`);
+  const table = location.tables.find((x) => x.id === 'dev-t1')!;
+
+  const player = await as('jatekos');
+  // The address on the table's sticker.
+  await player.goto(`/?t=${table.qrToken}`);
+  await expect(player.locator('main h1')).toHaveText(table.name);
+  await player.getByRole('button', { name: 'Igen, rendben van' }).click();
+  await player.getByRole('button', { name: /^Foglalás:/ }).first().click();
+  await expect(player.locator('.ticket-pending')).toBeVisible();
+  const code = (await player.locator('.ticket-code').innerText()).match(/\d{4}/)![0];
+
+  const bar = await as('pult');
+  await bar.goto(`/#/bar/${SLUG}`);
+  await bar.getByRole('button', { name: 'Jóváhagyás kóddal' }).click();
+  // A wrong code is refused.
+  await bar.locator('input[name=code]').fill(code === '1234' ? '4321' : '1234');
+  await bar.getByRole('button', { name: /Jóváhagyom/ }).click();
+  await expect(bar.locator('.modal .alert-danger')).toBeVisible();
+  await bar.locator('input[name=code]').fill(code);
+  await bar.getByRole('button', { name: /Jóváhagyom/ }).click();
+  await expect(bar.locator('.modal')).toHaveCount(0);
+
+  await expect(player.locator('.ticket-ball')).toContainText('Játékos');
+
+  // Somebody else sees it taken.
+  const other = await as('user');
+  await other.goto(`/#/t/${table.qrToken}`);
+  await expect(other.locator('main')).not.toContainText('Az asztal szabad');
+  await expect(other.getByRole('button', { name: /^Foglalás:/ })).toHaveCount(0);
+
+  await bar.getByRole('button', { name: /Labda visszaadva/ }).click();
+  await expect(player.locator('.ticket-ball')).toHaveCount(0);
+});

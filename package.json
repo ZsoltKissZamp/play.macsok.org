@@ -12,6 +12,7 @@
     "build:server": "esbuild server/main.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist-server/app.js --log-level=warning",
     "preview": "vite preview",
     "test": "vitest run",
+    "e2e": "npm run build && npm run build:server && playwright test",
     "typecheck": "tsc -b"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.3",

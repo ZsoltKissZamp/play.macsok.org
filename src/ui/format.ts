@@ -24,5 +24,13 @@ export function fmtLength(t: T, minutes: number) {
   return t('min', { n: minutes });
 }
 
+/** "1 hour 40 minutes" in the app's language, to the nearest five minutes. */
+export function fmtDuration(t: T, minutes: number) {
+  const all = Math.max(5, Math.round(minutes / 5) * 5);
+  const unit = (value: number, name: 'hour' | 'minute') =>
+    value ? new Intl.NumberFormat(t.locale, { style: 'unit', unit: name, unitDisplay: 'long' }).format(value) : '';
+  return [unit(Math.floor(all / 60), 'hour'), unit(all % 60, 'minute')].filter(Boolean).join(' ');
+}
+
 export const stateKey = (s: string) => `state_${s}` as Key;
 export const lockKey = (r: string) => `lock_${r}` as Key;

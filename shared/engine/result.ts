@@ -24,7 +24,8 @@ export function evaluateSets(sets: SetScore[], settings: MatchSettings): ResultC
     else if (s.b > s.a) wonB++;
     else drawnSets++;
   }
-  const need = settings.winningSets;
+  // Only the winner is picked: one "set", whatever the number of sets was set to before.
+  const need = settings.scoring === 'quick' ? 1 : settings.winningSets;
   if (wonA >= need && wonA > wonB) return { ok: true, winner: 0 };
   if (wonB >= need && wonB > wonA) return { ok: true, winner: 1 };
   if (settings.allowDraw && need === 1 && sets.length === 1 && drawnSets === 1) {
