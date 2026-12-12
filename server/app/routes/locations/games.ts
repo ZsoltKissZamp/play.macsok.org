@@ -61,7 +61,6 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
       joined: g.players.some((p) => p.userId === viewer.id),
       players: g.players.map((p) => ({ key: p.key, name: p.name, local: !!p.local, joinedPlan: !!p.userId && joinedPlan.has(p.userId), me: p.userId === viewer.id })),
       games: games.map((x) => gameRow(x, viewer.id)),
-      target: G.DEFAULT_TARGET,
       maxPlayers: G.MAX_GAME_PLAYERS,
       serverNow: now(),
     };

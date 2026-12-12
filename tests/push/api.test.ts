@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AdminLocationRes, MeRes, PlayEventRes, TableRes, TournamentRes } from '../../shared/api';
+import type { AdminLocationRes, BarRes, MeRes, PlayEventRes, TableRes, TournamentRes } from '../../shared/api';
 import { setup } from '../api/setup';
 import { pushService } from '../helpers/push';
 
@@ -66,7 +66,7 @@ describe('notifications', () => {
     const [end, ...rest] = await p.came(1);
     expect(rest).toEqual([]);
     expect(end).toMatchObject({ to: 'anna', title: `Mindjárt lejár: ${p.table.name}`, url: `/?t=${p.qr}`, ttl: 300 });
-    expect(end.body).toMatch(/19:30-kor/);
+    expect(end.body).toMatch(/19:30-kor.*labdát/);
     p.tick(MIN);
     p.tickTimer();
     await p.anna('GET', '/api/me');
@@ -80,6 +80,18 @@ describe('notifications', () => {
     p.tick(MIN);
     p.tickTimer();
     expect(await p.came(0)).toEqual([]);
+  });
+
+  it('at a table tennis table it is the equipment to take back', async () => {
+    const p = await place();
+    await p.boss('PATCH', `/api/admin/locations/${p.id}/tables/${p.table.id}`, { sport: 'table_tennis' });
+    await p.anna('POST', '/api/me/push', p.service.browser('anna'));
+    await p.came(1);
+    await p.take(p.anna);
+    expect((await p.boss<BarRes>('GET', `/api/bar/${p.id}`)).json.ballsOut).toMatchObject([{ sport: 'table_tennis' }]);
+    p.tick(25 * MIN);
+    p.tickTimer();
+    expect((await p.came(1))[0].body).toContain('a felszerelést');
   });
 
   it('a table given back early is offered at once; a dead or logged-out device gets nothing', async () => {

@@ -36,8 +36,6 @@ export interface GameRes {
   joined: boolean;
   players: GamePlayerView[];
   games: GameRowView[];
-  /** The usual target, for the form. */
-  target: number;
   maxPlayers: number;
   /** The tournaments started at this booking. */
   cup?: { eventId: Id; tournaments: TournamentSummary[] };

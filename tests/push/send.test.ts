@@ -57,7 +57,7 @@ describe('web push', () => {
   it('has its texts in every language, with the same parameters', () => {
     const params = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
     for (const [l, texts] of Object.entries(PUSH_TEXTS))
-      for (const kind of ['offer', 'ending', 'match', 'on'] as const)
+      for (const kind of ['offer', 'ending', 'ending_gear', 'match', 'on'] as const)
         for (const i of [0, 1]) expect(params(texts[kind][i]), `${l}.${kind}`).toEqual(params(PUSH_TEXTS.hu[kind][i]));
   });
 });

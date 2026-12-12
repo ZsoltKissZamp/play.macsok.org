@@ -37,3 +37,31 @@ test('a booking from the QR code to the returned ball', async ({ as }) => {
   await bar.getByRole('button', { name: /Labda visszaadva/ }).click();
   await expect(player.locator('.ticket-ball')).toHaveCount(0);
 });
+
+test('at a darts board the texts are about the equipment, not a ball', async ({ as }) => {
+  const admin = await as('admin');
+  const name = 'Darts próba';
+  const { location } = await call<{ location: { tables: Array<{ id: string; name: string; qrToken: string }> } }>(admin, 'POST', `/admin/locations/${LOCATION}/tables`, { name, sport: 'darts' });
+  const table = location.tables.find((x) => x.name === name)!;
+  const player = await as('user');
+  await player.goto(`/#/t/${table.qrToken}`);
+  await player.getByRole('button', { name: 'Igen, rendben van' }).click();
+  await player.getByRole('button', { name: /^Foglalás:/ }).first().click();
+  await expect(player.locator('main')).toContainText('megkapod a felszerelést');
+  const code = (await player.locator('.ticket-code').innerText()).match(/\d{4}/)![0];
+
+  const bar = await as('pult');
+  await bar.goto(`/#/bar/${SLUG}`);
+  await bar.getByRole('button', { name: 'Jóváhagyás kóddal' }).click();
+  await bar.locator('input[name=code]').fill(code);
+  await bar.getByRole('button', { name: 'Jóváhagyom – felszerelés kiadva' }).click();
+  await expect(player.locator('.ticket-ball')).toContainText('Nálad a felszerelés');
+  await expect(player.locator('main')).not.toContainText(/labd/i);
+  await bar.getByRole('tab', { name: /Kint lévő felszerelés/ }).click();
+  await expect(bar.locator('.tab-panel:visible')).toContainText(name);
+  await bar.locator('.tab-panel:visible').getByRole('button', { name: 'Felszerelés visszaadva' }).click();
+  await expect(player.locator('.ticket-ball')).toHaveCount(0);
+  // Not in the way of the other tests.
+  await player.request.post(`/api/t/${table.qrToken}/end`, { data: {} });
+  await call(admin, 'PATCH', `/admin/locations/${LOCATION}/tables/${table.id}`, { active: false });
+});

@@ -8,7 +8,7 @@ import { BarAlert } from '../../components/Hours';
 import { QrStickers } from '../../components/QrStickers';
 import { Scanner } from '../../components/Scanner';
 import { Tabs } from '../../components/Tabs';
-import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, tokenOfScan } from '../../components';
+import { BackLink, Card, ErrorBox, Gallery, gearKey, Loading, StateBadge, tokenOfScan } from '../../components';
 import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../../lib/format';
 import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
 import { locKey, useLocId } from '../../lib/where';
@@ -83,6 +83,7 @@ function BarView({
   const [rejecting, setRejecting] = useState<TableView | null>(null);
   const loc = data.location;
   const tables = loc.tables.filter((tb) => tb.active);
+  const sports = tables.map((tb) => tb.sport);
   const pending = tables.filter((tb) => tb.state === 'pending' && tb.bookingId);
   const post: Post = async (path, body) =>
     !!(await act.run(async () => {
@@ -222,7 +223,7 @@ function BarView({
                           <div className="row">
                             {tb.ball === 'out' && (
                               <button className="btn btn-big" disabled={act.busy} onClick={() => post(`/bookings/${tb.bookingId}/ball`, { ball: 'back' })}>
-                                ↩ {t('bar_ball_back')}
+                                ↩ {t(gearKey('bar_ball_back', tb.sport))}
                               </button>
                             )}
                             <button
@@ -280,13 +281,13 @@ function BarView({
           { id: 'events', label: t('ev_title'), content: <EventList locationId={id} manage /> },
           {
             id: 'balls',
-            label: t('bar_balls'),
+            label: t(gearKey('bar_balls', ...sports)),
             count: data.ballsOut.length,
             content: (
               <>
                 <Card>
-                  <h2>{t('bar_balls')}</h2>
-                  {data.ballsOut.length === 0 && <p className="muted">{t('bar_no_balls')}</p>}
+                  <h2>{t(gearKey('bar_balls', ...sports))}</h2>
+                  {data.ballsOut.length === 0 && <p className="muted">{t(gearKey('bar_no_balls', ...sports))}</p>}
                   <ul className="list">
                     {data.ballsOut.map((b) => (
                       <li key={b.bookingId} className={b.overdue ? 'overdue' : ''}>
@@ -296,12 +297,12 @@ function BarView({
                         </div>
                         <div className="row">
                           <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => post(`/bookings/${b.bookingId}/ball`, { ball: 'back' })}>
-                            {t('bar_ball_back')}
+                            {t(gearKey('bar_ball_back', b.sport))}
                           </button>
                           <button
                             className="btn btn-sm btn-ghost"
                             disabled={act.busy}
-                            onClick={() => confirm(t('bar_ball_lost_confirm')) && post(`/bookings/${b.bookingId}/ball`, { ball: 'lost' })}
+                            onClick={() => confirm(t(gearKey('bar_ball_lost_confirm', b.sport))) && post(`/bookings/${b.bookingId}/ball`, { ball: 'lost' })}
                           >
                             {t('bar_ball_lost')}
                           </button>

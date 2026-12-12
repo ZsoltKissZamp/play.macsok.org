@@ -7,7 +7,7 @@ import { cleanJpeg } from '../../../shared/images';
 import * as L from '../../../shared/logic';
 import { featureOn } from '../../../shared/location/features';
 import * as O from '../../../shared/location/official';
-import type { TableInfoInput } from '../../../shared/location/tableInfo';
+import { sportOf, type TableInfoInput } from '../../../shared/location/tableInfo';
 import * as TT from '../../../shared/location/tableTypes';
 import {
   type Feedback,
@@ -95,6 +95,7 @@ export function locations(ctx: ReturnType<typeof base>) {
         .map((b) => ({
           bookingId: b.id,
           tableName: doc.tables.find((x) => x.id === b.tableId)?.name ?? '?',
+          sport: sportOf(doc.tables.find((x) => x.id === b.tableId) ?? {}),
           player: b.userName,
           since: b.ballOutAt ?? b.startsAt,
           endedAt: L.bookingEnd(b),

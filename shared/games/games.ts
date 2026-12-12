@@ -2,6 +2,8 @@
 // registered and local players, results and their confirmation, the DYP draw. Pure rules; the
 // server keeps them.
 import { fail } from '../errors';
+import { settingsFor, unitOf } from '../engine/sports';
+import { sportOf } from '../location/tableInfo';
 import { bannedHere, isRunning } from '../logic';
 import {
   GAME_FORMATS,
@@ -14,6 +16,7 @@ import {
   type Id,
   type Intent,
   type LocationDoc,
+  type Sport,
   type User,
 } from '../types';
 
@@ -22,8 +25,8 @@ export const MAX_INTENT_JOINERS = 7;
 export const MAX_GAME_PLAYERS = 8;
 /** The highest score one side can have. */
 export const MAX_SCORE = 99;
-/** The usual target: the form starts there. */
-export const DEFAULT_TARGET = 10;
+/** The usual target, shown in the form. Foosball's is the longer one of a friendly game. */
+export const targetOf = (sport: Sport): number => (sport === 'foosball' ? 10 : settingsFor(sport).goalsToWin);
 /** After this, the local players' nicknames go (the privacy notice). */
 export const LOCAL_NAME_DAYS = 30;
 
@@ -165,11 +168,13 @@ export function recordResult(doc: LocationDoc, b: Booking | undefined, reporter:
     });
   const sides: [GameSidePlayer[], GameSidePlayer[]] = [side(input.sides[0]), side(input.sides[1])];
   const waitFor = confirmers({ sides, reportedBy: reporter });
+  const sport = sportOf(doc.tables.find((t) => t.id === b!.tableId) ?? {});
   return {
     id,
     locationId: doc.id,
     tableId: b!.tableId,
     bookingId: b!.id,
+    ...(sport === 'foosball' ? {} : { sport }),
     format: g.format,
     at: now,
     sides,
@@ -233,7 +238,7 @@ export interface CasualStats {
   lastAt: number | null;
 }
 
-/** A player's games that count: played and goals always, win / loss / draw only against a registered side. */
+/** A player's games that count: played always, goals where goals are counted, win / loss / draw only against a registered side. */
 export function casualStats(games: Game[], userId: Id, from?: number): CasualStats {
   const s: CasualStats = { played: 0, won: 0, lost: 0, drawn: 0, goalsFor: 0, goalsAgainst: 0, lastAt: null };
   for (const g of games) {
@@ -242,8 +247,10 @@ export function casualStats(games: Game[], userId: Id, from?: number): CasualSta
     if (side < 0) continue;
     const [mine, theirs] = side === 0 ? g.score : [g.score[1], g.score[0]];
     s.played++;
-    s.goalsFor += mine;
-    s.goalsAgainst += theirs;
+    if (unitOf(g.sport ?? 'foosball') === 'goals') {
+      s.goalsFor += mine;
+      s.goalsAgainst += theirs;
+    }
     if (g.winLoss) {
       if (mine === theirs) s.drawn++;
       else if (mine > theirs) s.won++;

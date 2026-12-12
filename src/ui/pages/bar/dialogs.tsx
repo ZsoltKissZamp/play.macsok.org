@@ -4,7 +4,7 @@ import type { ConfirmView, TableView } from '../../../../shared/api';
 import { LOCK_MINUTES, LOCK_REASONS, type LockReason, REJECT_REASONS, type RejectReason } from '../../../../shared/types';
 import { api, ApiError } from '../../../api';
 import { useT } from '../../../i18n';
-import { Avatar, Card, ErrorBox, Gallery, Loading } from '../../components';
+import { Avatar, Card, ErrorBox, Gallery, gearKey, Loading, SPORT_ICONS } from '../../components';
 import { fmtLength, fmtTime, lockKey } from '../../lib/format';
 
 export type Post = (path: string, body?: unknown) => Promise<boolean>;
@@ -56,7 +56,7 @@ export function ConfirmDialog({ id, token, busy, post, onClose }: { id: string; 
             {view.overdueBalls > 0 && <div className="alert alert-danger">{t('bar_confirm_overdue')}</div>}
             {view.banned && <div className="alert alert-danger">{t('bar_confirm_banned')}</div>}
             <button className="btn btn-primary btn-big" disabled={busy || blocked} onClick={() => post(path, { approve: true }).then((ok) => ok && onClose())}>
-              ⚽ {t('bar_approve')}
+              {SPORT_ICONS[view.sport]} {t(gearKey('bar_approve', view.sport))}
             </button>
             <button className="btn btn-danger" disabled={busy} onClick={() => setRejecting(true)}>
               {t('bar_reject')}
@@ -114,7 +114,7 @@ export function CodeDialog({
           </label>
           <ErrorBox error={error} />
           <button className="btn btn-primary btn-big" disabled={busy || code.length !== 4}>
-            ⚽ {t('bar_approve')}
+            {SPORT_ICONS[table.sport]} {t(gearKey('bar_approve', table.sport))}
           </button>
         </form>
         <button className="btn btn-ghost" onClick={onCancel}>

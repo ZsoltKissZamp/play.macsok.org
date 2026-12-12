@@ -1,5 +1,6 @@
 // Notifications on the users' devices: who gets what, and what is due by the clock.
 import * as L from '../../../shared/logic';
+import { onlyBall, sportOf } from '../../../shared/location/tableInfo';
 import type { Id, PushDevice, User } from '../../../shared/types';
 import type { MailLang } from '../../mail';
 import { fetchTransport, PUSH_TEXTS, type PushMessage, pushRequest, vapidKeys } from '../../push';
@@ -73,7 +74,7 @@ export function push(ctx: ReturnType<typeof base>) {
         for (const n of result)
           void pushTo(
             [n.userId],
-            (u) => ({ ...pushText(u, n.kind, { table: n.table.name, at: n.until }), url: `/?t=${encodeURIComponent(n.table.qrToken)}`, tag: `table-${n.table.id}` }),
+            (u) => ({ ...pushText(u, n.kind === 'ending' && !onlyBall(sportOf(n.table)) ? 'ending_gear' : n.kind, { table: n.table.name, at: n.until }), url: `/?t=${encodeURIComponent(n.table.qrToken)}`, tag: `table-${n.table.id}` }),
             (n.until - now()) / 1000,
           );
       }

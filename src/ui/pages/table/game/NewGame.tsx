@@ -1,14 +1,14 @@
 // Entering the result of a game.
 import { useState } from 'react';
 import type { GameRes } from '../../../../../shared/api';
-import { drawDyp } from '../../../../../shared/games/games';
-import type { GameFormat } from '../../../../../shared/types';
+import { drawDyp, targetOf } from '../../../../../shared/games/games';
+import type { GameFormat, Sport } from '../../../../../shared/types';
 import { useT } from '../../../../i18n';
 
 const SIZE: Record<GameFormat, number> = { singles: 1, doubles: 2, dyp: 2 };
 
-/** A new result: the two sides (DYP: drawn by the app), and the goals. */
-export function NewGame({ g, busy, onSave }: { g: GameRes; busy: boolean; onSave: (body: { sides: [string[], string[]]; score: [number, number] }) => void }) {
+/** A new result: the two sides (DYP: drawn by the app), and the score. */
+export function NewGame({ g, sport, busy, onSave }: { g: GameRes; sport: Sport; busy: boolean; onSave: (body: { sides: [string[], string[]]; score: [number, number] }) => void }) {
   const t = useT();
   const size = SIZE[g.format];
   const empty = () => Array.from({ length: size }, () => '');
@@ -44,7 +44,7 @@ export function NewGame({ g, busy, onSave }: { g: GameRes; busy: boolean; onSave
     setB(y);
   };
   const score = (v: string, set: (s: string) => void) => (
-    <input autoComplete="off" type="number" inputMode="numeric" min={0} max={99} value={v} placeholder={String(g.target)} onChange={(e) => set(e.target.value)} />
+    <input autoComplete="off" type="number" inputMode="numeric" min={0} max={99} value={v} placeholder={String(targetOf(sport))} onChange={(e) => set(e.target.value)} />
   );
   return (
     <form

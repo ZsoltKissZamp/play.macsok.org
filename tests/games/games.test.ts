@@ -162,6 +162,19 @@ describe('the game at a booking', () => {
     expect(G.casualStats(list, 'a', T0 + 1).played).toBe(0);
   });
 
+  it('a game keeps its table’s sport: only goals count as goals', () => {
+    const d = doc();
+    const b = running();
+    G.joinGame(d, b, user('b'), T0);
+    const play = (id: string) => G.recordResult(d, b, 'a', { sides: [['u:a'], ['u:b']], score: [11, 6] }, T0, id);
+    expect(play('g1')).not.toHaveProperty('sport');
+    d.tables.find((t) => t.id === b.tableId)!.sport = 'table_tennis';
+    const g = { ...play('g2'), status: 'confirmed' as const };
+    expect(g.sport).toBe('table_tennis');
+    expect(G.casualStats([g], 'a')).toMatchObject({ played: 1, won: 1, goalsFor: 0, goalsAgainst: 0 });
+    expect([G.targetOf('foosball'), G.targetOf('table_tennis'), G.targetOf('darts')]).toEqual([10, 11, 3]);
+  });
+
   it('DYP: four who played least, not the same pairs twice running', () => {
     const players = ['p1', 'p2', 'p3', 'p4', 'p5'].map((key) => ({ key }));
     expect(errKey(() => G.drawDyp(players.slice(0, 3), []))).toBe('err_game_players');

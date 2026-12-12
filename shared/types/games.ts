@@ -1,5 +1,6 @@
 // Games played at a booking (PLAN.md 16.).
 import type { Id } from './common';
+import type { Sport } from './tables';
 
 export const GAME_FORMATS = ['singles', 'doubles', 'dyp'] as const;
 export type GameFormat = (typeof GAME_FORMATS)[number];
@@ -40,6 +41,8 @@ export interface Game {
   locationId: Id;
   tableId: Id;
   bookingId: Id;
+  /** The table's, then; missing: foosball. */
+  sport?: Sport;
   format: GameFormat;
   at: number;
   sides: [GameSidePlayer[], GameSidePlayer[]];

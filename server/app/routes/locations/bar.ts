@@ -2,6 +2,7 @@
 import type { Context, Hono } from 'hono';
 import type { ConfirmView } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
+import { sportOf } from '../../../../shared/location/tableInfo';
 import * as L from '../../../../shared/logic';
 import {
   type Booking,
@@ -149,6 +150,7 @@ export function barRoutes(app: Hono, ctx: Ctx) {
       bookingId: b.id,
       tableId: b.tableId,
       tableName: L.tableOf(doc, b.tableId).name,
+      sport: sportOf(L.tableOf(doc, b.tableId)),
       player: b.userName,
       minutes: b.minutes ?? 30,
       requestedAt: b.requestedAt ?? b.startsAt,

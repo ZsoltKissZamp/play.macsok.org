@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { TableRes } from '../../../../shared/api';
 import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../../shared/types';
 import { useT } from '../../../i18n';
-import { Card, confirmLink, Qr } from '../../components';
+import { Card, confirmLink, gearKey, Qr } from '../../components';
 import { fmtLeft, fmtLength, fmtTime } from '../../lib/format';
 import { PushOffer } from '../../components/Push';
 import { useMe, useNow } from '../../lib/hooks';
@@ -101,7 +101,7 @@ export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: bo
         <p className="ticket-code">{t('t_pending_code', { code: p.code })}</p>
         <p className="ticket-left">{t('t_pending_expires', { time: fmtLeft(p.expiresAt - now) })}</p>
       </Card>
-      <p className="muted small">{t('t_pending_text')}</p>
+      <p className="muted small">{t(gearKey('t_pending_text', res.table.sport))}</p>
       <button className="btn btn-ghost" disabled={busy} onClick={() => confirm(t('t_pending_cancel_confirm')) && onAction('DELETE', 'book')}>
         {t('t_pending_cancel')}
       </button>
@@ -127,10 +127,10 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
         <p className="ticket-clock">{new Date(now).toLocaleTimeString(t.locale)}</p>
         <p className={`ticket-left ${soon ? 'warn' : ''}`}>{t('remaining', { time: fmtLeft(left) })}</p>
         <p className="ticket-ball-state">
-          {mine.ball === 'none' ? t('t_show_bar') : mine.ball === 'out' ? t('t_ball_out') : t('t_ball_back')}
+          {t(gearKey(mine.ball === 'none' ? 't_show_bar' : mine.ball === 'out' ? 't_ball_out' : 't_ball_back', res.table.sport))}
         </p>
       </Card>
-      {soon && mine.ball === 'out' && <div className="alert alert-warn">{t('t_ending_soon')}</div>}
+      {soon && mine.ball === 'out' && <div className="alert alert-warn">{t(gearKey('t_ending_soon', res.table.sport))}</div>}
       <PushOffer />
 
       <Card>

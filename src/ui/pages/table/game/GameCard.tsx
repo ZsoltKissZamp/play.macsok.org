@@ -5,7 +5,7 @@ import type { GameRes, TableRes } from '../../../../../shared/api';
 import type { GameFormat } from '../../../../../shared/types';
 import { api, refreshMe } from '../../../../api';
 import { useT } from '../../../../i18n';
-import { Card, ErrorBox } from '../../../components';
+import { Card, ErrorBox, gearKey } from '../../../components';
 import { useAction, usePoll } from '../../../lib/hooks';
 import { GameLine, PlayerName } from './GameLine';
 import { NewGame } from './NewGame';
@@ -39,7 +39,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
         )}
       </div>
       {!info.mine && <p className="muted small">{t('gm_booker', { name: info.booker })}</p>}
-      {!info.inPlay && info.mine && <p className="muted small">{t('gm_wait_ball')}</p>}
+      {!info.inPlay && info.mine && <p className="muted small">{t(gearKey('gm_wait_ball', table.sport))}</p>}
       {info.mine && !!table.mine?.joiners?.length && <p className="small">{t('gm_joiners', { names: table.mine.joiners.join(', ') })}</p>}
       <ErrorBox error={act.error || res.error} />
 
@@ -103,7 +103,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
 
           <CupStart qr={qr} g={g} inPlay={info.inPlay} />
 
-          {info.inPlay && <NewGame g={g} busy={act.busy} onSave={(body) => send('POST', '/results', body)} />}
+          {info.inPlay && <NewGame g={g} sport={table.sport} busy={act.busy} onSave={(body) => send('POST', '/results', body)} />}
 
           {g.games.length > 0 && (
             <>

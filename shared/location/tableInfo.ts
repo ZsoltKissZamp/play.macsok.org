@@ -2,6 +2,9 @@
 import { fail } from '../errors';
 import { SPORTS, TABLE_INFO_LIMITS as LIM, type EquipmentItem, type Sport, type Table } from '../types';
 
+/** The bar hands out just a ball; elsewhere the texts say "equipment" (bats, cues, darts…). */
+export const onlyBall = (sport: Sport): boolean => sport === 'foosball' || sport === 'teqball';
+
 /** Every table before sports existed is a foosball table. */
 export const sportOf = (t: Pick<Table, 'sport'>): Sport => t.sport ?? 'foosball';
 
