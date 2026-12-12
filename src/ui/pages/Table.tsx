@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { TableRes } from '../../../shared/api';
 import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../shared/types';
-import { api, noteServerTime } from '../../api';
+import { api, noteServerTime, serverNow } from '../../api';
 import { useT } from '../../i18n';
 import { BackLink, Card, ErrorBox, Gallery, Loading, Qr, StateBadge, TableDetails, confirmLink } from '../components';
 import { fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
@@ -62,6 +62,11 @@ export function TablePage() {
           {t('t_rejected', { reason: t(`reject_${table.myRejected.reason}`) })}
           {table.myRejected.note && ` – ${table.myRejected.note}`}
         </div>
+      )}
+
+      {/* Within the longest booking: closing ends it. */}
+      {location.closesAt && location.closesAt - serverNow() < 2 * 60 * 60_000 && (
+        <div className="alert alert-warn">{t('hours_table', { time: fmtTime(t, location.closesAt) })}</div>
       )}
 
       {table.eventSoon && table.state !== 'locked' && (

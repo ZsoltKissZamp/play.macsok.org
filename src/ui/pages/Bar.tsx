@@ -10,6 +10,7 @@ import { useT } from '../../i18n';
 import { BackLink, fromHere, Avatar, Card, ErrorBox, Loading, StateBadge, tokenOfScan } from '../components';
 import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
+import { BarAlert } from '../Hours';
 import { Tabs } from '../Tabs';
 import { Scanner } from '../Scanner';
 import { EventList } from './Event';
@@ -177,7 +178,7 @@ function BarView({
           )}
         </span>
       </div>
-      <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>{loc.barOpen ? t('bar_open') : t('bar_closed')}</div>
+      <BarAlert loc={loc} />
       {loc.barOpen && (
         <button
           className="btn btn-primary btn-big bar-scan"

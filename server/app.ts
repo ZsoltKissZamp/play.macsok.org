@@ -45,6 +45,7 @@ import * as Q from '../shared/playQueue';
 import * as C from '../shared/cup';
 import { applyTableInfo, parseTableInfo, sportOf, type TableInfoInput } from '../shared/tableInfo';
 import * as TT from '../shared/tableTypes';
+import { hoursAround, parseHours } from '../shared/hours';
 import { findLocation, freeSlug, setSlug } from '../shared/slug';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
 import { EVENT_MAX_MS, isMultiDay } from '../shared/eventForm';
@@ -193,6 +194,9 @@ export function createApp(cfg: AppConfig): Hono {
       console.error('play: location names', e);
     });
     await slugsDone;
+    // Nothing runs between requests: the first one after an opening or a closing does it.
+    if (now() >= hoursCheckAt) hoursRun ??= followHours().finally(() => (hoursRun = null));
+    await hoursRun;
     return next();
   });
   app.use('/api/*', async (c, next) => {
@@ -278,6 +282,43 @@ export function createApp(cfg: AppConfig): Hono {
 
   /** The locations in use: the soft-deleted ones are left out. */
   const liveLocations = async () => (await storage.listLocations()).filter((d) => !d.deletedAt);
+  /** When the opening hours may ask for something next; at most a minute ahead. */
+  let hoursCheckAt = 0;
+  let hoursRun: Promise<void> | null = null;
+  /** The bars that open and close by their opening hours (PLAN.md 20.). */
+  async function followHours() {
+    const t = now();
+    let next = t + MIN;
+    try {
+      for (const d of await liveLocations()) {
+        if (!d.hours?.auto) continue;
+        next = Math.min(next, hoursAround(d.hours, t).next?.at ?? next);
+        if (!L.dueByHours(d, t)) continue;
+        const { doc, result } = await update(d.id, (x) => {
+          const due = L.dueByHours(x, t);
+          return due ? { due, ended: L.setBarOpen(x, due.open, due.at) } : null;
+        });
+        if (result) await logBar(doc.id, 'system', result.due.open, result.ended, result.due.at);
+      }
+    } catch (e) {
+      console.error('play: opening hours', e); // again in a minute; the bar can do it by hand
+    }
+    hoursCheckAt = next;
+  }
+  const barLog = (open: boolean, ended: Booking[]) => [
+    { kind: (open ? 'bar_open' : 'bar_close') as EventKind },
+    ...ended.map((x) => ({
+      kind: (x.status === 'cancelled' ? 'request_cancel' : 'end') as EventKind,
+      tableId: x.tableId,
+      userId: x.userId,
+      bookingId: x.id,
+      data: { reason: 'close' },
+    })),
+  ];
+  async function logBar(locationId: Id, by: Id, open: boolean, ended: Booking[], at: number) {
+    for (const e of barLog(open, ended)) await log({ ...e, locationId, by, at });
+  }
+
   /** Those made before locations had a name in the address get theirs: once, at the first request. */
   let slugsDone: Promise<void> | null = null;
   const fillSlugs = async () => {
@@ -398,8 +439,9 @@ export function createApp(cfg: AppConfig): Hono {
   }
   function tableRes(doc: LocationDoc, tableId: Id, userId: Id | null): TableRes {
     const t = now();
+    const closesAt = L.closesAt(doc, t);
     return {
-      location: { id: doc.id, name: doc.name, barOpen: doc.barOpen, settings: doc.settings },
+      location: { id: doc.id, name: doc.name, barOpen: doc.barOpen, settings: doc.settings, ...(closesAt ? { closesAt } : {}) },
       table: L.tableView(doc, L.tableOf(doc, tableId), t, userId),
       ...(userId && L.bannedHere(doc, userId) ? { bannedHere: true } : {}),
       serverNow: t,
@@ -1466,17 +1508,7 @@ export function createApp(cfg: AppConfig): Hono {
     if (typeof b.open !== 'boolean') fail('err_bad_request');
     return staffAction(c, (d, _by, t) => {
       if (d.barOpen === b.open) return [];
-      const ended = L.setBarOpen(d, b.open!, t);
-      return [
-        { kind: b.open ? 'bar_open' : 'bar_close' },
-        ...ended.map((x) => ({
-          kind: (x.status === 'cancelled' ? 'request_cancel' : 'end') as EventKind,
-          tableId: x.tableId,
-          userId: x.userId,
-          bookingId: x.id,
-          data: { reason: 'close' },
-        })),
-      ];
+      return barLog(b.open!, L.setBarOpen(d, b.open!, t));
     });
   });
 
@@ -2037,7 +2069,7 @@ export function createApp(cfg: AppConfig): Hono {
   };
 
   app.patch('/api/admin/locations/:id', async (c) => {
-    const b = await body<{ name?: string; address?: string; public?: boolean; settings?: Partial<Settings> }>(c);
+    const b = await body<{ name?: string; address?: string; public?: boolean; settings?: Partial<Settings>; hours?: unknown }>(c);
     if (b.name !== undefined && !isStr(b.name, 2, 100)) fail('err_bad_name');
     if (b.public !== undefined && typeof b.public !== 'boolean') fail('err_bad_request');
     const settings: Partial<Settings> = {};
@@ -2046,6 +2078,8 @@ export function createApp(cfg: AppConfig): Hono {
       if (!range || !Number.isInteger(v) || v < range[0] || v > range[1]) fail('err_bad_request');
       settings[k as keyof Settings] = v;
     }
+    const hours = b.hours ? parseHours(b.hours) : null;
+    if (b.hours && !hours) fail('err_bad_request');
     const all = b.name !== undefined ? await storage.listLocations() : [];
     return adminChange(c, (d, by) => {
       if (b.name !== undefined && b.name.trim() !== d.name) setSlug(d, freeSlug(b.name, all, d.id));
@@ -2057,6 +2091,9 @@ export function createApp(cfg: AppConfig): Hono {
         d.public = b.public;
       }
       d.settings = { ...d.settings, ...settings };
+      if (hours) d.hours = { ...hours, since: now() };
+      else if (b.hours === null) delete d.hours;
+      if (b.hours !== undefined) hoursCheckAt = 0;
       if (!isAdmin(by) && before !== `${d.name}\n${d.address}`) O.noteOfficialChange(d, now());
     });
   });

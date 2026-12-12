@@ -1,4 +1,5 @@
 // Data shared by the server and the app. Times are epoch milliseconds (UTC).
+import type { OpeningHours } from './hours';
 import type { SetScore, Tournament } from './engine/types';
 
 export type Id = string;
@@ -276,6 +277,8 @@ export interface LocationDoc {
    * them in the same transaction). Written by the server whenever an event changes.
    */
   eventHolds?: EventHold[];
+  /** The opening hours, if given; `since`: the bar follows them from then (never what was before they were set). */
+  hours?: OpeningHours & { since: number };
   barOpen: boolean;
   barChangedAt: number;
   tables: Table[];

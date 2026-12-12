@@ -1,4 +1,5 @@
 // What the API returns. The server builds these views from the documents (shared/logic.ts).
+import type { HoursChange, OpeningHours } from './hours';
 import type { Formation, ModeId, Tournament } from './engine/types';
 import type { EquipmentItem, FeedbackKind, GameFormat, MatchReport, OfficialState, ResultConfirm, Sport, Theme } from './types';
 import type {
@@ -100,6 +101,8 @@ export interface LocationView {
   /** Official (approved by an admin); a user's own location is not until then (PLAN.md 13.). */
   official: boolean;
   barOpen: boolean;
+  /** The opening hours, if given, and what comes next by them. */
+  hours?: OpeningHours & { next?: HoursChange };
   settings: Settings;
   tables: TableView[];
   intents: IntentView[];
@@ -195,7 +198,8 @@ export interface MeRes {
 }
 
 export interface TableRes {
-  location: { id: Id; name: string; barOpen: boolean; settings: Settings };
+  /** closesAt: the bar closes by itself then (bookings end too). */
+  location: { id: Id; name: string; barOpen: boolean; settings: Settings; closesAt?: number };
   table: TableView;
   /** The viewer is barred at this location (by its local admin). */
   bannedHere?: boolean;

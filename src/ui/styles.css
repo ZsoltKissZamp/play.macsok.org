@@ -814,3 +814,19 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .sport-counts .row { flex-wrap: nowrap; gap: 6px; }
 .sport-counts .btn { min-width: 40px; min-height: 40px; justify-content: center; }
 .sport-counts input { width: 52px; text-align: center; }
+
+/* opening hours */
+.facts.hours { display: grid; grid-template-columns: max-content max-content; gap: 4px 20px; }
+.facts.hours > div { display: contents; }
+.facts.hours dt { text-transform: capitalize; }
+.facts.hours .today dt, .facts.hours .today dd { color: var(--text); font-weight: 700; }
+.hours-form { display: grid; gap: 4px; }
+.hours-row { display: grid; grid-template-columns: 130px 1fr; align-items: center; min-height: 46px; gap: 8px; }
+.hours-row .check { text-transform: capitalize; }
+.hours-times { display: flex; align-items: center; gap: 6px; }
+.hours-times input { width: 120px; min-width: 0; }
+@media (max-width: 480px) {
+  .hours-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .hours-times { flex: 1 0 100%; }
+  .hours-times input { flex: 1; width: auto; }
+}

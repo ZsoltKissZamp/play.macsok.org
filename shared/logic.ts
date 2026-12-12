@@ -6,6 +6,7 @@
 //
 // A booking starts as a request (pending): the player shows a QR code at the bar, and the
 // clock starts only when the bar approves it, handing over the ball at the same time.
+import { hoursAround, type HoursChange } from './hours';
 import type { Activity, IntentView, LocationSummary, LocationView, MyBooking, NowView, TableState, TableView } from './api';
 import { fail } from './errors';
 import { isOfficial } from './official';
@@ -261,6 +262,7 @@ export function locationView(doc: LocationDoc, now: number, viewerId: Id | null,
     public: doc.public,
     official: isOfficial(doc),
     barOpen: doc.barOpen,
+    ...(doc.hours ? { hours: { days: doc.hours.days, tz: doc.hours.tz, auto: doc.hours.auto, next: hoursAround(doc.hours, now).next } } : {}),
     settings: doc.settings,
     tables: doc.tables.filter((t) => staff || t.active).map((t) => tableView(doc, t, now, viewerId, staff)),
     intents: doc.intents
@@ -635,6 +637,22 @@ export function setBarOpen(doc: LocationDoc, open: boolean, now: number): Bookin
   doc.barOpen = open;
   doc.barChangedAt = now;
   return ended;
+}
+
+/**
+ * The opening or closing the hours ask for: the last one in them, unless the bar was opened or
+ * closed by hand since. (So closing early, or for a holiday, holds until the next opening.)
+ */
+export function dueByHours(doc: LocationDoc, now: number): HoursChange | null {
+  if (!doc.hours?.auto || doc.deletedAt) return null;
+  const { last } = hoursAround(doc.hours, now);
+  return last && last.at > doc.hours.since && last.at > doc.barChangedAt && last.open !== doc.barOpen ? last : null;
+}
+
+/** When the bar closes by itself, while it is open. */
+export function closesAt(doc: LocationDoc, now: number): number | undefined {
+  const next = doc.barOpen && doc.hours?.auto ? hoursAround(doc.hours, now).next : undefined;
+  return next && !next.open ? next.at : undefined;
 }
 
 /** Drops what no longer matters: lapsed queue places, past plans, old finished bookings, run-out locks. */

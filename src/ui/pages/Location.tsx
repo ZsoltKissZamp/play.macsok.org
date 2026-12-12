@@ -1,3 +1,4 @@
+import { BarAlert, HoursCard } from '../Hours';
 import { locKey, useLocId } from '../where';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -58,7 +59,7 @@ export function LocationPage() {
           {t('photos_login')} <Link to={`/login?next=/l/${locKey(id)}`}>{t('auth_login')}</Link>
         </p>
       )}
-      <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>{loc.barOpen ? t('bar_open') : t('bar_closed')}</div>
+      <BarAlert loc={loc} />
 
       <EventList locationId={loc.id} />
 
@@ -82,6 +83,8 @@ export function LocationPage() {
           </Card>
         ))}
       </div>
+
+      {loc.hours && <HoursCard hours={loc.hours} />}
 
       <h2>{t('loc_intents')}</h2>
       {!me?.user ? (

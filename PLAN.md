@@ -563,3 +563,9 @@ Döntések:
 - A lokális becenevek 30 nap után innen is törlődnek (cron).
 
 **Kész (2026-12-12):** `shared/cup.ts`, `POST /api/t/:qr/game/cup` (`resume: true`: folytatás), `GameRes.cup` / `resumable`, `Booking.cupId`; felület: a játékkártya „Versenyek” része és a verseny gyűjtőoldala (`CupPage`).
+
+## 20. Nyitvatartás (2026-12-12) – kész
+
+- `LocationDoc.hours` (nem kötelező): hét nap, naponta egy idősáv vagy zárva, időzónával (aki először beállítja, annak a böngészőjéé) és `auto` kapcsolóval. Ha a zárás nem későbbi a nyitásnál, másnapra szól; azonos idő: egész nap.
+- `auto`: a pult a váltás utáni első kérésnél nyit vagy zár (a `/api/cron` is ilyen), a naplóban `system` néven, a váltás idejével. Csak a beállítás utáni váltások számítanak, és csak ha azóta kézzel nem nyitottak vagy zártak. A zárás ugyanaz, mint a kézi: a futó foglalások véget érnek, a sorok kiürülnek.
+- Ünnepnap, kivételes nap nincs: ilyenkor kézzel kell zárni vagy nyitni.

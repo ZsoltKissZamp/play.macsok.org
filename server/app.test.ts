@@ -1546,6 +1546,52 @@ describe('API', () => {
     expect(after[0].qrToken).toBeUndefined();
   });
 
+  it('opening hours (PLAN.md 20.): the bar follows them, a change by hand holds until the next one', async () => {
+    const s = setup(); // Monday 2026-12-07 17:00 UTC, 18:00 in Budapest
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    const loc = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json.location;
+    const url = `/api/admin/locations/${loc.id}`;
+    const hours = { tz: 'Europe/Budapest', auto: true, days: Array.from({ length: 7 }, (_, i) => (i === 2 ? null : { open: 10 * 60, close: 20 * 60 })) };
+    expect((await boss('PATCH', url, { hours: { ...hours, days: [] } })).status).toBe(400);
+    expect((await anna('PATCH', url, { hours })).status).toBe(403);
+    const view = async () => (await anna<{ location: LocationView }>('GET', `/api/locations/${loc.id}`)).json.location;
+    expect((await view()).hours).toBeUndefined();
+    await boss('PATCH', url, { hours });
+    // Set during the hours: nothing happens until the next change; open by hand.
+    expect(await view()).toMatchObject({ barOpen: false, hours: { ...hours, next: { open: false, at: Date.UTC(2026, 11, 7, 19) } } });
+    await boss('POST', `/api/bar/${loc.id}/open`, { open: true });
+    s.tick(90 * 60_000);
+    const qr = loc.tables[0].qrToken!;
+    const r = (await anna<TableRes>('POST', `/api/t/${qr}/book`, { minutes: 60, conditionOk: true })).json;
+    expect(r.location.closesAt).toBe(Date.UTC(2026, 11, 7, 19));
+    await boss('POST', `/api/bar/${loc.id}/confirm/${r.table.mine!.pending!.token}`, { approve: true });
+    s.tick(40 * 60_000); // 20:10: closed at 20:00, the booking ended then
+    expect((await view()).barOpen).toBe(false);
+    const ended = (await s.storage.events({ locationId: loc.id, kinds: ['end', 'bar_close'], limit: 10 })).map((e) => [e.kind, e.by, e.at]);
+    expect(ended.sort()).toEqual([['bar_close', 'system', Date.UTC(2026, 11, 7, 19)], ['end', 'system', Date.UTC(2026, 11, 7, 19)]]);
+    // Opened again by hand: stays. The next day it closes, though nobody looked in between.
+    await boss('POST', `/api/bar/${loc.id}/open`, { open: true });
+    s.tick(60 * 60_000);
+    expect((await view()).barOpen).toBe(true);
+    s.tick(23 * 3600_000);
+    expect((await view()).barOpen).toBe(false);
+    // Wednesday closed, Thursday 10:00 opens; closed by hand at noon: not opened again that day.
+    s.tick(24 * 3600_000);
+    expect((await view()).barOpen).toBe(false);
+    s.tick(15 * 3600_000);
+    expect((await view()).barOpen).toBe(true);
+    await boss('POST', `/api/bar/${loc.id}/open`, { open: false });
+    s.tick(2 * 3600_000);
+    expect((await view()).barOpen).toBe(false);
+    // Only shown, or none at all.
+    await boss('PATCH', url, { hours: { ...hours, auto: false } });
+    s.tick(24 * 3600_000);
+    expect((await view()).barOpen).toBe(false);
+    await boss('PATCH', url, { hours: null });
+    expect((await view()).hours).toBeUndefined();
+  });
+
   it('playing together (PLAN.md 16.): joining a plan, the game for the stats, local players, confirming', async () => {
     const s = setup();
     const boss = await s.player('boss');

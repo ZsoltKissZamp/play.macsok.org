@@ -10,6 +10,7 @@ import { api, refreshMe } from '../../api';
 import { useT, type Key } from '../../i18n';
 import { Avatar, BackLink, fromHere, BarStatus, Card, ErrorBox, HiddenBadge, HiddenTag, Loading, Qr, SportCounts, SportLabel, StateBadge, tableLink, UnofficialTag } from '../components';
 import { fmtDateTime, lockKey } from '../format';
+import { HoursForm } from '../Hours';
 import { Tabs } from '../Tabs';
 import { useAction, useMe, usePoll } from '../hooks';
 
@@ -605,6 +606,22 @@ export function AdminLocationPage() {
                   </Card>
                 )}
               </>
+            ),
+          },
+          {
+            id: 'hours',
+            label: t('hours_title'),
+            content: (
+              <Card>
+                <h2>{t('hours_title')}</h2>
+                <p className="muted small">{t('hours_text')}</p>
+                <HoursForm
+                  key={JSON.stringify([loc.hours?.days, loc.hours?.auto])}
+                  hours={loc.hours}
+                  busy={act.busy}
+                  onSave={(hours) => change('PATCH', '', { hours })}
+                />
+              </Card>
             ),
           },
           {
