@@ -58,7 +58,10 @@ test('at a darts board the texts are about the equipment, not a ball', async ({ 
   await bar.getByRole('button', { name: 'Jóváhagyom – felszerelés kiadva' }).click();
   await expect(player.locator('.ticket-ball')).toContainText('Nálad a felszerelés');
   await expect(player.locator('main')).not.toContainText(/labd/i);
-  await bar.getByRole('tab', { name: /Kint lévő felszerelés/ }).click();
+  const out = bar.getByRole('tab', { name: /Kint lévő felszerelés/ });
+  await out.click();
+  // The tables' tab has a button of the same name: not before the other tab is the open one.
+  await expect(out).toHaveAttribute('aria-selected', 'true');
   await expect(bar.locator('.tab-panel:visible')).toContainText(name);
   await bar.locator('.tab-panel:visible').getByRole('button', { name: 'Felszerelés visszaadva' }).click();
   await expect(player.locator('.ticket-ball')).toHaveCount(0);
