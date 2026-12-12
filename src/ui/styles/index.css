@@ -1,0 +1,6 @@
+/* In this order: a later file wins over an earlier one. */
+@import './themes.css';
+@import './base.css';
+@import './pages.css';
+@import './tournament.css';
+@import './parts.css';

@@ -1,0 +1,249 @@
+// Events: making, changing, signing up, inviting.
+import type { Hono } from 'hono';
+import { randomUUID } from 'node:crypto';
+import type { PlayEventSummary } from '../../../shared/api';
+import { fail } from '../../../shared/errors';
+import { EVENT_MAX_MS, isMultiDay } from '../../../shared/eventForm';
+import * as E from '../../../shared/events';
+import * as L from '../../../shared/logic';
+import * as O from '../../../shared/official';
+import { ARCHIVE_PAGE, type Id, type PlayEvent, RESULT_CONFIRMS, type ResultConfirm, type User } from '../../../shared/types';
+import { newKey } from '../../auth';
+import { body, DAY, EMAIL_RE, isStr } from '../config';
+import type { Ctx } from '../context';
+
+export function eventsRoutes(app: Hono, ctx: Ctx) {
+  const {
+    storage, now, actionLimit, limit, currentUser, needUser, liveLocations, loadDoc, needLocalAdmin, canManage, linkOk,
+    canSeeEvent, loadEvent, needManager, changeEvent, syncHold, eventRes, logEvent, mailEvent, ids, noteVisit,
+  } = ctx;
+
+  // Upcoming and running events (and those of the last day), optionally of one location.
+  // Upcoming (and up to a day past) events; with ?past=1 the archive, newest first, a page at a
+  // time (?before=<startsAt of the last one shown>).
+  app.get('/api/events', async (c) => {
+    const t = now();
+    const u = await currentUser(c);
+    const locationId = c.req.query('locationId') || undefined;
+    const docs = new Map((await liveLocations()).map((d) => [d.id, d]));
+    const list: PlayEventSummary[] = [];
+    const visible = (ev: PlayEvent) => {
+      const doc = docs.get(ev.locationId);
+      if (ev.booking) return null; // a booking's tournaments: in no list
+      return doc && canSeeEvent(u, ev, doc) ? doc : null;
+    };
+    if (c.req.query('past')) {
+      if (!u) fail('err_login_required', 401);
+      const before = Number(c.req.query('before'));
+      let cursor = Number.isFinite(before) && before > 0 ? before : t;
+      // Hidden events (drafts, invitation-only) are skipped, so read on until a page is full.
+      for (let reads = 0; list.length < ARCHIVE_PAGE && reads < 10; reads++) {
+        const batch = await storage.listPlayEvents({ locationId, startsBefore: cursor, newestFirst: true, limit: ARCHIVE_PAGE * 2 });
+        for (const ev of batch) {
+          const doc = ev.endsAt <= t ? visible(ev) : null;
+          if (doc && list.length < ARCHIVE_PAGE) list.push(E.eventSummary(ev, doc, u?.id ?? null));
+        }
+        if (batch.length < ARCHIVE_PAGE * 2) break;
+        cursor = batch[batch.length - 1].startsAt;
+      }
+      return c.json(list);
+    }
+    // One that started earlier than the longest event and a day ago is over by more than a day.
+    // Logged-in users still see them for a day after the end; visitors only what is ahead.
+    for (const ev of await storage.listPlayEvents({ locationId, startsFrom: t - EVENT_MAX_MS - DAY })) {
+      const doc = (u ? ev.endsAt >= t - DAY : ev.endsAt > t) ? visible(ev) : null;
+      if (doc) list.push(E.eventSummary(ev, doc, u?.id ?? null));
+    }
+    return c.json(list);
+  });
+
+  app.get('/api/events/:id', async (c) => {
+    const { ev, u } = await loadEvent(c);
+    if (u) await noteVisit(ev.locationId, u.id);
+    return c.json(await eventRes(ev.id, u, linkOk(ev, c.req.query('i'))));
+  });
+
+  app.post('/api/events', async (c) => {
+    const u = await needUser(c);
+    const b = await body<{ locationId?: string }>(c);
+    const doc = await loadDoc(isStr(b.locationId, 1, 64) ? b.locationId : '');
+    if (!canManage(u, doc)) fail('err_forbidden', 403);
+    const ev = E.createEvent(E.parseEventInput(b, doc), doc, u.id, now(), randomUUID());
+    await storage.createPlayEvent(ev);
+    await logEvent('event_change', ev, u.id, { change: 'create' });
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  /** The organizer's changes: the fields (the whole form) and/or the status. */
+  app.patch('/api/events/:id', async (c) => {
+    const { ev: old, doc, u } = await needManager(c);
+    const b = await body<Record<string, unknown> & { status?: string; announced?: unknown }>(c);
+    const input = b.name !== undefined ? E.parseEventInput(b, doc) : undefined;
+    const status = b.status as PlayEvent['status'] | undefined;
+    if (status !== undefined && !['draft', 'published', 'finished', 'cancelled'].includes(status)) fail('err_bad_request');
+    if (b.announced !== undefined && typeof b.announced !== 'boolean') fail('err_bad_request');
+    // An unofficial location's events stay drafts (PLAN.md 13.7c); one already published runs on.
+    if (status === 'published' && old.status !== 'published' && !O.isOfficial(doc)) fail('err_event_not_official', 403);
+    // More than a day only at a public location: one drafted before it was hidden cannot be published.
+    if (status === 'published' && old.status !== 'published' && !input && !doc.public && isMultiDay(old.startsAt, old.endsAt)) fail('err_event_long');
+    const announce = b.announced as boolean | undefined;
+    const t = now();
+    // Published from an announced draft: the interested are signed up (PLAN.md 18).
+    const interested = new Map<Id, User>();
+    if (status === 'published' && old.status === 'draft')
+      for (const x of old.interested ?? []) {
+        const v = await storage.getUser(x.userId);
+        if (v) interested.set(v.id, v);
+      }
+    const { ev, result } = await changeEvent(old.id, (ev) => {
+      const up = input ? E.updateEvent(ev, input, t) : [];
+      if (announce !== undefined && announce !== !!ev.announced) E.setAnnounced(ev, announce, t);
+      const wasDraft = ev.status === 'draft';
+      if (status && status !== ev.status) E.setStatus(ev, status, t);
+      const auto = wasDraft && ev.status === 'published' ? E.signUpInterested(ev, interested, t, (id) => L.bannedHere(doc, id)) : null;
+      const h = E.holdOf(ev);
+      if (h) E.checkHoldFree(doc, h);
+      return { up, auto };
+    });
+    const { up, auto } = result;
+    await syncHold(ev);
+    if (announce !== undefined && announce !== !!old.announced) await logEvent('event_announce', ev, u.id, { on: announce });
+    if (input || status) await logEvent('event_change', ev, u.id, { change: status ?? 'edit', promoted: ids(up) });
+    if (auto) {
+      for (const p of auto.joined) await logEvent('event_join', ev, p.userId, { status: p.status, auto: true }, p.userId);
+      await mailEvent('opened_in', ev, ids(auto.joined.filter((p) => p.status === 'registered')));
+      await mailEvent('opened_waitlist', ev, ids(auto.joined.filter((p) => p.status === 'waitlist')));
+      await mailEvent('opened', ev, auto.skipped);
+    }
+    // Tell the players what concerns them.
+    const active = ids(ev.participants.filter(E.isActive));
+    if (ev.status === 'cancelled' && old.status === 'published')
+      await mailEvent('cancelled', ev, [...active, ...ids(ev.participants.filter((p) => p.status === 'invited'))]);
+    else if (ev.status === 'cancelled' && old.status === 'draft' && old.announced) await mailEvent('cancelled', ev, (old.interested ?? []).map((x) => x.userId));
+    else if (ev.status === 'published' && old.status === 'published' && ev.startsAt !== old.startsAt)
+      await mailEvent('changed', ev, active.filter((id) => !up.some((p) => p.userId === id)));
+    await mailEvent('promoted', ev, ids(up));
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  /**
+   * Whether players' results need both sides or one entry. Any time, even while playing: the
+   * event, its link and its QR code stay as they are.
+   */
+  app.post('/api/events/:id/result-confirm', async (c) => {
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needLocalAdmin(c, doc);
+    const b = await body<{ mode?: unknown }>(c);
+    const mode = RESULT_CONFIRMS.includes(b.mode as ResultConfirm) ? (b.mode as ResultConfirm) : fail('err_bad_request');
+    const { ev, result: applied } = await changeEvent(old.id, (ev) => E.setResultConfirm(ev, mode, now()));
+    if (E.resultConfirmOf(old) !== mode) await logEvent('event_change', ev, u.id, { change: 'result_confirm', mode, applied });
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  app.post('/api/events/:id/register', async (c) => {
+    // The body is optional: only the invitation link's secret, if any.
+    const b = ((await c.req.json().catch(() => null)) ?? {}) as { invite?: string };
+    const { ev: old } = await loadEvent(c, typeof b.invite === 'string' ? b.invite : undefined);
+    const u = await needUser(c);
+    limit(actionLimit(u.id));
+    const withLink = linkOk(old, b.invite);
+    if (L.bannedHere(await loadDoc(old.locationId, true), u.id)) fail('err_banned_here', 403);
+    const { ev, result: p } = await changeEvent(old.id, (ev) => E.register(ev, u, now(), withLink && linkOk(ev, b.invite)));
+    await logEvent('event_join', ev, u.id, { status: p.status, link: withLink || undefined }, u.id);
+    await mailEvent(p.status === 'waitlist' ? 'waitlist' : 'joined', ev, [u.id]);
+    return c.json(await eventRes(ev.id, u, withLink));
+  });
+
+  /** "I'm interested" in an announced draft (PLAN.md 18): signed up when it is published. */
+  app.post('/api/events/:id/interest', async (c) => {
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needUser(c);
+    limit(actionLimit(u.id));
+    if (L.bannedHere(doc, u.id)) fail('err_banned_here', 403);
+    const { ev, result: added } = await changeEvent(old.id, (ev) => E.addInterest(ev, u, now()));
+    if (added) await logEvent('event_interest', ev, u.id, undefined, u.id);
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  app.delete('/api/events/:id/interest', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    const { ev, result: removed } = await changeEvent(old.id, (ev) => E.removeInterest(ev, u.id));
+    if (removed) await logEvent('event_uninterest', ev, u.id, undefined, u.id);
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  app.delete('/api/events/:id/register', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    const { ev, result: up } = await changeEvent(old.id, (ev) => E.leave(ev, u.id, now()));
+    await logEvent('event_leave', ev, u.id, { promoted: ids(up) }, u.id);
+    await mailEvent('promoted', ev, ids(up));
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  app.post('/api/events/:id/partner', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    const b = await body<{ partnerId?: string | null }>(c);
+    const partnerId = b.partnerId === null ? null : isStr(b.partnerId, 1, 64) ? b.partnerId : fail('err_bad_request');
+    await changeEvent(old.id, (ev) => E.setPartner(ev, u.id, partnerId));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  app.delete('/api/events/:id/participants/:uid', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const uid = c.req.param('uid');
+    const { ev, result: up } = await changeEvent(old.id, (ev) => E.removeParticipant(ev, uid, now()));
+    await logEvent('event_leave', ev, u.id, { removed: true, promoted: ids(up) }, uid);
+    await mailEvent('promoted', ev, ids(up));
+    return c.json(await eventRes(ev.id, u));
+  });
+
+  /** Registered users to invite: by name or email (organizers only; no emails shown). */
+  app.get('/api/events/:id/candidates', async (c) => {
+    const { ev } = await needManager(c);
+    const q = (c.req.query('q') ?? '').trim();
+    if (q.length < 2) return c.json([]);
+    const taken = new Set(ev.participants.filter((p) => E.isActive(p) || p.status === 'invited').map((p) => p.userId));
+    const users = await storage.listUsers(q, 20);
+    return c.json(users.filter((x) => x.status !== 'banned' && x.verified && !taken.has(x.id)).map((x) => ({ id: x.id, name: x.name })));
+  });
+
+  /** The organizer invites registered users (by id, or by email); each gets an email. */
+  app.post('/api/events/:id/invite', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    limit(actionLimit(u.id));
+    const b = await body<{ userIds?: unknown; emails?: unknown }>(c);
+    const userIds = Array.isArray(b.userIds) ? b.userIds.filter((x): x is string => isStr(x, 1, 64)) : [];
+    const emails = Array.isArray(b.emails) ? b.emails.filter((x): x is string => typeof x === 'string' && EMAIL_RE.test(x.trim())) : [];
+    if (!userIds.length && !emails.length) fail('err_bad_request');
+    if (userIds.length + emails.length > 50) fail('err_bad_request');
+    const users: User[] = [];
+    const notFound: string[] = [];
+    for (const id of userIds) {
+      const x = await storage.getUser(id);
+      if (x) users.push(x);
+    }
+    for (const e of emails) {
+      const x = await storage.getUserByEmail(e.trim());
+      if (x && x.verified) users.push(x);
+      else notFound.push(e.trim());
+    }
+    const t = now();
+    const here = await loadDoc(old.locationId, true);
+    const { ev, result: added } = await changeEvent(old.id, (ev) =>
+      users.filter((x) => x.status !== 'banned' && !L.bannedHere(here, x.id)).filter((x) => E.invite(ev, x, u.id, t)),
+    );
+    for (const x of added) await logEvent('event_invite', ev, u.id, undefined, x.id);
+    await mailEvent('invite', ev, added.map((x) => x.id), u.name);
+    return c.json({ ...(await eventRes(ev.id, u)), invited: added.length, notFound });
+  });
+
+  /** A new invitation link (and QR code); the old one stops working. */
+  app.post('/api/events/:id/invite-link', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    await changeEvent(old.id, (ev) => void (ev.inviteToken = newKey(16)));
+    return c.json(await eventRes(old.id, u));
+  });
+}

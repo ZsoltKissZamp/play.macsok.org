@@ -6,7 +6,7 @@ import { App } from './ui/App';
 import { routeOf } from './ui/links';
 import { rememberSource } from './ui/source';
 import { initTheme } from './ui/theme';
-import './ui/styles.css';
+import './ui/styles/index.css';
 
 // Links from QR stickers and emails arrive as query parameters on the root (they work
 // whatever the web server does with paths); the app itself uses hash routes.

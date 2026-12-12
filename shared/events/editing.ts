@@ -1,0 +1,117 @@
+// Making and changing an event, and its way from draft to finished.
+import { fail } from '../errors';
+import { checkEventForm, EVENT_FIELDS } from '../eventForm';
+import {
+  EVENT_MODES,
+  EVENT_TYPES,
+  type EventAccess,
+  type EventMode,
+  type EventStatus,
+  type EventType,
+  type Id,
+  type LocationDoc,
+  type Participant,
+  type PlayEvent,
+  TEAM_FORMS,
+  type TeamForm,
+} from '../types';
+import { isActive } from './common';
+import { promote } from './players';
+
+/** What an organizer sets; checked against the location. */
+export interface EventInput {
+  type: EventType;
+  name: string;
+  description: string;
+  prizes: string;
+  fee: string;
+  startsAt: number;
+  endsAt: number;
+  registrationEndsAt: number;
+  tableIds: Id[];
+  setupMin: number;
+  capacity: number | null;
+  teamForm: TeamForm;
+  mode?: EventMode;
+  access: EventAccess;
+}
+
+export const text = (x: unknown, max: number) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
+const int = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) ? x : NaN);
+
+/** Reads an organizer's form; fails with the first field's own mistake, or err_event_invalid. */
+export function parseEventInput(raw: unknown, loc: LocationDoc): EventInput {
+  const b = (raw ?? {}) as Record<string, unknown>;
+  const bad = (): never => fail('err_event_invalid');
+  if (!EVENT_TYPES.includes(b.type as EventType)) bad();
+  const name = text(b.name, 100);
+  const startsAt = int(b.startsAt);
+  const endsAt = int(b.endsAt);
+  const registrationEndsAt = b.registrationEndsAt === undefined || b.registrationEndsAt === null ? startsAt : int(b.registrationEndsAt);
+  const capacity = b.capacity === null || b.capacity === undefined ? null : int(b.capacity);
+  const wrong = checkEventForm({ name, startsAt, endsAt, registrationEndsAt, capacity }, !!loc.public);
+  for (const k of EVENT_FIELDS) if (wrong[k]) fail(wrong[k]!);
+  const active = new Set(loc.tables.filter((t) => t.active).map((t) => t.id));
+  if (!Array.isArray(b.tableIds) || !b.tableIds.every((x) => typeof x === 'string' && active.has(x))) bad();
+  const setupMin = int(b.setupMin ?? 30);
+  if (!(setupMin >= 0 && setupMin <= 180)) bad();
+  if (!TEAM_FORMS.includes(b.teamForm as TeamForm)) bad();
+  if (b.mode !== undefined && b.mode !== null && !EVENT_MODES.includes(b.mode as EventMode)) bad();
+  if (b.access !== 'open' && b.access !== 'invite') bad();
+  return {
+    type: b.type as EventType,
+    name,
+    description: text(b.description, 4000),
+    prizes: text(b.prizes, 1000),
+    fee: text(b.fee, 200),
+    startsAt,
+    endsAt,
+    registrationEndsAt,
+    tableIds: [...new Set(b.tableIds as Id[])],
+    setupMin,
+    capacity,
+    teamForm: b.teamForm as TeamForm,
+    mode: (b.mode as EventMode) || undefined,
+    // A hidden location's events are by invitation only.
+    access: loc.public ? (b.access as EventAccess) : 'invite',
+  };
+}
+
+/** A new event starts as a draft: only staff see it until it is published. */
+export function createEvent(input: EventInput, loc: LocationDoc, organizerId: Id, now: number, id: Id): PlayEvent {
+  if (input.endsAt <= now) fail('err_event_past');
+  return { id, locationId: loc.id, ...input, status: 'draft', organizerId, createdAt: now, updatedAt: now, participants: [] };
+}
+
+export function updateEvent(ev: PlayEvent, input: EventInput, now: number): Participant[] {
+  if (ev.status === 'finished' || ev.status === 'cancelled') fail('err_event_closed');
+  Object.assign(ev, input, { updatedAt: now });
+  if (ev.teamForm !== 'doubles') for (const p of ev.participants) delete p.partnerId;
+  // Invitation only: not shown ahead, nobody to sign up from interest.
+  if (ev.access !== 'open') {
+    delete ev.announced;
+    delete ev.interested;
+  }
+  return promote(ev);
+}
+
+const NEXT: Record<EventStatus, EventStatus[]> = {
+  draft: ['published', 'cancelled'],
+  published: ['finished', 'cancelled', 'draft'],
+  finished: [],
+  // A cancel by mistake can be undone while the event is still ahead: the same event, link and QR.
+  cancelled: ['published'],
+};
+
+/**
+ * Publish, unpublish (only while nobody signed up), finish (early: the tables are free from
+ * now), cancel, or reopen a cancelled event (published again, if it has not ended).
+ */
+export function setStatus(ev: PlayEvent, status: EventStatus, now: number) {
+  if (!NEXT[ev.status].includes(status)) fail('err_event_closed');
+  if (status === 'published' && ev.endsAt <= now) fail('err_event_past');
+  if (status === 'draft' && ev.participants.some(isActive)) fail('err_event_closed');
+  if (status === 'finished' && now < ev.endsAt) ev.endsAt = Math.max(now, ev.startsAt);
+  ev.status = status;
+  ev.updatedAt = now;
+}

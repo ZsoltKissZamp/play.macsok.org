@@ -9,7 +9,7 @@ import { useT } from '../../i18n';
 import { BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../components';
 import { fmtLength, fmtTime, lockKey } from '../format';
 import { useAction, useMe, usePoll } from '../hooks';
-import { EventList } from './Event';
+import { EventList } from './event';
 
 type Res = { location: LocationView; serverNow: number };
 

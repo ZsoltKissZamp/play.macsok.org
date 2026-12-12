@@ -1,0 +1,255 @@
+/* ---------- looks: light (default), dark, and table makers' colours (data-theme on <html>) ----------
+   --accent is the look's own colour; --ok is "free / fine" and stays green in every look, so a
+   red or yellow look never makes a free table look taken. */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f2;
+  --card: #ffffff;
+  --field: #ffffff;
+  --field-soft: #f7f8f6;
+  --text: #1d2321;
+  --muted: #66706b;
+  --line: #e1e4df;
+  --accent: #1f7a4d;
+  --accent-soft: #e3f1e9;
+  --on-accent: #ffffff;
+  --ok: #1f7a4d;
+  --ok-soft: #e3f1e9;
+  --ok-text: #134d31;
+  --warn: #a65400;
+  --warn-soft: #fff1df;
+  --warn-text: #6b3700;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --danger-soft: #fde8e6;
+  --offer: #8a6d00;
+  --offer-soft: #fff6cc;
+  --offer-line: #e0b400;
+  --neutral: #555555;
+  --neutral-soft: #ececec;
+  --side: #17201c;
+  --side-text: #cfd8d3;
+  --side-strong: #ffffff;
+  --side-accent: #6fd39b;
+  --side-warn: #ffb366;
+  --icon-table: #1f7a4d;
+  --icon-edge: #1f7a4d;
+  --icon-line: #ffffff;
+  --icon-ball: #ffffff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 2px 8px rgba(0, 0, 0, .04);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111614;
+  --card: #1a211e;
+  --field: #212a26;
+  --field-soft: #26302b;
+  --text: #e6ebe8;
+  --muted: #9aa59f;
+  --line: #2e3833;
+  --accent: #4cc38a;
+  --accent-soft: #183a2a;
+  --on-accent: #06140d;
+  --ok: #4cc38a;
+  --ok-soft: #183a2a;
+  --ok-text: #b8ecd0;
+  --warn: #f0a35b;
+  --warn-soft: #3a2a17;
+  --warn-text: #ffd6ad;
+  --danger: #f28b82;
+  --on-danger: #2a0e0c;
+  --danger-soft: #3d1f1d;
+  --offer: #e8c547;
+  --offer-soft: #352f14;
+  --offer-line: #e8c547;
+  --neutral: #b4bcb8;
+  --neutral-soft: #2b322f;
+  --side: #0b0f0d;
+  --side-text: #b9c4be;
+  --side-strong: #ffffff;
+  --side-accent: #6fd39b;
+  --side-warn: #ffb366;
+  --icon-table: #2f9e66;
+  --icon-edge: #4cc38a;
+  --icon-line: #ffffff;
+  --icon-ball: #ffffff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 2px 10px rgba(0, 0, 0, .35);
+}
+/* Garlando: white table, red and blue players. Light. */
+:root[data-theme="garlando"] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --field: #ffffff;
+  --field-soft: #f1f3f7;
+  --text: #1a1f2b;
+  --muted: #5d6474;
+  --line: #e1e4ea;
+  --accent: #c8102e;
+  --accent-soft: #fbe7ea;
+  --on-accent: #ffffff;
+  --neutral: #4f5666;
+  --neutral-soft: #e9ecf1;
+  --side: #123f8c;
+  --side-text: #d3ddf1;
+  --side-accent: #ffa3ad;
+  --icon-table: #ffffff;
+  --icon-edge: #ffffff;
+  --icon-line: #c8102e;
+  --icon-ball: #c8102e;
+  --ok: #1f7a4d;
+  --ok-soft: #e3f1e9;
+  --ok-text: #134d31;
+  --warn: #a65400;
+  --warn-soft: #fff1df;
+  --warn-text: #6b3700;
+  --danger: #8f1d1d;
+  --on-danger: #ffffff;
+  --danger-soft: #fde8e6;
+  --offer: #8a6d00;
+  --offer-soft: #fff6cc;
+  --offer-line: #e0b400;
+  --side-strong: #ffffff;
+  --side-warn: #ffb366;
+  --shadow: 0 1px 2px rgba(18, 63, 140, .08), 0 2px 8px rgba(18, 63, 140, .06);
+}
+/* Tornado: grey table, yellow and black players. Dark. */
+:root[data-theme="tornado"] {
+  color-scheme: dark;
+  --bg: #2a2c30;
+  --card: #34373c;
+  --field: #3c3f45;
+  --field-soft: #43474d;
+  --text: #f0f0f0;
+  --muted: #bbbec3;
+  --line: #4b4f56;
+  --accent: #f5c400;
+  --accent-soft: #4a4120;
+  --on-accent: #1a1500;
+  --neutral: #c3c6ca;
+  --neutral-soft: #43464c;
+  --side: #0a0a0a;
+  --side-text: #cfd0d2;
+  --side-accent: #f5c400;
+  --icon-table: #8a8d93;
+  --icon-edge: #f5c400;
+  --icon-line: #0a0a0a;
+  --icon-ball: #f5c400;
+  --ok: #4cc38a;
+  --ok-soft: #173627;
+  --ok-text: #b8ecd0;
+  --warn: #f0a35b;
+  --warn-soft: #3a2a17;
+  --warn-text: #ffd6ad;
+  --danger: #f28b82;
+  --on-danger: #2a0e0c;
+  --danger-soft: #3d1f1d;
+  --offer: #e8c547;
+  --offer-soft: #352f14;
+  --offer-line: #e8c547;
+  --side-strong: #ffffff;
+  --side-warn: #ffb366;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .35);
+}
+/* Leonhart: green table, black and green players. Dark. */
+:root[data-theme="leonhart"] {
+  color-scheme: dark;
+  --bg: #0d2318;
+  --card: #133021;
+  --field: #183a29;
+  --field-soft: #1d4330;
+  --text: #e8f2ec;
+  --muted: #a3c0b1;
+  --line: #25493a;
+  --accent: #3ddc84;
+  --accent-soft: #17432c;
+  --on-accent: #04170c;
+  --neutral: #b3c7bc;
+  --neutral-soft: #1f3d2e;
+  --side: #050806;
+  --side-text: #b9cfc2;
+  --side-accent: #3ddc84;
+  --icon-table: #1f8a4c;
+  --icon-edge: #3ddc84;
+  --icon-line: #ffffff;
+  --icon-ball: #ffffff;
+  --ok: #4cc38a;
+  --ok-soft: #173627;
+  --ok-text: #b8ecd0;
+  --warn: #f0a35b;
+  --warn-soft: #3a2a17;
+  --warn-text: #ffd6ad;
+  --danger: #f28b82;
+  --on-danger: #2a0e0c;
+  --danger-soft: #3d1f1d;
+  --offer: #e8c547;
+  --offer-soft: #352f14;
+  --offer-line: #e8c547;
+  --side-strong: #ffffff;
+  --side-warn: #ffb366;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .35);
+}
+/* Bonzini: a wooden (brown) table, red and blue players. Dark. */
+:root[data-theme="bonzini"] {
+  color-scheme: dark;
+  --bg: #2b1e15;
+  --card: #38281c;
+  --field: #413022;
+  --field-soft: #4a3727;
+  --text: #f3ebe4;
+  --muted: #c9b8a9;
+  --line: #574332;
+  --accent: #ff6a5e;
+  --accent-soft: #3f2119;
+  --on-accent: #1f0705;
+  --neutral: #cbbcae;
+  --neutral-soft: #4a3828;
+  --side: #1e3f8a;
+  --side-text: #d3def5;
+  --side-accent: #ffa39b;
+  --icon-table: #d29a5e;
+  --icon-edge: #ff6a5e;
+  --icon-line: #3a2416;
+  --icon-ball: #ffffff;
+  --ok: #4cc38a;
+  --ok-soft: #173627;
+  --ok-text: #b8ecd0;
+  --warn: #f0a35b;
+  --warn-soft: #3a2a17;
+  --warn-text: #ffd6ad;
+  --danger: #f28b82;
+  --on-danger: #2a0e0c;
+  --danger-soft: #3d1f1d;
+  --offer: #e8c547;
+  --offer-soft: #352f14;
+  --offer-line: #e8c547;
+  --side-strong: #ffffff;
+  --side-warn: #ffb366;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .35);
+}
+:root {
+  --radius: 12px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  color: var(--text);
+  background: var(--bg);
+}
+/* Paper is white, whatever the screen shows. */
+@media print {
+  :root[data-theme] {
+    color-scheme: light;
+    --bg: #fff; --card: #fff; --field: #fff; --field-soft: #fff; --text: #000; --muted: #555; --line: #ccc;
+    --accent: #1f7a4d; --accent-soft: #e3f1e9; --on-accent: #fff; --shadow: none;
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; }
+h1, h2, h3 { margin: 0; font-weight: 650; line-height: 1.2; }
+h1 { font-size: 26px; }
+h2 { font-size: 19px; }
+h3 { font-size: 16px; }
+p { margin: 0; }
+a { color: var(--accent); }
+input, select, textarea, button { font: inherit; color: inherit; }
+

@@ -1,0 +1,140 @@
+// What every part of the API uses: the limits, who is asking and what they may do, reading and
+// changing a location, the log.
+import { getConnInfo } from '@hono/node-server/conninfo';
+import type { Context } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
+import { fail } from '../../../shared/errors';
+import * as L from '../../../shared/logic';
+import type { Id, LocationDoc, LogEvent, Role, User } from '../../../shared/types';
+import { rateLimiter, Signer } from '../../auth';
+import { type AppConfig, COOKIE_DAYS, MIN, SESSION_COOKIE, type Staff } from '../config';
+
+export function base(cfg: AppConfig) {
+  const { storage, mailer } = cfg;
+  const signer = new Signer(cfg.secret);
+  const now = cfg.now ?? Date.now;
+  const timeZone = cfg.timeZone ?? 'Europe/Bucharest';
+  const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
+  const authLimit = rateLimiter(20, 10 * MIN);
+  const mailLimit = rateLimiter(5, 60 * MIN);
+  const actionLimit = rateLimiter(120, MIN);
+  const uploadLimit = rateLimiter(40, 60 * MIN);
+
+  /**
+   * The client's address, for the rate limits. The proxy in front (Plesk's nginx) appends the
+   * address it saw to X-Forwarded-For, so the last entry is the real one; the entries before it
+   * are whatever the client sent, and taking those would let anyone dodge the limits.
+   */
+  const ip = (c: Context) => {
+    const last = c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim();
+    if (last) return last;
+    try {
+      return getConnInfo(c).remote.address ?? 'local';
+    } catch {
+      return 'local'; // the tests call the app without a socket
+    }
+  };
+
+  const limit = (ok: boolean) => ok || fail('err_rate_limit', 429);
+  const cookieOpts = { httpOnly: true, secure: cfg.secureCookies, sameSite: 'Lax' as const, path: '/', maxAge: COOKIE_DAYS * 86400 };
+
+  /**
+   * ADMIN_EMAILS are admins whatever their stored role: nobody can lock them out. Only once the
+   * address is proven (verified, or Google): otherwise anyone could register an admin's address
+   * that has no account yet and be an admin at once.
+   */
+  const isFixedAdmin = (u: User) => u.verified && admins.has(u.email.toLowerCase());
+
+  const roleOf = (u: User): Role => (isFixedAdmin(u) ? 'admin' : (u.role ?? 'user'));
+  const isAdmin = (u: User) => roleOf(u) === 'admin';
+  const log = (e: Omit<LogEvent, 'at'> & { at?: number }) => storage.log({ at: now(), ...e });
+
+  async function currentUser(c: Context): Promise<User | null> {
+    const s = signer.readSession(getCookie(c, SESSION_COOKIE));
+    if (!s) return null;
+    const u = await storage.getUser(s.userId);
+    return u && u.sessionVersion === s.version ? u : null;
+  }
+
+  async function needUser(c: Context): Promise<User> {
+    return (await currentUser(c)) ?? fail('err_login_required', 401);
+  }
+
+  /** A logged-in user who is not banned. */
+  async function needActive(c: Context): Promise<User> {
+    const u = await needUser(c);
+    return u.status === 'banned' ? fail('err_banned', 403) : u;
+  }
+
+  const login = (c: Context, u: User) => setCookie(c, SESSION_COOKIE, signer.session(u.id, u.sessionVersion), cookieOpts);
+
+  /** A location that is not public exists only for admins and its bar users. */
+  const canSee = (u: User | null, doc: LocationDoc) =>
+    (!doc.deletedAt && doc.public) || (!!u && u.status !== 'banned' && (isAdmin(u) || barLocations(u, [doc]).length > 0));
+
+  /**
+   * The locations whose bar this user works: those given to them with the bar role, and those
+   * they are the local admin of.
+   */
+  function barLocations(u: User | null, docs: LocationDoc[]): Id[] {
+    if (!u || u.status === 'banned') return [];
+    const bar = roleOf(u) === 'bar';
+    return docs.filter((d) => !d.deletedAt && ((bar && u.barOf?.includes(d.id)) || u.managerOf?.includes(d.id))).map((d) => d.id);
+  }
+
+  /** The locations this user is the local admin of (a deleted one pauses it). */
+  function managedLocations(u: User | null, docs: LocationDoc[]): Id[] {
+    if (!u || u.status === 'banned' || isAdmin(u)) return [];
+    return docs.filter((d) => !d.deletedAt && u.managerOf?.includes(d.id)).map((d) => d.id);
+  }
+
+  /** The locations in use: the soft-deleted ones are left out. */
+  const liveLocations = async () => (await storage.listLocations()).filter((d) => !d.deletedAt);
+
+  /** A location; a soft-deleted one only when asked for (admin pages). */
+  async function loadDoc(id: Id, withDeleted = false): Promise<LocationDoc> {
+    const doc = await storage.getLocation(id);
+    return doc && (withDeleted || !doc.deletedAt) ? doc : fail('err_not_found', 404);
+  }
+
+  async function update<R>(id: Id, fn: (doc: LocationDoc) => R): Promise<{ doc: LocationDoc; result: R }> {
+    const t = now();
+    const r = await storage.updateLocation(id, (doc) => {
+      L.prune(doc, t);
+      return fn(doc);
+    });
+    return r ?? fail('err_not_found', 404);
+  }
+
+  /**
+   * Who may work this location's bar: the bar users given this location, and admins (they have
+   * no bar button, but can step in).
+   */
+  async function needStaff(c: Context, doc: LocationDoc): Promise<Staff> {
+    const u = await needUser(c);
+    if (u.status === 'banned') fail('err_forbidden', 403);
+    if (isAdmin(u)) return { role: 'admin', by: u.id };
+    if (!barLocations(u, [doc]).length) fail('err_forbidden', 403);
+    return { role: 'bar', by: u.id };
+  }
+
+  async function needAdmin(c: Context): Promise<User> {
+    const u = await needUser(c);
+    if (u.status === 'banned' || !isAdmin(u)) fail('err_forbidden', 403);
+    return u;
+  }
+
+  /** An admin, or this location's local admin (who sees the deleted one no more). */
+  async function needLocalAdmin(c: Context, doc: LocationDoc): Promise<User> {
+    const u = await needUser(c);
+    if (u.status === 'banned') fail('err_forbidden', 403);
+    if (!isAdmin(u) && !managedLocations(u, [doc]).length) fail('err_forbidden', 403);
+    return u;
+  }
+
+  return {
+    cfg, storage, mailer, signer, now, timeZone, admins, authLimit, mailLimit, actionLimit, uploadLimit, ip, limit,
+    cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
+    managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
+  };
+}

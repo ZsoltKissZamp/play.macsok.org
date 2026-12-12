@@ -1,0 +1,56 @@
+// What the API is started with, and small things all of it uses.
+import type { Context } from 'hono';
+import { fail } from '../../shared/errors';
+import type { EventKind, Id } from '../../shared/types';
+import type { GoogleConfig } from '../google';
+import type { Mailer } from '../mail';
+import type { Storage } from '../storage';
+
+export interface AppConfig {
+  storage: Storage;
+  secret: string;
+  mailer: Mailer;
+  /** Links in emails and QR codes start with this, e.g. https://play.macsok.org */
+  publicUrl: string;
+  /** These users administer everything. */
+  adminEmails: string[];
+  secureCookies: boolean;
+  /** The key of /api/cron (reminders); without it the endpoint is off. */
+  cronSecret?: string;
+  /** Times in emails are written in this zone. */
+  timeZone?: string;
+  /** "Continue with Google"; without it the button is not shown. */
+  google?: GoogleConfig;
+  /** For the tests: Google's token endpoint. */
+  fetch?: typeof fetch;
+  now?: () => number;
+}
+
+export const SESSION_COOKIE = 'play_s';
+
+/** While the user is at Google: the login's state, nonce, PKCE verifier and where to go back. */
+export const GOOGLE_COOKIE = 'play_g';
+export const COOKIE_DAYS = 180;
+export const MIN = 60_000;
+export const DAY = 24 * 60 * MIN;
+
+/** What a player does at a location that shows they have been there (not what is done to them by staff). */
+export const VISIT_KINDS = ['book', 'request', 'request_cancel', 'extend', 'queue_join', 'intent', 'report', 'event_join', 'match_result'] as const satisfies readonly EventKind[];
+
+/** How often a visit to a location is written down (per person). */
+export const VISIT_EVERY = 6 * 60 * MIN;
+
+export const isStr = (x: unknown, min = 1, max = 200): x is string =>
+  typeof x === 'string' && x.trim().length >= min && x.trim().length <= max;
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function body<T>(c: Context): Promise<T> {
+  try {
+    return (await c.req.json()) as T;
+  } catch {
+    return fail('err_bad_request');
+  }
+}
+
+/** Who works the bar now: an admin, or one of the location's bar users. */
+export type Staff = { role: 'admin' | 'bar'; by: Id };

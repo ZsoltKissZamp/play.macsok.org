@@ -1,0 +1,69 @@
+// A location's visitors, and banning them from it.
+import { useState } from 'react';
+import type { LocationUserView } from '../../../../shared/api';
+import { api } from '../../../api';
+import { useT } from '../../../i18n';
+import { Avatar, Card, ErrorBox } from '../../components';
+import { fmtDateTime } from '../../format';
+import { useAction, usePoll } from '../../hooks';
+
+/**
+ * Who has been here (opened a table's QR code or an event, booked, planned, signed up): the local
+ * admin can bar them from this location, with the reason, or let them back. Names and pictures only.
+ */
+export function LocationUsers({ id }: { id: string }) {
+  const t = useT();
+  const [q, setQ] = useState('');
+  const users = usePoll(() => api<LocationUserView[]>('GET', `/admin/locations/${id}/users?q=${encodeURIComponent(q)}`), [id, q], 0);
+  const act = useAction();
+  const ban = (u: LocationUserView, banned: boolean) => {
+    let note: string | null = '';
+    if (banned) {
+      note = prompt(t('loc_ban_note', { name: u.name }));
+      if (note === null) return;
+      if (note.trim().length < 3) return alert(t('err_ban_note'));
+    } else if (!confirm(t('loc_unban_confirm', { name: u.name }))) return;
+    void act.run(() => api('POST', `/admin/locations/${id}/users/${u.id}/ban`, { banned, note })).then((r) => r && users.reload());
+  };
+  return (
+    <Card>
+      <h2>{t('loc_users_title')}</h2>
+      <p className="muted small">{t('loc_users_text')}</p>
+      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <ErrorBox error={users.error ?? act.error} />
+      {users.data && users.data.length === 0 && <p className="muted small">{t('loc_users_none')}</p>}
+      <ul className="list">
+        {users.data?.map((u) => (
+          <li key={u.id} className="loc-user">
+            <Avatar id={u.avatarId} name={u.name} size={36} />
+            <div className="loc-user-who">
+              <b>{u.name}</b>
+              <div className="muted small">{t('loc_users_seen', { date: fmtDateTime(t, u.lastSeen) })}</div>
+              {u.bannedHere && (
+                <div className="small loc-user-ban">
+                  <span className="badge badge-busy">{t('loc_banned')}</span> {u.bannedHere.note}
+                  <span className="muted">
+                    {' '}
+                    · {fmtDateTime(t, u.bannedHere.at)}
+                    {u.bannedHere.byName && ` · ${u.bannedHere.byName}`}
+                  </span>
+                </div>
+              )}
+              {u.bannedEverywhere && <span className="badge badge-locked">{t('admin_banned')}</span>}
+            </div>
+            {!u.locked &&
+              (u.bannedHere ? (
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => ban(u, false)}>
+                  {t('admin_unban')}
+                </button>
+              ) : (
+                <button className="btn btn-sm btn-danger-outline" disabled={act.busy} onClick={() => ban(u, true)}>
+                  {t('admin_ban')}
+                </button>
+              ))}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

@@ -60,6 +60,13 @@ npm run e2e             # böngészős tesztek a lefordított appon (Playwright,
 npm run typecheck
 ```
 
+A kód felépítése (egy mappa `index.ts`-e mondja meg, mit ad ki magából):
+
+- `server/app/`: az API. `routes/` témánként egy fájl, `context/` a közös részek (jogosultság, helyszín betöltése és módosítása, levelek, napló), `middleware.ts` a minden kérésre érvényes rész, `test/` az API tesztjei.
+- `server/storage/`: az adattárolás, `mysql.ts` élesben, `memory.ts` fejlesztéskor és a tesztekben.
+- `shared/`: a szerver és a felület közös szabályai; `shared/events/` az események, `shared/engine/` a versenyek.
+- `src/ui/pages/`: az oldalak; a nagyobbak külön mappában (`event`, `admin`, `bar`, `tournament`). `src/ui/tournament/` a versenynézetek, `src/ui/styles/` a stílusok (a sorrendjük számít, lásd `index.css`).
+
 A böngészős tesztek saját szervert indítanak (3977-es port, `E2E_PORT`) friss adatokkal egy ideiglenes mappában; a dev szervert és a `server-data.json`-t nem érintik. Első használat előtt egyszer: `npx playwright install --only-shell chromium`. A GitHub is lefuttatja őket feltöltéskor: ha valamelyik elbukik, az új verzió nem kerül ki.
 
 Helyi tesztadatok (admin, pultos, két játékos, egy helyszín három asztallal): `npm run seed`, utána indítsd újra a `dev:server`-t. A belépések: `admin@example.com`, `pult@example.com`, `jatekos@example.com`, `user@example.com`, a jelszó mind a négy fióknál `jelszo123`.

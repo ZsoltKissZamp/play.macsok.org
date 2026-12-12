@@ -9,7 +9,7 @@ import { Avatar, Loading } from './components';
 import { pages } from './lazyPages';
 import { useAction, useMe } from './hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from './pages/Auth';
-import { EventArchivePage, MyEventsPage, NOW_KEYS, nowPath, EventFormPage, EventPage, EventPosterPage } from './pages/Event';
+import { EventArchivePage, MyEventsPage, NOW_KEYS, nowPath, EventFormPage, EventPage, EventPosterPage } from './pages/event';
 import { HomePage } from './pages/Home';
 import { LocationPage } from './pages/Location';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from './pages/Legal';
@@ -17,10 +17,10 @@ import { RulesPage } from './pages/Rules';
 import { TablePage } from './pages/Table';
 
 // What players rarely (or never) open is downloaded when it is first opened.
-const { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, NewOwnLocationPage, QrSheetPage } = pages(() => import('./pages/Admin'));
-const { BarListPage, BarPage, ConfirmLinkPage } = pages(() => import('./pages/Bar'));
+const { AdminHomePage, AdminLocationPage, AdminUsersPage, ManagePage, NewOwnLocationPage, QrSheetPage } = pages(() => import('./pages/admin'));
+const { BarListPage, BarPage, ConfirmLinkPage } = pages(() => import('./pages/bar'));
 const { AdminFeedbackPage, FeedbackPage } = pages(() => import('./pages/Feedback'));
-const { TournamentPage, TournamentWizardPage } = pages(() => import('./pages/Tournament'));
+const { TournamentPage, TournamentWizardPage } = pages(() => import('./pages/tournament'));
 const { PhotosPage } = pages(() => import('./pages/Photos'));
 const { ProfilePage } = pages(() => import('./pages/Profile'));
 const { StatsPage } = pages(() => import('./pages/Stats'));

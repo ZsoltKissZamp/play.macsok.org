@@ -1,0 +1,71 @@
+// Before and after every request: body sizes, security headers, what is due, errors.
+import type { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { HTTPException } from 'hono/http-exception';
+import { Fail } from '../../shared/errors';
+import { MAX_FEEDBACK_IMAGES, MAX_IMAGE_BYTES } from '../../shared/types';
+import type { Ctx } from './context';
+
+export function middleware(app: Hono, ctx: Ctx) {
+  const { catchUp } = ctx;
+
+  // Pictures come as base64 in JSON (a third bigger than the bytes); everything else is small.
+  const smallBody = bodyLimit({ maxSize: 64 * 1024 });
+
+  const imageBody = bodyLimit({ maxSize: Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4096 });
+
+  // Feedback may bring a few pictures at once.
+  const feedbackBody = bodyLimit({ maxSize: MAX_FEEDBACK_IMAGES * (Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64) + 64 * 1024 });
+
+  const UPLOADS = /^\/api\/(me\/avatar|locations\/[^/]+\/photos)$/;
+
+  app.use('/api/*', (c, next) =>
+    (c.req.method === 'POST' && UPLOADS.test(c.req.path) ? imageBody : c.req.method === 'POST' && c.req.path === '/api/feedback' ? feedbackBody : smallBody)(c, next),
+  );
+
+  // Cookies are SameSite=Lax, and every change needs a JSON body, which a form on another
+  // site cannot send: together that keeps other sites from acting for the user. The one form
+  // taken is Google's answer, which only passes code and state on (see the Google section).
+  // The same security headers as public/.htaccess, for what this server answers itself (the API,
+  // and the built app where no web server stands in front).
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('Strict-Transport-Security', 'max-age=15552000');
+    c.header('X-Frame-Options', 'DENY');
+    c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    c.header('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
+    c.header('Cross-Origin-Opener-Policy', 'same-origin');
+    c.header('Cross-Origin-Resource-Policy', 'same-origin');
+    if (!c.res.headers.has('Content-Security-Policy'))
+      c.header(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; " +
+          "manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+      );
+    c.header('X-Content-Type-Options', 'nosniff');
+  });
+
+  app.use('/api/*', async (_c, next) => {
+    await catchUp();
+    return next();
+  });
+
+  app.use('/api/*', async (c, next) => {
+    const googleForm = c.req.method === 'POST' && c.req.path === '/api/auth/google/callback';
+    // GET and HEAD read; every change needs a JSON body.
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && !googleForm && !(c.req.header('content-type') ?? '').includes('application/json'))
+      return c.json({ error: 'err_bad_request' }, 415);
+    c.header('Cache-Control', 'no-store');
+    // Answers are what their Content-Type says: browsers must not guess (an upload posing as HTML).
+    c.header('X-Content-Type-Options', 'nosniff');
+    await next();
+  });
+
+  app.onError((err, c) => {
+    // Hono's own refusals (a body over the limit: 413) keep their status; not a server error.
+    if (err instanceof HTTPException) return c.json({ error: 'err_bad_request' }, err.status);
+    if (err instanceof Fail) return c.json({ error: err.key, ...(err.params ? { params: err.params } : {}) }, err.status as 400);
+    console.error(err);
+    return c.json({ error: 'err_server' }, 500);
+  });
+}

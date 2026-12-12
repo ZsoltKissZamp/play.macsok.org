@@ -1,0 +1,145 @@
+// The visitor's part of the event page: interest, sign-up, check-in, the partner.
+import { Link } from 'react-router-dom';
+import type { PlayEventView } from '../../../../shared/api';
+import { useT } from '../../../i18n';
+import { Card } from '../../components';
+
+export type Send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
+
+/** An announced draft (PLAN.md 18): "I'm interested", signed up automatically when it opens. */
+export function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEventView; loginPath: string; loggedIn: boolean; busy: boolean; onSend: Send }) {
+  const t = useT();
+  return (
+    <Card className="card-accent">
+      <h2>{t('ev_announced_title')}</h2>
+      <p className="muted small">{t('ev_announced_text')}</p>
+      <p>
+        <b>{t('ev_interested_n', { n: ev.interestedCount })}</b>
+        {ev.interested && ev.interested.length > 0 && <span className="muted small"> · {ev.interested.join(', ')}</span>}
+      </p>
+      {!loggedIn ? (
+        <Link className="btn btn-primary btn-big" to={`/login?next=${encodeURIComponent(loginPath)}`}>
+          {t('auth_login')}
+        </Link>
+      ) : ev.myInterest ? (
+        <>
+          <div className="alert alert-ok">★ {t('ev_interested_yes')}</div>
+          <button className="btn" disabled={busy} onClick={() => onSend('DELETE', '/interest')}>
+            {t('ev_interest_off')}
+          </button>
+        </>
+      ) : (
+        ev.interestOpen && (
+          <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/interest')}>
+            ★ {t('ev_interest')}
+          </button>
+        )
+      )}
+    </Card>
+  );
+}
+
+export function Signup({
+  ev,
+  now,
+  loginPath,
+  loggedIn,
+  busy,
+  onSend,
+  invite,
+}: {
+  ev: PlayEventView;
+  now: number;
+  loginPath: string;
+  loggedIn: boolean;
+  busy: boolean;
+  onSend: Send;
+  invite?: string;
+}) {
+  const t = useT();
+  const mine = ev.me;
+  const join = () => onSend('POST', '/register', invite ? { invite } : {});
+  if (!loggedIn)
+    return (
+      <Card className="card-accent">
+        <p>{ev.registrationOpen ? t('ev_login_to_join') : t('ev_reg_closed')}</p>
+        {ev.registrationOpen && (
+          <Link className="btn btn-primary btn-big" to={`/login?next=${encodeURIComponent(loginPath)}`}>
+            {t('auth_login')}
+          </Link>
+        )}
+      </Card>
+    );
+  if (mine?.status === 'invited')
+    return (
+      <Card className="card-accent">
+        <h2>{t('ev_invited_title')}</h2>
+        {ev.registrationOpen ? (
+          <div className="row">
+            <button className="btn btn-primary btn-big" disabled={busy} onClick={join}>
+              {t('ev_accept')}
+            </button>
+            <button className="btn btn-big" disabled={busy} onClick={() => confirm(t('ev_decline_confirm')) && onSend('DELETE', '/register')}>
+              {t('ev_decline')}
+            </button>
+          </div>
+        ) : (
+          <p className="muted">{t('ev_reg_closed')}</p>
+        )}
+      </Card>
+    );
+  if (mine) {
+    const others = (ev.participants ?? []).filter((p) => p.userId !== mine.userId && p.status !== 'invited');
+    return (
+      <Card className="card-accent">
+        <h2>{mine.status === 'waitlist' ? t('ev_me_waitlist_pos', { n: mine.position ?? 0 }) : t('ev_me_in_title')}</h2>
+        {mine.checkedIn ? (
+          <div className="alert alert-ok">{t('ev_checked_in')}</div>
+        ) : (
+          ev.checkInOpen && (
+            <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/checkin')}>
+              {t('ev_checkin')}
+            </button>
+          )
+        )}
+        {ev.teamForm === 'doubles' && (
+          <label>
+            {t('ev_partner')}
+            <select name="partnerId" disabled={busy} value={mine.partnerId ?? ''} onChange={(e) => onSend('POST', '/partner', { partnerId: e.target.value || null })}>
+              <option value="">{t('ev_partner_none')}</option>
+              {others.map((p) => (
+                <option key={p.userId} value={p.userId}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            {mine.partnerId && (
+              <span className="muted small">{mine.partnerConfirmed ? t('ev_partner_ok') : t('ev_partner_wait', { name: mine.partnerName ?? '' })}</span>
+            )}
+          </label>
+        )}
+        {now < ev.startsAt && (
+          <button className="btn" disabled={busy} onClick={() => confirm(t('ev_leave_confirm')) && onSend('DELETE', '/register')}>
+            {t('ev_leave')}
+          </button>
+        )}
+      </Card>
+    );
+  }
+  if (!ev.registrationOpen)
+    return (
+      <Card>
+        <p className="muted">{ev.access === 'invite' ? t('ev_invite_only') : t('ev_reg_closed')}</p>
+      </Card>
+    );
+  const full = ev.capacity !== null && ev.registered >= ev.capacity;
+  return (
+    <Card className="card-accent">
+      {ev.invited && <h2>{t('ev_invited_title')}</h2>}
+      {full && <p>{t('ev_full')}</p>}
+      <button className="btn btn-primary btn-big" disabled={busy} onClick={join}>
+        {full ? t('ev_join_waitlist') : t('ev_join')}
+      </button>
+    </Card>
+  );
+}

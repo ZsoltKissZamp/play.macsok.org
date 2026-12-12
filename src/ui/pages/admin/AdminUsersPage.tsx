@@ -1,0 +1,137 @@
+// Users: search, filters, sort.
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { type AdminUserView, type LocationSummary, USER_FILTERS, USER_SORTS, type UserFilter, type UserSort } from '../../../../shared/api';
+import { api } from '../../../api';
+import { type Key, useT } from '../../../i18n';
+import { Avatar, BackLink, ErrorBox, fromHere } from '../../components';
+import { fmtDateTime } from '../../format';
+import { useMe, usePoll } from '../../hooks';
+import { locKey } from '../../where';
+import { UserDialog } from './UserDialog';
+import { UserLog } from './logs';
+import { sourceText } from './signups';
+
+export function AdminUsersPage() {
+  const t = useT();
+  const me = useMe();
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<UserFilter>('all');
+  const [sort, setSort] = useState<UserSort>('new');
+  // Whose log is open: one at a time.
+  const [logOf, setLogOf] = useState<string | null>(null);
+  const [editing, setEditing] = useState<AdminUserView | null>(null);
+  const users = usePoll(
+    () => api<AdminUserView[]>('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&sort=${sort}`),
+    [q, filter, sort],
+    0,
+  );
+  const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
+  const locName = (id: string) => locs.data?.find((l) => l.id === id)?.name ?? (locs.data ? t('admin_deleted') : '…');
+  if (me?.user?.role !== 'admin') return <ErrorBox error="err_forbidden" />;
+  return (
+    <div className="stack">
+      <BackLink fallback="/admin" />
+      <h1>{t('admin_users')}</h1>
+      <p className="muted small">{t('admin_roles_text')}</p>
+      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="row between user-tools">
+        <label className="check user-sort">
+          {t('uf_label')}
+          <select name="filter" value={filter} onChange={(e) => setFilter(e.target.value as UserFilter)}>
+            {USER_FILTERS.map((f) => (
+              <option key={f} value={f}>
+                {t(`uf_${f}` as Key)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="check user-sort">
+          {t('us_label')}
+          <select name="sort" value={sort} onChange={(e) => setSort(e.target.value as UserSort)}>
+            {USER_SORTS.map((x) => (
+              <option key={x} value={x}>
+                {t(`us_${x}` as Key)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <ErrorBox error={users.error ?? locs.error} />
+      {users.data && <p className="muted small">{t('uf_count', { n: users.data.length })}</p>}
+      <ul className="user-list">
+          {users.data?.map((u) => {
+            const locked = u.fixedAdmin || u.id === me.user!.id;
+            return (
+              <li key={u.id} className="user-card">
+                <div className="user-who">
+                  <div className="user-head">
+                    <Avatar id={u.avatarId} name={u.name} size={40} />
+                    <div className="user-id">
+                      <b>{u.name}</b>
+                      <div className="muted small user-email">{u.email}</div>
+                      <div className="muted small">
+                        {t('admin_registered', { date: fmtDateTime(t, u.createdAt) })}
+                        {!u.verified && ` · ${t('admin_unverified')}`}
+                      </div>
+                      <div className="muted small">{t('src_came', { what: sourceText(t, u.source) })}</div>
+                    </div>
+                  </div>
+                </div>
+                <div className="user-role small">
+                  <span className={u.role === 'user' ? 'badge badge-closed' : 'badge badge-ok'}>
+                    {t(`role_${u.role}`)}
+                    {u.fixedAdmin && ` · ${t('admin_role_fixed')}`}
+                  </span>
+                  {u.role === 'bar' && <span>{u.barOf.map(locName).join(', ')}</span>}
+                  {u.managerOf.length > 0 && (
+                    <span>
+                      {t('role_manager')}: {u.managerOf.map(locName).join(', ')}
+                    </span>
+                  )}
+                  {u.banned && (
+                    <span className="badge badge-locked">
+                      {t('admin_banned')}
+                      {u.banNote && `: ${u.banNote}`}
+                    </span>
+                  )}
+                  {u.locationBans.map((b) => (
+                    <Link key={b.locationId} to={`/admin/l/${locKey(b.locationId)}`} state={fromHere('/admin/users')} className="badge badge-busy" title={b.note}>
+                      {t('loc_banned_at', { name: b.locationName })}
+                    </Link>
+                  ))}
+                </div>
+                <div className="user-actions">
+                  {(!locked || u.avatarId) && (
+                    <button type="button" className="btn btn-sm" onClick={() => setEditing(u)}>
+                      ✎ {t('ev_edit')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-expanded={logOf === u.id}
+                    aria-controls={`log-${u.id}`}
+                    onClick={() => setLogOf(logOf === u.id ? null : u.id)}
+                  >
+                    {t('admin_log')} {logOf === u.id ? '▴' : '▾'}
+                  </button>
+                </div>
+                {logOf === u.id && <UserLog id={u.id} name={u.name} />}
+              </li>
+            );
+          })}
+      </ul>
+      {editing && locs.data && (
+        <UserDialog
+          key={editing.id}
+          user={editing}
+          locked={editing.fixedAdmin || editing.id === me.user.id}
+          locations={locs.data}
+          onChange={() => users.reload()}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,126 @@
+/* ---------- home ---------- */
+.scan { flex-direction: row; align-items: center; gap: 16px; }
+.scan-icon { font-size: 48px; color: var(--accent); line-height: 1; }
+.scan-btn { margin: 12px 0 4px; }
+
+/* ---------- the ticket shown at the bar ---------- */
+.ticket { text-align: center; background: var(--side); color: var(--side-strong); padding: 22px 16px; gap: 4px; }
+.ticket-label { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; color: var(--side-accent); }
+.ticket-name { font-size: 28px; font-weight: 750; }
+.ticket-table { font-size: 18px; color: var(--side-text); }
+.ticket-clock { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 8px; animation: pulse 2s ease-in-out infinite; }
+.ticket-left { font-size: 18px; font-variant-numeric: tabular-nums; }
+.ticket-left.warn { color: var(--side-warn); }
+.ticket-ball-state { margin-top: 10px; padding: 10px; border-radius: 8px; background: rgba(255, 255, 255, .1); font-weight: 600; }
+.ticket-ball .ticket-ball-state { background: color-mix(in srgb, var(--side-accent) 25%, transparent); }
+@keyframes pulse { 50% { opacity: .75; } }
+
+/* ---------- rules ---------- */
+.rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rule { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 450; font-size: 15px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.rule input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--accent); }
+.rule-icon { font-size: 20px; flex: none; }
+
+/* ---------- bar ---------- */
+.bar-table.state-busy { border-top: 5px solid var(--danger); }
+.bar-table.state-free { border-top: 5px solid var(--ok); }
+.bar-table.state-offered { border-top: 5px solid var(--offer-line); }
+.bar-table.state-pending { border-top: 5px solid var(--warn); }
+.bar-table.state-locked, .bar-table.state-closed { border-top: 5px solid var(--muted); }
+.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .4); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+
+/* ---------- admin ---------- */
+table.log { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.qr { display: block; }
+
+.stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 340px)); gap: 16px; }
+.sticker {
+  border: 2px dashed #bbb; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  background: #fff; color: #000; break-inside: avoid; text-align: center;
+}
+.sticker-brand { font-weight: 800; font-size: 20px; }
+.sticker-brand span { color: #1f7a4d; }
+.sticker-name { font-weight: 650; }
+/* Monospace: 0/O and 1/l/I must be told apart when typed in. */
+.sticker-link { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 13px; color: #000; text-decoration: none; overflow-wrap: anywhere; }
+.sticker-hint { font-size: 13px; color: #333; }
+.sticker-rules { font-size: 18px; letter-spacing: 4px; }
+
+@media print {
+  .no-print { display: none !important; }
+  body, :root { background: #fff; }
+  .main { padding: 0; max-width: none; }
+  .stickers { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 520px) {
+  h1 { font-size: 22px; }
+  .main { padding: 14px 12px 64px; }
+  .scan { flex-direction: column; align-items: flex-start; }
+}
+
+/* ---------- the booking request: QR code shown at the bar ---------- */
+.ticket-pending .ticket-label { color: var(--side-warn); }
+.ticket-qr { display: flex; justify-content: center; margin: 10px 0 4px; }
+.ticket-qr .qr { border-radius: 8px; max-width: 72vw; height: auto; }
+.ticket-code { font-size: 16px; color: var(--side-text); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+
+/* ---------- the bar's scanner and code entry ---------- */
+.bar-scan { width: 100%; }
+.scanner-view { position: relative; border-radius: 10px; overflow: hidden; background: #000; aspect-ratio: 1; }
+.scanner-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanner-frame { position: absolute; inset: 15%; border: 3px solid rgba(255, 255, 255, .85); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .35); }
+.code-input { font-size: 32px; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ---------- admin: users and roles ---------- */
+/* One user per card: who, role, ban. Side by side on a wide screen, stacked on a phone. */
+.user-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.user-card {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px;
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 250px; gap: 12px 16px; align-items: start;
+}
+.user-who { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.user-head { display: flex; gap: 10px; align-items: flex-start; min-width: 0; width: 100%; }
+.user-id { min-width: 0; }
+.user-email { overflow-wrap: anywhere; }
+.user-log { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--line); padding-top: 8px; max-height: 60vh; overflow: auto; }
+.user-log td { overflow-wrap: anywhere; }
+.user-role { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.user-role > .badge { white-space: normal; align-self: flex-start; }
+.user-role > span:not(.badge) { overflow-wrap: anywhere; }
+.user-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.user-dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; margin: auto; border: 0; color: var(--text); }
+.user-dialog::backdrop { background: rgba(0, 0, 0, .4); }
+.user-dialog h2, .user-dialog h3 { margin: 0; overflow-wrap: anywhere; }
+.user-dialog-close { margin-left: auto; }
+.user-dialog .manage-section > .btn, .user-dialog .manage-section > .badge { align-self: flex-start; }
+@media (max-width: 640px) {
+  .user-card { grid-template-columns: minmax(0, 1fr); }
+  .user-actions { justify-content: flex-start; }
+}
+.role-editor { gap: 6px; min-width: 0; }
+.role-editor fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 0; gap: 4px; }
+label.check { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 400; }
+label.check input { width: auto; margin: 0; }
+
+/* events */
+.pre { white-space: pre-wrap; }
+.grow { flex: 1; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.poster-page { max-width: 640px; margin: 0 auto; width: 100%; }
+.poster { max-width: 640px; margin: 0 auto; padding: 32px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; border: 2px solid #000; background: #fff; color: #000; }
+.poster .sticker-brand { font-size: 28px; }
+/* The QR code and a long name: not wider than a phone. */
+.poster svg { max-width: 100%; height: auto; }
+.poster-name { overflow-wrap: anywhere; }
+.poster-type { text-transform: uppercase; letter-spacing: .1em; margin: 0; }
+.poster-name { font-size: 44px; margin: 0; line-height: 1.1; }
+.poster-when { font-size: 24px; font-weight: 700; margin: 0; }
+.poster-where { font-size: 18px; margin: 0; }
+.poster-prizes { font-size: 16px; }
+.poster-hint { font-size: 20px; font-weight: 700; }
+@media print { .poster { border: none; } }
+

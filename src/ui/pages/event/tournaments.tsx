@@ -1,0 +1,101 @@
+// An event's tournaments on its page, and the page of a booking's own tournaments.
+import { Link } from 'react-router-dom';
+import type { CupView, PlayEventRes, PlayEventView } from '../../../../shared/api';
+import { useT } from '../../../i18n';
+import { PlayQueue } from '../../PlayQueue';
+import { BackLink, Card } from '../../components';
+import { fmtTime } from '../../format';
+import { modeLabel } from '../../tnWords';
+import { locKey } from '../../where';
+import { Podium } from './common';
+
+/** The viewer's match at the event now, with the way to it. */
+export function MyMatch({ ev }: { ev: PlayEventView }) {
+  const t = useT();
+  if (!ev.myMatch) return null;
+  return (
+  <Card className="card-accent">
+    <p className="muted small">
+      {t('tn_my_match')} · {ev.myMatch.tournamentName}
+    </p>
+    <h2>{ev.myMatch.tableName ? t('tn_my_match_table', { table: ev.myMatch.tableName }) : t('tn_my_match_wait')}</h2>
+    <p>{t('ev_my_match_vs', { name: ev.myMatch.opponent })}</p>
+    <Link className="btn btn-primary btn-big" to={`/e/${ev.id}/t/${ev.myMatch.tournamentId}`}>
+      {t('ev_my_match_open')}
+    </Link>
+  </Card>
+  );
+}
+
+export function TournamentList({ ev, canStart }: { ev: PlayEventView; canStart: boolean }) {
+  const t = useT();
+  if (!ev.tournaments.length && !canStart) return null;
+  return (
+    <Card>
+    <div className="row between">
+      <h2>{t('ev_tournaments')}</h2>
+      {canStart && (
+        <Link className="btn btn-sm btn-primary" to={`/e/${ev.id}/tournament/new`}>
+          {t('ev_tournament_new')}
+        </Link>
+      )}
+    </div>
+    {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}
+    <ul className="list">
+      {ev.tournaments.map((x) => (
+        <li key={x.id} className="row between">
+          <Link to={`/e/${ev.id}/t/${x.id}`}>
+            <b>{x.name}</b>
+          </Link>
+          <span className="muted small">
+            {modeLabel(t, x.mode)} · {x.status === 'finished' ? t('tn_finished') : t('tn_round_n', { n: x.round })}
+          </span>
+          {x.podium.length > 0 && (
+            <span className="small full">
+              <Podium podium={x.podium} />
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  </Card>
+  );
+}
+
+/** The tournaments of a booking (PLAN.md 19.): no sign-up, no organizer's tools, the booker runs them. */
+export function CupPage({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEventRes) => void }) {
+  const t = useT();
+  const cup = ev.cup!;
+  const table = `/t/${encodeURIComponent(cup.qrToken)}`;
+  return (
+    <div className="stack narrow">
+      <BackLink to={table} />
+      <div>
+        <p className="muted small">
+          <Link to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
+        </p>
+        <h1>{t('cup_title', { table: cup.tableName })}</h1>
+        {cup.active && <p className="muted">{t('cup_until', { time: fmtTime(t, cup.until!) })}</p>}
+      </div>
+      <CupOver cup={cup} running={ev.tournaments.some((x) => x.status === 'running')} />
+      <MyMatch ev={ev} />
+      {ev.queue && <PlayQueue eventId={ev.id} q={ev.queue} canManage={ev.canManage} onChange={onChange} />}
+      <TournamentList ev={ev} canStart={ev.canManage && cup.active} />
+      <Card>
+        <h2>{t('gm_players')}</h2>
+        <p>{(ev.participants ?? []).map((p) => p.name).join(', ')}</p>
+        {ev.canManage && cup.active && (
+          <p className="muted small">
+            {t('cup_players_hint')} <Link to={table}>{t('home_open_table')}</Link>
+          </p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** The booking is over, its tournament is not: the table may be someone else's by now. */
+export function CupOver({ cup, running }: { cup: CupView; running: boolean }) {
+  const t = useT();
+  return cup.active || !running ? null : <div className="alert alert-warn">{t('cup_over', { table: cup.tableName })}</div>;
+}

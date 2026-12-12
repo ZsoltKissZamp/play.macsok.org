@@ -1,0 +1,115 @@
+// Events: who sees and who runs one, changing it, its emails and log.
+import type { Context } from 'hono';
+import type { PlayEventRes } from '../../../shared/api';
+import * as C from '../../../shared/cup';
+import { fail } from '../../../shared/errors';
+import * as E from '../../../shared/events';
+import * as L from '../../../shared/logic';
+import * as Q from '../../../shared/playQueue';
+import type { EventKind, Id, LocationDoc, Participant, PlayEvent, User } from '../../../shared/types';
+import { type EventMailKind, eventMailText } from '../../mail';
+import type { base } from './base';
+
+export function events(ctx: ReturnType<typeof base>) {
+  const { cfg, storage, mailer, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update } = ctx;
+
+  /** Admins, the location's local admins and its bar users organize its events. */
+  const canManage = (u: User | null, doc: LocationDoc) =>
+    !!u && u.status !== 'banned' && (isAdmin(u) || barLocations(u, [doc]).length > 0);
+
+  /** Who runs this event: the staff, and at a booking's tournaments the booker too. */
+  const runsEvent = (u: User | null, ev: PlayEvent, doc: LocationDoc) =>
+    canManage(u, doc) || (!!u && !!ev.booking && ev.organizerId === u.id && u.status !== 'banned' && !L.bannedHere(doc, u.id));
+
+  /** What there is to do at a booking's tournaments; the rest of an event's actions is not for them. */
+  const CUP_PATHS = /^\/api\/events\/[^/]+(\/break|\/queue|\/participants\/[^/]+\/break|\/tournaments(\/.*)?)?$/;
+
+  /** The viewer came with the event's invitation link. */
+  const linkOk = (ev: PlayEvent, token: string | undefined | null) => !!ev.inviteToken && !!token && token === ev.inviteToken;
+
+  /**
+   * Organizers see every event of their location. Others: not drafts; an open event at a
+   * public location is for everyone, any other for those on its list, the invited and those
+   * with its invitation link.
+   */
+  function canSeeEvent(u: User | null, ev: PlayEvent, doc: LocationDoc, token?: string | null): boolean {
+    if (runsEvent(u, ev, doc)) return true;
+    // A draft shown ahead (PLAN.md 18): like a published open event.
+    if (ev.status === 'draft') return !!ev.announced && ev.access === 'open' && doc.public;
+    if (ev.access === 'open' && doc.public) return true;
+    if (linkOk(ev, token)) return true;
+    const p = u && u.status !== 'banned' ? ev.participants.find((x) => x.userId === u.id) : undefined;
+    return !!p && (E.isActive(p) || E.isInvited(p));
+  }
+
+  async function loadEvent(c: Context, token?: string | null): Promise<{ ev: PlayEvent; doc: LocationDoc; u: User | null }> {
+    let ev = (await storage.getPlayEvent(c.req.param('id') ?? '')) ?? fail('err_not_found', 404);
+    const doc = await loadDoc(ev.locationId);
+    const u = await currentUser(c);
+    if (!canSeeEvent(u, ev, doc, token ?? c.req.query('i'))) fail('err_not_found', 404);
+    if (ev.booking && (!CUP_PATHS.test(c.req.path) || c.req.method === 'PATCH')) fail('err_forbidden', 403);
+    // Past events (and their results) are for logged-in users.
+    if (!u && ev.endsAt <= now()) fail('err_login_required', 401);
+    // A break ran out since: whoever looks first moves the matches on.
+    if (Q.scheduleDue(ev, now())) ev = (await changeEvent(ev.id, () => undefined)).ev;
+    return { ev, doc, u };
+  }
+
+  async function needManager(c: Context) {
+    const r = await loadEvent(c);
+    if (!r.u || !runsEvent(r.u, r.ev, r.doc)) return fail('err_forbidden', 403);
+    return { ...r, u: r.u };
+  }
+
+  /** Every change moves the version on (updatedAt): pages that poll see it. */
+  async function changeEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R }> {
+    const r = await storage.updatePlayEvent(id, (ev) => {
+      const before = ev.updatedAt;
+      const tables = Q.tablesNow(ev);
+      const result = fn(ev);
+      Q.schedule(ev, now(), tables);
+      ev.updatedAt = Math.max(now(), before + 1, ev.updatedAt);
+      return result;
+    });
+    return r ?? fail('err_not_found', 404);
+  }
+
+  /** Puts the event's hold on its tables (or takes it off) in the location's document. */
+  const syncHold = (ev: PlayEvent) => update(ev.locationId, (doc) => E.applyHold(doc, ev));
+
+  async function eventRes(id: Id, u: User | null, withLink = false): Promise<PlayEventRes> {
+    const ev = (await storage.getPlayEvent(id)) ?? fail('err_not_found', 404);
+    const doc = await loadDoc(ev.locationId);
+    const view = E.eventView(ev, doc, u?.id ?? null, runsEvent(u, ev, doc), now(), withLink);
+    return { event: { ...view, cup: C.cupView(ev, doc, now()), canSetResultConfirm: canSetResultConfirm(u, doc) }, serverNow: now() };
+  }
+
+  /** Admins and the location's local admins decide how players' results count. */
+  const canSetResultConfirm = (u: User | null, doc: LocationDoc) =>
+    !!u && u.status !== 'banned' && (isAdmin(u) || managedLocations(u, [doc]).length > 0);
+
+  const logEvent = (kind: EventKind, ev: PlayEvent, by: Id, data?: Record<string, unknown>, userId?: Id) =>
+    log({ kind, locationId: ev.locationId, userId, by, data: { eventId: ev.id, name: ev.name, ...data } });
+
+  /** Event emails, each in its reader's language. A failed mail does not fail the action. */
+  async function mailEvent(kind: EventMailKind, ev: PlayEvent, userIds: Id[], by?: string, withInvite = false) {
+    if (!userIds.length) return;
+    const doc = await storage.getLocation(ev.locationId);
+    const where = doc ? [doc.name, doc.address].filter(Boolean).join(', ') : '';
+    const link = `${cfg.publicUrl}/?e=${encodeURIComponent(ev.id)}${withInvite && ev.inviteToken ? `&i=${ev.inviteToken}` : ''}`;
+    for (const id of new Set(userIds)) {
+      const u = await storage.getUser(id);
+      if (!u || u.status === 'banned') continue;
+      const m = eventMailText(u.lang, kind, { name: u.name, event: ev.name, startsAt: ev.startsAt, where, link, by }, timeZone);
+      try {
+        await mailer({ to: u.email, ...m });
+      } catch (e) {
+        console.error('play: mail failed', e);
+      }
+    }
+  }
+
+  const ids = (ps: Participant[]) => ps.map((p) => p.userId);
+
+  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, syncHold, eventRes, logEvent, mailEvent, ids };
+}

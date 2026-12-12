@@ -1,0 +1,98 @@
+// What the server asks of a storage; memory.ts and mysql.ts each do it.
+import type { EventKind, Feedback, Game, Id, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../../shared/types';
+
+export interface EventQuery {
+  locationId?: Id;
+  tableId?: Id;
+  userId?: Id;
+  kinds?: EventKind[];
+  from?: number;
+  to?: number;
+  limit?: number;
+}
+
+export interface PlayEventQuery {
+  locationId?: Id;
+  startsFrom?: number;
+  startsBefore?: number;
+  newestFirst?: boolean;
+  limit?: number;
+}
+
+/** An uploaded picture: a profile picture, or a photo of a location or one of its tables. */
+export interface StoredImage {
+  id: Id;
+  kind: 'avatar' | 'location' | 'table' | 'feedback';
+  /** The user (avatar, feedback) or the location (location and table photos). */
+  ownerId: Id;
+  /** JPEG bytes. */
+  data: Uint8Array;
+  createdAt: number;
+}
+
+export interface Storage {
+  /** False if the email is taken. */
+  createUser(u: User): Promise<boolean>;
+  getUser(id: Id): Promise<User | null>;
+  getUserByEmail(email: string): Promise<User | null>;
+  getUserByGoogle(sub: string): Promise<User | null>;
+  updateUser(id: Id, fn: (u: User) => User): Promise<User | null>;
+  /** Removes the account for good (the user asked; their traces elsewhere are anonymised first). */
+  deleteUser(id: Id): Promise<void>;
+  /** Newest first; `q` matches name or email. */
+  listUsers(q?: string, limit?: number): Promise<User[]>;
+
+  /** Read only, as the events' list: the documents may be shared between requests (frozen). */
+  listLocations(): Promise<LocationDoc[]>;
+  getLocation(id: Id): Promise<LocationDoc | null>;
+  createLocation(doc: LocationDoc): Promise<void>;
+  /** Changes one location atomically: `fn` changes the document it gets and returns a result. */
+  updateLocation<R>(id: Id, fn: (doc: LocationDoc) => R): Promise<{ doc: LocationDoc; result: R } | null>;
+  /** The location a table QR token belongs to. */
+  locationOfQr(token: string): Promise<Id | null>;
+
+  /** Gatherings (tournaments, club nights); by start time. */
+  /** By start time: oldest first, or newest first with `newestFirst` (the archive). */
+  listPlayEvents(q?: PlayEventQuery): Promise<PlayEvent[]>;
+  getPlayEvent(id: Id): Promise<PlayEvent | null>;
+  createPlayEvent(ev: PlayEvent): Promise<void>;
+  /** Changes one event atomically, like updateLocation. */
+  updatePlayEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R } | null>;
+
+  log(e: LogEvent): Promise<void>;
+  /** Deletes the log before this time (the retention period); returns how many went. */
+  purgeLog(before: number): Promise<number>;
+  /** Newest first. */
+  events(q: EventQuery): Promise<LogEvent[]>;
+
+  putImage(img: StoredImage): Promise<void>;
+  getImage(id: Id): Promise<StoredImage | null>;
+  deleteImage(id: Id): Promise<void>;
+
+  /** Users' feedback, for the admins. */
+  createFeedback(f: Feedback): Promise<void>;
+  /** Newest first; only this user's with `userId`. */
+  listFeedback(q?: { userId?: Id; limit?: number }): Promise<Feedback[]>;
+  updateFeedback(id: Id, fn: (f: Feedback) => Feedback): Promise<Feedback | null>;
+  deleteFeedback(id: Id): Promise<void>;
+
+  /** The table type catalog's own entries (the built-in ones are in shared/tableTypes.ts) and the requests. */
+  listTableTypes(): Promise<TableType[]>;
+  putTableType(t: TableType): Promise<void>;
+  deleteTableType(id: Id): Promise<void>;
+
+  /** Games played at bookings (PLAN.md 16.), newest first. */
+  createGame(g: Game): Promise<void>;
+  getGame(id: Id): Promise<Game | null>;
+  updateGame<R>(id: Id, fn: (g: Game) => R): Promise<{ game: Game; result: R } | null>;
+  listGames(q: GameQuery): Promise<Game[]>;
+  /** The local players' nicknames go from games before this time; returns how many changed. */
+  clearLocalNames(before: number): Promise<number>;
+}
+
+export interface GameQuery {
+  userId?: Id;
+  bookingId?: Id;
+  from?: number;
+  limit?: number;
+}

@@ -10,7 +10,7 @@ import { BarStatus, Card, ErrorBox, HiddenTag, Loading, fromHere, SPORT_ICONS, S
 import { imgUrl } from '../images';
 import { fmtLength, fmtTime } from '../format';
 import { useMe, usePoll } from '../hooks';
-import { EventList } from './Event';
+import { EventList } from './event';
 import { GamesToConfirm } from './Game';
 import { scannedRoute } from '../links';
 import { Scanner } from '../Scanner';
