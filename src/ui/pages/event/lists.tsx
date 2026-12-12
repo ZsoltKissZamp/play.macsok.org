@@ -1,6 +1,6 @@
 // The lists of events: on the home, location and bar pages, the archive, and one's own.
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { NowView, PlayEventSummary } from '../../../../shared/api';
 import { ARCHIVE_PAGE } from '../../../../shared/types';
 import { api } from '../../../api';
@@ -53,11 +53,52 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
   );
 }
 
-/** Upcoming events: everywhere, or of one location (with a "new event" button for its organizers). */
-export function EventList({ locationId, manage = false }: { locationId?: string; manage?: boolean }) {
+/** "New event", of the location given or, when there are more, of the one chosen here. */
+function NewEvent({ locations }: { locations: Array<{ id: string; name?: string }> }) {
+  const t = useT();
+  const nav = useNavigate();
+  const { pathname, search } = useLocation();
+  const [chosen, setChosen] = useState('');
+  const path = (id: string) => `/l/${locKey(id)}/events/new`;
+  const state = fromHere(pathname + search);
+  if (locations.length === 1)
+    return (
+      <Link className="btn btn-sm btn-primary" to={path(locations[0].id)} state={state}>
+        {t('ev_new')}
+      </Link>
+    );
+  return (
+    <form
+      className="row"
+      onSubmit={(e) => {
+        e.preventDefault();
+        nav(path(chosen), { state });
+      }}
+    >
+      <select name="eventLocation" aria-label={t('t_location')} required value={chosen} onChange={(e) => setChosen(e.target.value)}>
+        <option value="">{t('t_location')}…</option>
+        {locations.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.name}
+          </option>
+        ))}
+      </select>
+      <button className="btn btn-sm btn-primary" disabled={!chosen}>
+        {t('ev_new')}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * Upcoming events: everywhere, or of one location. With a "new event" button for the organizers of
+ * the location (`manage`), or for the admins at any of `locations`.
+ */
+export function EventList({ locationId, manage = false, locations }: { locationId?: string; manage?: boolean; locations?: Array<{ id: string; name: string }> }) {
   const t = useT();
   const me = useMe();
   const q = locationId ? `?locationId=${encodeURIComponent(locationId)}` : '';
+  const at = locations ?? (manage && locationId ? [{ id: locationId }] : []);
   const list = usePoll(() => api<PlayEventSummary[]>('GET', `/events${q}`), [q, me?.user?.id], 30000);
   // Past events are for logged-in users.
   const archive = me?.user ? (
@@ -66,16 +107,12 @@ export function EventList({ locationId, manage = false }: { locationId?: string;
     </p>
   ) : null;
   if (!list.data) return null;
-  if (!list.data.length && !manage) return archive;
+  if (!list.data.length && !at.length) return archive;
   return (
     <>
       <div className="row between">
         <h2>{t('ev_title')}</h2>
-        {manage && locationId && (
-          <Link className="btn btn-sm btn-primary" to={`/l/${locKey(locationId)}/events/new`}>
-            {t('ev_new')}
-          </Link>
-        )}
+        {at.length > 0 && <NewEvent locations={at} />}
       </div>
       <ErrorBox error={list.error} />
       {list.data.length === 0 && <p className="muted">{t('ev_none')}</p>}

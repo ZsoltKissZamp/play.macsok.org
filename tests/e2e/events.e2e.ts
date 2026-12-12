@@ -162,3 +162,30 @@ test('"My event" in the header opens it without "Back"; from a list "Back" leads
   await player.reload();
   await expect(player.locator('.back-link')).toBeVisible();
 });
+
+test('a new event from the admin pages: for a chosen location, or on the location’s own page', async ({ as }) => {
+  const page = await as('admin');
+  // A second location, so that there is one to choose.
+  const { location } = await call<{ location: { id: string } }>(page, 'POST', '/admin/locations', { name: 'Másik klub', public: false });
+  await page.goto('/#/admin');
+  await page.getByRole('tab', { name: 'Események' }).click();
+  const create = page.getByRole('button', { name: 'Új esemény' });
+  await expect(create).toBeDisabled();
+  await page.locator('select[name=eventLocation]').selectOption({ label: 'Másik klub' });
+  await create.click();
+  await expect(page.locator('.ev-form')).toContainText('Másik klub');
+  // "Back" leads to the tab it was opened from.
+  await page.locator('.back-link').click();
+  await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
+  await call(page, 'POST', `/admin/locations/${location.id}/delete`);
+
+  await page.goto(`/#/admin/l/${SLUG}?tab=events`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('link', { name: 'Új esemény' }).click();
+  await page.locator('input[name=name]').fill('Admin kupa');
+  const next = page.getByRole('button', { name: /Tovább/ });
+  await next.click();
+  await next.click();
+  await page.locator('.ev-form button[type=submit], .ev-form .btn-primary').last().click();
+  await expect(page.locator('main h1')).toContainText('Admin kupa');
+});

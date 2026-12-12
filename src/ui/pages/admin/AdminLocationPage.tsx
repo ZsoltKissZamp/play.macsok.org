@@ -12,6 +12,7 @@ import { BackLink, Card, ErrorBox, fromHere, HiddenBadge, Loading, SportLabel, S
 import { fmtDateTime, lockKey } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { locKey, useLocId } from '../../lib/where';
+import { EventList } from '../event';
 import { FeaturesCard } from './Features';
 import { LocationUsers } from './LocationUsers';
 import { OfficialBox } from './OfficialBox';
@@ -243,6 +244,7 @@ export function AdminLocationPage() {
               </>
             ),
           },
+          { id: 'events', label: t('ev_title'), content: <EventList locationId={id} manage /> },
           {
             id: 'staff',
             label: t('tab_staff'),

@@ -10,6 +10,7 @@ import { BarStatus, Card, ErrorBox, fromHere, HiddenTag, Loading, UnofficialTag 
 import { fmtDateTime } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
+import { EventList } from '../event';
 import { SignupSources } from './signups';
 import { AdminTableTypes } from './tableTypes';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
@@ -138,6 +139,7 @@ export function AdminHomePage() {
               </>
             ),
           },
+          { id: 'events', label: t('ev_title'), content: <EventList locations={mine ?? []} /> },
           {
             id: 'new',
             label: t('admin_new_location'),
