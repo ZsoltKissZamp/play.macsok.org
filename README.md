@@ -56,17 +56,19 @@ npm install
 npm run dev:server      # API a 3002-es porton, adatok a server-data.json-ban, admin: ADMIN_EMAILS
 npm run dev             # app: http://localhost:5174
 npm test                # szabályok és API (vitest)
-npm run e2e             # böngészős tesztek a lefordított appon (Playwright, e2e/)
+npm run e2e             # böngészős tesztek a lefordított appon (Playwright, tests/e2e/)
 npm run typecheck
 ```
 
 A kód felépítése (egy mappa `index.ts`-e mondja meg, mit ad ki magából):
 
-- `server/app/`: az API. `routes/` témánként egy fájl, `context/` a közös részek (jogosultság, helyszín betöltése és módosítása, levelek, napló), `middleware.ts` a minden kérésre érvényes rész, `test/` az API tesztjei.
+- `server/app/`: az API. `routes/` témánként egy fájl, `context/` a közös részek (jogosultság, helyszín betöltése és módosítása, levelek, napló), `middleware.ts` a minden kérésre érvényes rész.
 - `server/mail/`: a kimenő levelek szövege és küldése.
 - `server/storage/`: az adattárolás, `mysql.ts` élesben, `memory.ts` fejlesztéskor és a tesztekben.
 - `shared/`: a szerver és a felület közös szabályai; `shared/types/` az adatok, `shared/api/` az API válaszai, `shared/logic/` a foglalás, a sor és a pult, `shared/events/` az események, `shared/engine/` a versenyek.
 - `src/ui/pages/`: az oldalak; a nagyobbak külön mappában (`event`, `admin`, `bar`, `tournament`). `src/ui/tournament/` a versenynézetek, `src/ui/styles/` a stílusok (a sorrendjük számít, lásd `index.css`).
+
+Minden teszt a `tests/` mappában van, csoportonként: `api/` (a szerver végpontjai), `rules/` (foglalás, helyszín, asztalok, játékok, statisztika), `events/` (események, meccssor), `engine/` (versenyrendszerek), `storage/`, `ui/` (nyelvek, linkek, telepítés), `e2e/` (böngészős), `helpers/` (közös segédek). Egy csoport külön: `npx vitest run tests/api`.
 
 A böngészős tesztek saját szervert indítanak (3977-es port, `E2E_PORT`) friss adatokkal egy ideiglenes mappában; a dev szervert és a `server-data.json`-t nem érintik. Első használat előtt egyszer: `npx playwright install --only-shell chromium`. A GitHub is lefuttatja őket feltöltéskor: ha valamelyik elbukik, az új verzió nem kerül ki.
 
@@ -75,7 +77,7 @@ Helyi tesztadatok (admin, pultos, két játékos, egy helyszín három asztallal
 SMTP nélkül a leveleket (megerősítés, jelszó) a szerver a konzolra írja: onnan lehet kimásolni a linket.
 
 Böngészős végigjátszás a megépített appon: `npm run build && npm run build:server`, a `dist/` mappát másold `dist-server/public` néven a `dist-server/app.js` mellé, majd indítsd el ezt a szervert `PORT=3102 PUBLIC_URL=http://localhost:3102 ADMIN_EMAILS=boss@x.hu DATA_FILE=…` beállítással. Ezután:
-`node tools/e2e.mjs <a szerver log fájlja> <képernyőkép-mappa>`. A Playwrightot a `PLAYWRIGHT` környezeti változó, a Chromiumot a `CHROME` jelöli ki.
+`node tests/e2e/playthrough.mjs <a szerver log fájlja> <képernyőkép-mappa>`. A Playwrightot a `PLAYWRIGHT` környezeti változó, a Chromiumot a `CHROME` jelöli ki.
 
 ## Telepítés (Plesk, play.macsok.org)
 

@@ -6,7 +6,7 @@ const PORT = Number(process.env.E2E_PORT ?? 3977);
 const URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
-  testDir: 'e2e',
+  testDir: 'tests/e2e',
   // Not *.test.ts: those are vitest's.
   testMatch: '*.e2e.ts',
   // One server and one set of data for all of them.
@@ -25,7 +25,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'node e2e/server.mjs',
+    command: 'node tests/e2e/server.mjs',
     env: { PORT: String(PORT) },
     // Its own word, not a look at the port: under WSL a connection to a closed port can hang.
     wait: { stdout: /listening on \d+/ },
