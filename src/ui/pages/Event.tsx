@@ -20,6 +20,7 @@ import { useT, type Key, type T } from '../../i18n';
 import { BackLink, Card, ErrorBox, Loading, Qr, Tag, UnofficialTag } from '../components';
 import { fmtDateTime, fmtTime } from '../format';
 import { useAction, useMe, useNow, usePoll } from '../hooks';
+import { PlayQueue } from '../PlayQueue';
 import { modeLabel } from '../tournament';
 
 /** The link in an event's QR code; with the invitation's secret, its invitation link. */
@@ -395,6 +396,8 @@ export function EventPage() {
               </Link>
             </Card>
           )}
+
+          {ev.queue && <PlayQueue eventId={ev.id} q={ev.queue} canManage={ev.canManage} onChange={res.set} />}
 
           {(ev.tournaments.length > 0 || (ev.canManage && (ev.status === 'published' || ev.status === 'finished'))) && (
             <Card>

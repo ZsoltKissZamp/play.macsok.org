@@ -25,6 +25,7 @@ import { useT } from '../../i18n';
 import { Card, ErrorBox, Loading } from '../components';
 import { PastLogin } from './Event';
 import { useAction, useMe, usePoll } from '../hooks';
+import { PlayQueue } from '../PlayQueue';
 import {
   Bracket,
   RoundList,
@@ -188,6 +189,9 @@ export function TournamentPage() {
           onEnter={() => setEditing(myMatch.id)}
           onConfirm={(sets) => save(myMatch.id, sets)}
         />
+      )}
+      {running && res.data.queue && (
+        <PlayQueue eventId={event.id} q={res.data.queue} canManage={canManage} onChange={() => void res.reload()} />
       )}
       {outcome === 'disputed' && <div className="alert alert-warn">{t('tn_outcome_disputed')}</div>}
       {outcome === 'confirmed' && <div className="alert alert-ok">{t('tn_outcome_confirmed')}</div>}

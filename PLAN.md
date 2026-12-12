@@ -540,3 +540,18 @@ Döntések:
 
 **Kiegészítés (2026-12-11): „Nem jönnek” lista a szervezőknek.** Az esemény oldalán a szervezők (admin, a helyszín pultosai és helyszín-adminjai) külön kártyán látják, ki lépett vissza, ki lépett le a várólistáról, ki utasította el a meghívót, és kit vettek le a listáról, időponttal (`Participant.leftAt`, `leftFrom`; a korábbi visszalépéseknél az idő hiányzik). A játékosok nem látják.
 
+## 19. Közös meccssor, szünet, halasztás (2026-12-12) – 1. fázis kész
+
+Kérés: egy eseményen belül több verseny is futhasson ugyanazon az asztalon, és ha valakinek ki kell mennie, jöhessen előre egy másik meccs.
+
+Döntések:
+- Egy esemény összes futó versenye egy közös sorból kap asztalt: a felszabaduló asztalra az első játszható meccs kerül. A versenyek felváltva jönnek. Aki játszik, azt máshová nem hívja a rendszer.
+- „Szünetet kérek” (5, 10, 15 perc, „Visszajöttem”): közben a játékos meccsei hátrébb kerülnek. A már kiírt meccse visszamegy a sor elejére, kivéve, ha valamelyik fél már beírta az eredményt.
+- Korlátok: játékosonként és versenyenként 2 saját szünet (a szervező által adott nem számít bele). Egy meccs legfeljebb 3 „kört” (kör: a verseny minden asztala egyszer), vagy 15 percet csúszhat, utána az övé a következő szabad asztal, és a hiányzó neve pirossal látszik. Automatikus kiesés vagy gépi vereség nincs.
+- A szervező: „Később” (egy hellyel hátrébb; asztalról a következő játszható meccs jön helyette), „Most ez jön” (előre, akkor is, ha valaki szüneten van).
+- Fordulós rendszernél csak az aktuális forduló meccsei vannak a sorban, kieséses rendszernél csak azok, ahol mindkét fél ismert. DYP-párba nem ugrik be helyettes.
+- A szüneteket nem naplózzuk, és az utolsó futó verseny lezárásakor törlődnek.
+
+**Kész (2026-12-12):** `shared/playQueue.ts` (tesztek: `shared/playQueue.test.ts`), a szerver minden eseményváltozás után lefuttatja (`changeEvent`), a lejárt szünetet az első lekérés zárja le. Végpontok: `POST`/`DELETE /api/events/:id/break`, `…/participants/:uid/break`, `POST /api/events/:id/queue`. Felület: `src/ui/PlayQueue.tsx` az esemény és a verseny oldalán.
+
+**2. fázis (terv):** verseny indítása foglaláson belül, ugyanezzel a sorral.

@@ -428,6 +428,8 @@ export interface PlayEventView {
   /** The viewer's next (or current) match in a running tournament. */
   myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string };
   tournaments: TournamentSummary[];
+  /** Logged-in viewers, while a tournament runs: the matches of all of them. */
+  queue?: PlayQueueView;
   /** The viewer was invited (or came with the invitation link): may sign up to an invitation-only event. */
   invited: boolean;
   /** For organizers: the secret of the invitation link (/?e=<id>&i=<token>). */
@@ -473,9 +475,43 @@ export interface TournamentRes {
   disputes: Id[];
   /** The event's rule for players' results. */
   resultConfirm: ResultConfirm;
+  /** Logged-in viewers, while a tournament runs. */
+  queue?: PlayQueueView;
   /** Changes with every change of the event: polling sends it back and gets `unchanged`. */
   version: number;
   serverNow: number;
+}
+
+export interface PlayQueueRow {
+  tournamentId: Id;
+  tournamentName: string;
+  matchId: Id;
+  sides: [string, string];
+  /** On this table now. */
+  tableName?: string;
+  /** Its players on a break. */
+  away: string[];
+  /** It waited as long as it may: it goes on (or stays on) a table although someone is missing. */
+  overdue: boolean;
+  mine: boolean;
+  position?: number;
+}
+
+/** The event's common queue of matches (PLAN.md 19). */
+export interface PlayQueueView {
+  /** More tournaments run: each match says which it belongs to. */
+  several: boolean;
+  now: PlayQueueRow[];
+  next: PlayQueueRow[];
+  /** All the waiting ones. */
+  waiting: number;
+  /** The viewer plays in a running tournament: may ask for a break. */
+  plays: boolean;
+  breakUntil?: number;
+  breaksLeft: number;
+  breaks: Array<{ userId: Id; name: string; until: number }>;
+  /** For organizers: who can be given a break. */
+  people?: Array<{ userId: Id; name: string }>;
 }
 
 export interface PlayEventRes {

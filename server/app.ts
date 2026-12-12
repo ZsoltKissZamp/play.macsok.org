@@ -41,6 +41,7 @@ import { cleanJpeg } from '../shared/images';
 import * as L from '../shared/logic';
 import * as O from '../shared/official';
 import * as G from '../shared/games';
+import * as Q from '../shared/playQueue';
 import { applyTableInfo, parseTableInfo, sportOf, type TableInfoInput } from '../shared/tableInfo';
 import * as TT from '../shared/tableTypes';
 import { computeUserStats, SESSION_KINDS } from '../shared/stats';
@@ -713,6 +714,7 @@ export function createApp(cfg: AppConfig): Hono {
         participation: ev.participants.find((p) => p.userId === u.id) ?? null,
         interestedAt: ev.interested?.find((x) => x.userId === u.id) ? new Date(ev.interested.find((x) => x.userId === u.id)!.at).toISOString() : null,
         resultsEntered: (ev.matchReports ?? []).filter((r) => r.userId === u.id),
+        breaks: (ev.breaks ?? []).filter((b) => b.userId === u.id).map((b) => ({ at: new Date(b.at).toISOString(), until: new Date(b.endedAt ?? b.until).toISOString() })),
       })),
       stats: computeUserStats(
         u.id,
@@ -2289,12 +2291,14 @@ export function createApp(cfg: AppConfig): Hono {
   }
 
   async function loadEvent(c: Context, token?: string | null): Promise<{ ev: PlayEvent; doc: LocationDoc; u: User | null }> {
-    const ev = (await storage.getPlayEvent(c.req.param('id') ?? '')) ?? fail('err_not_found', 404);
+    let ev = (await storage.getPlayEvent(c.req.param('id') ?? '')) ?? fail('err_not_found', 404);
     const doc = await loadDoc(ev.locationId);
     const u = await currentUser(c);
     if (!canSeeEvent(u, ev, doc, token ?? c.req.query('i'))) fail('err_not_found', 404);
     // Past events (and their results) are for logged-in users.
     if (!u && ev.endsAt <= now()) fail('err_login_required', 401);
+    // A break ran out since: whoever looks first moves the matches on.
+    if (Q.scheduleDue(ev, now())) ev = (await changeEvent(ev.id, () => undefined)).ev;
     return { ev, doc, u };
   }
   async function needManager(c: Context) {
@@ -2307,7 +2311,9 @@ export function createApp(cfg: AppConfig): Hono {
   async function changeEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R }> {
     const r = await storage.updatePlayEvent(id, (ev) => {
       const before = ev.updatedAt;
+      const tables = Q.tablesNow(ev);
       const result = fn(ev);
+      Q.schedule(ev, now(), tables);
       ev.updatedAt = Math.max(now(), before + 1, ev.updatedAt);
       return result;
     });
@@ -2608,6 +2614,45 @@ export function createApp(cfg: AppConfig): Hono {
     return c.json(await eventRes(old.id, u));
   });
 
+  /** "I need a break": their matches step back meanwhile (PLAN.md 19). Not logged. */
+  app.post('/api/events/:id/break', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    if (u.status === 'banned') fail('err_banned', 403);
+    limit(actionLimit(u.id));
+    const b = await body<{ minutes?: unknown }>(c);
+    await changeEvent(old.id, (ev) => Q.takeBreak(ev, u.id, b.minutes, now()));
+    return c.json(await eventRes(old.id, u));
+  });
+  app.delete('/api/events/:id/break', async (c) => {
+    const { ev: old } = await loadEvent(c);
+    const u = await needUser(c);
+    await changeEvent(old.id, (ev) => Q.endBreak(ev, u.id, now()));
+    return c.json(await eventRes(old.id, u));
+  });
+  /** The organizer does it for someone without a phone at hand. */
+  app.post('/api/events/:id/participants/:uid/break', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const b = await body<{ minutes?: unknown }>(c);
+    await changeEvent(old.id, (ev) => Q.takeBreak(ev, c.req.param('uid'), b.minutes, now(), true));
+    return c.json(await eventRes(old.id, u));
+  });
+  app.delete('/api/events/:id/participants/:uid/break', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    await changeEvent(old.id, (ev) => Q.endBreak(ev, c.req.param('uid'), now()));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  /** The organizer moves a match in the common queue: to the front, or one place back. */
+  app.post('/api/events/:id/queue', async (c) => {
+    const { ev: old, u } = await needManager(c);
+    const b = await body<{ matchId?: unknown; move?: unknown }>(c);
+    const matchId = isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request');
+    if (b.move !== 'next' && b.move !== 'later') fail('err_bad_request');
+    await changeEvent(old.id, (ev) => (b.move === 'next' ? Q.callMatch : Q.postponeMatch)(ev, matchId, now()));
+    return c.json(await eventRes(old.id, u));
+  });
+
   async function tournamentRes(eventId: Id, tid: Id, u: User | null): Promise<TournamentRes> {
     const ev = (await storage.getPlayEvent(eventId)) ?? fail('err_not_found', 404);
     const doc = await loadDoc(ev.locationId);
@@ -2619,6 +2664,7 @@ export function createApp(cfg: AppConfig): Hono {
       reports: E.reportsOf(ev, tid).map((r) => ({ matchId: r.matchId, side: r.side, name: r.name, sets: r.sets, at: r.at, staff: r.side === null })),
       disputes: E.disputedMatches(ev, tid),
       resultConfirm: E.resultConfirmOf(ev),
+      queue: u ? Q.queueView(ev, doc, u.id, canManage(u, doc), now()) : undefined,
       version: ev.updatedAt,
       serverNow: now(),
     };

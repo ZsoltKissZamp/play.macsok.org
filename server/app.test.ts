@@ -1906,6 +1906,52 @@ describe('API', () => {
     s.tick(6 * 3600_000);
     expect(await now(anna)).toEqual([]);
   });
+
+  it('the common match queue (PLAN.md 19.): one table, two tournaments, a break, the organizer moves', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const cs = [];
+    for (const n of ['anna', 'bela', 'cili', 'dani']) cs.push(await s.player(n));
+    const [anna, bela, cili] = cs;
+    const loc = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json.location;
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const ev = (await boss<PlayEventRes>('POST', '/api/events', { locationId: loc.id, type: 'tournament', name: 'Kupa', startsAt: t0 + 600_000, endsAt: t0 + 4 * 3600_000, tableIds: [], setupMin: 0, capacity: null, teamForm: 'single', access: 'open' })).json.event;
+    const url = `/api/events/${ev.id}`;
+    await boss('PATCH', url, { status: 'published' });
+    const ids: string[] = [];
+    for (const c of cs) ids.push((await c<MeRes>('GET', '/api/me')).json.user!.id);
+    for (const userId of ids) await boss('POST', `${url}/participants`, { userId });
+    expect((await anna<{ error: string }>('POST', `${url}/break`, { minutes: 5 })).json.error).toBe('err_break_none');
+    const mk = (name: string, playerIds: string[]) =>
+      boss<TournamentRes>('POST', `${url}/tournaments`, { name, mode: 'round_robin', formation: 'single', playerIds, tableIds: [loc.tables[0].id], settings: { goalsToWin: 5 } });
+    const one = (await mk('Egy', ids.slice(0, 2))).json.tournament.id;
+    await mk('Két', ids.slice(2));
+    const q = async (c: typeof anna) => (await c<PlayEventRes>('GET', url)).json.event.queue!;
+    expect((await q(anna)).now.map((x) => x.tournamentName)).toEqual(['Egy']);
+    expect((await q(anna)).next).toMatchObject([{ tournamentName: 'Két', position: 1, mine: false }]);
+    expect((await anonGet(s, url)).event.queue).toBeUndefined();
+
+    // Anna has to go: Cili and Dani play. She is seen as away; only organizers see whom to send.
+    const r = (await anna<PlayEventRes>('POST', `${url}/break`, { minutes: 5 })).json.event.queue!;
+    expect(r).toMatchObject({ plays: true, breaksLeft: 1, now: [{ tournamentName: 'Két' }], next: [{ away: ['anna'], mine: true }] });
+    expect(r.people).toBeUndefined();
+    expect((await q(boss)).people).toHaveLength(4);
+    expect((await bela<PlayEventRes>('GET', url)).json.event.myMatch).toMatchObject({ tableName: null });
+    expect((await bela('POST', `${url}/participants/${ids[2]}/break`, { minutes: 5 })).status).toBe(403);
+    expect((await bela('POST', `${url}/queue`, { matchId: r.next[0].matchId, move: 'next' })).status).toBe(403);
+
+    // Cili is sent on a break too: nobody can play. Anna's time is up: the first look puts her match on.
+    expect((await boss<PlayEventRes>('POST', `${url}/participants/${ids[2]}/break`, { minutes: 15 })).json.event.queue!.now).toEqual([]);
+    s.tick(5 * 60_000);
+    expect((await bela<TournamentRes>('GET', `${url}/tournaments/${one}`)).json.queue!.now).toMatchObject([{ tournamentName: 'Egy', away: [] }]);
+    // The other one is called although Cili is away, then "later" swaps them.
+    const other = (await q(boss)).next[0].matchId;
+    await boss('POST', `${url}/queue`, { matchId: other, move: 'next' });
+    const swapped = await boss<PlayEventRes>('POST', `${url}/queue`, { matchId: (await q(boss)).now[0].matchId, move: 'later' });
+    expect(swapped.json.event.queue!.now).toMatchObject([{ matchId: other, away: ['cili'], overdue: true }]);
+    expect((await cili<PlayEventRes>('DELETE', `${url}/break`)).json.event.queue!.now[0]).toMatchObject({ away: [], overdue: false });
+    expect((await boss('POST', `${url}/queue`, { matchId: other, move: 'up' })).status).toBe(400);
+  });
 });
 
 async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {

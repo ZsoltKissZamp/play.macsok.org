@@ -783,3 +783,15 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .gm-me { font-weight: 600; }
 .gm-score { margin: 0 0.4rem; }
 .gm-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+/* the event's common match queue */
+.list li.pq-row { display: grid; grid-template-columns: minmax(28px, max-content) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.pq-place { color: var(--muted); font-weight: 600; }
+.pq-match { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pq-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.pq-mine .pq-match b { color: var(--accent); }
+.pq-overdue { color: var(--danger); font-weight: 600; }
+.pq-break { display: flex; flex-direction: column; gap: 8px; align-items: stretch; border-top: 1px solid var(--line); padding-top: 12px; }
+.pq-break > .btn { align-self: flex-start; }
+.pq-break select { width: auto; flex: 1 1 140px; min-width: 0; }
+@media (max-width: 520px) { .pq-actions { grid-column: 2 / -1; justify-content: flex-start; } }

@@ -20,6 +20,7 @@ import type { Rng } from './engine/util';
 import { fail, Fail } from './errors';
 import { checkEventForm, EVENT_FIELDS } from './eventForm';
 import { isOfficial } from './official';
+import { queueView } from './playQueue';
 import {
   CHECKIN_MIN,
   EVENT_MODES,
@@ -587,10 +588,11 @@ export function checkNoDisputes(ev: PlayEvent, tid: Id) {
 }
 
 /** The user's match now in a running tournament: the first one of theirs that is waiting. */
-function myMatchIn(t: Tournament, loc: LocationDoc, userId: Id): PlayEventView['myMatch'] {
+function myMatchIn(t: Tournament, loc: LocationDoc, userId: Id, queue: Id[] = []): PlayEventView['myMatch'] {
+  const place = (id: Id) => (queue.includes(id) ? queue.indexOf(id) : queue.length);
   const m = t.matches
     .filter((x) => x.status === 'pending' && !x.bye && x.sides.every((s) => s.participantIds.length) && sideOf(t, x.id, userId) !== null)
-    .sort((a, b) => Number(!!b.tableId) - Number(!!a.tableId) || a.round - b.round)[0];
+    .sort((a, b) => Number(!!b.tableId) - Number(!!a.tableId) || place(a.id) - place(b.id) || a.round - b.round)[0];
   if (!m) return undefined;
   const opponent = m.sides[1 - sideOf(t, m.id, userId)!].participantIds.map((id) => t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ');
   return {
@@ -602,13 +604,12 @@ function myMatchIn(t: Tournament, loc: LocationDoc, userId: Id): PlayEventView['
   };
 }
 
-/** The viewer's match now, in the first running tournament where they have one. */
+/** The viewer's match now: one on a table first, then the one called next, in any running tournament. */
 export function myMatch(ev: PlayEvent, loc: LocationDoc, userId: Id): PlayEventView['myMatch'] {
-  for (const t of ev.tournaments ?? []) {
-    const m = t.status === 'running' ? myMatchIn(t, loc, userId) : undefined;
-    if (m) return m;
-  }
-  return undefined;
+  const queue = ev.queue ?? [];
+  return (ev.tournaments ?? [])
+    .flatMap((t) => (t.status === 'running' && myMatchIn(t, loc, userId, queue)) || [])
+    .sort((a, b) => Number(!!b.tableName) - Number(!!a.tableName) || queue.indexOf(a.matchId) - queue.indexOf(b.matchId))[0];
 }
 
 /** A tournament may run past the event's end; one nobody closed is not "now" for ever. */
@@ -620,7 +621,7 @@ export function tournamentsNow(ev: PlayEvent, loc: LocationDoc, userId: Id, now:
   return (ev.tournaments ?? [])
     .filter((t) => t.status === 'running' && t.participants.some((p) => p.playerIds.includes(userId)))
     .map((t) => {
-      const m = myMatchIn(t, loc, userId);
+      const m = myMatchIn(t, loc, userId, ev.queue);
       return {
         kind: 'tournament',
         locationName: loc.name,
@@ -747,6 +748,7 @@ export function eventView(
     checkedIn: ev.participants.filter((p) => isActive(p) && p.checkedInAt).length,
     myMatch: viewerId ? myMatch(ev, loc, viewerId) : undefined,
     tournaments: (ev.tournaments ?? []).map(tournamentSummary),
+    queue: viewerId ? queueView(ev, loc, viewerId, canManage, now) : undefined,
     invited: invitedMe,
     // Who is coming is for registered players only, as with intents.
     participants: viewerId ? list : undefined,

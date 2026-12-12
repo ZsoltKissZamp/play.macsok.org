@@ -76,6 +76,10 @@ export function anonymizeEvent(ev: PlayEvent, userId: Id, oldName: string): bool
       r.name = DELETED_NAME;
       changed = true;
     }
+  if (ev.breaks?.some((b) => b.userId === userId)) {
+    ev.breaks = ev.breaks.filter((b) => b.userId !== userId);
+    changed = true;
+  }
   // Interest in a draft: simply gone.
   if (ev.interested?.some((x) => x.userId === userId)) {
     ev.interested = ev.interested.filter((x) => x.userId !== userId);

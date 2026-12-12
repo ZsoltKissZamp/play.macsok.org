@@ -459,6 +459,24 @@ export interface PlayEvent {
   announced?: true;
   /** Who is interested in an announced draft: signed up for them when it is published. */
   interested?: EventInterest[];
+  /** While tournaments run (PLAN.md 19): the matches waiting for a table, of all of them, in order. */
+  queue?: Id[];
+  /** By match: how often others went before it because of a break, since when; called: by the organizer. */
+  skips?: Record<Id, { n: number; at: number; called?: true }>;
+  /** Players' short breaks; gone once no tournament runs. */
+  breaks?: EventBreak[];
+}
+
+export interface EventBreak {
+  userId: Id;
+  at: number;
+  until: number;
+  /** Came back, or the time was up. */
+  endedAt?: number;
+  /** Given by the organizer: does not count against the player's own. */
+  staff?: true;
+  /** The running tournaments they played in then. */
+  tournamentIds: Id[];
 }
 
 export interface EventInterest {
