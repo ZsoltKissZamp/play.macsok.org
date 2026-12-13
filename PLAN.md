@@ -312,7 +312,7 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 
 **Versenynap.** Jelenlét QR-ral vagy a pultnál pipálva → a szervező vagy a pult a bejelentkezettekkel indítja a versenyt (Sevent-varázsló, az esemény asztalaival) → élő szinkron. Eredményt a szervező és a pult bármelyik meccshez, a játékos a saját meccséhez írhat; eltérő beírásnál vitatott, a szervező dönt; minden név szerint naplózva.
 
-**E-mailek.** Meghívó, visszaigazolás, várólistáról bekerülés, módosítás/lemondás, emlékeztető 24 órával előtte (Plesk ütemezett feladat hívja a titkos `/api/cron`-t).
+**E-mailek.** Meghívó, visszaigazolás, várólistáról bekerülés, módosítás/lemondás, emlékeztető 24 órával előtte (a szerver óránként magától, `server/app/context/chores.ts`; kívülről a titkos `/api/cron` is indítja).
 
 **Fázisok.**
 1. Esemény-alap: adatmodell, szerkesztés, közzététel, nyílt jelentkezés várólistával és párokkal, asztalzárolás és foglalási korlát, esemény oldala, esemény-QR és nyomtatható plakát. **Kész (2026-12-09):** `shared/events.ts` (szabályok, tiszta függvények), `play_event_docs` tábla / `playEvents` a JSON-fájlban, `/api/events…` végpontok, az esemény foglalása a helyszín dokumentumában (`eventHolds`: az asztal „Zárolt – Rendezvény”, a foglalás és a hosszabbítás csak az előkészítés előtt érhet véget), esemény oldala (`/e/:id`, `/?e=`), plakát, űrlap (a Pult-nézetből és az esemény oldaláról), listák a Főoldalon, a Helyszínen és a Pultnál.

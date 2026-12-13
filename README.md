@@ -110,14 +110,14 @@ Környezeti változók:
 | `ADMIN_EMAILS` | vesszővel elválasztva; ezek a regisztrált felhasználók mindig adminok (a felületről nem fokozhatók le) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | kimenő levelek (a Plesk postafiókja is jó, pl. `play@macsok.org`) |
 | `PUBLIC_URL` | alapértelmezés: `https://play.macsok.org` |
-| `CRON_SECRET` | legalább 16 karakteres véletlen szöveg; nélküle az emlékeztető-végpont (`/api/cron`) ki van kapcsolva |
+| `CRON_SECRET` | legalább 16 karakteres véletlen szöveg; nem kötelező: csak a kívülről hívható `/api/cron` végponthoz kell, nélküle az ki van kapcsolva |
 | `TIME_ZONE` | a levelekben szereplő időpontok időzónája, alapértelmezés: `Europe/Bucharest` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | „Folytatás Google-fiókkal”: Google Cloud → Google Auth Platform → Clients (Web application), átirányítási cím: `https://play.macsok.org/api/auth/google/callback`. Nélkülük a gomb nem jelenik meg. |
 
 Ezután: **Node.js aktivieren**, és minden deploy után **App neu starten**. Ellenőrzés: `https://play.macsok.org/api/health` → `{"ok":true}`.
 
-Esemény-emlékeztetők (24 órával a kezdés előtt): a Pleskben **Geplante Aufgaben → Aufgabe hinzufügen → URL abrufen**, óránként: `https://play.macsok.org/api/cron?key=<CRON_SECRET>`. Többszöri hívás sem küld kétszer emlékeztetőt.
+Óránkénti teendők (esemény-emlékeztető 24 órával a kezdés előtt, a lejárt naplók, visszajelzések, hibafotók és lokális becenevek törlése): a futó szerver magától elvégzi őket, indulás után az első alkalommal fél percen belül. Ütemezett feladat nem kell hozzá. Ha senki nem használja az appot, a tárhely leállíthatja a szervert, és ilyenkor a teendők a következő látogatásig várnak; a pontos emlékeztetőkhöz hívja valami rendszeresen a `https://play.macsok.org/api/health` címet (kulcs nem kell hozzá). Kívülről is indítható: `https://play.macsok.org/api/cron?key=<CRON_SECRET>`; többszöri hívás sem küld kétszer emlékeztetőt.
 
-Az időhöz kötött értesítéseket (lejáró foglalás, sorra kerülés) a szerver 20 másodpercenként és minden kérésnél nézi. Ha senki nem használja az appot, a Plesk leállíthatja; hogy ilyenkor se maradjon el értesítés, vegyél fel egy percenkénti **URL abrufen** feladatot erre: `https://play.macsok.org/api/health`.
+Az időhöz kötött értesítéseket (lejáró foglalás, sorra kerülés) a szerver 20 másodpercenként és minden kérésnél nézi. Leállított szervernél ezek is elmaradnak: ezért érdemes a `/api/health` címet percenként hívni (a Pleskben **Geplante Aufgaben → URL abrufen**, ahol van; különben bármely ingyenes figyelőszolgáltatással).
 
 Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Admin oldalon hozd létre a helyszínt az asztalokkal együtt. Nyomtasd ki a QR-matricákat. Ha a pultos már regisztrált, a létrehozáskor megadhatod az e-mail-címét; különben később, az Admin → Felhasználók oldalon. További pultosokat az Admin → Felhasználók oldalon lehet hozzárendelni; a pult eszközén mindenki a saját fiókjával lép be.

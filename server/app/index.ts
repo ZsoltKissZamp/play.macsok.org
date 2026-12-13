@@ -23,6 +23,9 @@ export function createApp(cfg: AppConfig): Hono {
   adminRoutes(app, ctx);
   eventRoutes(app, ctx);
   cronRoutes(app, ctx);
-  cfg.every?.(20_000, () => void ctx.pushDue());
+  cfg.every?.(20_000, () => {
+    void ctx.pushDue();
+    void ctx.choresDue();
+  });
   return app;
 }

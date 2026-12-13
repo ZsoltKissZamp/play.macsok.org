@@ -20,7 +20,7 @@ export interface AppConfig {
   /** These users administer everything. */
   adminEmails: string[];
   secureCookies: boolean;
-  /** The key of /api/cron (reminders); without it the endpoint is off. */
+  /** The key of /api/cron (the hourly round asked from outside); without it the endpoint is off. */
   cronSecret?: string;
   /** Times in emails are written in this zone. */
   timeZone?: string;
