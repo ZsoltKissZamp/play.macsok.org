@@ -90,6 +90,34 @@ const LOCATION_TEXTS: Record<MailLang, Record<LocationMailKind, [string, string]
     reject: ['Neschválené: {location}', 'Administrátor tvoje miesto zatiaľ neschválil: {location}. Ďalej ho môžeš používať na podujatia na pozvanie a o deň požiadať znova.'],
     revoke: ['Už nie je oficiálne: {location}', 'Administrátor odobral tvojmu miestu oficiálny status: {location}. Už nie je verejné, ale ďalej ho môžeš používať na podujatia na pozvanie.'],
   },
+  hr: {
+    why: 'Razlog:',
+    open: 'Upravljanje tvojom lokacijom:',
+    approve: ['Sada je službena: {location}', 'Admin je odobrio tvoju lokaciju: {location}. Sada je službena i možeš je učiniti javnom.'],
+    reject: ['Nije odobrena: {location}', 'Admin zasad nije odobrio tvoju lokaciju: {location}. I dalje je možeš koristiti za događaje s pozivnicom i ponovno zatražiti odobrenje za jedan dan.'],
+    revoke: ['Više nije službena: {location}', 'Admin je povukao službeni status tvoje lokacije: {location}. Više nije javna, ali je i dalje možeš koristiti za događaje s pozivnicom.'],
+  },
+  sr: {
+    why: 'Razlog:',
+    open: 'Upravljanje tvojom lokacijom:',
+    approve: ['Sada je zvanična: {location}', 'Admin je odobrio tvoju lokaciju: {location}. Sada je zvanična i možeš da je učiniš javnom.'],
+    reject: ['Nije odobrena: {location}', 'Admin zasad nije odobrio tvoju lokaciju: {location}. I dalje možeš da je koristiš za događaje sa pozivnicom i da ponovo zatražiš odobrenje za jedan dan.'],
+    revoke: ['Više nije zvanična: {location}', 'Admin je povukao zvanični status tvoje lokacije: {location}. Više nije javna, ali i dalje možeš da je koristiš za događaje sa pozivnicom.'],
+  },
+  sl: {
+    why: 'Razlog:',
+    open: 'Upravljanje tvoje lokacije:',
+    approve: ['Zdaj je uradna: {location}', 'Admin je odobril tvojo lokacijo: {location}. Zdaj je uradna in jo lahko narediš javno.'],
+    reject: ['Ni odobrena: {location}', 'Admin tvoje lokacije zaenkrat ni odobril: {location}. Še vedno jo lahko uporabljaš za dogodke z vabilom in čez en dan znova zahtevaš odobritev.'],
+    revoke: ['Ni več uradna: {location}', 'Admin je tvoji lokaciji odvzel uradni status: {location}. Ni več javna, še vedno pa jo lahko uporabljaš za dogodke z vabilom.'],
+  },
+  uk: {
+    why: 'Причина:',
+    open: 'Керування твоєю локацією:',
+    approve: ['Тепер офіційна: {location}', 'Адмін підтвердив твою локацію: {location}. Тепер вона офіційна, і її можна зробити публічною.'],
+    reject: ['Не підтверджено: {location}', 'Адмін поки що не підтвердив твою локацію: {location}. Її й далі можна використовувати для подій за запрошенням, а за день запитати підтвердження знову.'],
+    revoke: ['Більше не офіційна: {location}', 'Адмін відкликав офіційний статус твоєї локації: {location}. Вона більше не публічна, але її й далі можна використовувати для подій за запрошенням.'],
+  },
 };
 
 /** An admin's decision on a user's own location, to its maker in their language. */

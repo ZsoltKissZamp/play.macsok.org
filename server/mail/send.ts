@@ -28,4 +28,4 @@ export function createMailer(env: NodeJS.ProcessEnv): Mailer {
   };
 }
 
-export type MailLang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk';
+export type MailLang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk' | 'hr' | 'sr' | 'sl' | 'uk';

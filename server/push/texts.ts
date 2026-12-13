@@ -87,4 +87,32 @@ export const PUSH_TEXTS: Record<MailLang, Record<'offer' | 'ending' | 'ending_ge
     match: ['Na rade je tvoj zápas: {table}', ''],
     on: ['Oznámenia sú zapnuté', 'Na tomto zariadení ti dáme vedieť, keď budeš na rade.'],
   },
+  hr: {
+    offer: ['Ti si na redu: {table}', 'Stol je slobodan. Do {time} možeš ga rezervirati samo ti.'],
+    ending: ['Uskoro istječe: {table}', 'Tvoja rezervacija istječe u {time}. Vrati lopticu na šank.'],
+    ending_gear: ['Uskoro istječe: {table}', 'Tvoja rezervacija istječe u {time}. Vrati opremu na šank.'],
+    match: ['Tvoj meč je na redu: {table}', ''],
+    on: ['Obavijesti su uključene', 'Ovaj uređaj javit će ti kad dođeš na red.'],
+  },
+  sr: {
+    offer: ['Ti si na redu: {table}', 'Sto je slobodan. Do {time} možeš samo ti da ga rezervišeš.'],
+    ending: ['Uskoro ističe: {table}', 'Tvoja rezervacija ističe u {time}. Vrati lopticu na šank.'],
+    ending_gear: ['Uskoro ističe: {table}', 'Tvoja rezervacija ističe u {time}. Vrati opremu na šank.'],
+    match: ['Tvoj meč je na redu: {table}', ''],
+    on: ['Obaveštenja su uključena', 'Ovaj uređaj će ti javiti kad dođeš na red.'],
+  },
+  sl: {
+    offer: ['Na vrsti si: {table}', 'Miza je prosta. Do {time} jo lahko rezerviraš samo ti.'],
+    ending: ['Kmalu se izteče: {table}', 'Tvoja rezervacija se izteče ob {time}. Vrni žogico na šank.'],
+    ending_gear: ['Kmalu se izteče: {table}', 'Tvoja rezervacija se izteče ob {time}. Vrni opremo na šank.'],
+    match: ['Na vrsti je tvoja tekma: {table}', ''],
+    on: ['Obvestila so vklopljena', 'Ta naprava ti bo sporočila, ko prideš na vrsto.'],
+  },
+  uk: {
+    offer: ['Твоя черга: {table}', 'Стіл вільний. До {time} забронювати його можеш лише ти.'],
+    ending: ['Скоро завершиться: {table}', 'Твоє бронювання завершується о {time}. Поверни м’яч у бар.'],
+    ending_gear: ['Скоро завершиться: {table}', 'Твоє бронювання завершується о {time}. Поверни обладнання в бар.'],
+    match: ['Твій матч починається: {table}', ''],
+    on: ['Сповіщення ввімкнено', 'Цей пристрій повідомить, коли настане твоя черга.'],
+  },
 };

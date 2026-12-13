@@ -7,7 +7,7 @@ import type { ErrKey } from '../../shared/errors';
 import type { Key } from './hu';
 
 export type { Key } from './hu';
-export type Lang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk';
+export type Lang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk' | 'hr' | 'sr' | 'sl' | 'uk';
 export type Params = Record<string, string | number>;
 
 // Every error the server can send has a text.
@@ -29,6 +29,10 @@ export const LANGS: Array<{ code: Lang; label: string; locale: string; load: () 
   { code: 'pl', label: 'Polski', locale: 'pl-PL', load: () => import('./pl').then((m) => m.pl) },
   { code: 'cs', label: 'Čeština', locale: 'cs-CZ', load: () => import('./cs').then((m) => m.cs) },
   { code: 'sk', label: 'Slovenčina', locale: 'sk-SK', load: () => import('./sk').then((m) => m.sk) },
+  { code: 'hr', label: 'Hrvatski', locale: 'hr-HR', load: () => import('./hr').then((m) => m.hr) },
+  { code: 'sr', label: 'Srpski', locale: 'sr-Latn-RS', load: () => import('./sr').then((m) => m.sr) },
+  { code: 'sl', label: 'Slovenščina', locale: 'sl-SI', load: () => import('./sl').then((m) => m.sl) },
+  { code: 'uk', label: 'Українська', locale: 'uk-UA', load: () => import('./uk').then((m) => m.uk) },
 ];
 
 /** The dictionaries downloaded so far. */
@@ -41,13 +45,14 @@ export async function loadLang(lang: Lang): Promise<void> {
 
 const STORE_KEY = 'play-lang';
 
+/** The browser's first preferred language we have; English when we have none of them. */
 export function detectLang(prefs: readonly string[] = typeof navigator === 'undefined' ? [] : navigator.languages ?? []): Lang {
   for (const p of prefs) {
     const base = p.split('-')[0].toLowerCase();
     const l = LANGS.find((x) => x.code === base);
     if (l) return l.code;
   }
-  return 'hu';
+  return 'en';
 }
 
 let current: Lang = (() => {

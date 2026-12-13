@@ -27,7 +27,14 @@ describe('translations', () => {
     expect(new Set(LANGS.map((l) => l.code)).size).toBe(LANGS.length);
     expect(detectLang(['pt-BR', 'en'])).toBe('pt');
     expect(detectLang(['sv-SE', 'it-IT'])).toBe('it');
-    expect(detectLang(['ja-JP'])).toBe('hu');
+    expect(detectLang(['sr-Latn-RS', 'en'])).toBe('sr');
+    expect(detectLang(['uk'])).toBe('uk');
+    expect(detectLang(['hr-HR'])).toBe('hr');
+    expect(detectLang(['sl-SI'])).toBe('sl');
+    expect(detectLang(['hu-HU', 'en'])).toBe('hu');
+    // None of ours: English.
+    expect(detectLang(['ja-JP'])).toBe('en');
+    expect(detectLang([])).toBe('en');
   });
 
   it('every language has its own emails', () => {

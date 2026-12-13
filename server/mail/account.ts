@@ -86,6 +86,34 @@ export const TEXTS: Record<MailLang, { verifySubject: string; verify: string; re
     reset: 'Ahoj {name},\n\nnové heslo si môžeš nastaviť na tomto odkaze (platí 1 hodinu):\n{link}\n\nAk si o to nežiadal(a), tento e-mail ignoruj.',
     sign: 'MACSOK – Klub stolného futbalu Târgu Mureș',
   },
+  hr: {
+    verifySubject: 'Potvrdi svoju e-poštu – MACSOK Play',
+    verify: 'Bok {name},\n\nza potvrdu računa otvori ovaj link:\n{link}\n\nAko račun nije tvoj, zanemari ovu poruku.',
+    resetSubject: 'Nova lozinka – MACSOK Play',
+    reset: 'Bok {name},\n\nnovu lozinku možeš postaviti ovim linkom (vrijedi 1 sat):\n{link}\n\nAko zahtjev nije tvoj, zanemari ovu poruku.',
+    sign: 'MACSOK – Klub stolnog nogometa Târgu Mureș',
+  },
+  sr: {
+    verifySubject: 'Potvrdi svoju e-poštu – MACSOK Play',
+    verify: 'Zdravo {name},\n\nza potvrdu naloga otvori ovaj link:\n{link}\n\nAko nalog nije tvoj, zanemari ovu poruku.',
+    resetSubject: 'Nova lozinka – MACSOK Play',
+    reset: 'Zdravo {name},\n\nnovu lozinku možeš da postaviš preko ovog linka (važi 1 sat):\n{link}\n\nAko zahtev nije tvoj, zanemari ovu poruku.',
+    sign: 'MACSOK – Klub stonog fudbala Târgu Mureș',
+  },
+  sl: {
+    verifySubject: 'Potrdi svoj e-naslov – MACSOK Play',
+    verify: 'Živjo {name},\n\nza potrditev računa odpri to povezavo:\n{link}\n\nČe račun ni tvoj, to sporočilo prezri.',
+    resetSubject: 'Novo geslo – MACSOK Play',
+    reset: 'Živjo {name},\n\nnovo geslo lahko nastaviš na tej povezavi (velja 1 uro):\n{link}\n\nČe zahteva ni tvoja, to sporočilo prezri.',
+    sign: 'MACSOK – Klub namiznega nogometa Târgu Mureș',
+  },
+  uk: {
+    verifySubject: 'Підтвердь свою пошту – MACSOK Play',
+    verify: 'Привіт, {name}!\n\nЩоб підтвердити акаунт, відкрий це посилання:\n{link}\n\nЯкщо це не твій акаунт, просто проігноруй цей лист.',
+    resetSubject: 'Новий пароль – MACSOK Play',
+    reset: 'Привіт, {name}!\n\nНовий пароль можна задати за цим посиланням (діє 1 годину):\n{link}\n\nЯкщо це не твій запит, просто проігноруй цей лист.',
+    sign: 'MACSOK – Клуб настільного футболу Târgu Mureș',
+  },
 };
 
 export function mailText(lang: string | undefined, kind: 'verify' | 'reset', name: string, link: string): { subject: string; text: string } {
