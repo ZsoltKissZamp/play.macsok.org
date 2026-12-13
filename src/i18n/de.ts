@@ -174,10 +174,10 @@ export const de: Record<Key, string> = {
 
   rules_title: 'Nutzungsregeln',
   rules_intro: 'Tische und Ausrüstung gehören dem Verein. Damit alle sie lange nutzen können, verpflichtest du dich zu Folgendem:',
-  rules_1: 'Ich verbiege, reiße und schlage nicht an den Stangen.',
+  rules_1: 'Ich verbiege, reiße und schlage nicht an Tischteilen oder Ausrüstung.',
   rules_2: 'Ich trete, schiebe und hebe den Tisch nicht, und ich sitze oder lehne mich nicht darauf.',
   rules_3: 'Ich stelle keine Getränke, Gläser, Essen oder Handys auf den Tisch und verschütte nichts hinein.',
-  rules_4: 'Ich schraube und verstelle nichts am Tisch (Beine, Stangen, Puffer, Figuren).',
+  rules_4: 'Ich schraube, demontiere und verstelle nichts am Tisch.',
   rules_5: 'Die Ausrüstung bekomme ich an der Theke, ich werfe sie nicht herum, nehme sie nicht mit und bringe sie am Ende der Buchung zur Theke zurück.',
   rules_6: 'Wenn ich einen Schaden sehe, melde ich ihn vor dem Spiel – sonst wird er meiner Buchung zugeordnet.',
   rules_7: 'Ich buche nur vor Ort und gebe den Tisch frei, wenn ich fertig bin.',

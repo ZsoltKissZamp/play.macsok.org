@@ -174,10 +174,10 @@ export const it: Record<Key, string> = {
 
   rules_title: 'Regole d’uso',
   rules_intro: 'I tavoli e l’attrezzatura sono del club. Perché tutti possano usarli a lungo, accetti quanto segue:',
-  rules_1: 'Non piego, non strattono e non sbatto le stecche.',
+  rules_1: 'Non piego, non strattono e non sbatto le parti del tavolo né l’attrezzatura.',
   rules_2: 'Non prendo a calci, non spingo e non sollevo il tavolo, e non mi ci siedo né mi ci appoggio.',
   rules_3: 'Non metto bevande, bicchieri, cibo o telefoni sul tavolo e non ci verso dentro nulla.',
-  rules_4: 'Non avvito né regolo nulla del tavolo (gambe, stecche, respingenti, omini).',
+  rules_4: 'Non avvito, non smonto e non regolo nulla del tavolo.',
   rules_5: 'Prendo l’attrezzatura al bancone, non la lancio né la porto via, e la riporto al bancone a fine prenotazione.',
   rules_6: 'Se vedo un danno, lo segnalo prima di giocare – altrimenti resta legato alla mia prenotazione.',
   rules_7: 'Prenoto solo sul posto e libero il tavolo quando ho finito.',

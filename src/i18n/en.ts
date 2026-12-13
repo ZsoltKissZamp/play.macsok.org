@@ -174,10 +174,10 @@ export const en: Record<Key, string> = {
 
   rules_title: 'Rules of use',
   rules_intro: 'The tables and the equipment belong to the club. So that everyone can use them for a long time, you agree to these:',
-  rules_1: 'I do not bend, yank or slam the rods.',
+  rules_1: 'I do not bend, yank or slam the parts of the table or the equipment.',
   rules_2: 'I do not kick, push or lift the table, and I do not sit or lean on it.',
   rules_3: 'I do not put drinks, glasses, food or phones on the table, and I do not spill anything into it.',
-  rules_4: 'I do not screw or adjust anything on the table (legs, rods, bumpers, players).',
+  rules_4: 'I do not screw, take off or adjust anything on the table.',
   rules_5: 'I get the equipment at the bar, I do not throw it around or take it away, and I bring it back to the bar when my booking ends.',
   rules_6: 'If I see damage, I report it before playing – otherwise it is tied to my booking.',
   rules_7: 'I only book on the spot, and I free the table when I am done.',

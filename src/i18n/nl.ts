@@ -174,10 +174,10 @@ export const nl: Record<Key, string> = {
 
   rules_title: 'Gebruiksregels',
   rules_intro: 'De tafels en het materiaal zijn van de club. Zodat iedereen ze lang kan gebruiken, ga je hiermee akkoord:',
-  rules_1: 'Ik buig, ruk of sla niet met de stangen.',
+  rules_1: 'Ik buig, ruk of sla niet aan onderdelen van de tafel of het materiaal.',
   rules_2: 'Ik schop niet tegen de tafel, duw of til hem niet op, en ga er niet op zitten of tegen leunen.',
   rules_3: 'Ik zet geen drankjes, glazen, eten of telefoons op de tafel en mors er niets in.',
-  rules_4: 'Ik schroef of verstel niets aan de tafel (poten, stangen, buffers, poppetjes).',
+  rules_4: 'Ik schroef, demonteer of verstel niets aan de tafel.',
   rules_5: 'Ik haal het materiaal bij de bar, gooi er niet mee en neem het niet mee, en breng het terug naar de bar als mijn reservering afloopt.',
   rules_6: 'Zie ik schade, dan meld ik die vóór het spelen – anders wordt ze aan mijn reservering gekoppeld.',
   rules_7: 'Ik reserveer alleen ter plekke en maak de tafel vrij als ik klaar ben.',

@@ -174,10 +174,10 @@ export const ro: Record<Key, string> = {
 
   rules_title: 'Regulament de utilizare',
   rules_intro: 'Mesele și echipamentele aparțin clubului. Ca toată lumea să le poată folosi mult timp, te angajezi la următoarele:',
-  rules_1: 'Nu îndoi, nu smucesc și nu lovesc barele.',
+  rules_1: 'Nu îndoi, nu smucesc și nu lovesc părțile mesei sau echipamentul.',
   rules_2: 'Nu lovesc cu piciorul, nu împing, nu ridic masa, nu stau și nu mă sprijin pe ea.',
   rules_3: 'Nu pun băuturi, pahare, mâncare sau telefon pe masă și nu vărs nimic în ea.',
-  rules_4: 'Nu înșurubez și nu reglez nimic la masă (picioare, bare, tampoane, jucători).',
+  rules_4: 'Nu înșurubez, nu demontez și nu reglez nimic la masă.',
   rules_5: 'Primesc echipamentul la bar, nu îl arunc, nu îl iau cu mine și la sfârșitul rezervării îl duc înapoi la bar.',
   rules_6: 'Dacă văd o deteriorare, o semnalez înainte de joc – altfel este legată de rezervarea mea.',
   rules_7: 'Rezerv doar pe loc și eliberez masa când am terminat.',

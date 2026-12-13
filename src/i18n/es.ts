@@ -174,10 +174,10 @@ export const es: Record<Key, string> = {
 
   rules_title: 'Normas de uso',
   rules_intro: 'Las mesas y el material son del club. Para que todos puedan usarlos mucho tiempo, aceptas lo siguiente:',
-  rules_1: 'No doblo, no tiro bruscamente ni golpeo las barras.',
+  rules_1: 'No doblo, no tiro bruscamente ni golpeo las partes de la mesa ni el material.',
   rules_2: 'No doy patadas a la mesa, no la empujo ni la levanto, y no me siento ni me apoyo en ella.',
   rules_3: 'No pongo bebidas, vasos, comida ni móviles sobre la mesa, y no derramo nada dentro.',
-  rules_4: 'No atornillo ni ajusto nada de la mesa (patas, barras, topes, muñecos).',
+  rules_4: 'No atornillo, no desmonto ni ajusto nada de la mesa.',
   rules_5: 'Recojo el material en la barra, no lo lanzo ni me lo llevo, y lo devuelvo a la barra cuando termina mi reserva.',
   rules_6: 'Si veo un daño, lo aviso antes de jugar; si no, queda ligado a mi reserva.',
   rules_7: 'Solo reservo en el sitio y dejo la mesa libre cuando termino.',

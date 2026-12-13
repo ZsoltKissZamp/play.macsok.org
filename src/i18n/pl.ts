@@ -174,10 +174,10 @@ export const pl: Record<Key, string> = {
 
   rules_title: 'Zasady korzystania',
   rules_intro: 'Stoły i sprzęt należą do klubu. Aby wszyscy mogli z nich długo korzystać, akceptujesz poniższe zasady:',
-  rules_1: 'Nie zginam, nie szarpię i nie walę drążkami.',
+  rules_1: 'Nie zginam i nie szarpię części stołu ani sprzętu i nie uderzam w nie.',
   rules_2: 'Nie kopię, nie pcham i nie podnoszę stołu, nie siadam ani nie opieram się o niego.',
   rules_3: 'Nie stawiam na stole napojów, szklanek, jedzenia ani telefonów i niczego do niego nie wylewam.',
-  rules_4: 'Niczego w stole nie przykręcam ani nie reguluję (nogi, drążki, odbojniki, ludziki).',
+  rules_4: 'Niczego w stole nie przykręcam, nie demontuję ani nie reguluję.',
   rules_5: 'Sprzęt odbieram w barze, nie rzucam nim i nie zabieram go, a po zakończeniu rezerwacji oddaję go w barze.',
   rules_6: 'Jeśli widzę uszkodzenie, zgłaszam je przed grą – inaczej zostanie przypisane do mojej rezerwacji.',
   rules_7: 'Rezerwuję tylko na miejscu i zwalniam stół, gdy skończę.',

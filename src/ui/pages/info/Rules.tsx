@@ -6,7 +6,7 @@ import { BackLink, Card, ErrorBox } from '../../components';
 import { useAction, useMe } from '../../lib/hooks';
 
 const RULES: Key[] = ['rules_1', 'rules_2', 'rules_3', 'rules_4', 'rules_5', 'rules_6', 'rules_7', 'rules_8'];
-const ICONS = ['🦾', '🦵', '🍺', '🔧', '⚽', '🔍', '📍', '📝'];
+const ICONS = ['🦾', '🦵', '🍺', '🔧', '🔁', '🔍', '📍', '📝'];
 
 export function RulesPage() {
   const t = useT();

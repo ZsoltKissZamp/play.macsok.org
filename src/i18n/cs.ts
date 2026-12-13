@@ -174,10 +174,10 @@ export const cs: Record<Key, string> = {
 
   rules_title: 'Pravidla používání',
   rules_intro: 'Stoly a vybavení patří klubu. Aby je mohli všichni dlouho používat, souhlasíš s tímto:',
-  rules_1: 'Tyče neohýbám, necukám s nimi a netřískám jimi.',
+  rules_1: 'Části stolu ani vybavení neohýbám, necukám s nimi a netřískám jimi.',
   rules_2: 'Do stolu nekopu, nestrkám ho ani nezvedám, nesedám si na něj ani se o něj neopírám.',
   rules_3: 'Na stůl nedávám nápoje, sklenice, jídlo ani telefony a nic do něj nerozliji.',
-  rules_4: 'Na stole nic nešroubuji ani neseřizuji (nohy, tyče, nárazníky, panáčky).',
+  rules_4: 'Na stole nic nešroubuji, nedemontuji ani neseřizuji.',
   rules_5: 'Vybavení si vyzvednu na baru, neházím s ním ani ho neodnáším a po skončení rezervace ho vrátím na bar.',
   rules_6: 'Když uvidím poškození, nahlásím ho před hrou – jinak se váže k mé rezervaci.',
   rules_7: 'Rezervuji jen na místě a stůl uvolním, když skončím.',

@@ -174,10 +174,10 @@ export const pt: Record<Key, string> = {
 
   rules_title: 'Regras de utilização',
   rules_intro: 'As mesas e o equipamento são do clube. Para que todos os possam usar durante muito tempo, aceitas o seguinte:',
-  rules_1: 'Não dobro, não puxo com força nem bato com os varões.',
+  rules_1: 'Não dobro, não puxo com força nem bato nas partes da mesa ou no equipamento.',
   rules_2: 'Não dou pontapés, não empurro nem levanto a mesa, e não me sento nem me apoio nela.',
   rules_3: 'Não ponho bebidas, copos, comida ou telemóveis na mesa, e não entorno nada lá para dentro.',
-  rules_4: 'Não aparafuso nem ajusto nada na mesa (pernas, varões, batentes, bonecos).',
+  rules_4: 'Não aparafuso, não desmonto nem ajusto nada na mesa.',
   rules_5: 'Levanto o equipamento no balcão, não o atiro nem o levo comigo, e devolvo-o ao balcão quando a reserva termina.',
   rules_6: 'Se vir um dano, comunico-o antes de jogar – caso contrário fica associado à minha reserva.',
   rules_7: 'Só reservo no local e liberto a mesa quando termino.',

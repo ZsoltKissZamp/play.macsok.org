@@ -174,10 +174,10 @@ export const fr: Record<Key, string> = {
 
   rules_title: 'Règles d’utilisation',
   rules_intro: 'Les tables et le matériel appartiennent au club. Pour que tout le monde puisse les utiliser longtemps, tu acceptes ceci :',
-  rules_1: 'Je ne tords pas, ne secoue pas et ne frappe pas les barres.',
+  rules_1: 'Je ne tords pas, ne secoue pas et ne frappe pas les éléments de la table ni le matériel.',
   rules_2: 'Je ne donne pas de coups de pied à la table, je ne la pousse pas, je ne la soulève pas, et je ne m’assois ni ne m’appuie dessus.',
   rules_3: 'Je ne pose ni boissons, ni verres, ni nourriture, ni téléphone sur la table, et je ne renverse rien dedans.',
-  rules_4: 'Je ne visse ni ne règle rien sur la table (pieds, barres, butées, joueurs).',
+  rules_4: 'Je ne visse, ne démonte ni ne règle rien sur la table.',
   rules_5: 'Je prends le matériel au bar, je ne le lance pas et ne l’emporte pas, et je le rapporte au bar à la fin de ma réservation.',
   rules_6: 'Si je vois un dégât, je le signale avant de jouer – sinon il est lié à ma réservation.',
   rules_7: 'Je réserve uniquement sur place et je libère la table quand j’ai fini.',
