@@ -1,4 +1,6 @@
 // Events and tournaments: made by the bar, published, edited; the wizard, and a result entered.
+import type { Page } from '@playwright/test';
+import type { TournamentRes } from '../../shared/api';
 import { call, expect, inHours, LOCATION, SLUG, test, tournamentEvent } from './fixtures';
 
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
@@ -136,6 +138,47 @@ test('a knockout of three on the phone: from the bracket to the podium', async (
   await expect(page.locator('.badge-ok')).toBeVisible();
   await page.goto(`/#/e/${id}?tab=play`);
   await expect(page.locator('.podium > span')).toHaveCount(3);
+});
+
+test('two players enter their result: corrected, confirmed, disputed and settled', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await tournamentEvent(admin, 'Telefonos kupa', inHours(60));
+  const { tournament } = await call<TournamentRes>(admin, 'POST', `/events/${id}/tournaments`, {
+    name: 'Oda-vissza', mode: 'round_robin', formation: 'single', playerIds: ['dev-player', 'dev-user'], tableIds: ['dev-t1'], options: { doubleRound: true, seeding: 'order' },
+  });
+  const a = await as('jatekos');
+  const b = await as('user');
+  for (const p of [a, b]) await p.goto(`/#/e/${id}/t/${tournament.id}`);
+  const card = (p: Page) => p.locator('.card-accent', { hasText: 'A meccsed' });
+  /** The second side got `score`; the first one the target. */
+  const enter = async (p: Page, score: number, button: string) => {
+    await card(p).getByRole('button', { name: button }).click();
+    await p.locator('.editor .score-btns').nth(1).getByRole('button', { name: String(score), exact: true }).click();
+    await p.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+    await expect(p.locator('.editor')).toHaveCount(0);
+  };
+
+  // A slip is corrected before the other side answers.
+  await enter(a, 3, 'Eredmény beírása');
+  await expect(card(a)).toContainText('Beírtad: 7:3');
+  await enter(a, 5, 'Mást írok be');
+  await expect(card(b)).toContainText('7:5. Stimmel?');
+  await card(b).getByRole('button', { name: 'Igen, megerősítem' }).click();
+  await expect(b.locator('main')).toContainText('1 meccs hátra');
+
+  // They enter different scores: both are told so, and one of them gives way.
+  await enter(a, 2, 'Eredmény beírása');
+  await expect(card(b)).toContainText('7:2. Stimmel?');
+  await enter(b, 4, 'Mást írok be');
+  for (const p of [a, b]) {
+    await expect(card(p)).toContainText('vitatott');
+    await expect(card(p)).not.toContainText('megerősítésére vár');
+  }
+  await card(a).getByRole('button', { name: /7:4 – ez a helyes/ }).click();
+  for (const p of [a, b]) {
+    await expect(p.locator('main')).toContainText('0 meccs hátra');
+    await expect(p.locator('main')).not.toContainText('vitatott');
+  }
 });
 
 test('a half-filled form on the location’s admin page survives a look at another tab', async ({ as }) => {

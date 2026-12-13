@@ -58,8 +58,31 @@ export function MyMatchCard({
             </button>
           </div>
         </>
+      ) : mine && theirs ? (
+        // They differ (the same score would have settled it): either side may still give way or correct.
+        <>
+          <div className="alert alert-warn">{t('tn_outcome_disputed')}</div>
+          <p className="muted">
+            {mine.name}: {fmtSets(mine.sets)} · {theirs.name}: {fmtSets(theirs.sets)}
+          </p>
+          <div className="row">
+            <button className="btn" disabled={busy} onClick={() => onConfirm(theirs.sets)}>
+              {t('tn_accept', { name: theirs.name, score: fmtSets(theirs.sets) })}
+            </button>
+            <button className="btn" disabled={busy} onClick={onEnter}>
+              {t('tn_enter_other')}
+            </button>
+          </div>
+        </>
       ) : mine ? (
-        <p className="muted">{t('tn_reported_wait', { score: fmtSets(mine.sets) })}</p>
+        <>
+          <p className="muted">{t('tn_reported_wait', { score: fmtSets(mine.sets) })}</p>
+          <div className="row">
+            <button className="btn btn-sm" disabled={busy} onClick={onEnter}>
+              {t('tn_enter_other')}
+            </button>
+          </div>
+        </>
       ) : (
         m.status === 'pending' &&
         m.tableId && (

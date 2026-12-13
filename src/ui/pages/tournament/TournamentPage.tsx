@@ -176,7 +176,6 @@ export function TournamentPage() {
       {running && res.data.queue && (
         <PlayQueue eventId={event.id} q={res.data.queue} canManage={canManage} onChange={() => void res.reload()} />
       )}
-      {outcome === 'disputed' && <div className="alert alert-warn">{t('tn_outcome_disputed')}</div>}
       {outcome === 'confirmed' && <div className="alert alert-ok">{t('tn_outcome_confirmed')}</div>}
 
       {canManage && disputes.length > 0 && (
