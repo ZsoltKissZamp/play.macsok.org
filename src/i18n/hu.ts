@@ -180,15 +180,15 @@ export const hu = {
 
   // rules
   rules_title: 'Használati szabályzat',
-  rules_intro: 'Az asztalok és a labdák a klub közös tulajdonai. Hogy mindenki sokáig játszhasson rajtuk, ezeket vállalod:',
+  rules_intro: 'Az asztalok és a felszerelések a klub közös tulajdonai. Hogy mindenki sokáig használhassa őket, ezeket vállalod:',
   rules_1: 'Nem görbítem, nem rángatom, nem csapkodom a rudakat.',
   rules_2: 'Nem rugdosom, nem tolom, nem emelem meg az asztalt, nem ülök és nem támaszkodom rá.',
   rules_3: 'Nem teszek italt, poharat, ételt, telefont az asztalra, és nem öntök bele semmit.',
   rules_4: 'Nem csavarozok, nem állítok semmit az asztalon (lábak, rudak, gumik, bábuk).',
-  rules_5: 'A labdát a pultnál kapom, nem dobálom, nem viszem el, és a foglalás végén visszaviszem a pulthoz.',
+  rules_5: 'A felszerelést a pultnál kapom, nem dobálom, nem viszem el, és a foglalás végén visszaviszem a pulthoz.',
   rules_6: 'Ha sérülést látok, játék előtt jelzem – különben a hibát a foglalásomhoz kötik.',
   rules_7: 'Csak a helyszínen foglalok, és ha végeztem, felszabadítom az asztalt.',
-  rules_8: 'Tudomásul veszem, hogy minden foglalás a nevemhez kötve naplózva van, és rongálás vagy vissza nem adott labda esetén a fiókom letiltható, a kárt pedig meg kell térítenem.',
+  rules_8: 'Tudomásul veszem, hogy minden foglalás a nevemhez kötve naplózva van, és rongálás vagy vissza nem adott felszerelés esetén a fiókom letiltható, a kárt pedig meg kell térítenem.',
   rules_check_all: 'Pipáld ki mindegyik pontot.',
   rules_accept: 'Elfogadom',
   rules_accepted: 'Elfogadtad ({date}).',
