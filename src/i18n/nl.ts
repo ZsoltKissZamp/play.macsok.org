@@ -1108,7 +1108,6 @@ export const nl: Record<Key, string> = {
   tt_reason_prompt: 'Reden (de aanvrager ziet die):',
   tt_admin_title: 'Tafeltypes',
   tt_admin_pending: 'Aangevraagde types ({n})',
-  tt_admin_added: 'Toegevoegde types',
   tt_none_selected: '– niet opgegeven –',
   tt_not_listed: '(niet in de lijst)',
   err_type_exists: 'Dit type staat al in de lijst of is al aangevraagd.',

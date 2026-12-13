@@ -1108,7 +1108,6 @@ export const de: Record<Key, string> = {
   tt_reason_prompt: 'Begründung (der Anfragende sieht sie):',
   tt_admin_title: 'Tischtypen',
   tt_admin_pending: 'Angefragte Typen ({n})',
-  tt_admin_added: 'Hinzugefügte Typen',
   tt_none_selected: '– nicht angegeben –',
   tt_not_listed: '(nicht in der Liste)',
   err_type_exists: 'Dieser Typ ist schon in der Liste oder wurde schon angefragt.',

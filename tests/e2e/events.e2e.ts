@@ -309,3 +309,36 @@ test('an admin deletes an event and restores it; the bar only calls it off', asy
   await expect(page.locator('main h1')).toContainText('Törlendő kupa');
   await expect(page.locator('main .alert-danger')).toContainText('lemondták');
 });
+
+test('the local admin deletes an event of their location and restores it there', async ({ as }) => {
+  const admin = await as('admin');
+  const page = await as('user');
+  await call(admin, 'POST', `/admin/locations/${LOCATION}/managers`, { email: 'user@example.com' });
+  const id = await tournamentEvent(page, 'Helyi törlendő', inHours(80));
+  page.on('dialog', (d) => void d.accept());
+  await page.goto(`/#/e/${id}?tab=manage`);
+  await page.getByRole('button', { name: 'Esemény törlése' }).click();
+  await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
+  await page.goto(`/#/admin/l/${SLUG}?tab=events`);
+  await page.getByText(/Törölt események/).click();
+  await page.locator('li', { hasText: 'Helyi törlendő' }).getByRole('button', { name: 'Visszaállítás' }).click();
+  await expect(page.locator('main h1')).toContainText('Helyi törlendő');
+  await call(admin, 'DELETE', `/admin/locations/${LOCATION}/managers/dev-user`);
+});
+
+test('the admins’ table types: added at once, and taken out on the sport’s card', async ({ as }) => {
+  const admin = await as('admin');
+  admin.on('dialog', (d) => void d.accept());
+  await call(admin, 'POST', '/table-types', { sport: 'darts', brand: 'Unicorn', model: 'Eclipse', locationId: LOCATION });
+  await admin.goto('/#/admin?tab=types');
+  const darts = admin.locator('.tile', { hasText: 'Darts' });
+  await expect(darts).toContainText('Unicorn Eclipse');
+  await darts.getByRole('button', { name: 'Eltávolítás: Unicorn Eclipse' }).click();
+  await expect(darts).not.toContainText('Unicorn');
+  await admin.getByRole('button', { name: 'Új típus' }).click();
+  await admin.getByLabel('Márka').fill('Ullrich');
+  await admin.getByRole('button', { name: 'Új típus' }).click();
+  await expect(admin.locator('.tile', { hasText: 'Csocsó' })).toContainText('Ullrich');
+  await admin.getByRole('button', { name: 'Eltávolítás: Ullrich' }).click();
+  await expect(admin.locator('.tile', { hasText: 'Csocsó' })).not.toContainText('Ullrich');
+});

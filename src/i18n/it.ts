@@ -1108,7 +1108,6 @@ export const it: Record<Key, string> = {
   tt_reason_prompt: 'Motivo (il richiedente lo vede):',
   tt_admin_title: 'Tipi di tavolo',
   tt_admin_pending: 'Tipi richiesti ({n})',
-  tt_admin_added: 'Tipi aggiunti',
   tt_none_selected: '– non indicato –',
   tt_not_listed: '(non è nella lista)',
   err_type_exists: 'Questo tipo è già nella lista o è già stato richiesto.',

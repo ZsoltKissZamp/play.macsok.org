@@ -1108,7 +1108,6 @@ export const pl: Record<Key, string> = {
   tt_reason_prompt: 'Powód (zgłaszający go zobaczy):',
   tt_admin_title: 'Typy stołów',
   tt_admin_pending: 'Zgłoszone typy ({n})',
-  tt_admin_added: 'Dodane typy',
   tt_none_selected: '– nie podano –',
   tt_not_listed: '(nie ma na liście)',
   err_type_exists: 'Ten typ jest już na liście albo został już zgłoszony.',

@@ -1108,7 +1108,6 @@ export const en: Record<Key, string> = {
   tt_reason_prompt: 'Reason (the requester sees it):',
   tt_admin_title: 'Table types',
   tt_admin_pending: 'Requested types ({n})',
-  tt_admin_added: 'Added types',
   tt_none_selected: '– not set –',
   tt_not_listed: '(not in the list)',
   err_type_exists: 'This type is already in the list, or has been requested.',

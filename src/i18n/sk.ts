@@ -1108,7 +1108,6 @@ export const sk: Record<Key, string> = {
   tt_reason_prompt: 'Dôvod (žiadateľ ho uvidí):',
   tt_admin_title: 'Typy stolov',
   tt_admin_pending: 'Požadované typy ({n})',
-  tt_admin_added: 'Pridané typy',
   tt_none_selected: '– neuvedené –',
   tt_not_listed: '(nie je v zozname)',
   err_type_exists: 'Tento typ už v zozname je, alebo oň už niekto požiadal.',

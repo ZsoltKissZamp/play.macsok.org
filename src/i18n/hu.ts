@@ -1119,7 +1119,6 @@ export const hu = {
   tt_reason_prompt: 'Indoklás (a kérő látja):',
   tt_admin_title: 'Asztaltípusok',
   tt_admin_pending: 'Kért típusok ({n})',
-  tt_admin_added: 'Hozzáadott típusok',
   tt_none_selected: '– nincs megadva –',
   tt_not_listed: '(nincs a listában)',
   err_type_exists: 'Ez a típus már szerepel a listában, vagy már kérték.',

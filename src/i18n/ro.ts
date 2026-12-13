@@ -1108,7 +1108,6 @@ export const ro: Record<Key, string> = {
   tt_reason_prompt: 'Motiv (solicitantul îl vede):',
   tt_admin_title: 'Tipuri de masă',
   tt_admin_pending: 'Tipuri cerute ({n})',
-  tt_admin_added: 'Tipuri adăugate',
   tt_none_selected: '– nespecificat –',
   tt_not_listed: '(nu e în listă)',
   err_type_exists: 'Acest tip e deja în listă sau a fost deja cerut.',

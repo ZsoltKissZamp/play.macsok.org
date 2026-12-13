@@ -4,7 +4,7 @@ import type { TableTypesRes, TableTypeView } from '../../../../shared/api';
 import { type Sport, SPORTS } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { Card, ErrorBox, SportLabel } from '../../components';
+import { Card, ErrorBox, Loading, SportLabel } from '../../components';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { SportSelect } from './tables';
@@ -39,20 +39,22 @@ export function TypeRequestForm({
       onDone(r);
     });
   return (
-    <div className="stack card-inset">
-      <h3>{t('tt_request')}</h3>
-      <label>
-        {t('tbl_sport')}
-        <SportSelect value={sport} onChange={setSport} />
-      </label>
-      <label>
-        {t('tt_brand')}
-        <input autoComplete="off" value={brand} maxLength={40} onChange={(e) => setBrand(e.target.value)} />
-      </label>
-      <label>
-        {t('tt_model')}
-        <input autoComplete="off" value={model} maxLength={40} onChange={(e) => setModel(e.target.value)} />
-      </label>
+    <div className={locationId ? 'stack card-inset' : 'card'}>
+      <h3>{t(locationId ? 'tt_request' : 'tt_admin_add')}</h3>
+      <div className={locationId ? 'stack' : 'form-row form-row-top'}>
+        <label>
+          {t('tbl_sport')}
+          <SportSelect value={sport} onChange={setSport} />
+        </label>
+        <label>
+          {t('tt_brand')}
+          <input autoComplete="off" value={brand} maxLength={40} onChange={(e) => setBrand(e.target.value)} />
+        </label>
+        <label>
+          {t('tt_model')}
+          <input autoComplete="off" value={model} maxLength={40} onChange={(e) => setModel(e.target.value)} />
+        </label>
+      </div>
       {locationId && (
         <label>
           {t('tt_note')}
@@ -123,13 +125,14 @@ export function TypeRequestList({ items, onDecide }: { items: TableTypeView[]; o
   );
 }
 
-/** The admins' part: the requests to decide, the catalog by sport, a type added at once. */
+/** The admins' part: the requests to decide, a type added at once, the catalog with a card per sport. */
 export function AdminTableTypes({ res }: { res: Pick<ReturnType<typeof usePoll<TableTypesRes>>, 'data' | 'set'> }) {
   const t = useT();
   const act = useAction();
   const [adding, setAdding] = useState(false);
-  if (!res.data) return null;
-  const pending = res.data.requests.filter((x) => x.status === 'pending');
+  if (!res.data) return <Loading />;
+  const { catalog, requests } = res.data;
+  const pending = requests.filter((x) => x.status === 'pending');
   const decide = (x: TableTypeView, d: 'approve' | 'reject' | 'remove') => {
     if (d === 'remove') {
       if (!confirm(t('tt_remove_confirm', { label: x.label }))) return;
@@ -143,38 +146,53 @@ export function AdminTableTypes({ res }: { res: Pick<ReturnType<typeof usePoll<T
     void act.run(() => api<TableTypesRes>('POST', `/admin/table-types/${x.id}`, { decision: d, reason })).then((r) => r && res.set(r));
   };
   return (
-    <Card className={pending.length ? 'card-accent' : undefined}>
-      <h2>{t('tt_admin_title')}</h2>
-      <ErrorBox error={act.error} />
+    <>
       {pending.length > 0 && (
-        <>
-          <h3>{t('tt_admin_pending', { n: pending.length })}</h3>
+        <Card className="card-accent">
+          <h2>{t('tt_admin_pending', { n: pending.length })}</h2>
           <TypeRequestList items={pending} onDecide={decide} />
-        </>
+        </Card>
       )}
-      <dl className="facts">
-        {SPORTS.map((sp) => (
-          <div key={sp} className="contents">
-            <dt>
-              <SportLabel sport={sp} />
-            </dt>
-            <dd>{res.data!.catalog[sp].join(', ') || '–'}</dd>
-          </div>
-        ))}
-      </dl>
-      {res.data.requests.some((x) => x.status === 'approved') && (
-        <details>
-          <summary className="muted">{t('tt_admin_added')}</summary>
-          <TypeRequestList items={res.data.requests.filter((x) => x.status === 'approved')} onDecide={decide} />
-        </details>
-      )}
+      <ErrorBox error={act.error} />
       {adding ? (
         <TypeRequestForm sport="foosball" onDone={(r) => res.set(r)} onCancel={() => setAdding(false)} />
       ) : (
-        <button className="btn btn-sm self-start" onClick={() => setAdding(true)}>
+        <button className="btn btn-primary self-start" onClick={() => setAdding(true)}>
           + {t('tt_admin_add')}
         </button>
       )}
-    </Card>
+      <div className="grid">
+        {SPORTS.map((sp) => (
+          <Card key={sp} className="tile">
+            <div className="tile-head">
+              <h3>
+                <SportLabel sport={sp} />
+              </h3>
+              <span className="muted small">{catalog[sp].length}</span>
+            </div>
+            {catalog[sp].length > 0 ? (
+              <ul className="type-list">
+                {catalog[sp].map((label) => {
+                  // Only what was added here can be taken out: the built-in ones stay.
+                  const own = requests.find((x) => x.status === 'approved' && x.sport === sp && x.label === label);
+                  return (
+                    <li key={label} className={own && 'own'} title={own && [own.requester?.name, own.locationName, fmtDateTime(t, own.createdAt)].filter(Boolean).join(' · ')}>
+                      {label}
+                      {own && (
+                        <button type="button" aria-label={`${t('admin_remove')}: ${label}`} disabled={act.busy} onClick={() => decide(own, 'remove')}>
+                          ×
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="muted small">–</p>
+            )}
+          </Card>
+        ))}
+      </div>
+    </>
   );
 }
