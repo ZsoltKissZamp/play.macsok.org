@@ -6,7 +6,7 @@ import type { EventStatus } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Card, ErrorBox, fromHere, Qr } from '../../components';
-import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
+import { useAction, useNow, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { eventLink } from './common';
 import type { Send } from './signup';
@@ -15,7 +15,6 @@ export function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean;
   const t = useT();
   const status = (s: EventStatus, ask?: Key) => () => (!ask || confirm(t(ask))) && onSend('PATCH', '', { status: s });
   const open = ev.status === 'draft' || ev.status === 'published';
-  const admin = useMe()?.user?.role === 'admin';
   const nav = useNavigate();
   const del = useAction();
   const remove = () =>
@@ -98,7 +97,7 @@ export function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean;
       <div className="manage-section">
         <ResultConfirmBox ev={ev} busy={busy} onSend={onSend} />
       </div>
-      {(open || admin) && (
+      {(open || ev.canSetResultConfirm) && (
         <div className="danger-zone">
           <ErrorBox error={del.error} />
           <div className="row">
@@ -107,7 +106,8 @@ export function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean;
                 {t('ev_cancel')}
               </button>
             )}
-            {admin && (
+            {/* Who sets this rule, deletes too: the admins and the local admin. */}
+            {ev.canSetResultConfirm && (
               <button className="btn btn-sm btn-danger-outline" disabled={busy || del.busy} onClick={remove}>
                 {t('ev_delete')}
               </button>

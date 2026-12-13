@@ -15,6 +15,7 @@ import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { locKey, useLocId } from '../../lib/where';
 import { EventList } from '../event';
 import { Photos } from '../location/Photos';
+import { DeletedEvents } from './DeletedEvents';
 import { FeaturesCard } from './Features';
 import { LocationUsers } from './LocationUsers';
 import { OfficialBox } from './OfficialBox';
@@ -242,7 +243,7 @@ export function AdminLocationPage() {
           },
           { id: 'qr', label: t('tab_qr'), content: <QrStickers name={loc.name} tables={loc.tables} /> },
           { id: 'photos', label: t('photos_manage'), content: <Photos id={id} /> },
-          { id: 'events', label: t('ev_title'), content: <EventList locationId={id} manage /> },
+          { id: 'events', label: t('ev_title'), content: <><EventList locationId={id} manage /><DeletedEvents locationId={id} /></> },
           {
             id: 'staff',
             label: t('tab_staff'),

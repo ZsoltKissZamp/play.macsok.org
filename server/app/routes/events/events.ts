@@ -14,7 +14,7 @@ import type { Ctx } from '../../context';
 
 export function eventsRoutes(app: Hono, ctx: Ctx) {
   const {
-    storage, now, actionLimit, limit, currentUser, needUser, needAdmin, liveLocations, loadDoc, needLocalAdmin, canManage, linkOk,
+    storage, now, actionLimit, limit, currentUser, needUser, isAdmin, needAdmin, liveLocations, loadDoc, needLocalAdmin, canManage, linkOk,
     canSeeEvent, loadEvent, needManager, changeEvent, syncHold, eventRes, logEvent, mailEvent, ids, noteVisit,
   } = ctx;
 
@@ -132,39 +132,45 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
    * called off with it: its tables are free, its players are told; restored, it is a cancelled one.
    */
   app.post('/api/events/:id/delete', async (c) => {
-    const admin = await needAdmin(c);
-    const { ev: old } = await loadEvent(c);
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needLocalAdmin(c, doc);
     const t = now();
     const { ev, result: calledOff } = await changeEvent(old.id, (ev) => {
       if (ev.deletedAt) return false;
       const ahead = ev.status === 'published' && ev.endsAt > t;
       if (ahead) E.setStatus(ev, 'cancelled', t);
       ev.deletedAt = t;
+      if (!isAdmin(u)) ev.deletedLocally = true;
       return ahead;
     });
     await syncHold(ev);
-    await logEvent('event_delete', ev, admin.id);
+    await logEvent('event_delete', ev, u.id);
     if (calledOff) await mailEvent('cancelled', ev, ids(ev.participants.filter((p) => E.isActive(p) || E.isInvited(p))));
     else if (ev.status === 'draft' && ev.announced) await mailEvent('cancelled', ev, (ev.interested ?? []).map((x) => x.userId));
     return c.json({ ok: true });
   });
 
   app.post('/api/events/:id/restore', async (c) => {
-    const admin = await needAdmin(c);
     const old = await storage.getPlayEvent(c.req.param('id'));
     if (!old?.deletedAt) return fail('err_not_found', 404);
-    await loadDoc(old.locationId); // not at a deleted location
-    const { ev } = await changeEvent(old.id, (ev) => void delete ev.deletedAt);
-    await logEvent('event_restore', ev, admin.id);
-    return c.json(await eventRes(ev.id, admin));
+    const doc = await loadDoc(old.locationId); // not at a deleted location
+    const u = old.deletedLocally ? await needLocalAdmin(c, doc) : await needAdmin(c);
+    const { ev } = await changeEvent(old.id, (ev) => {
+      delete ev.deletedAt;
+      delete ev.deletedLocally;
+    });
+    await logEvent('event_restore', ev, u.id);
+    return c.json(await eventRes(ev.id, u));
   });
 
-  /** The deleted ones, of the locations there are, the last deleted first. */
+  /** The deleted ones that the asker may restore, the last deleted first: everywhere, or of one location (?locationId=). */
   app.get('/api/admin/deleted-events', async (c) => {
-    await needAdmin(c);
-    const docs = new Map((await liveLocations()).map((d) => [d.id, d]));
+    const at = c.req.query('locationId');
+    const one = at ? await loadDoc(at) : null;
+    const u = one ? await needLocalAdmin(c, one) : await needAdmin(c);
+    const docs = new Map((one ? [one] : await liveLocations()).map((d) => [d.id, d]));
     const list: DeletedEvent[] = (await storage.listPlayEvents())
-      .filter((ev) => ev.deletedAt && docs.has(ev.locationId))
+      .filter((ev) => ev.deletedAt && docs.has(ev.locationId) && (isAdmin(u) || ev.deletedLocally))
       .map((ev) => ({ id: ev.id, name: ev.name, locationName: docs.get(ev.locationId)!.name, startsAt: ev.startsAt, endsAt: ev.endsAt, deletedAt: ev.deletedAt! }))
       .sort((a, b) => b.deletedAt - a.deletedAt);
     return c.json(list);

@@ -1,4 +1,4 @@
-// Under the events on the admins' page: the deleted ones, to restore.
+// Under the events on the admins' page, and on a location's own one: the deleted ones, to restore.
 import { useNavigate } from 'react-router-dom';
 import type { DeletedEvent } from '../../../../shared/api';
 import { api } from '../../../api';
@@ -6,13 +6,14 @@ import { useT } from '../../../i18n';
 import { ErrorBox, fromHere } from '../../components';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
+import { locKey } from '../../lib/where';
 import { fmtSpan } from '../event';
 
-export function DeletedEvents() {
+export function DeletedEvents({ locationId }: { locationId?: string }) {
   const t = useT();
   const nav = useNavigate();
   const act = useAction();
-  const list = usePoll(() => api<DeletedEvent[]>('GET', '/admin/deleted-events'), [], 0);
+  const list = usePoll(() => api<DeletedEvent[]>('GET', `/admin/deleted-events${locationId ? `?locationId=${encodeURIComponent(locationId)}` : ''}`), [locationId], 0);
   if (!list.data?.length) return <ErrorBox error={list.error} />;
   return (
     <details>
@@ -30,7 +31,7 @@ export function DeletedEvents() {
             <button
               className="btn btn-sm"
               disabled={act.busy}
-              onClick={() => void act.run(() => api('POST', `/events/${e.id}/restore`)).then((r) => r && nav(`/e/${e.id}`, { state: fromHere('/admin?tab=events') }))}
+              onClick={() => void act.run(() => api('POST', `/events/${e.id}/restore`)).then((r) => r && nav(`/e/${e.id}`, { state: fromHere(`${locationId ? `/admin/l/${locKey(locationId)}` : '/admin'}?tab=events`) }))}
             >
               {t('admin_restore')}
             </button>
