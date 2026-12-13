@@ -112,6 +112,32 @@ test('a tournament from the wizard to its first result', async ({ as }) => {
   await expect(page.locator('.badge', { hasText: '11' }).first()).toBeVisible();
 });
 
+test('a knockout of three on the phone: from the bracket to the podium', async ({ as }) => {
+  const page = await as('admin');
+  const id = await tournamentEvent(page, 'Hármas kupa', inHours(36));
+  await page.goto(`/#/e/${id}/tournament/new`);
+  const next = page.getByRole('button', { name: /Tovább/ });
+  await page.locator('.people .chip', { hasText: 'Pultos' }).first().click();
+  await next.click();
+  await page.locator('.mode', { hasText: 'Egyenes kiesés' }).first().click();
+  // Nobody to play for the third place with.
+  await expect(page.locator('input[name=thirdPlace]')).toHaveCount(0);
+  await next.click();
+  await page.getByRole('button', { name: /Verseny indítása/ }).click();
+  for (let i = 0; i < 2; i++) {
+    await page.locator('.bm:not(.locked)', { has: page.locator('.meta', { hasText: /^Asztal/ }) }).click();
+    await page.locator('.editor .score-btns').last().getByRole('button', { name: '4', exact: true }).click();
+    await page.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+    await expect(page.locator('.editor')).toHaveCount(0);
+    await expect(page.locator('.bm .meta', { hasText: 'kész' }).filter({ hasNotText: 'még' })).toHaveCount(i + 1);
+  }
+  await expect(page.locator('main')).toContainText('Minden meccs lejátszva');
+  await page.getByRole('button', { name: 'Verseny lezárása' }).click();
+  await expect(page.locator('.badge-ok')).toBeVisible();
+  await page.goto(`/#/e/${id}?tab=play`);
+  await expect(page.locator('.podium > span')).toHaveCount(3);
+});
+
 test('a half-filled form on the location’s admin page survives a look at another tab', async ({ as }) => {
   const page = await as('admin');
   await page.goto(`/#/admin/l/${SLUG}?tab=tables`);

@@ -370,7 +370,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
                   </label>
                 </>
               )}
-              {mode === 'elimination' && (
+              {mode === 'elimination' && unitsFor(n, fm) >= 4 && (
                 <label className="check">
                   <input name="thirdPlace" type="checkbox" checked={options.thirdPlace} onChange={(e) => setOptions({ ...options, thirdPlace: e.target.checked })} />
                   {t('tn_third_place')}

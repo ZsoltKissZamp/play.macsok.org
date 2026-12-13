@@ -136,6 +136,14 @@ describe('elimination', () => {
     expect([...places.values()].filter((p) => p === 1)).toHaveLength(1);
     expect([...places.values()].filter((p) => p === 4)).toHaveLength(1);
   });
+  it('ends with three, too: the loser of the only semifinal is third', () => {
+    for (const t0 of [make('elimination', 3), make('elimination', 6, 'draw_pairs')]) {
+      const t = playAll(t0);
+      expect(t.matches.filter((m) => !m.bye)).toHaveLength(2);
+      expect(isComplete(t)).toBe(true);
+      expect([...eliminationPlaces(t).values()].sort()).toEqual([1, 2, 3]);
+    }
+  });
   it('clears later matches when an earlier result is corrected', () => {
     let t = make('elimination', 4, 'single', { thirdPlace: false });
     const [semi1] = t.matches.filter((m) => m.round === 1);

@@ -43,7 +43,8 @@ export const elimination: ModeDef = {
     for (let r = 2; r <= totalRounds; r++) {
       for (let s = 0; s < size / 2 ** r; s++) matches.push(makeMatch(r, [], [], { bracket: { stage: 'main', slot: s } }));
     }
-    if (t.options.thirdPlace && size >= 4) {
+    // Three have only one semifinal: its loser is third, with nobody to play for it.
+    if (t.options.thirdPlace && list.length >= 4) {
       matches.push(makeMatch(totalRounds, [], [], { bracket: { stage: 'third', slot: 0 } }));
     }
     return propagateBracket({ ...t, matches });
