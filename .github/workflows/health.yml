@@ -1,0 +1,17 @@
+# Is the live site up? GitHub mails when it is not. The call also wakes the server, which then does its
+# hourly round (reminders, clearing up).
+name: Health
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: curl -fsS --max-time 30 --retry 4 --retry-delay 45 --retry-all-errors https://play.macsok.org/api/health
