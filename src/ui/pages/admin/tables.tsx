@@ -1,18 +1,19 @@
 // A table's details, and how many tables of each sport a new location has.
 import { useState } from 'react';
 import type { TableTypesRes, TableView } from '../../../../shared/api';
-import { type EquipmentItem, type Sport, SPORTS, TABLE_INFO_LIMITS } from '../../../../shared/types';
+import { type EquipmentItem, type Sport, TABLE_INFO_LIMITS } from '../../../../shared/types';
 import { useT } from '../../../i18n';
+import { useSports } from '../../components';
 import { TypeRequestForm } from './tableTypes';
 
 export type CountBySport = Partial<Record<Sport, number>>;
 
 /** For the server: only those there are any of. */
-export const sportRows = (c: CountBySport) => SPORTS.flatMap((sport) => (c[sport] ? [{ sport, count: c[sport] }] : []));
+export const sportRows = (c: CountBySport) => (Object.keys(c) as Sport[]).flatMap((sport) => (c[sport] ? [{ sport, count: c[sport] }] : []));
 
 /** How many tables of each sport a new location has: 2 ping-pong, 1 foosball… */
 export function SportCountsField({ label, max, value, onChange }: { label: string; max: number; value: CountBySport; onChange: (c: CountBySport) => void }) {
-  const t = useT();
+  const sports = useSports();
   const total = sportRows(value).reduce((n, x) => n + x.count, 0);
   const set = (sport: Sport, n: number) => {
     const now = value[sport] ?? 0;
@@ -24,9 +25,9 @@ export function SportCountsField({ label, max, value, onChange }: { label: strin
         {label}: {total}
       </legend>
       <div className="sport-counts">
-        {SPORTS.map((sport) => {
+        {sports.ids.map((sport) => {
           const n = value[sport] ?? 0;
-          const name = t(`sport_${sport}`);
+          const name = sports.name(sport);
           return (
             <div key={sport} className={`row between ${n ? 'on' : ''}`} role="group" aria-label={name}>
               <span>{name}</span>
@@ -56,12 +57,12 @@ export function SportCountsField({ label, max, value, onChange }: { label: strin
 }
 
 export function SportSelect({ value, onChange }: { value: Sport; onChange: (s: Sport) => void }) {
-  const t = useT();
+  const sports = useSports();
   return (
     <select name="sport" value={value} onChange={(e) => onChange(e.target.value as Sport)}>
-      {SPORTS.map((x) => (
+      {sports.ids.map((x) => (
         <option key={x} value={x}>
-          {t(`sport_${x}`)}
+          {sports.name(x)}
         </option>
       ))}
     </select>

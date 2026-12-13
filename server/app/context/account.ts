@@ -32,7 +32,7 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
   }
 
   async function me(_c: Context, user: User | null): Promise<MeRes> {
-    const all = await storage.listLocations();
+    const [all, sports] = await Promise.all([storage.listLocations(), storage.listSports()]);
     const docs = all.filter((d) => !d.deletedAt);
     const t = now();
     const mu: MeUser | null = user && {
@@ -58,6 +58,7 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
       ...(user ? await takesPartIn(user, docs, t) : { myNow: [], myEvents: [] }),
       ...(user && O.ownLocationOf(all, user.id) ? { ownLocationId: O.ownLocationOf(all, user.id)!.id } : {}),
       canCreateLocation: !!user && mayCreateOwn(user, all),
+      sports: sports.map(({ id, name, icon, deletedAt }) => ({ id, name, icon, ...(deletedAt ? { deletedAt } : {}) })),
       google: !!cfg.google,
       serverNow: t,
     };

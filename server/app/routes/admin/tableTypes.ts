@@ -1,11 +1,13 @@
-// Table makes (PLAN.md 15.): the catalog, and asking for a new one.
+// Table makes (PLAN.md 15.): the catalog, and asking for a new one. The sports themselves (PLAN.md 21.).
 import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import type { TableTypesRes, TableTypeView } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
 import * as O from '../../../../shared/location/official';
+import * as S from '../../../../shared/location/sports';
 import * as TT from '../../../../shared/location/tableTypes';
-import type { TableType, User } from '../../../../shared/types';
+import type { CustomSport, TableType, User } from '../../../../shared/types';
+import { sportOf } from '../../../../shared/location/tableInfo';
 import { tableTypeRequestMailText } from '../../../mail';
 import { body } from '../../config';
 import type { Ctx } from '../../context';
@@ -13,7 +15,7 @@ import type { Ctx } from '../../context';
 export function tableTypesRoutes(app: Hono, ctx: Ctx) {
   const {
     cfg, storage, mailer, now, admins, isAdmin, log, needActive, managedLocations, liveLocations, loadDoc, needAdmin,
-    needLocalAdmin,
+    needLocalAdmin, update,
   } = ctx;
 
   async function typeViews(list: TableType[], withRequester: boolean): Promise<TableTypeView[]> {
@@ -39,9 +41,9 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
   }
 
   async function tableTypesRes(u: User): Promise<TableTypesRes> {
-    const own = await storage.listTableTypes();
+    const [own, sports] = await Promise.all([storage.listTableTypes(), storage.listSports()]);
     const admin = isAdmin(u);
-    return { catalog: TT.catalogs(own), requests: await typeViews(admin ? own : own.filter((x) => x.requestedBy === u.id), admin) };
+    return { catalog: TT.catalogs(own, sports), requests: await typeViews(admin ? own : own.filter((x) => x.requestedBy === u.id), admin) };
   }
 
   // The catalog, for those who set up tables: admins and local admins.
@@ -58,7 +60,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     const admin = isAdmin(u);
     const doc = admin && !b.locationId ? null : await loadDoc(typeof b.locationId === 'string' ? b.locationId : '');
     if (doc) await needLocalAdmin(c, doc);
-    const input = TT.parseTypeInput(b);
+    const input = TT.parseTypeInput(b, await storage.listSports());
     const own = await storage.listTableTypes();
     TT.checkNewType(input.sport, TT.typeLabel(input), own);
     if (!admin && own.filter((x) => x.requestedBy === u.id && x.status === 'pending').length >= TT.MAX_PENDING_TYPE_REQUESTS)
@@ -104,6 +106,24 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     return c.json(await tableTypesRes(admin));
   });
 
+  // Another brand or model for an added type: the tables that have it follow.
+  app.patch('/api/admin/table-types/:id', async (c) => {
+    const admin = await needAdmin(c);
+    const b = await body<{ brand?: unknown; model?: unknown }>(c);
+    const own = await storage.listTableTypes();
+    const x = own.find((y) => y.id === c.req.param('id') && y.status === 'approved') ?? fail('err_not_found', 404);
+    const sport = TT.typeSport(x);
+    const { brand, model } = TT.parseTypeInput({ sport, brand: b.brand, model: b.model }, await storage.listSports());
+    const [from, label] = [TT.typeLabel(x), TT.typeLabel({ brand, model })];
+    TT.checkNewType(sport, label, own.filter((y) => y.id !== x.id));
+    await storage.putTableType({ ...x, brand, model });
+    for (const d of await storage.listLocations())
+      if (d.tables.some((y) => sportOf(y) === sport && y.model === from))
+        await update(d.id, (doc) => doc.tables.forEach((y) => sportOf(y) === sport && y.model === from && (y.model = label)));
+    await log({ kind: 'table_type', by: admin.id, data: { action: 'edit', label, from } });
+    return c.json(await tableTypesRes(admin));
+  });
+
   // Out of the catalog (the tables that have it keep their label). The built-in ones stay.
   app.delete('/api/admin/table-types/:id', async (c) => {
     const admin = await needAdmin(c);
@@ -111,6 +131,36 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     if (TT.isBuiltin(id)) fail('err_bad_request');
     await storage.deleteTableType(id);
     await log({ kind: 'table_type', by: admin.id, data: { action: 'remove', id } });
+    return c.json(await tableTypesRes(admin));
+  });
+
+  // A sport of the admins' own: added, renamed, or deleted (not while some table has it).
+  app.post('/api/admin/sports', async (c) => {
+    const admin = await needAdmin(c);
+    const input = S.parseSportInput(await body(c), await storage.listSports());
+    await storage.putSport({ id: `x_${randomUUID()}`, ...input, createdAt: now(), createdBy: admin.id });
+    await log({ kind: 'sport', by: admin.id, data: { action: 'add', name: input.name } });
+    return c.json(await tableTypesRes(admin));
+  });
+
+  const ownSport = async (id: string): Promise<CustomSport> =>
+    (await storage.listSports()).find((x) => x.id === id && !x.deletedAt) ?? fail('err_not_found', 404);
+
+  app.patch('/api/admin/sports/:id', async (c) => {
+    const admin = await needAdmin(c);
+    const x = await ownSport(c.req.param('id'));
+    const input = S.parseSportInput(await body(c), await storage.listSports(), x.id);
+    await storage.putSport({ ...x, ...input });
+    await log({ kind: 'sport', by: admin.id, data: { action: 'edit', name: input.name, from: x.name } });
+    return c.json(await tableTypesRes(admin));
+  });
+
+  app.delete('/api/admin/sports/:id', async (c) => {
+    const admin = await needAdmin(c);
+    const x = await ownSport(c.req.param('id'));
+    if (S.sportInUse(x.id, await storage.listLocations())) fail('err_sport_in_use');
+    await storage.putSport({ ...x, deletedAt: now() });
+    await log({ kind: 'sport', by: admin.id, data: { action: 'remove', name: x.name } });
     return c.json(await tableTypesRes(admin));
   });
 }

@@ -1,5 +1,5 @@
 // What the server asks of a storage; memory.ts and mysql.ts each do it.
-import type { EventKind, Feedback, Game, Id, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../../shared/types';
+import type { EventKind, Feedback, Game, Id, LocationDoc, LogEvent, PlayEvent, CustomSport, TableType, User } from '../../shared/types';
 
 export interface EventQuery {
   locationId?: Id;
@@ -82,6 +82,10 @@ export interface Storage {
   listTableTypes(): Promise<TableType[]>;
   putTableType(t: TableType): Promise<void>;
   deleteTableType(id: Id): Promise<void>;
+
+  /** The sports the admins added, the oldest first; the deleted ones too (deletedAt). */
+  listSports(): Promise<CustomSport[]>;
+  putSport(s: CustomSport): Promise<void>;
 
   /** Games played at bookings (PLAN.md 16.), newest first. */
   createGame(g: Game): Promise<void>;

@@ -1,6 +1,6 @@
 // What each sport's tournaments start from: how a match is usually won, and what is counted.
 // The organizer may change the rules; a tournament keeps its sport (missing: foosball).
-import type { Sport } from '../types';
+import { type BuiltinSport, isBuiltinSport, type Sport } from '../types';
 import { DEFAULT_SETTINGS, type MatchSettings, type Tournament } from './types';
 
 /** What a set is counted in: goals; points; games (racks, at billiards); legs (darts). */
@@ -13,7 +13,7 @@ interface SportRules {
   perUnit: number;
 }
 
-const RULES: Record<Sport, SportRules> = {
+const RULES: Record<BuiltinSport, SportRules> = {
   foosball: { unit: 'goals', settings: { goalsToWin: 7, winningSets: 1 }, perUnit: 0.8 },
   // Best of five, to 11, two points ahead.
   table_tennis: { unit: 'points', settings: { goalsToWin: 11, winningSets: 3, winBy: 2 }, perUnit: 0.4 },
@@ -25,10 +25,13 @@ const RULES: Record<Sport, SportRules> = {
   other: { unit: 'points', settings: { goalsToWin: 10, winningSets: 1 }, perUnit: 0.8 },
 };
 
+/** A sport an admin added goes by the rules of "other". */
+const rulesOf = (sport: Sport): SportRules => RULES[isBuiltinSport(sport) ? sport : 'other'];
+
 export const tournamentSport = (t: Pick<Tournament, 'sport'>): Sport => t.sport ?? 'foosball';
-export const unitOf = (sport: Sport): ScoreUnit => RULES[sport].unit;
-export const minutesPerUnit = (sport: Sport): number => RULES[sport].perUnit;
-export const settingsFor = (sport: Sport): MatchSettings => ({ ...DEFAULT_SETTINGS, ...RULES[sport].settings });
+export const unitOf = (sport: Sport): ScoreUnit => rulesOf(sport).unit;
+export const minutesPerUnit = (sport: Sport): number => rulesOf(sport).perUnit;
+export const settingsFor = (sport: Sport): MatchSettings => ({ ...DEFAULT_SETTINGS, ...rulesOf(sport).settings });
 
 /**
  * Where the sets are what counts, they go before the points in the standings. Foosball stays with

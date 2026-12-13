@@ -454,7 +454,7 @@ Nem hivatalos helyszín eseménye csak piszkozat lehet (korábban meghívásosk�
 
 ## 15. Asztaltípus-katalógus (2026-12-10) – kész
 
-Az asztal típusa (`Table.model`) nem szabad szöveg, hanem a sportág katalógusából választható. **Beépített** (nem törölhető, `shared/location/tableTypes.ts`): csocsó – Garlando, Bonzini, Tornado, Leonhart; ping-pong – Butterfly; teqball – Teqball; biliárd – Brunswick; darts – Winmau; léghoki – Dynamo. **Kérés:** ha nincs a listában, a helyszín-admin az asztal „Részletek” űrlapjáról kéri (sportág, márka, modell, megjegyzés; `POST /api/table-types` a helyszínével; legfeljebb 5 függő kérés), az adminok levelet kapnak. **Admin:** az Admin oldal „Asztaltípusok” kártyáján jóváhagyja vagy indoklással elutasítja (`POST /api/admin/table-types/:id`), maga is felvehet típust, és kiveheti a hozzáadottakat (`DELETE`; a beállított asztalok megtartják a címkét). Tárolás: `play_table_types` (MySQL) / `tableTypes` a JSON-fájlban. Az asztal mentésekor a szerver ellenőrzi, hogy a típus a sportág katalógusában van-e (a meglévő, változatlan címke maradhat). A kérő a döntést a helyszín oldalán látja („Kért asztaltípusok”, az indoklással); levelet nem kap.
+Az asztal típusa (`Table.model`) nem szabad szöveg, hanem a sportág katalógusából választható. **Beépített** (nem törölhető, `shared/location/tableTypes.ts`): csocsó – Garlando, Bonzini, Tornado, Leonhart; ping-pong – Butterfly; teqball – Teqball; biliárd – Brunswick; darts – Winmau; léghoki – Dynamo. **Kérés:** ha nincs a listában, a helyszín-admin az asztal „Részletek” űrlapjáról kéri (sportág, márka, modell, megjegyzés; `POST /api/table-types` a helyszínével; legfeljebb 5 függő kérés), az adminok levelet kapnak. **Admin:** az Admin oldal „Sportágak” fülén jóváhagyja vagy indoklással elutasítja (`POST /api/admin/table-types/:id`), maga is felvehet típust, és kiveheti a hozzáadottakat (`DELETE`; a beállított asztalok megtartják a címkét). Tárolás: `play_table_types` (MySQL) / `tableTypes` a JSON-fájlban. Az asztal mentésekor a szerver ellenőrzi, hogy a típus a sportág katalógusában van-e (a meglévő, változatlan címke maradhat). A kérő a döntést a helyszín oldalán látja („Kért asztaltípusok”, az indoklással); levelet nem kap.
 
 A helyszín-admin törlése csak soft delete (az adatok megmaradnak, csak admin állíthatja vissza; teszt: „a local admin's delete is only a soft delete”).
 
@@ -573,3 +573,11 @@ Döntések:
 - `LocationDoc.hours` (nem kötelező): hét nap, naponta egy idősáv vagy zárva, időzónával (aki először beállítja, annak a böngészőjéé) és `auto` kapcsolóval. Ha a zárás nem későbbi a nyitásnál, másnapra szól; azonos idő: egész nap.
 - `auto`: a pult a váltás utáni első kérésnél nyit vagy zár (a `/api/cron` is ilyen), a naplóban `system` néven, a váltás idejével. Csak a beállítás utáni váltások számítanak, és csak ha azóta kézzel nem nyitottak vagy zártak. A zárás ugyanaz, mint a kézi: a futó foglalások véget érnek, a sorok kiürülnek.
 - Ünnepnap, kivételes nap nincs: ilyenkor kézzel kell zárni vagy nyitni.
+
+## 21. Saját sportágak és lapozás (2026-12-13) – kész
+
+**Sportágak:** a beépített hét (`SPORTS`) mellé az admin újat vehet fel az Admin oldal „Sportágak” fülén: név (2–40 karakter, minden nyelven ugyanaz) és ikon a `SPORT_ICON_CHOICES` listából. Azonosítója `x_…`, tárolás: `play_sports` (MySQL) / `sports` a JSON-fájlban; a kliens a `/api/me` válaszában kapja (`MeRes.sports`, `useSports()`). Mindenhol választható, ahol a beépítettek: asztal, új helyszín, szűrő, verseny. A versenyszabályai az „Egyéb” alapszabályai, a pult „felszerelést” ad ki hozzá. Végpontok: `POST /api/admin/sports`, `PATCH` és `DELETE /api/admin/sports/:id`. Törölni csak akkor lehet, ha egyetlen asztalé sem (a rejtett asztalok és a törölt helyszínek is számítanak); a törölt neve a régi versenyeknél megmarad.
+
+**Asztaltípusok:** a sportág kártyáján vehetők fel; a hozzáadottak átnevezhetők (`PATCH /api/admin/table-types/:id`), és a velük jelölt asztalok címkéje is átíródik. A beépítettek nem módosíthatók.
+
+**Lapozás** (`Pager.tsx`): felhasználók, látogatók és visszajelzések alapból 5, a helyszín naplója 25 soronként; 5 / 10 / 25 / 50 választható.

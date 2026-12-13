@@ -15,7 +15,7 @@ import { AdminFeedback } from '../info/Feedback';
 import { AdminUsers } from './AdminUsers';
 import { DeletedEvents } from './DeletedEvents';
 import { SignupSources } from './signups';
-import { AdminTableTypes } from './tableTypes';
+import { AdminSports } from './tableTypes';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
 
 export function AdminHomePage() {
@@ -194,7 +194,7 @@ export function AdminHomePage() {
           },
           { id: 'feedback', label: t('admin_feedback'), count: openFeedback, content: <AdminFeedback list={feedback} /> },
           { id: 'users', label: t('admin_users'), content: <AdminUsers /> },
-          { id: 'types', label: t('tt_admin_title'), count: types.data?.requests.filter((x) => x.status === 'pending').length, content: <AdminTableTypes res={types} /> },
+          { id: 'types', label: t('sp_title'), count: types.data?.requests.filter((x) => x.status === 'pending').length, content: <AdminSports res={types} /> },
           { id: 'signups', label: t('tab_signups'), content: <SignupSources /> },
         ]}
       />

@@ -14,10 +14,10 @@ import {
   type Player,
 } from '../../../../shared/engine/types';
 import { settingsFor } from '../../../../shared/engine/sports';
-import { type Sport, SPORTS, type TeamForm } from '../../../../shared/types';
+import type { Sport, TeamForm } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, Card, ErrorBox, Loading, SportLabel, Steps } from '../../components';
+import { BackLink, Card, ErrorBox, Loading, SportLabel, Steps, useSports } from '../../components';
 import { fmtDateTime, fmtDuration, fmtTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
@@ -71,8 +71,9 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
   // One sport at a time: its tables, and its usual rules. First the sport the event has the most tables of.
   const offered = ev.tables.length ? ev.tables : tablesAll;
   const tablesOf = (x: Sport) => (offered.some((y) => y.sport === x) ? offered : tablesAll).filter((y) => y.sport === x).map((y) => y.id);
-  const sports = SPORTS.filter((x) => tablesAll.some((y) => y.sport === x));
-  const [sport, setSport] = useState<Sport>(() => [...SPORTS].sort((a, b) => offered.filter((x) => x.sport === b).length - offered.filter((x) => x.sport === a).length)[0]);
+  const sportList = useSports().ids;
+  const sports = sportList.filter((x) => tablesAll.some((y) => y.sport === x));
+  const [sport, setSport] = useState<Sport>(() => [...sportList].sort((a, b) => offered.filter((x) => x.sport === b).length - offered.filter((x) => x.sport === a).length)[0]);
   const [tableIds, setTableIds] = useState<string[]>(() => tablesOf(sport));
   const [settings, setSettings] = useState<MatchSettings>(() => settingsFor(sport));
   const chooseSport = (x: Sport) => {

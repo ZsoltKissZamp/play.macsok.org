@@ -3,10 +3,9 @@ import { locKey } from '../lib/where';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
-import { SPORTS } from '../../../shared/types';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { BarStatus, Card, ErrorBox, HiddenTag, Loading, fromHere, SPORT_ICONS, SportCounts } from '../components';
+import { BarStatus, Card, ErrorBox, HiddenTag, Loading, fromHere, SportCounts, SportLabel, useSports } from '../components';
 import { smallImgUrl } from '../lib/images';
 import { fmtLength, fmtTime } from '../lib/format';
 import { useMe, usePoll } from '../lib/hooks';
@@ -24,7 +23,7 @@ export function HomePage() {
   const nav = useNavigate();
   // In the address: "← Back" from a location, and a reload, keep it.
   const [query, setQuery] = useSearchParams();
-  const sports = SPORTS.filter((s) => locs.data?.some((l) => l.sports.some((x) => x.sport === s)));
+  const sports = useSports().ids.filter((s) => locs.data?.some((l) => l.sports.some((x) => x.sport === s)));
   const sport = sports.length > 1 ? sports.find((s) => s === query.get('sport')) : undefined;
   const pickSport = (s?: string) =>
     setQuery(
@@ -132,9 +131,7 @@ export function HomePage() {
           {[undefined, ...sports].map((s) => (
             <button key={s ?? 'all'} type="button" className={`chip ${sport === s ? 'on' : ''}`} aria-pressed={sport === s} onClick={() => pickSport(s)}>
               {s ? (
-                <>
-                  <span aria-hidden>{SPORT_ICONS[s]}</span> {t(`sport_${s}`)}
-                </>
+                <SportLabel sport={s} />
               ) : (
                 t('home_sport_all')
               )}

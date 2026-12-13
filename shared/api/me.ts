@@ -1,5 +1,5 @@
 // The user's own state.
-import type { BallState, Id, IntentMinutes, Role, Theme } from '../types';
+import type { BallState, CustomSport, Id, IntentMinutes, Role, Theme } from '../types';
 
 export interface Activity {
   /** The running booking, or the request waiting for the bar (pending). */
@@ -52,6 +52,8 @@ export interface MeRes {
   /** The user's own location (PLAN.md 13.), and whether they may make one. */
   ownLocationId?: Id;
   canCreateLocation: boolean;
+  /** The sports the admins added, the deleted ones too: what was played in them keeps its name. */
+  sports: Array<Pick<CustomSport, 'id' | 'name' | 'icon' | 'deletedAt'>>;
   /** "Continue with Google" is set up on this server. */
   google: boolean;
   serverNow: number;

@@ -4,6 +4,7 @@ import type { EventView } from '../../../../shared/api';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Card, ErrorBox, Gallery, Loading } from '../../components';
+import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
 import { usePoll } from '../../lib/hooks';
 
@@ -13,6 +14,7 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
   const [tableId, setTableId] = useState('');
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
+  const paging = usePaging(25);
   const log = usePoll(() => {
     const p = new URLSearchParams();
     if (tableId) p.set('tableId', tableId);
@@ -51,7 +53,7 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
       {log.data?.length === 0 && <p className="muted">{t('admin_log_empty')}</p>}
       <table className="log">
         <tbody>
-          {log.data?.map((e, i) => (
+          {pageOf(log.data ?? [], paging).map((e, i) => (
             <tr key={i}>
               <td className="nowrap">{fmtDateTime(t, e.at)}</td>
               <td>{e.tableName ?? ''}</td>
@@ -64,6 +66,7 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
           ))}
         </tbody>
       </table>
+      <Pager paging={paging} total={log.data?.length ?? 0} />
     </Card>
   );
 }

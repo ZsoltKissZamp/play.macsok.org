@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { clearLocalNames } from '../../shared/games/games';
 import { upgradeDoc } from '../../shared/logic';
-import type { Feedback, Game, Id, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../../shared/types';
+import type { Feedback, Game, Id, LocationDoc, LogEvent, PlayEvent, CustomSport, TableType, User } from '../../shared/types';
 import { deepFreeze } from '../docCache';
 import type { Storage, StoredImage } from './types';
 import { norm } from './util';
@@ -14,6 +14,7 @@ export function memoryStorage(file?: string): Storage {
   let playEvents = new Map<Id, PlayEvent>();
   let feedback = new Map<Id, Feedback>();
   let tableTypes = new Map<Id, TableType>();
+  let sports = new Map<Id, CustomSport>();
   let games = new Map<Id, Game>();
   // Pictures go to a file of their own, written only when they change.
   const imageFile = file && `${file.replace(/\.json$/, '')}-images.json`;
@@ -38,6 +39,7 @@ export function memoryStorage(file?: string): Storage {
         playEvents?: PlayEvent[];
         feedback?: Feedback[];
         tableTypes?: TableType[];
+        sports?: CustomSport[];
         games?: Game[];
       };
       users = new Map(d.users.map((u) => [u.id, u]));
@@ -46,6 +48,7 @@ export function memoryStorage(file?: string): Storage {
       playEvents = new Map((d.playEvents ?? []).map((e) => [e.id, e]));
       feedback = new Map((d.feedback ?? []).map((f) => [f.id, f]));
       tableTypes = new Map((d.tableTypes ?? []).map((x) => [x.id, x]));
+      sports = new Map((d.sports ?? []).map((x) => [x.id, x]));
       games = new Map((d.games ?? []).map((x) => [x.id, x]));
     } catch {
       /* new file */
@@ -62,6 +65,7 @@ export function memoryStorage(file?: string): Storage {
         playEvents: [...playEvents.values()],
         feedback: [...feedback.values()],
         tableTypes: [...tableTypes.values()],
+        sports: [...sports.values()],
         games: [...games.values()],
       }),
     );
@@ -255,6 +259,15 @@ export function memoryStorage(file?: string): Storage {
     deleteTableType: (id) =>
       serial(() => {
         if (tableTypes.delete(id)) save();
+      }),
+
+    async listSports() {
+      return [...sports.values()].sort((a, b) => a.createdAt - b.createdAt).map(clone);
+    },
+    putSport: (s) =>
+      serial(() => {
+        sports.set(s.id, clone(s));
+        save();
       }),
 
     createGame: (g) =>

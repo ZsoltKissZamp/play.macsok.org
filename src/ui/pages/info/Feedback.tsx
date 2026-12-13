@@ -8,6 +8,7 @@ import { FEEDBACK_KINDS, MAX_FEEDBACK_IMAGES, MAX_FEEDBACK_TEXT, type FeedbackKi
 import { ApiError, api } from '../../../api';
 import { useT, type Key } from '../../../i18n';
 import { Avatar, BackLink, Card, ErrorBox, Gallery, Loading, PhotoButton } from '../../components';
+import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
 import { type Poll, useAction, useMe } from '../../lib/hooks';
 import { toJpeg } from '../../lib/images';
@@ -145,6 +146,7 @@ export function FeedbackPage() {
 export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
   const t = useT();
   const [showDone, setShowDone] = useState(false);
+  const paging = usePaging();
   const act = useAction();
   const all = list.data;
   const open = all?.filter((f) => !f.doneAt).length ?? 0;
@@ -167,7 +169,7 @@ export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
       ) : shown.length === 0 ? (
         <p className="muted">{t('admin_feedback_none')}</p>
       ) : (
-        shown.map((f) => (
+        pageOf(shown, paging).map((f) => (
           <Card key={f.id} className={f.doneAt ? 'fb-card fb-done' : 'fb-card'}>
             <div className="fb-head">
               {f.user ? <Avatar id={f.user.avatarId} name={f.user.name} size={32} /> : <Avatar name="?" size={32} />}
@@ -209,6 +211,7 @@ export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
           </Card>
         ))
       )}
+      <Pager paging={paging} total={shown?.length ?? 0} />
     </>
   );
 }

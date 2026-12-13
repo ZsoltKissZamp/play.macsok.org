@@ -50,6 +50,7 @@ export type EventKind =
   | 'location_reject'
   | 'location_revoke'
   | 'table_type'
+  | 'sport'
   | 'intent_join'
   | 'intent_leave'
   | 'game_join'

@@ -1,6 +1,7 @@
 // A table's details: its sport, make and model, the equipment that goes with it, a note.
 import { fail } from '../errors';
-import { SPORTS, TABLE_INFO_LIMITS as LIM, type EquipmentItem, type Sport, type Table } from '../types';
+import { type CustomSport, TABLE_INFO_LIMITS as LIM, type EquipmentItem, type Sport, type Table } from '../types';
+import { checkSport } from './sports';
 
 /** The bar hands out just a ball; elsewhere the texts say "equipment" (bats, cues, darts…). */
 export const onlyBall = (sport: Sport): boolean => sport === 'foosball' || sport === 'teqball';
@@ -23,13 +24,10 @@ export interface TableInfoInput {
   note?: string | null;
 }
 
-/** The details from a request body: only the fields given; an empty text clears it. */
-export function parseTableInfo(b: Record<string, unknown>): TableInfoInput {
+/** The details from a request body: only the fields given; an empty text clears it. `sports`: the added ones. */
+export function parseTableInfo(b: Record<string, unknown>, sports: CustomSport[] = []): TableInfoInput {
   const out: TableInfoInput = {};
-  if (b.sport !== undefined) {
-    if (!SPORTS.includes(b.sport as Sport)) fail('err_bad_request');
-    out.sport = b.sport as Sport;
-  }
+  if (b.sport !== undefined) out.sport = checkSport(b.sport, sports);
   if (b.model !== undefined) out.model = text(b.model, LIM.model) ?? null;
   if (b.note !== undefined) out.note = text(b.note, LIM.note) ?? null;
   if (b.equipment !== undefined) {

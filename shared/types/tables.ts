@@ -40,10 +40,26 @@ export interface Table {
   note?: string;
 }
 
-/** The games a table (or board, or court) can be for. */
+/** The built-in games a table (or board, or court) can be for. The admins may add more. */
 export const SPORTS = ['foosball', 'table_tennis', 'teqball', 'billiards', 'darts', 'air_hockey', 'other'] as const;
 
-export type Sport = (typeof SPORTS)[number];
+export type BuiltinSport = (typeof SPORTS)[number];
+/** A built-in sport, or the id of an added one. */
+export type Sport = BuiltinSport | `x_${string}`;
+export const isBuiltinSport = (s: Sport): s is BuiltinSport => (SPORTS as readonly string[]).includes(s);
+
+/**
+ * A sport an admin added. It goes by its name in every language, and by the rules of "other". A
+ * deleted one is not offered any more; what was played in it keeps its name.
+ */
+export interface CustomSport {
+  id: `x_${string}`;
+  name: string;
+  icon: string;
+  createdAt: number;
+  createdBy: Id;
+  deletedAt?: number;
+}
 
 export interface EquipmentItem {
   name: string;

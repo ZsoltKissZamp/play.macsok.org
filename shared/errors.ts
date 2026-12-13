@@ -91,6 +91,8 @@ export const ERR_KEYS = [
   'err_game_not_yours',
   'err_game_state',
   'err_type_exists',
+  'err_sport_exists',
+  'err_sport_in_use',
   'err_unknown_table_type',
   'err_too_many_requests',
   // The tournament engine (shared/engine):

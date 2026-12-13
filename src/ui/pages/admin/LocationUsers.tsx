@@ -4,6 +4,7 @@ import type { LocationUserView } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Avatar, Card, ErrorBox } from '../../components';
+import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 
@@ -14,6 +15,7 @@ import { useAction, usePoll } from '../../lib/hooks';
 export function LocationUsers({ id }: { id: string }) {
   const t = useT();
   const [q, setQ] = useState('');
+  const paging = usePaging();
   const users = usePoll(() => api<LocationUserView[]>('GET', `/admin/locations/${id}/users?q=${encodeURIComponent(q)}`), [id, q], 0);
   const act = useAction();
   const ban = (u: LocationUserView, banned: boolean) => {
@@ -29,11 +31,11 @@ export function LocationUsers({ id }: { id: string }) {
     <Card>
       <h2>{t('loc_users_title')}</h2>
       <p className="muted small">{t('loc_users_text')}</p>
-      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => (setQ(e.target.value), paging.go(0))} />
       <ErrorBox error={users.error ?? act.error} />
       {users.data && users.data.length === 0 && <p className="muted small">{t('loc_users_none')}</p>}
       <ul className="list">
-        {users.data?.map((u) => (
+        {pageOf(users.data ?? [], paging).map((u) => (
           <li key={u.id} className="loc-user">
             <Avatar id={u.avatarId} name={u.name} size={36} />
             <div className="loc-user-who">
@@ -64,6 +66,7 @@ export function LocationUsers({ id }: { id: string }) {
           </li>
         ))}
       </ul>
+      <Pager paging={paging} total={users.data?.length ?? 0} />
     </Card>
   );
 }

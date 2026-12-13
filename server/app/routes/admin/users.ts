@@ -83,7 +83,8 @@ export function adminUsersRoutes(app: Hono, ctx: Ctx) {
       name: (a, b) => a.name.localeCompare(b.name, 'hu') || a.createdAt - b.createdAt,
     };
     const found = all.filter(keep[filter]).sort(order[sort]);
-    const shown = found.slice(0, limit);
+    const offset = Math.max(0, Math.floor(Number(c.req.query('offset')) || 0));
+    const shown = found.slice(offset, offset + limit);
     // Only the events these people came from, not all of them.
     const eventIds = new Set(shown.flatMap((u) => u.source?.eventId ?? []));
     const events = await Promise.all([...eventIds].map((id) => storage.getPlayEvent(id)));

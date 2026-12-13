@@ -2,7 +2,7 @@
 import mysql from 'mysql2/promise';
 import { clearLocalNames } from '../../shared/games/games';
 import { upgradeDoc } from '../../shared/logic';
-import type { EventKind, Feedback, Game, LocationDoc, LogEvent, PlayEvent, TableType, User } from '../../shared/types';
+import type { EventKind, Feedback, Game, LocationDoc, LogEvent, PlayEvent, CustomSport, TableType, User } from '../../shared/types';
 import { docCache } from '../docCache';
 import type { Storage, StoredImage } from './types';
 import { likeEscape, norm } from './util';
@@ -89,6 +89,13 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
 
   // The table type catalog (PLAN.md 15.): a handful of rows.
   await pool.query(`CREATE TABLE IF NOT EXISTS play_table_types (
+    id VARCHAR(64) NOT NULL PRIMARY KEY,
+    created_at BIGINT NOT NULL,
+    data TEXT NOT NULL
+  ) DEFAULT CHARSET=utf8mb4`);
+
+  // The sports the admins added (PLAN.md 21.): a handful of rows.
+  await pool.query(`CREATE TABLE IF NOT EXISTS play_sports (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     created_at BIGINT NOT NULL,
     data TEXT NOT NULL
@@ -398,6 +405,17 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         t.id,
         t.createdAt,
         JSON.stringify(t),
+      ]);
+    },
+    async listSports() {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_sports ORDER BY created_at');
+      return rows.map((r) => JSON.parse(r.data as string) as CustomSport);
+    },
+    async putSport(s) {
+      await pool.query('INSERT INTO play_sports (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)', [
+        s.id,
+        s.createdAt,
+        JSON.stringify(s),
       ]);
     },
     async deleteTableType(id) {

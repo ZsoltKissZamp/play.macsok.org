@@ -326,19 +326,52 @@ test('the local admin deletes an event of their location and restores it there',
   await call(admin, 'DELETE', `/admin/locations/${LOCATION}/managers/dev-user`);
 });
 
-test('the admins’ table types: added at once, and taken out on the sport’s card', async ({ as }) => {
+test('the admins’ sports: a new one with its table type, chosen for a table; a type renamed and taken out', async ({ as }) => {
   const admin = await as('admin');
   admin.on('dialog', (d) => void d.accept());
-  await call(admin, 'POST', '/table-types', { sport: 'darts', brand: 'Unicorn', model: 'Eclipse', locationId: LOCATION });
   await admin.goto('/#/admin?tab=types');
-  const darts = admin.locator('.tile', { hasText: 'Darts' });
-  await expect(darts).toContainText('Unicorn Eclipse');
-  await darts.getByRole('button', { name: 'Eltávolítás: Unicorn Eclipse' }).click();
-  await expect(darts).not.toContainText('Unicorn');
-  await admin.getByRole('button', { name: 'Új típus' }).click();
-  await admin.getByLabel('Márka').fill('Ullrich');
-  await admin.getByRole('button', { name: 'Új típus' }).click();
-  await expect(admin.locator('.tile', { hasText: 'Csocsó' })).toContainText('Ullrich');
-  await admin.getByRole('button', { name: 'Eltávolítás: Ullrich' }).click();
-  await expect(admin.locator('.tile', { hasText: 'Csocsó' })).not.toContainText('Ullrich');
+  await admin.getByRole('button', { name: 'Új sportág' }).click();
+  await admin.getByLabel('A sportág neve').fill('csocsó');
+  await admin.getByRole('button', { name: 'Mentés' }).click();
+  await expect(admin.getByText('Van már ilyen nevű sportág.')).toBeVisible();
+  await admin.getByLabel('A sportág neve').fill('Bowling');
+  await admin.getByRole('button', { name: 'Mentés' }).click();
+  const card = admin.locator('.tile', { hasText: 'Bowling' });
+  await card.getByRole('button', { name: 'Új típus' }).click();
+  await card.getByLabel('Márka').fill('Brunswik');
+  await card.getByRole('button', { name: 'Mentés' }).click();
+  await card.getByRole('button', { name: 'Szerkesztés: Brunswik' }).click();
+  await card.getByLabel('Márka').fill('Brunswick');
+  await card.getByRole('button', { name: 'Mentés' }).click();
+  await expect(card.getByRole('button', { name: 'Szerkesztés: Brunswick' })).toBeVisible();
+
+  // It can be chosen for a table.
+  await admin.goto('/#/admin?tab=new');
+  await expect(admin.getByRole('group', { name: 'Bowling' })).toBeVisible();
+
+  await admin.goto('/#/admin?tab=types');
+  await card.getByRole('button', { name: 'Eltávolítás: Brunswick' }).click();
+  await expect(card).not.toContainText('Brunswick');
+  await card.getByRole('button', { name: 'Szerkesztés' }).click();
+  await admin.getByRole('button', { name: 'Törlés' }).click();
+  await expect(admin.getByText('Bowling')).toHaveCount(0);
+});
+
+test('the admins’ users, five on a page', async ({ as }) => {
+  const admin = await as('admin');
+  const guest = await as('guest');
+  // Signing up is limited per address: not from the one the logins use. Four are there already.
+  await guest.context().setExtraHTTPHeaders({ 'x-forwarded-for': '10.1.0.1' });
+  for (let i = 1; i <= 3; i++) await call(guest, 'POST', '/auth/register', { name: `Lapozó ${i}`, email: `lapozo${i}@example.com`, password: 'jelszo123', ageOk: true, acceptTerms: true });
+  await admin.goto('/#/admin?tab=users');
+  const cards = admin.locator('.user-card');
+  await expect(cards).toHaveCount(5);
+  const first = await cards.first().innerText();
+  await admin.getByRole('button', { name: 'Következő oldal' }).click();
+  await expect(admin.getByRole('button', { name: '2. oldal' })).toHaveAttribute('aria-current', 'page');
+  await expect(cards).not.toHaveCount(5);
+  expect(await cards.allInnerTexts()).not.toContain(first);
+  await admin.getByLabel('Oldalanként').selectOption('10');
+  await expect(cards.first()).toHaveText(/Lapozó/);
+  expect(await cards.count()).toBeGreaterThan(6);
 });

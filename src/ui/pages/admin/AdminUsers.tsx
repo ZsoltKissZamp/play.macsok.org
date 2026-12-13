@@ -5,14 +5,13 @@ import { type AdminUsersRes, type AdminUserView, type LocationSummary, USER_FILT
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Avatar, ErrorBox, fromHere } from '../../components';
+import { pageIn, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
 import { useMe, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { UserDialog } from './UserDialog';
 import { UserLog } from './logs';
 import { sourceText } from './signups';
-
-const PAGE = 50;
 
 export function AdminUsers() {
   const t = useT();
@@ -23,17 +22,25 @@ export function AdminUsers() {
   // Whose log is open: one at a time.
   const [logOf, setLogOf] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminUserView | null>(null);
-  const [limit, setLimit] = useState(PAGE);
+  const paging = usePaging();
+  const { page, size, go } = paging;
   const users = usePoll(
-    () => api<AdminUsersRes>('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&sort=${sort}&limit=${limit}`),
+    () => api<AdminUsersRes>('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&sort=${sort}&limit=${size}&offset=${page * size}`).then((r) => ({ ...r, page, size })),
     [q, filter, sort],
     0,
   );
-  // Not among the deps above: the list stays in place while more of it comes.
-  const { reload } = users;
+  // Not among the deps above: the list stays in place while another page of it comes.
+  const { reload, data } = users;
+  const turning = !!data && !users.error && (data.page !== page || data.size !== size);
   useEffect(() => {
-    if (limit > PAGE) void reload();
-  }, [limit, reload]);
+    if (turning) void reload();
+  }, [turning, reload]);
+  // The last one of the last page is gone: the page before it.
+  const last = data ? pageIn({ page, size }, data.total) : page;
+  useEffect(() => {
+    if (last < page) go(last);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last, page]);
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
   const locName = (id: string) => locs.data?.find((l) => l.id === id)?.name ?? (locs.data ? t('admin_deleted') : '…');
   if (me?.user?.role !== 'admin') return <ErrorBox error="err_forbidden" />;
@@ -41,11 +48,11 @@ export function AdminUsers() {
     <>
       <h2>{t('admin_users')}</h2>
       <p className="muted small">{t('admin_roles_text')}</p>
-      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => (setQ(e.target.value), setLimit(PAGE))} />
+      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => (setQ(e.target.value), paging.go(0))} />
       <div className="row between user-tools">
         <label className="check user-sort">
           {t('uf_label')}
-          <select name="filter" value={filter} onChange={(e) => (setFilter(e.target.value as UserFilter), setLimit(PAGE))}>
+          <select name="filter" value={filter} onChange={(e) => (setFilter(e.target.value as UserFilter), paging.go(0))}>
             {USER_FILTERS.map((f) => (
               <option key={f} value={f}>
                 {t(`uf_${f}` as Key)}
@@ -55,7 +62,7 @@ export function AdminUsers() {
         </label>
         <label className="check user-sort">
           {t('us_label')}
-          <select name="sort" value={sort} onChange={(e) => (setSort(e.target.value as UserSort), setLimit(PAGE))}>
+          <select name="sort" value={sort} onChange={(e) => (setSort(e.target.value as UserSort), paging.go(0))}>
             {USER_SORTS.map((x) => (
               <option key={x} value={x}>
                 {t(`us_${x}` as Key)}
@@ -129,12 +136,7 @@ export function AdminUsers() {
             );
           })}
       </ul>
-      {users.data && users.data.users.length < users.data.total && (
-        // Until the last ones asked for are here, it waits.
-        <button type="button" className="btn" disabled={users.data.users.length < limit && !users.error} onClick={() => setLimit(limit + PAGE)}>
-          {t('ev_archive_more')}
-        </button>
-      )}
+      {data && <Pager paging={paging} total={data.total} busy={turning} />}
       {editing && locs.data && (
         <UserDialog
           key={editing.id}

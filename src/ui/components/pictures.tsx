@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { imgUrl, smallImgUrl } from '../lib/images';
 
+/** A whole character: an emoji is more than one code unit, or even a few characters joined. */
+const firstLetter = (w: string) =>
+  'Segmenter' in Intl ? [...new Intl.Segmenter().segment(w)][0].segment : [...w][0];
+
 /** A profile picture, or the initials in a circle. */
 export function Avatar({ id, name, size = 40 }: { id?: string; name: string; size?: number }) {
   const [broken, setBroken] = useState(false);
@@ -13,7 +17,7 @@ export function Avatar({ id, name, size = 40 }: { id?: string; name: string; siz
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
+    .map((w) => firstLetter(w).toUpperCase())
     .join('');
   return (
     <span className="avatar avatar-none" style={style} aria-hidden>

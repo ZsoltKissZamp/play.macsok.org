@@ -16,7 +16,7 @@ export function adminTablesRoutes(app: Hono, ctx: Ctx) {
   app.post('/api/admin/locations/:id/tables', async (c) => {
     const b = await body<Record<string, unknown> & { name?: string }>(c);
     if (!isStr(b.name, 1, 60)) fail('err_bad_name');
-    const info = parseTableInfo(b);
+    const info = parseTableInfo(b, await storage.listSports());
     const own = await storage.listTableTypes();
     return adminChange(c, (d) => {
       O.checkTableRoom(d);
@@ -30,7 +30,7 @@ export function adminTablesRoutes(app: Hono, ctx: Ctx) {
   app.patch('/api/admin/locations/:id/tables/:tid', async (c) => {
     const b = await body<Record<string, unknown> & { name?: string; active?: boolean }>(c);
     if (b.name !== undefined && !isStr(b.name, 1, 60)) fail('err_bad_name');
-    const info = parseTableInfo(b);
+    const info = parseTableInfo(b, await storage.listSports());
     const own = await storage.listTableTypes();
     return adminChange(c, (d) => {
       const t = L.tableOf(d, c.req.param('tid'));

@@ -334,6 +334,8 @@ describe('API: accounts', () => {
     expect(await names('filter=user&q=ann')).toEqual(['anna']);
     // The first ones of all that were found, in the order asked for.
     const part = (await boss<AdminUsersRes>('GET', '/api/admin/users?sort=name&limit=2')).json;
+    expect(await names('sort=name&limit=1&offset=1')).toEqual([part.users[1].name]);
+    expect(await names('sort=name&limit=5&offset=100')).toEqual([]);
     expect([part.users.map((u) => u.name), part.total]).toEqual([['anna', 'boss'], 5]);
     expect((await boss<AdminUsersRes>('GET', '/api/admin/users?filter=user&limit=1')).json).toMatchObject({ users: [{ name: 'anna' }], total: 2 });
     expect(await names('filter=nonsense&sort=nonsense')).toEqual(['helga', 'anna', 'cili', 'pult', 'boss']);

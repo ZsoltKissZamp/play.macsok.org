@@ -106,12 +106,20 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
 label.check { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-weight: 400; }
 label.check input { width: auto; margin: 0; }
 
-/* ---------- admin: table types ---------- */
+/* a long list's pages */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.pager-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pager-pages .btn { min-width: 36px; justify-content: center; }
+
+/* ---------- admin: sports and their table types ---------- */
 .type-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.type-list li { display: inline-flex; align-items: center; min-width: 0; min-height: 30px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); font-size: 14px; overflow-wrap: anywhere; }
-.type-list li.own { border-color: var(--accent); padding-right: 0; }
-.type-list button { flex: none; width: 34px; height: 34px; margin: -5px 0; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
-.type-list button:hover { color: var(--danger); }
+.type-list li { display: inline-flex; align-items: center; min-width: 0; min-height: 32px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); font-size: 14px; overflow-wrap: anywhere; }
+.type-list li.own { border-color: var(--accent); padding: 0; }
+.type-list button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-height: 34px; margin: -2px 0; }
+.type-list .type-name { padding: 0 0 0 10px; text-align: left; overflow-wrap: anywhere; }
+.type-list .type-name:hover { text-decoration: underline; }
+.type-list .type-x { flex: none; width: 34px; color: var(--muted); font-size: 18px; line-height: 1; }
+.type-list .type-x:hover { color: var(--danger); }
 
 /* events */
 .pre { white-space: pre-wrap; }

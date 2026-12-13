@@ -11,6 +11,7 @@ import * as L from '../../../../shared/logic';
 import * as O from '../../../../shared/location/official';
 import { freeSlug, setSlug } from '../../../../shared/location/slug';
 import { USAGE_DAYS, usageOf } from '../../../../shared/location/usage';
+import { sportIds } from '../../../../shared/location/sports';
 import { parseTableInfo } from '../../../../shared/location/tableInfo';
 import {
   DEFAULT_SETTINGS,
@@ -19,8 +20,8 @@ import {
   MAX_NEW_TABLES,
   OWN_MAX_TABLES,
   type Settings,
+  type CustomSport,
   type Sport,
-  SPORTS,
   type User,
 } from '../../../../shared/types';
 import { newKey } from '../../../auth';
@@ -179,14 +180,14 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
    * The sport of each of a new location's tables: so many of each sport (`sports`), or a number of
    * one sport (`tables`, `sport`).
    */
-  function tableSports(b: { tables?: unknown; sport?: unknown; sports?: unknown }, missing: number, max: number): Array<Sport | undefined> | 'too_many' {
+  function tableSports(b: { tables?: unknown; sport?: unknown; sports?: unknown }, missing: number, max: number, own: CustomSport[]): Array<Sport | undefined> | 'too_many' {
     const rows = b.sports === undefined ? [{ sport: b.sport, count: b.tables ?? missing }] : b.sports;
-    if (!Array.isArray(rows) || rows.length > SPORTS.length) return fail('err_bad_request');
+    if (!Array.isArray(rows) || rows.length > sportIds(own).length) return fail('err_bad_request');
     const out: Array<Sport | undefined> = [];
     for (const x of rows as Array<{ sport?: unknown; count?: unknown } | null>) {
       const n = x?.count;
       if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return fail('err_bad_request');
-      const { sport } = parseTableInfo({ sport: x!.sport });
+      const { sport } = parseTableInfo({ sport: x!.sport }, own);
       if (out.length + n > max) return 'too_many';
       for (let i = 0; i < n; i++) out.push(sport);
     }
@@ -201,7 +202,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const admin = await needAdmin(c);
     const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tables?: number; sport?: unknown; sports?: unknown }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
-    const sports = tableSports(b, 0, MAX_NEW_TABLES);
+    const sports = tableSports(b, 0, MAX_NEW_TABLES, await storage.listSports());
     if (sports === 'too_many') return fail('err_bad_request');
     const barEmail = typeof b.barEmail === 'string' ? b.barEmail.trim() : '';
     const barUser = barEmail ? await storage.getUserByEmail(barEmail) : null;
@@ -239,7 +240,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     if (isAdmin(u)) fail('err_forbidden', 403);
     const b = await body<{ name?: string; address?: string; tables?: number; sport?: unknown; sports?: unknown }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
-    const sports = tableSports(b, 1, OWN_MAX_TABLES);
+    const sports = tableSports(b, 1, OWN_MAX_TABLES, await storage.listSports());
     if (sports === 'too_many') return fail('err_too_many_tables');
     if (!O.canCreateOwn(await storage.listLocations(), u.id)) fail('err_own_location_limit');
     const t = now();

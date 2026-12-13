@@ -1,7 +1,8 @@
 // The table type catalog (PLAN.md 15.), per sport: built-in brands, and the types a local admin
 // asked for and an admin approved. A table's make (Table.model) is one of its sport's labels.
 import { fail } from '../errors';
-import { SPORTS, type Id, type Sport, type TableType } from '../types';
+import { type CustomSport, type Id, type Sport, type TableType } from '../types';
+import { checkSport, sportIds } from './sports';
 
 const builtin = (sport: Sport, brand: string): TableType => ({
   id: `builtin-${sport}-${brand.toLowerCase()}`,
@@ -38,7 +39,7 @@ export function catalogLabels(own: TableType[], sport: Sport): string[] {
 }
 
 /** Every sport's catalog. */
-export const catalogs = (own: TableType[]) => Object.fromEntries(SPORTS.map((s) => [s, catalogLabels(own, s)])) as Record<Sport, string[]>;
+export const catalogs = (own: TableType[], sports: CustomSport[] = []) => Object.fromEntries(sportIds(sports).map((s) => [s, catalogLabels(own, s)])) as Record<Sport, string[]>;
 
 /** A local admin has at most this many requests waiting. */
 export const MAX_PENDING_TYPE_REQUESTS = 5;
@@ -51,9 +52,8 @@ const clean = (v: unknown, min: number, max: number) => {
 };
 
 /** A request's or an admin's sport, brand and model: brand 2–40 characters, model up to 40. */
-export function parseTypeInput(b: { sport?: unknown; brand?: unknown; model?: unknown; note?: unknown }) {
-  const sport = (b.sport ?? 'foosball') as Sport;
-  if (!SPORTS.includes(sport)) fail('err_bad_request');
+export function parseTypeInput(b: { sport?: unknown; brand?: unknown; model?: unknown; note?: unknown }, sports: CustomSport[] = []) {
+  const sport = checkSport(b.sport ?? 'foosball', sports);
   const brand = clean(b.brand, 2, 40);
   const model = clean(b.model, 0, 40);
   const note = clean(b.note, 0, 300) || undefined;
