@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   AdminLocationRes,
   AdminLocationSummary,
-  AdminUserView,
+  AdminUsersRes,
   BarRes,
   LocationSummary,
   MeRes,
@@ -195,7 +195,7 @@ describe('API: locations', () => {
     await boss('DELETE', `/api/admin/locations/${id}/managers/${aid}`);
 
     // A deleted location pauses it; taken back, it is gone.
-    const uid = (await boss<AdminUserView[]>('GET', '/api/admin/users?q=helga')).json[0];
+    const uid = (await boss<AdminUsersRes>('GET', '/api/admin/users?q=helga')).json.users[0];
     expect(uid.managerOf).toEqual([id]);
     await boss('PATCH', `/api/events/${ev.json.event.id}`, { status: 'cancelled' });
     await boss('POST', `/api/admin/locations/${id}/delete`);
@@ -277,7 +277,7 @@ describe('API: locations', () => {
     expect((await pisti('POST', `/api/locations/${other}/intents`, { at: s.tick(0) + 3600_000, minutes: 60 })).status).toBe(200);
     expect((await pisti<MeRes>('GET', '/api/me')).json.user?.banned).toBe(false);
     // The admin sees it in the app-wide list; the log has it; his export too.
-    const users = (await boss<AdminUserView[]>('GET', '/api/admin/users')).json;
+    const users = (await boss<AdminUsersRes>('GET', '/api/admin/users')).json.users;
     expect(users.find((u) => u.id === pistiId)!.locationBans).toEqual([{ locationId: id, locationName: 'Klub', note: 'rángatta a rudakat' }]);
     expect((await s.storage.events({ locationId: id, kinds: ['loc_ban'] })).length).toBe(1);
     const exp = (await pisti<{ current: Array<{ kind: string }> }>('GET', '/api/me/export')).json;

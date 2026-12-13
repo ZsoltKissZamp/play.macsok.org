@@ -1,7 +1,7 @@
 // Pictures and feedback.
 import { describe, expect, it } from 'vitest';
 import { cleanJpeg } from '../../shared/images';
-import type { AdminFeedbackView, AdminUserView, AdminLocationRes, BarRes, ConfirmView, TableRes, LocationSummary, LocationView, MeRes } from '../../shared/api';
+import type { AdminFeedbackView, AdminUserView, AdminUsersRes, AdminLocationRes, BarRes, ConfirmView, TableRes, LocationSummary, LocationView, MeRes } from '../../shared/api';
 import { makeJpeg, toBase64 } from '../helpers/jpeg';
 import { setup } from './setup';
 
@@ -39,7 +39,7 @@ describe('API: pictures', () => {
     const third = (await anna<MeRes>('POST', '/api/me/avatar', { data: jpeg })).json.user!.avatarId!;
     const annaId = (await anna<MeRes>('GET', '/api/me')).json.user!.id;
     expect((await bar('DELETE', `/api/admin/users/${annaId}/avatar`)).status).toBe(403);
-    expect((await boss<AdminUserView[]>('GET', '/api/admin/users?q=anna')).json[0].avatarId).toBe(third);
+    expect((await boss<AdminUsersRes>('GET', '/api/admin/users?q=anna')).json.users[0].avatarId).toBe(third);
     expect((await boss<AdminUserView>('DELETE', `/api/admin/users/${annaId}/avatar`)).json.avatarId).toBeUndefined();
     expect((await anna<MeRes>('GET', '/api/me')).json.user!.avatarId).toBeUndefined();
     expect((await bar('GET', `/api/img/${third}`)).status).toBe(404);

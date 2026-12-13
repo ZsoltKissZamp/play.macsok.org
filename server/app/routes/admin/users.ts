@@ -1,6 +1,7 @@
 // The admins' list of users: roles, bans, where they came from.
 import type { Context, Hono } from 'hono';
 import {
+  type AdminUsersRes,
   type AdminUserView,
   type EventView,
   type SignupStatsRes,
@@ -61,26 +62,34 @@ export function adminUsersRoutes(app: Hono, ctx: Ctx) {
     await needAdmin(c);
     const filter = (USER_FILTERS as readonly string[]).includes(c.req.query('filter') ?? '') ? (c.req.query('filter') as UserFilter) : 'all';
     const sort = (USER_SORTS as readonly string[]).includes(c.req.query('sort') ?? '') ? (c.req.query('sort') as UserSort) : 'new';
-    const [all, docs, allDocs, events] = await Promise.all([storage.listUsers(c.req.query('q'), 10_000), liveLocations(), storage.listLocations(), storage.listPlayEvents()]);
+    const limit = Math.min(Math.max(1, Math.floor(Number(c.req.query('limit')) || 50)), 10_000);
+    const [all, allDocs] = await Promise.all([storage.listUsers(c.req.query('q'), 100_000), storage.listLocations()]);
+    const docs = allDocs.filter((d) => !d.deletedAt);
     const bansOf = (id: Id) =>
       docs.flatMap((d) => (d.bans ?? []).filter((b) => b.userId === id).map((b) => ({ locationId: d.id, locationName: d.name, note: b.note })));
-    const names: SourceNames = { docs: allDocs, events: new Map(events.map((e) => [e.id, e.name])) };
-    const views = all.map((u) => userView(u, bansOf(u.id), names));
+    const bannedSomewhere = new Set(docs.flatMap((d) => (d.bans ?? []).map((b) => b.userId)));
     // A plain user: no role, no location of their own. Banned: in the whole app, or at a location.
-    const keep: Record<UserFilter, (v: AdminUserView) => boolean> = {
+    const keep: Record<UserFilter, (u: User) => boolean> = {
       all: () => true,
-      user: (v) => v.role === 'user' && !v.managerOf.length,
-      bar: (v) => v.role === 'bar',
-      manager: (v) => v.managerOf.length > 0,
-      admin: (v) => v.role === 'admin',
-      banned: (v) => v.banned || v.locationBans.length > 0,
+      user: (u) => roleOf(u) === 'user' && !u.managerOf?.length,
+      bar: (u) => roleOf(u) === 'bar',
+      manager: (u) => !!u.managerOf?.length,
+      admin: (u) => roleOf(u) === 'admin',
+      banned: (u) => u.status === 'banned' || bannedSomewhere.has(u.id),
     };
-    const order: Record<UserSort, (a: AdminUserView, b: AdminUserView) => number> = {
+    const order: Record<UserSort, (a: User, b: User) => number> = {
       new: (a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name, 'hu'),
       old: (a, b) => a.createdAt - b.createdAt || a.name.localeCompare(b.name, 'hu'),
-      name: (a, b) => a.name.localeCompare(b.name, 'hu'),
+      name: (a, b) => a.name.localeCompare(b.name, 'hu') || a.createdAt - b.createdAt,
     };
-    return c.json(views.filter(keep[filter]).sort(order[sort]).slice(0, 300));
+    const found = all.filter(keep[filter]).sort(order[sort]);
+    const shown = found.slice(0, limit);
+    // Only the events these people came from, not all of them.
+    const eventIds = new Set(shown.flatMap((u) => u.source?.eventId ?? []));
+    const events = await Promise.all([...eventIds].map((id) => storage.getPlayEvent(id)));
+    const names: SourceNames = { docs: allDocs, events: new Map(events.flatMap((e) => (e ? [[e.id, e.name] as const] : []))) };
+    const res: AdminUsersRes = { users: shown.map((u) => userView(u, bansOf(u.id), names)), total: found.length };
+    return c.json(res);
   });
 
   /** One user's log, at every location, newest first (without the IP addresses kept with acceptances). */

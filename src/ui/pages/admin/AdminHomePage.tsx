@@ -1,7 +1,7 @@
 // The admins' start page: every location and event, a new location, feedback, users, table types, sign-ups.
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUserView, TableTypesRes } from '../../../../shared/api';
+import type { AdminFeedbackView, AdminLocationRes, AdminLocationSummary, AdminUsersRes, TableTypesRes } from '../../../../shared/api';
 import { MAX_NEW_TABLES } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
@@ -29,8 +29,13 @@ export function AdminHomePage() {
   const [barEmail, setBarEmail] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [sports, setSports] = useState<CountBySport>({ foosball: 1 });
-  // Who can be the new location's bar: registered users who are not blocked (an admin too).
-  const candidates = usePoll(() => api<AdminUserView[]>('GET', '/admin/users'), [], 0);
+  // Who can be the new location's bar: registered users who are not blocked (an admin too), by what is typed.
+  const typed = barEmail.trim();
+  const candidates = usePoll(
+    () => (typed.length >= 2 ? api<AdminUsersRes>('GET', `/admin/users?q=${encodeURIComponent(typed)}&limit=20`) : Promise.resolve(null)),
+    [typed],
+    0,
+  );
   const feedback = usePoll(() => api<AdminFeedbackView[]>('GET', '/admin/feedback'), [], 0);
   const types = usePoll(() => api<TableTypesRes>('GET', '/table-types'), [], 0);
   const openFeedback = feedback.data?.filter((f) => !f.doneAt).length ?? 0;
@@ -163,7 +168,7 @@ export function AdminHomePage() {
                           <input autoComplete="off" name="barEmail" type="email" list="bar-candidates" placeholder={t('optional_ph')} value={barEmail} onChange={(e) => setBarEmail(e.target.value)} />
                           <datalist id="bar-candidates">
                             {candidates.data
-                              ?.filter((u) => !u.banned)
+                              ?.users.filter((u) => !u.banned)
                               .map((u) => (
                                 <option key={u.id} value={u.email}>
                                   {u.name}

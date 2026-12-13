@@ -1,7 +1,7 @@
 // The admins' users tab: search, filters, sort.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { type AdminUserView, type LocationSummary, USER_FILTERS, USER_SORTS, type UserFilter, type UserSort } from '../../../../shared/api';
+import { type AdminUsersRes, type AdminUserView, type LocationSummary, USER_FILTERS, USER_SORTS, type UserFilter, type UserSort } from '../../../../shared/api';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Avatar, ErrorBox, fromHere } from '../../components';
@@ -12,6 +12,8 @@ import { UserDialog } from './UserDialog';
 import { UserLog } from './logs';
 import { sourceText } from './signups';
 
+const PAGE = 50;
+
 export function AdminUsers() {
   const t = useT();
   const me = useMe();
@@ -21,11 +23,17 @@ export function AdminUsers() {
   // Whose log is open: one at a time.
   const [logOf, setLogOf] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminUserView | null>(null);
+  const [limit, setLimit] = useState(PAGE);
   const users = usePoll(
-    () => api<AdminUserView[]>('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&sort=${sort}`),
+    () => api<AdminUsersRes>('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}&sort=${sort}&limit=${limit}`),
     [q, filter, sort],
     0,
   );
+  // Not among the deps above: the list stays in place while more of it comes.
+  const { reload } = users;
+  useEffect(() => {
+    if (limit > PAGE) void reload();
+  }, [limit, reload]);
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
   const locName = (id: string) => locs.data?.find((l) => l.id === id)?.name ?? (locs.data ? t('admin_deleted') : '…');
   if (me?.user?.role !== 'admin') return <ErrorBox error="err_forbidden" />;
@@ -33,11 +41,11 @@ export function AdminUsers() {
     <>
       <h2>{t('admin_users')}</h2>
       <p className="muted small">{t('admin_roles_text')}</p>
-      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input autoComplete="off" name="q" placeholder={t('admin_search')} value={q} onChange={(e) => (setQ(e.target.value), setLimit(PAGE))} />
       <div className="row between user-tools">
         <label className="check user-sort">
           {t('uf_label')}
-          <select name="filter" value={filter} onChange={(e) => setFilter(e.target.value as UserFilter)}>
+          <select name="filter" value={filter} onChange={(e) => (setFilter(e.target.value as UserFilter), setLimit(PAGE))}>
             {USER_FILTERS.map((f) => (
               <option key={f} value={f}>
                 {t(`uf_${f}` as Key)}
@@ -47,7 +55,7 @@ export function AdminUsers() {
         </label>
         <label className="check user-sort">
           {t('us_label')}
-          <select name="sort" value={sort} onChange={(e) => setSort(e.target.value as UserSort)}>
+          <select name="sort" value={sort} onChange={(e) => (setSort(e.target.value as UserSort), setLimit(PAGE))}>
             {USER_SORTS.map((x) => (
               <option key={x} value={x}>
                 {t(`us_${x}` as Key)}
@@ -57,9 +65,9 @@ export function AdminUsers() {
         </label>
       </div>
       <ErrorBox error={users.error ?? locs.error} />
-      {users.data && <p className="muted small">{t('uf_count', { n: users.data.length })}</p>}
+      {users.data && <p className="muted small">{t('uf_count', { n: users.data.total })}</p>}
       <ul className="user-list">
-          {users.data?.map((u) => {
+          {users.data?.users.map((u) => {
             const locked = u.fixedAdmin || u.id === me.user!.id;
             return (
               <li key={u.id} className="user-card">
@@ -121,6 +129,12 @@ export function AdminUsers() {
             );
           })}
       </ul>
+      {users.data && users.data.users.length < users.data.total && (
+        // Until the last ones asked for are here, it waits.
+        <button type="button" className="btn" disabled={users.data.users.length < limit && !users.error} onClick={() => setLimit(limit + PAGE)}>
+          {t('ev_archive_more')}
+        </button>
+      )}
       {editing && locs.data && (
         <UserDialog
           key={editing.id}

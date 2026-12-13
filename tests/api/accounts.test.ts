@@ -1,7 +1,7 @@
 // Accounts: sign-up, Google, roles, the legal side, the admins' list of users.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { AdminUserView, BarRes, MeRes, PlayEventRes, SignupStatsRes, TableRes } from '../../shared/api';
+import type { AdminUsersRes, BarRes, MeRes, PlayEventRes, SignupStatsRes, TableRes } from '../../shared/api';
 import { TERMS_VERSION } from '../../shared/account/legal';
 import { INTENT_MINUTES } from '../../shared/types';
 import { setup, TERMS } from './setup';
@@ -156,7 +156,7 @@ describe('API: accounts', () => {
     const boss = await s.player('boss');
     await viaGoogle(s.client(), { sub: 'g-evi', email: 'evi@x.hu', name: 'Evi' }, '/', undefined, '&src=c');
     await viaGoogle(s.client(), { sub: 'g-bad', email: 'bad@x.hu', name: 'Bad' }, '/', undefined, '&src=x:y:z');
-    const users = (await boss<AdminUserView[]>('GET', '/api/admin/users')).json;
+    const users = (await boss<AdminUsersRes>('GET', '/api/admin/users')).json.users;
     expect(users.find((u) => u.email === 'evi@x.hu')?.source).toEqual({ kind: 'code' });
     expect(users.find((u) => u.email === 'bad@x.hu')?.source).toBeUndefined();
 
@@ -320,9 +320,9 @@ describe('API: accounts', () => {
     type Res = { location: { id: string } };
     const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu' })).json.location.id;
     await boss('POST', `/api/admin/locations/${id}/managers`, { email: 'helga@x.hu' });
-    const ids = Object.fromEntries((await boss<AdminUserView[]>('GET', '/api/admin/users')).json.map((u) => [u.name, u.id]));
+    const ids = Object.fromEntries((await boss<AdminUsersRes>('GET', '/api/admin/users')).json.users.map((u) => [u.name, u.id]));
     await boss('POST', `/api/admin/users/${ids.cili}/ban`, { banned: true, note: 'csúnyán beszélt' });
-    const names = async (qs: string) => (await boss<AdminUserView[]>('GET', `/api/admin/users?${qs}`)).json.map((u) => u.name);
+    const names = async (qs: string) => (await boss<AdminUsersRes>('GET', `/api/admin/users?${qs}`)).json.users.map((u) => u.name);
     expect(await names('')).toEqual(['helga', 'anna', 'cili', 'pult', 'boss']);
     expect(await names('sort=old')).toEqual(['boss', 'pult', 'cili', 'anna', 'helga']);
     expect(await names('sort=name')).toEqual(['anna', 'boss', 'cili', 'helga', 'pult']);
@@ -332,6 +332,10 @@ describe('API: accounts', () => {
     expect(await names('filter=admin')).toEqual(['boss']);
     expect(await names('filter=banned')).toEqual(['cili']);
     expect(await names('filter=user&q=ann')).toEqual(['anna']);
+    // The first ones of all that were found, in the order asked for.
+    const part = (await boss<AdminUsersRes>('GET', '/api/admin/users?sort=name&limit=2')).json;
+    expect([part.users.map((u) => u.name), part.total]).toEqual([['anna', 'boss'], 5]);
+    expect((await boss<AdminUsersRes>('GET', '/api/admin/users?filter=user&limit=1')).json).toMatchObject({ users: [{ name: 'anna' }], total: 2 });
     expect(await names('filter=nonsense&sort=nonsense')).toEqual(['helga', 'anna', 'cili', 'pult', 'boss']);
   });
 
@@ -362,7 +366,7 @@ describe('API: accounts', () => {
     await reg('rossz', '<script>');
     await reg('eltunt', 't:nincsilyen');
     await reg('esemeny', 'e:nincsilyen:i');
-    const users = (await boss<AdminUserView[]>('GET', '/api/admin/users')).json;
+    const users = (await boss<AdminUsersRes>('GET', '/api/admin/users')).json.users;
     const src = (n: string) => users.find((u) => u.name === n)?.source;
     expect(src('tabla')).toEqual({ kind: 'table', locationId: made.id, locationName: 'Klub', tableName: made.tables[1].name });
     expect(src('kozvetlen')).toEqual({ kind: 'direct' });
@@ -392,7 +396,7 @@ describe('API: accounts', () => {
     const anna = await s.player('anna');
     s.tick(60_000);
     await s.player('bea');
-    const users = (await boss<AdminUserView[]>('GET', '/api/admin/users')).json;
+    const users = (await boss<AdminUsersRes>('GET', '/api/admin/users')).json.users;
     const annaId = users.find((u) => u.name === 'anna')!.id;
     const url = `/api/admin/users/${annaId}/events`;
     type Row = { kind: string; at: number; userId: string; byName?: string; locationName?: string; data?: Record<string, unknown> };

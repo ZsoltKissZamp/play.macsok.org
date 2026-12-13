@@ -51,6 +51,12 @@ export interface EventView extends LogEvent {
   locationName?: string;
 }
 
+/** The first `users` of the `total` found. */
+export interface AdminUsersRes {
+  users: AdminUserView[];
+  total: number;
+}
+
 export interface AdminUserView {
   id: Id;
   name: string;

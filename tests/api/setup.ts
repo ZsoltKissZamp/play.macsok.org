@@ -1,5 +1,5 @@
 // The API with a memory storage and a clock of its own, for the tests.
-import type { AdminUserView, PlayEventRes } from '../../shared/api';
+import type { AdminUserView, AdminUsersRes, PlayEventRes } from '../../shared/api';
 import { RULES_VERSION } from '../../shared/types';
 import type { Mail } from '../../server/mail';
 import { memoryStorage } from '../../server/storage';
@@ -54,7 +54,7 @@ export function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
   type Req = ReturnType<typeof client>;
   /** An admin gives a registered user a role. */
   async function setRole(admin: Req, name: string, role: string, barOf?: string[]) {
-    const u = (await admin<AdminUserView[]>('GET', `/api/admin/users?q=${name}`)).json.find((x) => x.name === name)!;
+    const u = (await admin<AdminUsersRes>('GET', `/api/admin/users?q=${name}`)).json.users.find((x) => x.name === name)!;
     return admin<AdminUserView & { error?: string }>('POST', `/api/admin/users/${u.id}/role`, { role, barOf });
   }
 
