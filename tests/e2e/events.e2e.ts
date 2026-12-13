@@ -124,6 +124,7 @@ test('a knockout of three on the phone: from the bracket to the podium', async (
   await page.locator('.mode', { hasText: 'Egyenes kiesés' }).first().click();
   // Nobody to play for the third place with.
   await expect(page.locator('input[name=thirdPlace]')).toHaveCount(0);
+  await expect(page.locator('.card', { hasText: 'Egyenes kiesés – beállítások' }).locator('p')).toBeVisible();
   await next.click();
   await page.getByRole('button', { name: /Verseny indítása/ }).click();
   for (let i = 0; i < 2; i++) {
@@ -179,6 +180,31 @@ test('two players enter their result: corrected, confirmed, disputed and settled
     await expect(p.locator('main')).toContainText('0 meccs hátra');
     await expect(p.locator('main')).not.toContainText('vitatott');
   }
+});
+
+test('a local admin’s doubles event, where one entry is enough', async ({ as }) => {
+  const admin = await as('admin');
+  const page = await as('user');
+  await call(admin, 'POST', `/admin/locations/${LOCATION}/managers`, { email: 'user@example.com' });
+  page.on('dialog', (d) => void d.accept());
+  const id = await tournamentEvent(page, 'Páros kupa', inHours(70));
+  await page.goto(`/#/e/${id}?tab=manage`);
+  await page.getByRole('tab', { name: 'Szervezés' }).click();
+  const one = page.getByRole('button', { name: 'Egy beírás elég' });
+  await one.click();
+  await expect(one).toHaveAttribute('aria-pressed', 'true');
+  const { tournament } = await call<TournamentRes>(page, 'POST', `/events/${id}/tournaments`, {
+    name: 'Párosok', mode: 'round_robin', formation: 'fixed_pairs', playerIds: ['dev-player', 'dev-bar', 'dev-user', 'dev-admin'],
+    pairs: [['dev-player', 'dev-bar'], ['dev-user', 'dev-admin']], tableIds: ['dev-t1'],
+  });
+  const player = await as('jatekos');
+  await player.goto(`/#/e/${id}/t/${tournament.id}`);
+  await expect(player.locator('main')).not.toContainText('megerősíti');
+  await player.getByRole('button', { name: 'Eredmény beírása' }).click();
+  await player.locator('.editor .score-btns').nth(1).getByRole('button', { name: '3', exact: true }).click();
+  await player.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+  await expect(player.locator('main')).toContainText('0 meccs hátra');
+  await call(admin, 'DELETE', `/admin/locations/${LOCATION}/managers/dev-user`);
 });
 
 test('a half-filled form on the location’s admin page survives a look at another tab', async ({ as }) => {

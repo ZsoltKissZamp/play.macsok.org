@@ -388,7 +388,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
                   </select>
                 </div>
               )}
-              {['swiss', 'rounds', 'monster_dyp'].includes(mode) && <p className="muted small">{t('tn_no_options')}</p>}
+              {(['swiss', 'rounds', 'monster_dyp'].includes(mode) || (mode === 'elimination' && unitsFor(n, fm) < 4)) && <p className="muted small">{t('tn_no_options')}</p>}
               {mode === 'double_elimination' && <p className="muted small">{t('tn_de_hint')}</p>}
               {mode === 'whist' && (
                 <p className="muted small">

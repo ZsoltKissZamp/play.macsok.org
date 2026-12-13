@@ -258,7 +258,7 @@ export function TournamentPage() {
       {canManage && running && !complete && mode.roundByRound && roundComplete(tn) && (
         <div className="alert alert-ok">{t('tn_round_done', { n: tn.round })}</div>
       )}
-      {!canManage && running && <p className="muted small">{t('tn_view_only')}</p>}
+      {!canManage && running && <p className="muted small">{t(single ? 'rc_single_hint' : 'tn_view_only')}</p>}
 
       <div className={`tn-cols ${mode.bracket ? 'wide' : ''}`}>
         <Card>
