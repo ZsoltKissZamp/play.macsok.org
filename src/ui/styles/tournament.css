@@ -21,8 +21,9 @@
 .mode p { margin: 0; font-size: 13px; color: var(--muted); }
 
 .tn-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
-.tn-cols.wide { grid-template-columns: 1fr; }
-@media (max-width: 1000px) { .tn-cols { grid-template-columns: 1fr; } }
+/* minmax(0, …): a wide bracket scrolls in its own box, it does not widen the page. */
+.tn-cols.wide { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1000px) { .tn-cols { grid-template-columns: minmax(0, 1fr); } }
 
 table.tn-table { width: 100%; border-collapse: collapse; }
 table.tn-table th, table.tn-table td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; }

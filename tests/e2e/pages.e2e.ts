@@ -1,4 +1,5 @@
 // Every page opens for the people it is for: no "not found", no crash, nothing wider than the phone.
+import type { TournamentRes } from '../../shared/api';
 import { call, expect, LOCATION, SLUG, inHours, test, tournamentEvent, type Who } from './fixtures';
 
 const PAGES: Record<Who, string[]> = {
@@ -27,6 +28,12 @@ for (const who of Object.keys(PAGES) as Who[])
     if (who === 'admin') {
       const id = await tournamentEvent(page, 'Oldalak kupa', inHours(40));
       paths.push(`/e/${id}`, `/e/${id}/edit`, `/e/${id}/poster`, `/e/${id}/tournament/new`);
+      for (const mode of ['elimination', 'double_elimination', 'round_robin']) {
+        const made = await call<TournamentRes>(page, 'POST', `/events/${id}/tournaments`, {
+          name: mode, mode, formation: 'single', playerIds: ['dev-admin', 'dev-bar', 'dev-player', 'dev-user'], tableIds: ['dev-t1'],
+        });
+        paths.push(`/e/${id}/t/${made.tournament.id}`);
+      }
     }
     for (const path of paths)
       await test.step(path, async () => {
