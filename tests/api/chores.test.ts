@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LocationDoc } from '../../shared/types';
 import type { PlayEventRes } from '../../shared/api';
 import { setup } from './setup';
+import { settle } from '../helpers/testDb';
 
 const HOUR = 3_600_000;
 
@@ -12,7 +13,7 @@ describe('the hourly round', () => {
     const s = setup({ cronSecret: undefined, every: (_ms, fn) => void (timer = fn) });
     const run = async () => {
       timer();
-      await new Promise((r) => setTimeout(r, 20));
+      await settle();
     };
     const boss = await s.player('boss');
     const anna = await s.player('anna');
@@ -52,7 +53,7 @@ describe('the hourly round', () => {
     const said = vi.spyOn(console, 'error').mockImplementation(() => {});
     const run = async () => {
       timer();
-      await new Promise((r) => setTimeout(r, 20));
+      await settle();
     };
     await run();
     expect(said).toHaveBeenCalledOnce();

@@ -81,6 +81,8 @@ A kód felépítése (egy mappa `index.ts`-e mondja meg, mit ad ki magából):
 
 Minden teszt a `tests/` mappában van, csoportonként: `api/` (a szerver végpontjai), a közös szabályok a `shared/` mappáival azonos néven (`logic/`, `location/`, `account/`, `games/`, `events/`, `engine/`), `storage/`, `ui/` (nyelvek, linkek, telepítés), `e2e/` (böngészős), `helpers/` (közös segédek). Egy csoport külön: `npx vitest run tests/api`.
 
+Valódi adatbázison: `npm run test:db` (Docker kell hozzá). Elindít egy eldobható MariaDB-t a memóriában, csak erről a gépről elérhető porton, lefuttatja rajta a tároló és az API tesztjeit, majd törli; az éles adatbázishoz nem nyúl. Más változattal: `DB_IMAGE=mysql:8.4 npm run test:db`. A `npm run coverage` ugyanígy az összes vitest-tesztet futtatja, és méri a `shared/` és a `server/` lefedettségét (részletesen: `coverage/index.html`); ha a `vite.config.ts`-ben megadott korlát alá esik, hibával áll le. A GitHub is ezt futtatja feltöltéskor. Az új tárolóműveletek tesztje a `tests/storage/contract.ts`-be kerül: az mindkét tárolón lefut.
+
 A böngészős tesztek saját szervert indítanak (3977-es port, `E2E_PORT`) friss adatokkal egy ideiglenes mappában; a dev szervert és a `server-data.json`-t nem érintik. Első használat előtt egyszer: `npx playwright install --only-shell chromium`. A GitHub is lefuttatja őket feltöltéskor: ha valamelyik elbukik, az új verzió nem kerül ki.
 
 Helyi tesztadatok (admin, pultos, két játékos, egy helyszín három asztallal): `npm run seed`, utána indítsd újra a `dev:server`-t. A belépések: `admin@example.com`, `pult@example.com`, `jatekos@example.com`, `user@example.com`, a jelszó mind a négy fióknál `jelszo123`.

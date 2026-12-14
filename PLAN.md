@@ -658,6 +658,15 @@ A legnagyobb hiány nem a százalékokban van: a tesztek a memóriás tárolóva
 - Az API-tesztek egyszer MySQL-lel is lefutnak.
 - A CI-ben MariaDB-konténer, az élessel azonos főverzióval; helyben csak megadott `TEST_DB_*` változókkal fut, különben jól láthatóan kimarad. Soha nem az éles adatbázison.
 
+**Kész (2026-12-14):** `tests/storage/contract.ts` (mindkét tárolón), `tests/storage/storage.test.ts`, `npm run test:db` és `npm run coverage` (`tests/db.mjs`), a CI-ben is. `mysql.ts`: 99% sor, 96% elágazás; a szerver együtt 95% / 85%. MariaDB 10.11-en és MySQL 8.4-en is sikeres. A talált és javított hibák:
+
+- Két helyszín egyidejű létrehozása (vagy asztalaik egyidejű módosítása) holtpontra futott, az egyik kérés 500-at kapott. Most csak a változott QR-kódok sorai íródnak.
+- Az e-mail-címeknél az `é` és az `e` egyformának számított: az egyik cím megtalálta a másik fiókját. Most betűre pontos (`utf8mb4_bin`), a QR-kódoknál is; a meglévő táblákat a szerver az első induláskor alakítja át.
+- Két egyszerre induló szerverfolyamat közül az egyik leállhatott az új oszlop létrehozásánál.
+- Üres `kinds` szűrőre a MySQL a teljes naplót adta vissza. A memóriás tároló pedig az azonos idejű naplósorokat fordított sorrendben adta.
+
+A 23.1-ből hátravan: a böngészős tesztek lefedettségének mérése (`coverage:e2e`).
+
 ### 23.3 A szerver hiányzó ágai
 
 - **Teljesen teszteletlen műveletek:** foglalás befejezése és asztal feloldása a pultnál, szándék visszavonása, partner választása eseményre, verseny törlése és újranyitása, szervező által lezárt szünet, kilépés a játékból, a megerősítő levél újraküldése, `server/main.ts` indulása (hiányzó vagy rövid `SESSION_SECRET`), SMTP-küldés (`mail/send.ts`).

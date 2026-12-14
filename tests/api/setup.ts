@@ -1,8 +1,9 @@
-// The API with a memory storage and a clock of its own, for the tests.
+// The API with a memory storage (npm run test:db: a real database) and a clock of its own, for the tests.
 import type { AdminUserView, AdminUsersRes, PlayEventRes } from '../../shared/api';
 import { RULES_VERSION } from '../../shared/types';
 import type { Mail } from '../../server/mail';
 import { memoryStorage } from '../../server/storage';
+import { hasTestDb, lazyMysqlStorage } from '../helpers/testDb';
 import { createApp } from '../../server/app';
 
 /** What signing up sends with the boxes ticked. */
@@ -11,7 +12,7 @@ export const TERMS = { acceptTerms: true, ageOk: true };
 export function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
   let clock = Date.UTC(2026, 11, 7, 17, 0);
   const mails: Mail[] = [];
-  const storage = memoryStorage();
+  const storage = hasTestDb ? lazyMysqlStorage() : memoryStorage();
   const app = createApp({
     storage,
     secret: 'test-secret-test-secret',
@@ -45,7 +46,7 @@ export function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
   async function player(name: string) {
     const c = client();
     await c('POST', '/api/auth/register', { name, email: `${name}@x.hu`, password: 'jelszo123', ...TERMS });
-    const token = decodeURIComponent(mails.at(-1)!.text.match(/verify=([^\s]+)/)![1]);
+    const token = decodeURIComponent(mails.filter((m) => m.to === `${name}@x.hu`).at(-1)!.text.match(/verify=([^\s]+)/)![1]);
     await c('POST', '/api/auth/verify', { token });
     await c('POST', '/api/rules/accept', { version: RULES_VERSION });
     return c;

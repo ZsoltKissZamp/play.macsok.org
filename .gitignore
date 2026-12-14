@@ -4,4 +4,5 @@ dist-server/
 server-data.json
 *.tsbuildinfo
 test-results/
+coverage/
 playwright-report/

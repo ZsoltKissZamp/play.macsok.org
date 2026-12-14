@@ -193,7 +193,9 @@ export function memoryStorage(file?: string): Storage {
         return n - kept.length;
       }),
     async events(q) {
-      return events
+      // Newest first, also of those in the same moment.
+      return [...events]
+        .reverse()
         .filter(
           (e) =>
             (!q.locationId || e.locationId === q.locationId) &&

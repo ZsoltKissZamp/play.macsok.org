@@ -12,6 +12,8 @@
     "build:server": "esbuild server/main.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist-server/app.js --log-level=warning",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:db": "node tests/db.mjs",
+    "coverage": "node tests/db.mjs --coverage",
     "e2e": "npm run build && npm run build:server && playwright test",
     "typecheck": "tsc -b"
   },
@@ -33,6 +35,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

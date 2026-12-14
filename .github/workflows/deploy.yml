@@ -28,6 +28,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # All of it again on a real database (a throwaway MariaDB in Docker), with the coverage's lower limit.
+      - run: npm run coverage
       - run: npm run build
       - run: npm run build:server
       # The built app in a real browser (tests/e2e/): what fails here is not published.

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminLocationRes, BarRes, MeRes, PlayEventRes, TableRes, TournamentRes } from '../../shared/api';
 import { setup } from '../api/setup';
+import { settle } from '../helpers/testDb';
 import { pushService } from '../helpers/push';
 
 const MIN = 60_000;
@@ -23,7 +24,7 @@ async function place() {
   /** What came since the last look. */
   const came = async (n: number) => {
     await vi.waitFor(() => expect(service.sent.length).toBeGreaterThanOrEqual(n));
-    await new Promise((r) => setTimeout(r, 20));
+    await settle();
     return service.sent.splice(0);
   };
   const tick = () => timers.forEach((f) => f());

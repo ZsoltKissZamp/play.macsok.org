@@ -11,24 +11,33 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
   const pool = mysql.createPool({ ...config, connectionLimit: 5, charset: 'utf8mb4' });
   await pool.query(`CREATE TABLE IF NOT EXISTS play_users (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
-    email VARCHAR(255) NOT NULL UNIQUE,
+    email VARCHAR(255) COLLATE utf8mb4_bin NOT NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
     created_at BIGINT NOT NULL,
     data TEXT NOT NULL
   ) DEFAULT CHARSET=utf8mb4`);
   // Added later: the Google account, to find its user.
   const [googleCol] = await pool.query<mysql.RowDataPacket[]>("SHOW COLUMNS FROM play_users LIKE 'google_sub'");
-  if (!googleCol.length) await pool.query('ALTER TABLE play_users ADD COLUMN google_sub VARCHAR(64) NULL UNIQUE');
+  if (!googleCol.length)
+    await pool.query('ALTER TABLE play_users ADD COLUMN google_sub VARCHAR(64) NULL UNIQUE').catch((e: { code?: string }) => {
+      if (e.code !== 'ER_DUP_FIELDNAME') throw e; // another server starting at the same time added it
+    });
   await pool.query(`CREATE TABLE IF NOT EXISTS play_locations (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     data LONGTEXT NOT NULL,
     updated_at BIGINT NOT NULL
   ) DEFAULT CHARSET=utf8mb4`);
   await pool.query(`CREATE TABLE IF NOT EXISTS play_qr (
-    token VARCHAR(64) NOT NULL PRIMARY KEY,
+    token VARCHAR(64) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
     location_id VARCHAR(64) NOT NULL,
     INDEX (location_id)
   ) DEFAULT CHARSET=utf8mb4`);
+  // Emails and QR codes are compared letter by letter. The tables made before took "é" for "e" (one
+  // person's address could find another's account), and "A" for "a".
+  for (const [table, column, type] of [['play_users', 'email', 'VARCHAR(255)'], ['play_qr', 'token', 'VARCHAR(64)']]) {
+    const [cols] = await pool.query<mysql.RowDataPacket[]>(`SHOW FULL COLUMNS FROM ${table} LIKE '${column}'`);
+    if (cols[0].Collation !== 'utf8mb4_bin') await pool.query(`ALTER TABLE ${table} MODIFY ${column} ${type} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL`);
+  }
   await pool.query(`CREATE TABLE IF NOT EXISTS play_events (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     at BIGINT NOT NULL,
@@ -130,10 +139,14 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       conn.release();
     }
   };
-  const indexQr = async (conn: mysql.PoolConnection, doc: LocationDoc) => {
-    await conn.query('DELETE FROM play_qr WHERE location_id = ?', [doc.id]);
-    if (doc.tables.length)
-      await conn.query('INSERT INTO play_qr (token, location_id) VALUES ?', [doc.tables.map((t) => [t.qrToken, doc.id])]);
+  const tokensOf = (doc: LocationDoc) => doc.tables.map((t) => t.qrToken);
+  // Only the codes that changed: deleting by location locks the gap beside its rows too, and two
+  // locations changed at once would wait for each other (deadlock).
+  const indexQr = async (conn: mysql.PoolConnection, id: string, before: string[], after: string[]) => {
+    const gone = before.filter((x) => !after.includes(x));
+    const added = after.filter((x) => !before.includes(x));
+    if (gone.length) await conn.query('DELETE FROM play_qr WHERE token IN (?) AND location_id = ?', [gone, id]);
+    if (added.length) await conn.query('INSERT INTO play_qr (token, location_id) VALUES ?', [added.map((x) => [x, id])]);
   };
 
   return {
@@ -204,17 +217,17 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     createLocation: (doc) =>
       inTransaction(async (conn) => {
         await conn.query('INSERT INTO play_locations (id, data, updated_at) VALUES (?, ?, ?)', [doc.id, JSON.stringify(doc), Date.now()]);
-        await indexQr(conn, doc);
+        await indexQr(conn, doc.id, [], tokensOf(doc));
       }),
     updateLocation: (id, fn) =>
       inTransaction(async (conn) => {
         const [rows] = await conn.query<Rows>('SELECT data FROM play_locations WHERE id = ? FOR UPDATE', [id]);
         if (!rows.length) return null;
         const doc = upgradeDoc(JSON.parse(rows[0].data as string) as LocationDoc);
-        const tokens = doc.tables.map((t) => t.qrToken).join();
+        const tokens = tokensOf(doc);
         const result = fn(doc);
         await conn.query('UPDATE play_locations SET data = ?, updated_at = GREATEST(?, updated_at + 1) WHERE id = ?', [JSON.stringify(doc), Date.now(), id]);
-        if (doc.tables.map((t) => t.qrToken).join() !== tokens) await indexQr(conn, doc);
+        await indexQr(conn, id, tokens, tokensOf(doc));
         return { doc, result };
       }),
     async locationOfQr(token) {
@@ -278,12 +291,13 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       return r.affectedRows;
     },
     async events(q) {
+      if (q.kinds && !q.kinds.length) return [];
       const where: string[] = [];
       const args: unknown[] = [];
       if (q.locationId) (where.push('location_id = ?'), args.push(q.locationId));
       if (q.tableId) (where.push('table_id = ?'), args.push(q.tableId));
       if (q.userId) (where.push('user_id = ?'), args.push(q.userId));
-      if (q.kinds?.length) (where.push('kind IN (?)'), args.push(q.kinds));
+      if (q.kinds) (where.push('kind IN (?)'), args.push(q.kinds));
       if (q.from !== undefined) (where.push('at >= ?'), args.push(q.from));
       if (q.to !== undefined) (where.push('at < ?'), args.push(q.to));
       const [rows] = await pool.query<Rows>(
