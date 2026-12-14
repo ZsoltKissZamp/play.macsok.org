@@ -48,12 +48,22 @@ export function anonymizeLocation(doc: LocationDoc, userId: Id): boolean {
   return changed || q !== doc.queue.length || i !== doc.intents.length || bans !== (doc.bans?.length ?? 0);
 }
 
+/** A pair's name, with one of the two taken out. Their names stand in the order of their ids. */
+function withoutName(p: { name: string; playerIds: Id[] }, userId: Id, names: string[]): string {
+  const parts = p.name.split(' / ');
+  if (parts.length === p.playerIds.length) return parts.map((x, i) => (p.playerIds[i] === userId ? DELETED_NAME : x)).join(' / ');
+  // Someone has a "/" in their own name: what is known of theirs goes.
+  return names.filter(Boolean).reduce((x, n) => x.split(n).join(DELETED_NAME), p.name);
+}
+
 /**
- * Their name off an event: the list, the tournaments (a pair's name has it as a part, "A & B"),
+ * Their name off an event: the list, the tournaments (a pair's name has it as a part, "A / B"),
  * and the results they entered. The results themselves stay (they belong to the others too).
  */
 export function anonymizeEvent(ev: PlayEvent, userId: Id, oldName: string): boolean {
   let changed = false;
+  // The name on the list is the one they had when they signed up: pairs were named from it.
+  const names = [oldName, ...ev.participants.filter((p) => p.userId === userId).map((p) => p.name)].sort((a, b) => b.length - a.length);
   for (const p of ev.participants)
     if (p.userId === userId) {
       p.name = DELETED_NAME;
@@ -68,7 +78,7 @@ export function anonymizeEvent(ev: PlayEvent, userId: Id, oldName: string): bool
   for (const t of ev.tournaments ?? [])
     for (const p of t.participants) {
       if (!p.playerIds.includes(userId)) continue;
-      p.name = p.playerIds.length === 1 ? DELETED_NAME : p.name.split(oldName).join(DELETED_NAME);
+      p.name = p.playerIds.length === 1 ? DELETED_NAME : withoutName(p, userId, names);
       changed = true;
     }
   for (const r of ev.matchReports ?? [])

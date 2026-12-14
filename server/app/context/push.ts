@@ -2,7 +2,7 @@
 import * as L from '../../../shared/logic';
 import { onlyBall, sportOf } from '../../../shared/location/tableInfo';
 import type { Id, PushDevice, User } from '../../../shared/types';
-import type { MailLang } from '../../mail';
+import { mailLang } from '../../mail';
 import { fetchTransport, PUSH_TEXTS, type PushMessage, pushRequest, vapidKeys } from '../../push';
 import type { base } from './base';
 
@@ -14,11 +14,9 @@ export function push(ctx: ReturnType<typeof base>) {
   const keys = vapidKeys(cfg.secret);
   const transport = cfg.push ?? fetchTransport;
 
-  const langOf = (u: User): MailLang => ((u.lang ?? '') in PUSH_TEXTS ? (u.lang as MailLang) : 'hu');
-
   /** One of the texts, in the user's language. */
   function pushText(u: User, kind: keyof (typeof PUSH_TEXTS)['hu'], p: { table?: string; at?: number } = {}): { title: string; body: string } {
-    const l = langOf(u);
+    const l = mailLang(u.lang);
     const time = p.at === undefined ? '' : new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { timeZone, hour: '2-digit', minute: '2-digit' }).format(p.at);
     const [title, body] = PUSH_TEXTS[l][kind].map((s) => s.replaceAll('{time}', time).replaceAll('{table}', p.table ?? ''));
     return { title, body };

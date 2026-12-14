@@ -685,6 +685,23 @@ A 23.1-ből hátravan: a böngészős tesztek lefedettségének mérése (`cover
 - **Kieső szolgáltatás:** levél, push vagy Google nem válaszol → a művelet akkor is sikerül, a hiba a naplóba kerül.
 - **Személyes adat:** az adatletöltés minden fajta adatot tartalmaz, a fióktörlés után a név sehol nem marad.
 
+**Kész (2026-12-14):** `server/`: 99,8% sor, 95,1% elágazás. Összesen 615 vitest-teszt, kb. 30 másodperc. A maradék sorok két egyszerre érkező kérés vagy megtelt gyorsítótár ágai.
+
+- `tests/api/endpoints.ts`: mind a 137 végpont, egy működő kéréssel és azzal, hogy nyolcféle szereplő mit kap rá. `access.test.ts` végigkérdezi; új végpont csak ide felvéve mehet át.
+- `tests/api/badInput.test.ts`: ugyanezek rossz törzzsel, mezőnként rossz értékkel, rossz azonosítóval.
+- `operations.test.ts`, `rest.test.ts`, `outages.test.ts`, `personalData.test.ts`, `tests/server/` (indulás, SMTP, push, statikus fájlok).
+
+A talált és javított hibák:
+
+- `null` törzsre több mint 50 végpont 500-at adott.
+- Nyelvnek bármilyen szöveget elfogadott; egy `__proto__` értéktől a neki szóló levél, és vele más művelete (például a meghívás) is 500-zal állt le.
+- A terv visszavonása és a „Mégsem jövök” rejtett vagy törölt helyszínen is kiadta a helyszín adatait annak, aki nem láthatja.
+- Fióktörlés után a név megmaradt a törölt helyszíneken, és a páros versenyeken, ha a játékos közben nevet váltott.
+- Az adatletöltésből hiányzott: csatlakozás más tervéhez, saját helyszín és kérelme, pultos és helyi admin szerep helyszínei, tiltás oka, asztaltípus-kérések.
+- A pultnál kétszer megnyomott „Befejezés” kétszer került a naplóba.
+- A Google szokatlan válasza (`null`) 500-at adott.
+- A szerver által kiszolgált fájlok nem kapták meg a hosszú gyorsítótárazást (élesben az Apache adja, ott nem látszott).
+
 ### 23.4 A szabályok (`shared/`)
 
 - A hiányzó ágak: `location/ranking.ts` (38% elágazás), `engine/result.ts`, `engine/standings.ts` (holtversenyek), `events/interest.ts`, `events/tournaments.ts`, `engine/modes/rounds.ts`.
@@ -731,5 +748,5 @@ A böngészős tesztek most 2,1 percig futnak. 5 perc felett két részre bontva
 1. Az IP-cím ellenőrzése (22.4) – kész.
 2. 23. 1. köre: a MySQL-tesztek védik a 22.1 adatbázis-módosításait – kész.
 3. 22.1 – kész.
-4. 23. 2–3. köre.
+4. 23. 2. köre – kész; 3. köre.
 5. 22.2 – kész; utána 23. 4–5. köre.

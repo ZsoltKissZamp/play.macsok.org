@@ -51,12 +51,10 @@ export const isStr = (x: unknown, min = 1, max = 200): x is string =>
   typeof x === 'string' && x.trim().length >= min && x.trim().length <= max;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** A request's body: a JSON object (null, a list or a bare value is as bad as no JSON at all). */
 export async function body<T>(c: Context): Promise<T> {
-  try {
-    return (await c.req.json()) as T;
-  } catch {
-    return fail('err_bad_request');
-  }
+  const b: unknown = await c.req.json().catch(() => null);
+  return b && typeof b === 'object' && !Array.isArray(b) ? (b as T) : fail('err_bad_request');
 }
 
 /** Who works the bar now: an admin, or one of the location's bar users. */

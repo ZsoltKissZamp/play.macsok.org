@@ -62,6 +62,8 @@ export function barRoutes(app: Hono, ctx: Ctx) {
 
   app.post('/api/bar/:id/bookings/:bid/end', async (c) =>
     staffAction(c, (d, staff, t) => {
+      // Pressed twice, or it ran out meanwhile: nothing ended now.
+      if (!L.isRunning(L.bookingOf(d, c.req.param('bid')), t)) return [];
       const x = L.staffEnd(d, c.req.param('bid'), staff.role, t);
       return [{ kind: 'end', tableId: x.tableId, userId: x.userId, bookingId: x.id, data: { reason: 'staff' } }];
     }),

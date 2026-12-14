@@ -119,11 +119,11 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
   const OWN_STEP: EventMailKind[] = ['joined', 'waitlist'];
 
   /** Event emails (and notifications), each in its reader's language. A failed mail does not fail the action. */
-  async function mailEvent(kind: EventMailKind, ev: PlayEvent, userIds: Id[], by?: string, withInvite = false) {
+  async function mailEvent(kind: EventMailKind, ev: PlayEvent, userIds: Id[], by?: string) {
     if (!userIds.length) return;
     const doc = await storage.getLocation(ev.locationId);
     const where = doc ? [doc.name, doc.address].filter(Boolean).join(', ') : '';
-    const link = `${cfg.publicUrl}/?e=${encodeURIComponent(ev.id)}${withInvite && ev.inviteToken ? `&i=${ev.inviteToken}` : ''}`;
+    const link = `${cfg.publicUrl}/?e=${encodeURIComponent(ev.id)}`;
     const info = { event: ev.name, startsAt: ev.startsAt, where, link, by };
     if (!OWN_STEP.includes(kind))
       void pushTo(

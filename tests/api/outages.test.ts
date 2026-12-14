@@ -1,0 +1,109 @@
+// When something outside does not answer: what the user did is done all the same, the failure is
+// written to the server's log, and nothing is a 500.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pushService } from '../helpers/push';
+import { requestOf } from './endpoints';
+import { T, world } from './world';
+
+let errors: ReturnType<typeof vi.spyOn>;
+beforeEach(() => void (errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)));
+afterEach(() => vi.restoreAllMocks());
+const said = () => errors.mock.calls.map((c: unknown[]) => c.map(String).join(' ')).join('\n');
+
+describe('the mail server is away', () => {
+  for (const name of [
+    'POST /api/auth/register',
+    'POST /api/auth/forgot',
+    'POST /api/feedback',
+    'POST /api/admin/locations/:id/official-request',
+    'POST /api/admin/locations/:id/official',
+    'POST /api/table-types',
+    'POST /api/events/:id/register',
+    'POST /api/events/:id/invite',
+    'POST /api/events/:id/delete',
+  ])
+    it(name, async () => {
+      const w = await world('manager');
+      w.failing.mail = true;
+      const { method, path, body } = await requestOf(name, w);
+      const who = name.endsWith('/official') ? 'admin' : 'manager';
+      expect((await w.as(who, method, path, body)).status).toBe(200);
+      expect(said()).toContain('the mail server is away');
+      expect(w.mails).toEqual([]);
+    });
+
+  it('the hourly round goes on, and does not remind again', async () => {
+    const w = await world('guest');
+    w.failing.mail = true;
+    const cron = async () => JSON.parse((await w.as('guest', 'GET', '/api/cron?key=cron-secret-cron-secret')).text);
+    const first = await cron();
+    expect(first).toMatchObject({ ok: true });
+    expect(first.reminded).toBeGreaterThan(0);
+    w.failing.mail = false;
+    expect((await cron()).reminded).toBe(0);
+  });
+});
+
+it('the push services are away: the device stays, the bar is not held up', async () => {
+  const browser = pushService().browser('phone');
+  const w = await world('bar');
+  await w.storage.updateUser('mate', (u) => ({ ...u, pushDevices: [{ endpoint: browser.endpoint, ...browser.keys, session: 1, at: T }] }));
+  w.failing.push = true;
+  expect((await w.as('manager', 'POST', '/api/events/ahead/delete', {})).status).toBe(200);
+  await vi.waitFor(() => expect(said()).toContain('the push service is away'));
+  expect((await w.storage.getUser('mate'))!.pushDevices).toHaveLength(1);
+});
+
+it('a push service that refuses: written down, without the device’s address', async () => {
+  const browser = pushService().browser('phone-secret');
+  const w = await world('bar', { push: async () => 429 });
+  await w.storage.updateUser('mate', (u) => ({ ...u, pushDevices: [{ endpoint: browser.endpoint, ...browser.keys, session: 1, at: T }] }));
+  await w.as('manager', 'POST', '/api/events/ahead/delete', {});
+  await vi.waitFor(() => expect(said()).toContain('push refused (429) by fcm.googleapis.com'));
+  expect(said()).not.toContain('phone-secret');
+});
+
+describe('Google', () => {
+  async function back(answer: () => Promise<Response>) {
+    const w = await world('guest', { fetch: answer as typeof fetch });
+    const start = await w.app.request('/api/auth/google/start');
+    const cookie = start.headers.get('set-cookie')!.split(';')[0];
+    const state = new URL(start.headers.get('location')!).searchParams.get('state');
+    const res = await w.app.request(`/api/auth/google/callback?state=${state}&code=x`, { headers: { cookie } });
+    expect((await w.storage.listUsers('', 100)).length).toBe(11); // nobody new
+    return [res.status, res.headers.get('location')];
+  }
+  const jwt = (claims: unknown) => `x.${Buffer.from(typeof claims === 'string' ? claims : JSON.stringify(claims)).toString('base64url')}.x`;
+  const failed = [302, '/#/login?error=err_google'];
+
+  it('does not answer, refuses, or answers something else: back to the login with a message', async () => {
+    expect(await back(() => Promise.reject(new Error('no network')))).toEqual(failed);
+    expect(await back(async () => new Response('invalid_grant', { status: 400 }))).toEqual(failed);
+    expect(said()).toContain('invalid_grant');
+    for (const body of ['<html>', 'null', '{}', '{"id_token":5}', '{"id_token":"x"}', JSON.stringify({ id_token: jwt('{') }), JSON.stringify({ id_token: jwt('5') }), JSON.stringify({ id_token: jwt({ sub: 'x' }) })])
+      expect([body, ...(await back(async () => new Response(body)))]).toEqual([body, ...failed]);
+  });
+});
+
+describe('the storage fails', () => {
+  it('a message, and nothing of what went wrong', async () => {
+    const w = await world('player');
+    w.storage.getLocation = () => Promise.reject(new Error('ER_SECRET at 10.0.0.5'));
+    const res = await w.as('player', 'GET', '/api/locations/l1');
+    expect([res.status, res.text]).toEqual([500, '{"error":"err_server"}']);
+    expect(said()).toContain('ER_SECRET');
+  });
+
+  it('what is done by the way (the opening hours, the names in the address) does not stop the request, and is done later', async () => {
+    const w = await world('player');
+    const list = w.storage.listLocations;
+    let broken = true;
+    w.storage.listLocations = () => (broken ? Promise.reject(new Error('away')) : list());
+    expect((await w.as('guest', 'GET', '/api/health')).status).toBe(200);
+    expect(said()).toContain('play: location names');
+    expect(said()).toContain('play: opening hours');
+    broken = false;
+    await w.as('guest', 'GET', '/api/health');
+    expect((await w.storage.getLocation('l2'))!.slug).toBe('masik');
+  });
+});

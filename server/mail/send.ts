@@ -28,4 +28,9 @@ export function createMailer(env: NodeJS.ProcessEnv): Mailer {
   };
 }
 
-export type MailLang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk' | 'hr' | 'sr' | 'sl' | 'uk';
+/** The languages the emails and notifications are written in (the app's: src/i18n). */
+export const MAIL_LANGS = ['hu', 'ro', 'en', 'de', 'es', 'fr', 'it', 'pt', 'nl', 'pl', 'cs', 'sk', 'hr', 'sr', 'sl', 'uk'] as const;
+export type MailLang = (typeof MAIL_LANGS)[number];
+export const isMailLang = (x: unknown): x is MailLang => MAIL_LANGS.includes(x as MailLang);
+/** A user's language; Hungarian for those who signed up before it was kept. */
+export const mailLang = (x: unknown): MailLang => (isMailLang(x) ? x : 'hu');

@@ -1,7 +1,7 @@
 // Emails to a local admin about their own location (PLAN.md 13.).
 import { TEXTS } from './account';
 import { EVENT_TEXTS } from './events';
-import type { MailLang } from './send';
+import { mailLang, type MailLang } from './send';
 
 type LocationMailKind = 'approve' | 'reject' | 'revoke';
 
@@ -126,7 +126,7 @@ export function locationMailText(
   kind: LocationMailKind,
   i: { name: string; location: string; reason?: string; link: string },
 ): { subject: string; text: string } {
-  const l: MailLang = (lang as MailLang) in LOCATION_TEXTS ? (lang as MailLang) : 'hu';
+  const l = mailLang(lang);
   const t = LOCATION_TEXTS[l];
   const fill = (s: string) => s.replaceAll('{location}', i.location).replaceAll('{name}', i.name);
   const [subject, body] = t[kind];

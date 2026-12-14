@@ -1,5 +1,5 @@
 // The account's emails: confirming the address, a new password.
-import type { MailLang } from './send';
+import { mailLang, type MailLang } from './send';
 
 export const TEXTS: Record<MailLang, { verifySubject: string; verify: string; resetSubject: string; reset: string; sign: string }> = {
   hu: {
@@ -117,7 +117,7 @@ export const TEXTS: Record<MailLang, { verifySubject: string; verify: string; re
 };
 
 export function mailText(lang: string | undefined, kind: 'verify' | 'reset', name: string, link: string): { subject: string; text: string } {
-  const t = TEXTS[(lang as MailLang) in TEXTS ? (lang as MailLang) : 'hu'];
+  const t = TEXTS[mailLang(lang)];
   const body = (kind === 'verify' ? t.verify : t.reset).replace('{name}', name).replace('{link}', link);
   return { subject: kind === 'verify' ? t.verifySubject : t.resetSubject, text: `${body}\n\n${t.sign}` };
 }

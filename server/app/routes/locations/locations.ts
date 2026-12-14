@@ -107,6 +107,7 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
 
   app.delete('/api/locations/:id/intents/:intentId/join', async (c) => {
     const u = await needUser(c);
+    if (!canSee(u, await loadDoc(c.req.param('id')))) fail('err_not_found', 404);
     const { doc, result } = await update(c.req.param('id'), (d) => G.leaveIntent(d, u.id, c.req.param('intentId')));
     if (result) await log({ kind: 'intent_leave', locationId: doc.id, userId: u.id, by: u.id });
     return c.json({ location: L.locationView(doc, now(), u.id), serverNow: now() });
@@ -114,6 +115,7 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
 
   app.delete('/api/locations/:id/intents/:intentId', async (c) => {
     const u = await needUser(c);
+    if (!canSee(u, await loadDoc(c.req.param('id')))) fail('err_not_found', 404);
     const { doc } = await update(c.req.param('id'), (d) => L.removeIntent(d, u.id, c.req.param('intentId')));
     return c.json({ location: L.locationView(doc, now(), u.id), serverNow: now() });
   });

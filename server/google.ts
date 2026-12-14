@@ -81,7 +81,7 @@ export async function identify(
       console.error('play: google token', res.status, (await res.text()).slice(0, 300));
       return null;
     }
-    token = (await res.json()) as { id_token?: unknown };
+    token = ((await res.json()) ?? {}) as { id_token?: unknown };
   } catch (e) {
     console.error('play: google token', e);
     return null;

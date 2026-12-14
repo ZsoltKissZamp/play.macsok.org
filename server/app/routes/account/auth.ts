@@ -8,6 +8,7 @@ import { parseSourceToken, toSignupSource } from '../../../../shared/account/sou
 import type { User } from '../../../../shared/types';
 import { checkPassword, hashPassword } from '../../../auth';
 import { authUrl, type GoogleFlow, identify, newFlow } from '../../../google';
+import { isMailLang } from '../../../mail';
 import { body, EMAIL_RE, GOOGLE_COOKIE, isStr, MIN, SESSION_COOKIE } from '../../config';
 import type { Ctx } from '../../context';
 
@@ -54,7 +55,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
       termsAcceptedAt: now(),
       status: 'active',
       sessionVersion: 1,
-      lang: isStr(b.lang, 2, 10) ? b.lang : undefined,
+      lang: isMailLang(b.lang) ? b.lang : undefined,
       source: await signupSource(b.source),
     };
     if (!(await storage.createUser(user))) fail('err_email_taken', 409);
@@ -87,7 +88,8 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     limit(authLimit(ip(c)));
     const flow = newFlow();
     const next = Buffer.from(safeNext(c.req.query('next'))).toString('base64url');
-    const lang = /^[a-z]{2}$/.test(c.req.query('lang') ?? '') ? c.req.query('lang')! : '-';
+    const asked = c.req.query('lang');
+    const lang = isMailLang(asked) ? asked : '-';
     // Where they came from, for a new account (checked again when it is used).
     const src = parseSourceToken(c.req.query('src')) ? Buffer.from(c.req.query('src')!).toString('base64url') : '-';
     setCookie(c, GOOGLE_COOKIE, signer.sign('g', flow.state, flow.nonce, flow.verifier, next, lang, src, now() + 10 * MIN), googleCookie);

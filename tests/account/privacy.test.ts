@@ -68,7 +68,7 @@ describe('deleting an account', () => {
         {
           id: 't',
           participants: [
-            { id: 'p1', name: 'Anna & Béla', playerIds: ['anna', 'bela'] },
+            { id: 'p1', name: 'Anna / Béla', playerIds: ['anna', 'bela'] },
             { id: 'p2', name: 'Anna', playerIds: ['anna'] },
             { id: 'p3', name: 'Cili', playerIds: ['cili'] },
           ],
@@ -84,9 +84,20 @@ describe('deleting an account', () => {
       { userId: 'anna', name: DELETED_NAME, status: 'registered' },
       { userId: 'bela', name: 'Béla', status: 'registered' },
     ]);
-    expect(ev.tournaments![0].participants.map((p) => p.name)).toEqual([`${DELETED_NAME} & Béla`, DELETED_NAME, 'Cili']);
+    expect(ev.tournaments![0].participants.map((p) => p.name)).toEqual([`${DELETED_NAME} / Béla`, DELETED_NAME, 'Cili']);
     expect(ev.matchReports!.map((r) => r.name)).toEqual([DELETED_NAME, 'Cili']);
     // Not in it: nothing changes.
     expect(anonymizeEvent(ev, 'dani', 'Dani')).toBe(false);
+  });
+
+  it('only the name of who leaves: an earlier name too, and not a part of the partner’s', () => {
+    const pair = (name: string, playerIds = ['anna', 'mari']) =>
+      ({ id: 'e', participants: [{ userId: 'anna', name: 'Anna', status: 'registered' }], tournaments: [{ id: 't', participants: [{ id: 'p', name, playerIds }] }] }) as unknown as PlayEvent;
+    const after = (ev: PlayEvent, now: string) => (anonymizeEvent(ev, 'anna', now), ev.tournaments![0].participants[0].name);
+    // She signed up as Anna, and is called something else since.
+    expect(after(pair('Anna / Annamari'), 'Kovács A.')).toBe('— / Annamari');
+    expect(after(pair('Annamari / Anna', ['mari', 'anna']), 'Anna')).toBe('Annamari / —');
+    // A name with the separator in it.
+    expect(after(pair('Anna / Mari / Zsófi'), 'Kovács A.')).toBe('— / Mari / Zsófi');
   });
 });

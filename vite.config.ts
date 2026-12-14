@@ -13,7 +13,10 @@ export default defineConfig({
       include: ['shared/**/*.ts', 'server/**/*.ts'],
       exclude: ['server/seed.ts'],
       // What there is now; only ever raised.
-      thresholds: { lines: 95, branches: 86, functions: 92, statements: 92 },
+      thresholds: {
+        lines: 99, branches: 92, functions: 98, statements: 97,
+        'server/**/*.ts': { lines: 99, branches: 94, functions: 98, statements: 99 },
+      },
       reporter: ['text-summary', 'html', 'json-summary'],
     },
   },

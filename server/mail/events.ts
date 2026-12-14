@@ -1,6 +1,6 @@
 // Emails about events.
 import { TEXTS } from './account';
-import type { MailLang } from './send';
+import { mailLang, type MailLang } from './send';
 
 export type EventMailKind = 'invite' | 'joined' | 'waitlist' | 'promoted' | 'changed' | 'cancelled' | 'reminder' | 'opened_in' | 'opened_waitlist' | 'opened';
 
@@ -262,7 +262,7 @@ export interface EventMailInfo {
 
 /** An event message's language, its time, and the filling in of its texts. */
 function parts(lang: string | undefined, i: EventMailInfo, timeZone: string) {
-  const l: MailLang = (lang as MailLang) in EVENT_TEXTS ? (lang as MailLang) : 'hu';
+  const l = mailLang(lang);
   const when = new Intl.DateTimeFormat(LOCALES[l], { timeZone, dateStyle: 'full', timeStyle: 'short' }).format(i.startsAt);
   const fill = (s: string) =>
     s.replaceAll('{event}', i.event).replaceAll('{when}', when).replaceAll('{where}', i.where).replaceAll('{by}', i.by ?? '').replaceAll('{name}', i.name);

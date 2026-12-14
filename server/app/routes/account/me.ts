@@ -10,13 +10,14 @@ import { anonymizeEvent, anonymizeLocation, blocksDeletion, DELETED_NAME } from 
 import { computeUserStats, SESSION_KINDS } from '../../../../shared/account/stats';
 import { RULES_VERSION, type Theme, THEMES } from '../../../../shared/types';
 import { checkPassword } from '../../../auth';
+import { isMailLang } from '../../../mail';
 import { body, isStr, MIN, SESSION_COOKIE } from '../../config';
 import type { Ctx } from '../../context';
 
 export function meRoutes(app: Hono, ctx: Ctx) {
   const {
     cfg, storage, now, authLimit, mailLimit, actionLimit, ip, limit, roleOf, log, currentUser, needUser, canSee,
-    liveLocations, update, me, statsCache, rankingCache, dropFeedback,
+    update, me, statsCache, rankingCache, dropFeedback,
   } = ctx;
 
   app.get('/api/me', async (c) => c.json(await me(c, await currentUser(c))));
@@ -32,7 +33,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
     const next = await storage.updateUser(u.id, (x) => ({
       ...x,
       name: b.name !== undefined ? b.name.trim() : x.name,
-      lang: isStr(b.lang, 2, 10) ? b.lang : x.lang,
+      lang: isMailLang(b.lang) ? b.lang : x.lang,
       theme: b.theme !== undefined ? (b.theme as Theme) : x.theme,
       rankingAt: b.ranking === undefined ? x.rankingAt : b.ranking ? (x.rankingAt ?? now()) : undefined,
     }));
@@ -94,13 +95,15 @@ export function meRoutes(app: Hono, ctx: Ctx) {
   app.get('/api/me/export', async (c) => {
     const u = await needUser(c);
     limit(mailLimit(`export:${u.id}`));
-    const [log, events, docs, feedback, games] = await Promise.all([
+    const [log, events, docs, feedback, games, types] = await Promise.all([
       storage.events({ userId: u.id, limit: 100_000 }),
       storage.listPlayEvents(),
       storage.listLocations(),
       storage.listFeedback({ userId: u.id, limit: 100_000 }),
       storage.listGames({ userId: u.id }),
+      storage.listTableTypes(),
     ]);
+    const placeNames = (ids: string[] = []) => ids.flatMap((id) => docs.find((d) => d.id === id)?.name ?? []);
     const mine = events.filter((ev) => ev.participants.some((p) => p.userId === u.id) || ev.interested?.some((x) => x.userId === u.id) || ev.tournaments?.some((t) => t.participants.some((p) => p.playerIds.includes(u.id))));
     const t = now();
     const data = {
@@ -123,12 +126,17 @@ export function meRoutes(app: Hono, ctx: Ctx) {
         termsVersion: u.termsVersion ?? 0,
         termsAcceptedAt: u.termsAcceptedAt ? new Date(u.termsAcceptedAt).toISOString() : null,
         banned: u.status === 'banned',
+        banNote: u.banNote ?? null,
+        worksAt: placeNames(u.barOf),
+        localAdminOf: placeNames(u.managerOf),
         signupSource: u.source ? { ...u.source, at: new Date(u.source.at).toISOString() } : null,
       },
       current: docs.flatMap((d) => [
         ...d.bookings.filter((b) => b.userId === u.id).map((b) => ({ kind: 'booking', location: d.name, ...b, confirmToken: undefined, confirmCode: undefined })),
         ...d.queue.filter((q) => q.userId === u.id).map((q) => ({ kind: 'queue', location: d.name, ...q })),
         ...d.intents.filter((i) => i.userId === u.id).map((i) => ({ kind: 'plan', location: d.name, ...i })),
+        ...d.intents.flatMap((i) => (i.joiners ?? []).filter((j) => j.userId === u.id).map((j) => ({ kind: 'plan_joined', location: d.name, at: new Date(j.at).toISOString(), plannedFor: new Date(i.at).toISOString() }))),
+        ...(d.createdBy === u.id ? [{ kind: 'own_location', location: d.name, address: d.address, request: d.official?.requestedBy === u.id ? (d.official.note ?? null) : null }] : []),
         ...(d.visitors?.[u.id] ? [{ kind: 'visit', location: d.name, lastSeen: new Date(d.visitors[u.id]).toISOString() }] : []),
         ...(d.bans ?? []).filter((b) => b.userId === u.id).map((b) => ({ kind: 'location_ban', location: d.name, note: b.note, at: new Date(b.at).toISOString() })),
       ]),
@@ -169,6 +177,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
         sentAt: new Date(f.createdAt).toISOString(),
         handled: !!f.doneAt,
       })),
+      tableTypeRequests: types.filter((x) => x.requestedBy === u.id).map((x) => ({ brand: x.brand, model: x.model, note: x.note ?? null, status: x.status, at: new Date(x.createdAt).toISOString() })),
       log: log.map((e) => ({ ...e, at: new Date(e.at).toISOString() })),
     };
     c.header('Content-Disposition', `attachment; filename="macsok-play-${new Date(t).toISOString().slice(0, 10)}.json"`);
@@ -191,8 +200,9 @@ export function meRoutes(app: Hono, ctx: Ctx) {
     if (!ok) fail('err_delete_confirm', 403);
     if (u.status === 'banned') fail('err_banned', 403);
     const t = now();
-    const docs = await liveLocations();
-    if (docs.some((d) => d.bookings.some((x) => x.userId === u.id && blocksDeletion(x, t)))) fail('err_delete_active');
+    // A deleted location may be restored: the name goes from there too.
+    const docs = await storage.listLocations();
+    if (docs.some((d) => !d.deletedAt && d.bookings.some((x) => x.userId === u.id && blocksDeletion(x, t)))) fail('err_delete_active');
     for (const d of docs) if (anonymizeLocation(structuredClone(d), u.id)) await update(d.id, (x) => void anonymizeLocation(x, u.id));
     for (const ev of await storage.listPlayEvents())
       if (anonymizeEvent(structuredClone(ev), u.id, u.name)) await storage.updatePlayEvent(ev.id, (x) => void anonymizeEvent(x, u.id, u.name));

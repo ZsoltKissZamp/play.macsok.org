@@ -14,11 +14,11 @@
 //   PORT           – default 3002 (Passenger sets its own)
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { serve } from '@hono/node-server';
-import { serveStatic } from '@hono/node-server/serve-static';
 import { createApp } from './app';
 import { createMailer } from './mail';
+import { serveBuilt } from './static';
 import { memoryStorage, mysqlStorage, type Storage } from './storage';
 
 async function main() {
@@ -70,18 +70,7 @@ async function main() {
 
   // The web server normally serves public/ itself; this is the fallback.
   const publicDir = join(here, 'public');
-  if (existsSync(join(publicDir, 'index.html'))) {
-    const root = relative(process.cwd(), publicDir) || '.';
-    // The built files' names change with their content. One that is gone (a page opened before an
-    // update asks for it) is "not found", not the start page.
-    app.use(
-      '/assets/*',
-      serveStatic({ root, onFound: (_path, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable') }),
-    );
-    app.all('/assets/*', (c) => c.text('Not found', 404));
-    app.use('/*', serveStatic({ root }));
-    app.get('*', serveStatic({ path: join(root, 'index.html') }));
-  }
+  if (existsSync(join(publicDir, 'index.html'))) serveBuilt(app, publicDir);
 
   const port = Number(env.PORT ?? 3002);
   serve({ fetch: app.fetch, port }, () => console.log(`play: listening on ${port}`));
