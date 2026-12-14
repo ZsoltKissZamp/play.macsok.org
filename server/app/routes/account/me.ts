@@ -203,7 +203,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
     // A deleted location may be restored: the name goes from there too.
     const docs = await storage.listLocations();
     if (docs.some((d) => !d.deletedAt && d.bookings.some((x) => x.userId === u.id && blocksDeletion(x, t)))) fail('err_delete_active');
-    for (const d of docs) if (anonymizeLocation(structuredClone(d), u.id)) await update(d.id, (x) => void anonymizeLocation(x, u.id));
+    for (const d of docs) if (anonymizeLocation(structuredClone(d), u.id, now())) await update(d.id, (x) => void anonymizeLocation(x, u.id, now()));
     for (const ev of await storage.listPlayEvents())
       if (anonymizeEvent(structuredClone(ev), u.id, u.name)) await storage.updatePlayEvent(ev.id, (x) => void anonymizeEvent(x, u.id, u.name));
     for (const g of await storage.listGames({ userId: u.id })) await storage.updateGame(g.id, (x) => G.anonymizeGame(x, u.id, DELETED_NAME));

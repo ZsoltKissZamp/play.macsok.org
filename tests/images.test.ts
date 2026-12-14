@@ -35,4 +35,14 @@ describe('cleanJpeg', () => {
     const noEnd = makeJpeg().slice(0, -2);
     expect(err(() => cleanJpeg(noEnd))).toBe('err_bad_image');
   });
+
+  it('filled up between two parts, and parts that cannot be there', () => {
+    const good = makeJpeg();
+    const at = (i: number, ...x: number[]) => new Uint8Array([...good.slice(0, i), ...x, ...good.slice(i)]);
+    expect(cleanJpeg(at(2, 0xff, 0xff)).width).toBe(4);
+    for (const marker of [0xd8, 0xd9, 0xd0, 0x01]) expect(err(() => cleanJpeg(at(2, 0xff, marker, 0, 2)))).toBe('err_bad_image');
+    expect(err(() => cleanJpeg(at(2, 0x00)))).toBe('err_bad_image');
+    expect(err(() => cleanJpeg(at(2, 0xff, 0xc0, 0, 4, 8, 0)))).toBe('err_bad_image'); // a frame with no size in it
+    expect(err(() => cleanJpeg(at(2, 0xff, 0xe0, 0, 1)))).toBe('err_bad_image');
+  });
 });

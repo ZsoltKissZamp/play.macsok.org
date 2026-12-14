@@ -709,6 +709,25 @@ A talált és javított hibák:
 - **Véletlen foglalási sorozatok:** egy asztalon soha nincs két futó foglalás, senkinek nincs több a megengedettnél.
 - Óraátállítás (március, október) a nyitvatartásnál, az emlékeztetőnél és a versenyidőnél.
 
+**Kész (2026-12-14):** `shared/`: 100% sor, 97,2% elágazás. Összesen 707 vitest-teszt. A maradék ágak védőágak (például törölt asztal neve helyett „?”).
+
+- `tests/engine/random.test.ts`: mind a nyolc rendszer, minden párosítási móddal, 2–64 résztvevővel, közben javított eredményekkel és asztalcserével.
+- `tests/logic/random.test.ts`: véletlen esték két helyszínen (foglalás, pult, várólista, zárolás, zárás, esemény).
+- `tests/events/random.test.ts`: véletlen versenynapok: három verseny közös asztalokon, szünettel, előre hívott és elhalasztott meccsel.
+- `tests/location/clockChange.test.ts`: nyitvatartás nyolc időzónában az óraátállítások körül, emlékeztető, 23 és 25 órás nap.
+- A ritka ágak: `rules.test.ts` az `engine`, `events`, `location` és `logic` mappában, `ranking.test.ts`, `games/cup.test.ts`.
+
+A talált és javított hibák:
+
+- Visszavont eredmény után a meccs a régi asztalára került akkor is, ha ott már másik ment, vagy a játékosa máshol játszott.
+- Svájci rendszer, páratlan létszám: ha már mindenki pihent egyszer, utána mindig az utolsó helyezett pihent.
+- Rögzített pároknál ugyanaz a játékos két párban is szerepelhetett.
+- Várólista: ha valaki kilépett vagy lejárt a helye, a következő ideje a múltból számolódott, így rövidebb lett vagy el is veszett.
+- Várólista: a „Feloldás” egy nem zárolt asztalon elölről kezdte a sorra kerülést (és a naplóba is bekerült).
+- Aki egy helyszínen foglalt, egy másikon a sorban maradt.
+- Az emlékeztető után egy napnál későbbre halasztott eseményről nem ment új emlékeztető.
+- Admin napló: az óraátállítás napján egy óra hiányzott vagy többletként látszott; éjfél után a „ma” még az előző nap volt.
+
 ### 23.5 A felület
 
 Böngészős tesztek fontossági sorrendben; zárójelben a mostani elágazás-lefedettség:
@@ -748,5 +767,5 @@ A böngészős tesztek most 2,1 percig futnak. 5 perc felett két részre bontva
 1. Az IP-cím ellenőrzése (22.4) – kész.
 2. 23. 1. köre: a MySQL-tesztek védik a 22.1 adatbázis-módosításait – kész.
 3. 22.1 – kész.
-4. 23. 2. köre – kész; 3. köre.
+4. 23. 2. és 3. köre – kész.
 5. 22.2 – kész; utána 23. 4–5. köre.

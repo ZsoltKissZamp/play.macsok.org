@@ -15,19 +15,10 @@ import {
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Loading, Steps } from '../../components';
+import { fromInput, toInput } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { locKey, useLocId } from '../../lib/where';
 import { evTypeKey, fmtSpan, modeKey, teamKey } from './common';
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** For <input autoComplete="off" type="datetime-local">: local time, minutes. */
-const toInput = (ms: number) => {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-
-const fromInput = (s: string) => (s ? new Date(s).getTime() : NaN);
 
 interface Form {
   type: EventType;

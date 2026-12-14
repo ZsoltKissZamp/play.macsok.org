@@ -16,6 +16,7 @@ import {
 } from '../types';
 import {
   checkBeforeEvent,
+  dropFromQueue,
   holdingBooking,
   holdOf,
   isPending,
@@ -98,11 +99,11 @@ export function book(doc: LocationDoc, tableId: Id, user: User, activity: Activi
   if (req.game) b.game = { format: req.game, players: [{ key: `u:${user.id}`, userId: user.id, name: user.name, at: now }] };
   const joiners = doc.intents.find((i) => i.userId === user.id)?.joiners;
   if (joiners?.length) b.joiners = joiners.map((j) => ({ ...j }));
-  doc.bookings.push(b);
   // The player's own queue places and plans here are done with; so are the queue places
   // whose turn has passed.
   const drop = new Set(lapsed.map((e) => e.id));
-  doc.queue = doc.queue.filter((e) => e.userId !== user.id && !drop.has(e.id));
+  dropFromQueue(doc, now, (e) => e.userId === user.id || drop.has(e.id));
+  doc.bookings.push(b);
   doc.intents = doc.intents.filter((i) => i.userId !== user.id);
   return b;
 }
@@ -145,24 +146,24 @@ export function joinQueue(doc: LocationDoc, tableId: Id, user: User, activity: A
   checkPlayer(user, activity, doc);
   if (activity.booking) fail('err_has_booking');
   // Places whose turn has passed are gone: whoever comes back joins at the end.
-  const lapsed = new Set(offerState(doc, table, now).lapsed.map((e) => e.id));
-  doc.queue = doc.queue.filter((e) => !lapsed.has(e.id));
-  const mine = doc.queue.find((e) => e.tableId === tableId && e.userId === user.id && queueExpires(doc, e) > now);
+  const { offer, lapsed } = offerState(doc, table, now);
+  const past = new Set(lapsed.map((e) => e.id));
+  const mine = doc.queue.find((e) => !past.has(e.id) && e.tableId === tableId && e.userId === user.id && queueExpires(doc, e) > now);
   if (mine) {
     mine.refreshedAt = now; // "still here"
     return mine;
   }
   if (activity.queue && activity.queue.locationId !== doc.id) fail('err_in_queue');
-  if (!holdingBooking(doc, tableId, now) && !offerState(doc, table, now).offer) fail('err_queue_free');
-  doc.queue = doc.queue.filter((e) => e.userId !== user.id);
+  if (!holdingBooking(doc, tableId, now) && !offer) fail('err_queue_free');
+  dropFromQueue(doc, now, (e) => e.userId === user.id || past.has(e.id));
   const e: QueueEntry = { id, tableId, userId: user.id, userName: user.name, joinedAt: now, refreshedAt: now };
   doc.queue.push(e);
   return e;
 }
 
-export function leaveQueue(doc: LocationDoc, userId: Id): boolean {
+export function leaveQueue(doc: LocationDoc, userId: Id, now: number): boolean {
   const n = doc.queue.length;
-  doc.queue = doc.queue.filter((e) => e.userId !== userId);
+  dropFromQueue(doc, now, (e) => e.userId === userId);
   return doc.queue.length !== n;
 }
 

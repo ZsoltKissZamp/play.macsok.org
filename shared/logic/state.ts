@@ -60,7 +60,7 @@ export function holdingBooking(doc: LocationDoc, tableId: Id, now: number): Book
 /** Since when the table has been free (only meaningful when it is). */
 function freeSince(doc: LocationDoc, table: Table, now: number): number {
   const lockEnded = table.lock?.until !== undefined && table.lock.until <= now ? table.lock.until : 0;
-  let t = Math.max(doc.barChangedAt, table.unlockedAt ?? 0, lockEnded);
+  let t = Math.max(doc.barChangedAt, table.unlockedAt ?? 0, table.turnsFrom ?? 0, lockEnded);
   for (const h of doc.eventHolds ?? []) if (h.tableIds.includes(table.id) && h.until <= now && h.until > t) t = h.until;
   for (const b of doc.bookings) {
     if (b.tableId !== table.id) continue;
@@ -106,6 +106,22 @@ export function offerState(doc: LocationDoc, table: Table, now: number): { offer
     start = end;
   }
   return { lapsed };
+}
+
+/**
+ * Takes places out of the queues, with those before them whose turn has passed. Their turns are
+ * not counted again: whoever's turn it is keeps it as it was, and when the one whose turn it was
+ * goes, the next one's starts now.
+ */
+export function dropFromQueue(doc: LocationDoc, now: number, drop: (e: QueueEntry) => boolean) {
+  const gone = new Set(doc.queue.filter(drop));
+  for (const table of doc.tables) {
+    if (![...gone].some((e) => e.tableId === table.id)) continue;
+    const { offer, lapsed } = offerState(doc, table, now);
+    lapsed.forEach((e) => gone.add(e));
+    if (offer) table.turnsFrom = gone.has(offer.entry) ? now : offer.from;
+  }
+  doc.queue = doc.queue.filter((e) => !gone.has(e));
 }
 
 export function tableState(doc: LocationDoc, table: Table, now: number): TableState {

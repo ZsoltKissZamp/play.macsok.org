@@ -56,8 +56,10 @@ export function validateInput(input: NewTournamentInput): Msg | null {
     return msg('err_even_pairs');
   }
   if (input.formation === 'fixed_pairs') {
-    const paired = new Set((input.pairs ?? []).flat());
-    if (paired.size !== n) return msg('err_all_paired');
+    // Everybody in one pair, once.
+    const paired = (input.pairs ?? []).flat();
+    const all = new Set(input.players.map((p) => p.id));
+    if (paired.length !== n || new Set(paired).size !== n || !paired.every((id) => all.has(id))) return msg('err_all_paired');
   }
   const units = input.formation === 'draw_pairs' || input.formation === 'fixed_pairs' ? n / 2 : n;
   if (units < mode.minParticipants) {
@@ -120,7 +122,8 @@ export function createTournament(input: NewTournamentInput, rng: Rng = Math.rand
 
 /**
  * Puts waiting matches on free tables, in schedule order. A match waits while
- * any of its participants is still playing on another table.
+ * any of its participants is still playing on another table. Two on one table, or
+ * somebody at two tables (after a correction): the earlier one stays.
  */
 export function assignTables(t: Tournament): Tournament {
   const matches = t.matches.map((m) => ({ ...m }));
@@ -128,6 +131,10 @@ export function assignTables(t: Tournament): Tournament {
   const busyPeople = new Set<Id>();
   for (const m of matches) {
     if (m.status === 'pending' && m.tableId) {
+      if (busyTables.has(m.tableId) || m.sides.some((s) => s.participantIds.some((id) => busyPeople.has(id)))) {
+        m.tableId = null;
+        continue;
+      }
       busyTables.add(m.tableId);
       m.sides.forEach((s) => s.participantIds.forEach((id) => busyPeople.add(id)));
     }
@@ -178,7 +185,12 @@ export function recordResult(t: Tournament, matchId: Id, sets: SetScore[]): Tour
 export function clearResult(t: Tournament, matchId: Id): Tournament {
   const m = t.matches.find((x) => x.id === matchId);
   if (!m || !canEditMatch(t, m)) return t;
-  let matches = t.matches.map((x) => (x.id === matchId ? { ...x, sets: [], winner: null, status: 'pending' as const } : x));
+  // Its table only if nobody plays there by now, and its players are not at another one.
+  const people = new Set(m.sides.flatMap((s) => s.participantIds));
+  const taken = t.matches.some((x) => x.id !== matchId && x.status === 'pending' && x.tableId && (x.tableId === m.tableId || x.sides.some((s) => s.participantIds.some((id) => people.has(id)))));
+  let matches = t.matches.map((x) =>
+    x.id === matchId ? { ...x, sets: [], winner: null, status: 'pending' as const, tableId: taken || !m.tableId || !t.tableIds.includes(m.tableId) ? null : m.tableId } : x,
+  );
   const mode = modeById(t.mode);
   if (mode.afterResult) matches = mode.afterResult({ ...t, matches });
   return assignTables({ ...t, matches });

@@ -48,13 +48,13 @@ describe('deleting an account', () => {
 
   it('takes the name off the bookings, out of the queue and the plans; the others stay', () => {
     const d = doc();
-    expect(anonymizeLocation(d, 'anna')).toBe(true);
+    expect(anonymizeLocation(d, 'anna', 0)).toBe(true);
     expect(d.bookings.map((b) => b.userName)).toEqual([DELETED_NAME, 'Béla']);
     expect(d.queue.map((q) => q.userId)).toEqual(['bela']);
     expect(d.intents).toEqual([]);
     // Nothing left to do the second time (the server then skips the write).
-    expect(anonymizeLocation(d, 'anna')).toBe(false);
-    expect(anonymizeLocation(doc(), 'cili')).toBe(false);
+    expect(anonymizeLocation(d, 'anna', 0)).toBe(false);
+    expect(anonymizeLocation(doc(), 'cili', 0)).toBe(false);
   });
 
   it('takes the name off an event: the list, partners, tournament pairs and reports', () => {

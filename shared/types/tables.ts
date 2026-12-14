@@ -28,6 +28,8 @@ export interface Table {
   lock?: TableLock;
   /** When the lock was last lifted: the queue's offers count from then. */
   unlockedAt?: number;
+  /** The turns of its queue count from here, if it has been free for longer (someone before has left). */
+  turnsFrom?: number;
   /** Image ids (GET /api/img/:id), the first one shown first. */
   photos?: Id[];
   /** What is played on it; missing: foosball (every table before this existed). */

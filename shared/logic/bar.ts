@@ -5,15 +5,10 @@ import { featureOn } from '../location/features';
 import { hoursAround, type HoursChange, type OpeningHours } from '../location/hours';
 import type { Booking, Id, LocationDoc, LockReason, RejectReason, User } from '../types';
 import { checkPlayer, checkTableOpen } from './player';
-import { checkBeforeEvent, holdingBooking, isPending, isRunning, MIN, statusOf, tableOf } from './state';
+import { checkBeforeEvent, holdingBooking, isPending, isRunning, lockOf, MIN, statusOf, tableOf } from './state';
 
 export function bookingOf(doc: LocationDoc, bookingId: Id): Booking {
   return doc.bookings.find((b) => b.id === bookingId) ?? fail('err_not_found', 404);
-}
-
-/** The request a scanned QR code stands for. */
-export function bookingOfToken(doc: LocationDoc, token: string): Booking {
-  return (token && doc.bookings.find((b) => b.confirmToken === token)) || fail('err_bad_confirm');
 }
 
 /** A request the bar can still decide on. */
@@ -115,10 +110,13 @@ export function lockTable(
   return b;
 }
 
-export function unlockTable(doc: LocationDoc, tableId: Id, now: number) {
+/** False when it was not locked: the turns of its queue go on as they were. */
+export function unlockTable(doc: LocationDoc, tableId: Id, now: number): boolean {
   const t = tableOf(doc, tableId);
+  if (!lockOf(t, now)) return false;
   delete t.lock;
   t.unlockedAt = now;
+  return true;
 }
 
 /** Opens or closes the bar. Closing ends every running booking and request, and empties the queues. */

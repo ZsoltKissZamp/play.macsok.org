@@ -126,6 +126,43 @@ describe('the player summary', () => {
   });
 });
 
+describe('what does not fit', () => {
+  it('log entries without a start, a table or a length; names gone since', () => {
+    const log = [
+      ev('end', T0, { bookingId: 'only-end', userId: 'a' }),
+      ev('approve', T0, { bookingId: 'no-table', userId: 'a', tableId: undefined, data: { minutes: 30 } }),
+      ev('approve', T0, { bookingId: 'b', userId: 'a', locationId: 'old', data: { minutes: 'x' } }),
+    ];
+    const st = computeUserStats('a', log, [], { location: () => undefined, table: () => undefined }, T0 + DAYS(1));
+    expect(st.tables).toMatchObject({ sessions: 1, minutes: 0, locations: [{ name: '?' }], top: [{ locationName: '?', tableName: '?' }] });
+    expect(computeUserStats('a', log, [], names, T0 + DAYS(1), { to: T0 }).tables.sessions).toBe(0);
+  });
+
+  it('places: in a bracket, in groups, of somebody who did not play; a draw', () => {
+    const people = ['a', 'b', 'c', 'd'];
+    const e = { ...E.createEvent({ type: 'tournament', name: 'Kupa', description: '', prizes: '', fee: '', startsAt: T0, endsAt: T0 + DAYS(1), registrationEndsAt: T0, tableIds: ['t1'], setupMin: 0, capacity: null, teamForm: 'single', access: 'open' }, doc(), 'o', T0, 'e'), status: 'published' as const };
+    e.participants = people.map((id) => ({ userId: id, name: id, status: 'registered', at: T0 }));
+    const add = (name: string, mode: string, options = {}) =>
+      E.addTournament(e, E.parseTournamentInput({ name, mode, formation: 'single', playerIds: people, tableIds: ['t1'], settings: { goalsToWin: 5, allowDraw: true }, options: { seeding: 'order', ...options } }, e, doc()), T0, () => 0);
+    const cup = add('B kupa', 'elimination');
+    const groups = add('A csoport', 'round_robin', { groups: 2 });
+    for (const t of [cup, groups])
+      for (;;) {
+        const m = E.tournamentOf(e, t.id).matches.find((x) => x.status === 'pending' && x.sides.every((s) => s.participantIds.length));
+        if (!m) break;
+        const own = E.sideOf(E.tournamentOf(e, t.id), m.id, 'a');
+        E.reportResult(e, t.id, m.id, { id: 'o', name: 'O' }, [t === groups ? { a: 4, b: 4 } : own === 1 ? { a: 0, b: 5 } : { a: 5, b: 0 }], true, T0);
+      }
+    for (const t of [cup, groups]) E.changeTournament(e, t.id, (x) => ({ ...x, status: 'finished' }), T0);
+    expect([placeOf(E.tournamentOf(e, cup.id), 'a'), placeOf(E.tournamentOf(e, cup.id), 'z'), placeOf(E.tournamentOf(e, groups.id), 'a')]).toEqual([1, null, null]);
+    const st = computeUserStats('a', [], [e], names, T0);
+    expect(st.matches).toMatchObject({ won: 2, drawn: 1, lost: 0 });
+    expect(computeUserStats('d', [], [e], names, T0).matches.lost).toBeGreaterThan(0);
+    // On the same day: by name.
+    expect(st.tournaments.list.map((t) => t.name)).toEqual(['A csoport', 'B kupa']);
+  });
+});
+
 function DAYS(n: number) {
   return n * 24 * 60 * MIN;
 }

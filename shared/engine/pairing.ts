@@ -61,7 +61,7 @@ export function bracketOrder(size: number): number[] {
   return order.slice(0, size);
 }
 
-export const nextPow2 = (n: number): number => (n <= 1 ? 1 : 2 ** Math.ceil(Math.log2(n)));
+export const nextPow2 = (n: number): number => 2 ** Math.ceil(Math.log2(n));
 
 /**
  * Swiss pairing: walks the ranked list top-down and pairs each participant with the
@@ -71,7 +71,8 @@ export const nextPow2 = (n: number): number => (n <= 1 ? 1 : 2 ** Math.ceil(Math
 export function swissPairs(ranked: Id[], played: Set<string>): Array<[Id, Id]> {
   const strict = backtrackPairs(ranked, played, 20000);
   if (strict) return strict;
-  return backtrackPairs(ranked, new Set(), 20000) ?? [];
+  // An even number of people with nothing forbidden: the first try succeeds.
+  return backtrackPairs(ranked, new Set(), 20000)!;
 }
 
 function backtrackPairs(ids: Id[], played: Set<string>, budget: number): Array<[Id, Id]> | null {

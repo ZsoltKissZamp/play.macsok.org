@@ -178,3 +178,38 @@ describe('API: locations', () => {
     expect((await start()).error).toBe('err_no_game');
   });
 });
+
+describe('API: one place at a time', () => {
+  const queues = async (w: Awaited<ReturnType<typeof world>>) => (await Promise.all(['l1', 'l2'].map((id) => w.storage.getLocation(id)))).map((d) => d!.queue.filter((q) => q.userId === 'player').length);
+  const left = async (w: Awaited<ReturnType<typeof world>>) => (await w.storage.events({ kinds: ['queue_leave'] })).map((e) => [e.locationId, e.userId]);
+
+  it('a table asked for elsewhere: out of the queue here', async () => {
+    const w = await world('player');
+    await w.storage.updateLocation('l1', (d) => void (d.bookings = d.bookings.filter((b) => b.userId !== 'player')));
+    expect(await queues(w)).toEqual([1, 0]);
+    expect((await w.as('player', 'POST', '/api/t/qr-l2-1/book', { minutes: 30, conditionOk: true })).status).toBe(200);
+    expect(await queues(w)).toEqual([0, 0]);
+    expect(await left(w)).toEqual([['l1', 'player']]);
+  });
+
+  it('a turn that has passed elsewhere does not stay when they join another queue', async () => {
+    const w = await world('player');
+    await w.storage.updateLocation('l1', (d) => void (d.bookings = []));
+    await w.storage.updateLocation('l2', (d) => void d.bookings.push({ id: 'b', tableId: 'l2-t1', userId: 'mate', userName: 'x', status: 'active', startsAt: T, endsAt: T + HOUR, conditionOk: true, ball: 'out' }));
+    const join = () => w.as('player', 'POST', '/api/t/qr-l2-1/queue', {});
+    // It is their turn at the first one now: not yet.
+    expect((await join()).error).toBe('err_in_queue');
+    w.tick(5 * 60_000);
+    expect((await join()).status).toBe(200);
+    expect(await queues(w)).toEqual([0, 1]);
+    // "Still here": nobody leaves anything.
+    expect((await join()).status).toBe(200);
+    expect(await left(w)).toHaveLength(1);
+  });
+
+  it('“unlock” twice is written down once', async () => {
+    const w = await world('bar');
+    for (let i = 0; i < 2; i++) expect((await w.as('bar', 'POST', '/api/bar/l1/tables/locked/unlock', {})).status).toBe(200);
+    expect(await w.storage.events({ kinds: ['unlock'] })).toHaveLength(1);
+  });
+});

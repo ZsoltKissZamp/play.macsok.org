@@ -7,13 +7,32 @@ export function fmtDateTime(t: T, ms: number) {
   return new Date(ms).toLocaleString(t.locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+const pad = (n: number) => String(n).padStart(2, '0');
+const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** For <input type="date">: the day here ("2026-12-24"), not in London. */
+export const toDay = (ms: number) => day(new Date(ms));
+
+/** When a day begins here, or the one `plus` days later: some days have 23 or 25 hours. */
+export function dayStart(iso: string, plus = 0) {
+  const d = new Date(`${iso}T00:00`);
+  d.setDate(d.getDate() + plus);
+  return d.getTime();
+}
+
+/** For <input type="datetime-local">: local time, minutes. */
+export function toInput(ms: number) {
+  const d = new Date(ms);
+  return `${day(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export const fromInput = (s: string) => (s ? new Date(s).getTime() : NaN);
+
 /** 12:34 or 1:02:03 */
 export function fmtLeft(ms: number) {
   const s = Math.max(0, Math.round(ms / 1000));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
   return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
 }
 

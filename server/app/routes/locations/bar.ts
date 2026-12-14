@@ -87,8 +87,8 @@ export function barRoutes(app: Hono, ctx: Ctx) {
 
   app.post('/api/bar/:id/tables/:tid/unlock', async (c) =>
     staffAction(c, (d, _by, t) => {
-      L.unlockTable(d, c.req.param('tid'), t);
-      return [{ kind: 'unlock', tableId: c.req.param('tid') }];
+      // Pressed twice, or run out by itself: nothing to write down.
+      return L.unlockTable(d, c.req.param('tid'), t) ? [{ kind: 'unlock', tableId: c.req.param('tid') }] : [];
     }),
   );
 

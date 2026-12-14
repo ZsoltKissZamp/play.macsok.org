@@ -91,7 +91,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
       if (b.banned) {
         d.bans.push({ userId: target.id, note, by: by.id, at: t });
         // Off the queue and the plans here; a running booking ends as usual (the bar sees it).
-        d.queue = d.queue.filter((x) => x.userId !== target.id);
+        L.leaveQueue(d, target.id, t);
         d.intents = d.intents.filter((x) => x.userId !== target.id);
       }
       if (!d.bans.length) delete d.bans;

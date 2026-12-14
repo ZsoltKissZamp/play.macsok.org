@@ -1,6 +1,6 @@
 // Keeping a location's document in order: old ones brought up to date, what is over removed.
 import { DEFAULT_SETTINGS, type LocationDoc } from '../types';
-import { bookingEnd, intentEnd, isPending, isRunning, lockOf, MIN, queueExpires, statusOf } from './state';
+import { bookingEnd, dropFromQueue, intentEnd, isPending, isRunning, lockOf, MIN, queueExpires, statusOf } from './state';
 
 /** Finished bookings stay in the document this long (the log keeps them for good). */
 const KEEP_FINISHED = 12 * 60 * MIN;
@@ -33,7 +33,7 @@ export function prune(doc: LocationDoc, now: number) {
       delete b.confirmCode;
     }
   if (doc.eventHolds) doc.eventHolds = doc.eventHolds.filter((h) => h.until > now);
-  doc.queue = doc.queue.filter((e) => queueExpires(doc, e) > now);
+  dropFromQueue(doc, now, (e) => queueExpires(doc, e) <= now);
   doc.intents = doc.intents.filter((i) => intentEnd(i) > now);
   doc.bookings = doc.bookings.filter((b) => isRunning(b, now) || b.ball === 'out' || bookingEnd(b) > now - KEEP_FINISHED);
 }

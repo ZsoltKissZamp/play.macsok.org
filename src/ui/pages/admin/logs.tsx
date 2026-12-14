@@ -1,16 +1,16 @@
 // The log of a location and of a user.
 import { useState } from 'react';
 import type { EventView } from '../../../../shared/api';
-import { api } from '../../../api';
+import { api, serverNow } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Card, ErrorBox, Gallery, Loading } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
-import { fmtDateTime } from '../../lib/format';
+import { dayStart, fmtDateTime, toDay } from '../../lib/format';
 import { usePoll } from '../../lib/hooks';
 
 export function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name: string }> }) {
   const t = useT();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toDay(serverNow());
   const [tableId, setTableId] = useState('');
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -18,8 +18,8 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
   const log = usePoll(() => {
     const p = new URLSearchParams();
     if (tableId) p.set('tableId', tableId);
-    if (from) p.set('from', String(new Date(`${from}T00:00`).getTime()));
-    if (to) p.set('to', String(new Date(`${to}T00:00`).getTime() + 86_400_000));
+    if (from) p.set('from', String(dayStart(from)));
+    if (to) p.set('to', String(dayStart(to, 1)));
     return api<EventView[]>('GET', `/admin/locations/${id}/events?${p}`);
   }, [id, tableId, from, to], 0);
   return (

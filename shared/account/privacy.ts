@@ -1,7 +1,7 @@
 // A user deletes their account: their name goes from everything that keeps a copy of it (the
 // bookings of the last days, queues, plans, events and their tournaments), so nothing points
 // at them any more. The log keeps only the bare id until the retention period ends.
-import { isPending, isRunning } from '../logic';
+import { isPending, isRunning, leaveQueue } from '../logic';
 import type { Booking, Id, LocationDoc, PlayEvent } from '../types';
 
 /** What stands in place of a deleted user's name. */
@@ -11,7 +11,7 @@ export const DELETED_NAME = '—';
 export const blocksDeletion = (b: Booking, now: number) => b.ball === 'out' || isRunning(b, now) || isPending(b, now);
 
 /** Takes the user out of a location's queue and plans, and their name off its bookings. */
-export function anonymizeLocation(doc: LocationDoc, userId: Id): boolean {
+export function anonymizeLocation(doc: LocationDoc, userId: Id, now: number): boolean {
   let changed = false;
   for (const b of doc.bookings)
     if (b.userId === userId && b.userName !== DELETED_NAME) {
@@ -35,9 +35,8 @@ export function anonymizeLocation(doc: LocationDoc, userId: Id): boolean {
       i.joiners = i.joiners.filter((j) => j.userId !== userId);
       changed = true;
     }
-  const q = doc.queue.length;
   const i = doc.intents.length;
-  doc.queue = doc.queue.filter((e) => e.userId !== userId);
+  if (leaveQueue(doc, userId, now)) changed = true;
   doc.intents = doc.intents.filter((e) => e.userId !== userId);
   if (doc.visitors && userId in doc.visitors) {
     delete doc.visitors[userId];
@@ -45,7 +44,7 @@ export function anonymizeLocation(doc: LocationDoc, userId: Id): boolean {
   }
   const bans = doc.bans?.length ?? 0;
   if (bans) doc.bans = doc.bans!.filter((b) => b.userId !== userId);
-  return changed || q !== doc.queue.length || i !== doc.intents.length || bans !== (doc.bans?.length ?? 0);
+  return changed || i !== doc.intents.length || bans !== (doc.bans?.length ?? 0);
 }
 
 /** A pair's name, with one of the two taken out. Their names stand in the order of their ids. */

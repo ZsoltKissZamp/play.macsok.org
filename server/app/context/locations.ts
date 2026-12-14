@@ -25,7 +25,7 @@ import { MIN, VISIT_EVERY, VISIT_KINDS } from '../config';
 import type { base } from './base';
 
 export function locations(ctx: ReturnType<typeof base>) {
-  const { storage, now, actionLimit, limit, roleOf, isAdmin, needUser, canSee, liveLocations, loadDoc, update, needLocalAdmin } = ctx;
+  const { storage, now, actionLimit, limit, roleOf, isAdmin, needUser, canSee, liveLocations, loadDoc, update, needLocalAdmin, log } = ctx;
 
   async function tableByQr(qr: string, viewer: User | null): Promise<{ doc: LocationDoc; tableId: Id }> {
     const locId = await storage.locationOfQr(qr);
@@ -58,6 +58,15 @@ export function locations(ctx: ReturnType<typeof base>) {
     const t = now();
     const r = await update(doc.id, (d) => fn(d, tableId, user, L.activityOf([d, ...others], user.id, t), t));
     return { user, tableId, ...r };
+  }
+
+  /** Has a table, or waits for one, at `here`: not in a queue anywhere else. */
+  async function leaveElsewhere(userId: Id, here: Id) {
+    for (const d of await liveLocations())
+      if (d.id !== here && d.queue.some((e) => e.userId === userId)) {
+        const { result } = await update(d.id, (x) => L.leaveQueue(x, userId, now()));
+        if (result) await log({ kind: 'queue_leave', locationId: d.id, userId, by: userId });
+      }
   }
 
   /** The JPEG in an upload's body ({ data: base64 }), checked and without its metadata. */
@@ -194,7 +203,7 @@ export function locations(ctx: ReturnType<typeof base>) {
   }
 
   return {
-    tableByQr, tableRes, playerAction, uploadedImage, uploadedSmall, dropFeedback, barRes, names, adminRes, noteVisit, visitorsOf,
+    tableByQr, tableRes, playerAction, leaveElsewhere, uploadedImage, uploadedSmall, dropFeedback, barRes, names, adminRes, noteVisit, visitorsOf,
     adminChange, checkModel,
   };
 }

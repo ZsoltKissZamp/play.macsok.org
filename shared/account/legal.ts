@@ -40,6 +40,3 @@ export const OPERATOR = {
   authority: 'ANSPDCP – Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal, www.dataprotection.ro',
   court: 'Marosvásárhely (Târgu Mureș)',
 };
-
-/** Whether a field is still a placeholder (shown highlighted, so it is not forgotten). */
-export const isPlaceholder = (s: string) => s.startsWith('[') && s.endsWith(']');

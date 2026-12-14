@@ -10,7 +10,7 @@ import { body, isStr } from '../../config';
 import type { Ctx } from '../../context';
 
 export function tablesRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, actionLimit, uploadLimit, uploadedImage, limit, log, currentUser, needActive, tableByQr, tableRes, playerAction, noteVisit } = ctx;
+  const { storage, now, actionLimit, uploadLimit, uploadedImage, limit, log, currentUser, needActive, tableByQr, tableRes, playerAction, leaveElsewhere, noteVisit } = ctx;
 
   app.get('/api/t/:qr', async (c) => {
     const u = await currentUser(c);
@@ -41,6 +41,7 @@ export function tablesRoutes(app: Hono, ctx: Ctx) {
       if (conditionImageId) limit(uploadLimit(user.id));
       return L.book(d, tableId, user, act, { ...req, conditionImageId }, t, randomUUID());
     });
+    await leaveElsewhere(r.user.id, r.doc.id);
     const imageId = r.result.conditionImageId;
     if (photo && imageId) await storage.putImage({ id: imageId, kind: 'report', ownerId: r.doc.id, data: photo, createdAt: now() });
     const base = { locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id };
@@ -83,12 +84,13 @@ export function tablesRoutes(app: Hono, ctx: Ctx) {
       const fresh = !d.queue.some((e) => e.tableId === tableId && e.userId === user.id);
       return { entry: L.joinQueue(d, tableId, user, act, t, randomUUID()), fresh };
     });
+    await leaveElsewhere(r.user.id, r.doc.id);
     if (r.result.fresh) await log({ kind: 'queue_join', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 
   app.delete('/api/t/:qr/queue', async (c) => {
-    const r = await playerAction(c, (d, _t, user) => L.leaveQueue(d, user.id));
+    const r = await playerAction(c, (d, _t, user, _a, t) => L.leaveQueue(d, user.id, t));
     if (r.result) await log({ kind: 'queue_leave', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });

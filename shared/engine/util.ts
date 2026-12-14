@@ -28,4 +28,3 @@ export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
 /** Unordered pair key, e.g. for "have these two met already". */
 export const pairKey = (a: Id, b: Id): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
-export const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);

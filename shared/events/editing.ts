@@ -15,7 +15,7 @@ import {
   TEAM_FORMS,
   type TeamForm,
 } from '../types';
-import { isActive } from './common';
+import { DAY, isActive } from './common';
 import { promote } from './players';
 
 /** What an organizer sets; checked against the location. */
@@ -85,6 +85,8 @@ export function createEvent(input: EventInput, loc: LocationDoc, organizerId: Id
 
 export function updateEvent(ev: PlayEvent, input: EventInput, now: number): Participant[] {
   if (ev.status === 'finished' || ev.status === 'cancelled') fail('err_event_closed');
+  // Put off after the reminder went out: there is another one before the new time.
+  if (input.startsAt !== ev.startsAt && input.startsAt - now > DAY) delete ev.remindedAt;
   Object.assign(ev, input, { updatedAt: now });
   if (ev.teamForm !== 'doubles') for (const p of ev.participants) delete p.partnerId;
   // Invitation only: not shown ahead, nobody to sign up from interest.

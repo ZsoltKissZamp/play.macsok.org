@@ -25,6 +25,11 @@ describe('sign-up source (PLAN.md 17.)', () => {
     expect(toSignupSource({ kind: 'event', eventId: 'e', invite: true }, {}, 5)).toEqual({ kind: 'event', invite: true, at: 5 });
   });
 
+  it('an event found, with or without an invitation', () => {
+    expect(toSignupSource({ kind: 'event', eventId: 'e', invite: false }, { eventId: 'e', locationId: 'L' }, 5)).toEqual({ kind: 'event', eventId: 'e', locationId: 'L', at: 5 });
+    expect([sourceToken('?e=ev'), sourceToken('?e=ev&i=k'), sourceToken('?e=a b')]).toEqual(['e:ev', 'e:ev:i', 'd']);
+  });
+
   it('counted by kind and location', () => {
     const r = countSources(
       [

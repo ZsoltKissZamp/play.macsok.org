@@ -205,4 +205,27 @@ describe('the game at a booking', () => {
     expect(G.anonymizeGame(g, 'b', '—')).toBe(true);
     expect(g).toMatchObject({ reportedBy: '', userIds: [], sides: [[{ key: 'u:b', name: '—' }], [{ local: true }]] });
   });
+
+  it('who may not join; a full game; a format that is none', () => {
+    const d = doc();
+    const b = running();
+    expect(errKey(() => G.joinGame(d, b, user('b', { rulesVersion: 0 }), T0))).toBe('err_rules');
+    expect(errKey(() => G.joinGame(d, b, user('b', { status: 'banned' }), T0))).toBe('err_banned');
+    expect(errKey(() => G.setGame(b, 'chess' as 'dyp', T0))).toBe('err_bad_request');
+    for (let i = 1; i < G.MAX_GAME_PLAYERS; i++) G.joinGame(d, b, user(`p${i}`), T0);
+    expect(errKey(() => G.joinGame(d, b, user('late'), T0))).toBe('err_game_full');
+    expect(G.joinGame(d, b, user('p1'), T0)).toMatchObject({ userId: 'p1' }); // in already
+    expect(errKey(() => G.addLocal(b, 'Feri', T0, 'x'))).toBe('err_game_full');
+  });
+
+  it('a game disputed does not count; one they had no part in is left alone', () => {
+    const d = doc();
+    const b = running();
+    G.joinGame(d, b, user('b'), T0);
+    const g = G.recordResult(d, b, 'a', { sides: [['u:a'], ['u:b']], score: [10, 3] }, T0, 'g');
+    G.confirmGame(g, 'b', false, T0 + 1);
+    expect(g).toMatchObject({ status: 'disputed', decidedBy: 'b' });
+    expect(G.casualStats([g], 'a').played).toBe(0);
+    expect(G.anonymizeGame(g, 'z', '—')).toBe(false);
+  });
 });

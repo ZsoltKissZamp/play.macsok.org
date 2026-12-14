@@ -26,17 +26,17 @@ export const swiss: ModeDef = {
     const round = t.round + 1;
     const ranked = computeStandings(t).map((r) => r.participantId);
     const played = new Set<string>();
-    const hadBye = new Set<Id>();
+    const byes = new Map<Id, number>(ranked.map((id) => [id, 0]));
     for (const m of t.matches) {
       const [a, b] = m.sides.map((s) => s.participantIds);
-      if (m.bye) [...a, ...b].forEach((id) => hadBye.add(id));
+      if (m.bye) [...a, ...b].forEach((id) => byes.set(id, byes.get(id)! + 1));
       else played.add(pairKey(a[0], b[0]));
     }
     const matches: Match[] = [];
     if (ranked.length % 2) {
-      // Bye goes to the lowest-ranked participant who has not had one.
-      const idx = [...ranked].reverse().findIndex((id) => !hadBye.has(id));
-      const pick = ranked.length - 1 - (idx === -1 ? 0 : idx);
+      // Bye goes to the lowest-ranked of those who have had the fewest.
+      const fewest = Math.min(...byes.values());
+      const pick = ranked.lastIndexOf(ranked.filter((id) => byes.get(id) === fewest).at(-1)!);
       matches.push(makeMatch(round, [ranked[pick]], []));
       ranked.splice(pick, 1);
     }

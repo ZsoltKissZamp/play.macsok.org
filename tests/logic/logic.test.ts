@@ -122,7 +122,7 @@ describe('requests and the bar', () => {
     expect(L.tableState(d, t1, T0 + 33 * MIN)).toBe('busy');
     // single use
     expect(errKey(() => L.approve(d, r.id, user('a'), act(d, 'a', T0), T0 + 5 * MIN))).toBe('err_bad_confirm');
-    expect(errKey(() => L.bookingOfToken(d, r.confirmToken!))).toBe('err_bad_confirm');
+    expect(d.bookings.some((b) => b.confirmToken)).toBe(false);
   });
 
   it('a request lapses after confirmMin, which the admin sets', () => {
