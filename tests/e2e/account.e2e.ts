@@ -46,6 +46,8 @@ test('a forgotten password: a new one with the link, which works once', async ({
   const main = page.locator('main');
   await page.goto('/#/login');
   await main.getByRole('link', { name: 'Elfelejtett jelszó' }).click();
+  // The login page has an email field too: not before it is gone.
+  await expect(main.locator('h1')).toHaveText('Elfelejtett jelszó');
   await main.getByLabel('E-mail').fill(email);
   await main.getByRole('button', { name: 'Link küldése' }).click();
   await expect(main).toContainText('Ha van ilyen fiók, elküldtük a linket.');
