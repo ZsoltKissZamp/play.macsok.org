@@ -67,6 +67,7 @@ npm run dev:server      # API a 3002-es porton, adatok a server-data.json-ban, a
 npm run dev             # app: http://localhost:5174
 npm test                # szabályok és API (vitest)
 npm run e2e             # böngészős tesztek a lefordított appon (Playwright, tests/e2e/)
+npm run coverage:e2e    # ugyanez, és méri a src/ lefedettségét (coverage/e2e/index.html)
 npm run typecheck
 ```
 

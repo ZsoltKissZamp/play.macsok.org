@@ -2,9 +2,9 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../../shared/api';
-import { api } from '../../../api';
+import { api, ApiError } from '../../../api';
 import { useT } from '../../../i18n';
-import { Card, fromHere, Loading } from '../../components';
+import { Card, ErrorBox, fromHere, Loading } from '../../components';
 import { useMe, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 
@@ -38,20 +38,23 @@ export function BarListPage() {
 
 /**
  * A player's booking-request QR code opened with a phone's own camera. For the location's bar
- * staff it opens the approval screen; anyone else is told that the bar scans it.
+ * staff it opens the approval screen; anyone else is told that the bar scans it. What else went
+ * wrong (the code is used up, no network) is said as it is.
  */
 export function ConfirmLinkPage() {
   const t = useT();
   const me = useMe();
   const { token = '' } = useParams();
   const nav = useNavigate();
-  const [notBar, setNotBar] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    setError(null);
     api<{ locationId: string }>('GET', `/confirm/${encodeURIComponent(token)}`)
       .then((r) => nav(`/bar/${locKey(r.locationId)}?confirm=${encodeURIComponent(token)}`, { replace: true }))
-      .catch(() => setNotBar(true));
+      .catch((e) => setError(e instanceof ApiError ? e.key : 'err_network'));
   }, [token, nav]);
-  if (!notBar) return <Loading />;
+  if (!error) return <Loading />;
+  if (error !== 'err_forbidden' && error !== 'err_login_required') return <ErrorBox error={error} />;
   return (
     <Card className="narrow">
       <h1>{t('confirm_link_title')}</h1>

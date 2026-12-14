@@ -10,6 +10,9 @@ export const LOCATION = 'dev-klub';
 /** Its address, made from its name. */
 export const SLUG = 'teszt-klub';
 
+/** npm run coverage:e2e: the folder of its report. */
+const COVERAGE = process.env.E2E_COVERAGE;
+
 /** Logging in is limited per address: once for each person, then its cookies are used again. */
 const sessions = new Map<Who, Awaited<ReturnType<BrowserContext['storageState']>>>();
 
@@ -20,6 +23,7 @@ async function open(browser: Browser, who: Who, problems: string[]): Promise<Pag
   const context = await browser.newContext({ storageState: sessions.get(who), extraHTTPHeaders });
   await context.addInitScript(() => void (location.protocol === 'http:' && localStorage.setItem('play_notice', '99')));
   const page = await context.newPage();
+  if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   page.on('pageerror', (e) => problems.push(`${who}: ${e.message}`));
   page.on('console', (m) => m.text().startsWith('play: page failed') && problems.push(`${who}: ${m.text()}`));
   page.on('response', (r) => r.status() >= 500 && problems.push(`${who}: ${r.status()} ${r.url()}`));
@@ -84,6 +88,14 @@ export const test = base.extend<{ as: (who: Who) => Promise<Page> }>({
       pages.push(p);
       return p;
     });
+    if (COVERAGE) {
+      const { CoverageReport } = await import('monocart-coverage-reports');
+      for (const p of pages) {
+        const seen = await p.coverage.stopJSCoverage();
+        // Nothing, if it only called the API.
+        if (seen.length) await new CoverageReport({ outputDir: COVERAGE }).add(seen);
+      }
+    }
     for (const p of pages) await p.context().close();
     if (info.status !== info.expectedStatus) {
       const admin = await open(browser, 'admin', []);
@@ -94,3 +106,39 @@ export const test = base.extend<{ as: (who: Who) => Promise<Page> }>({
   },
 });
 export { expect };
+
+export interface SeedTable {
+  id: string;
+  name: string;
+  qrToken: string;
+}
+export async function seedTable(admin: Page, id: string): Promise<SeedTable> {
+  const { location } = await call<{ location: { tables: SeedTable[] } }>(admin, 'GET', `/admin/locations/${LOCATION}`);
+  return location.tables.find((x) => x.id === id)!;
+}
+
+/** The player has the table and the bar gave the ball out: to prepare what comes after. */
+export async function playing(player: Page, staff: Page, table: SeedTable, game?: string) {
+  const r = await call<{ table: { mine: { pending: { code: string } } } }>(player, 'POST', `/t/${table.qrToken}/book`, { minutes: 30, conditionOk: true, game });
+  await call(staff, 'POST', `/bar/${LOCATION}/bookings/${await bookingAt(staff, table)}/approve`, { code: r.table.mine.pending.code });
+}
+export async function bookingAt(staff: Page, table: SeedTable): Promise<string> {
+  const { location } = await call<BarRes>(staff, 'GET', `/bar/${LOCATION}`);
+  return location.tables.find((x) => x.id === table.id)!.bookingId!;
+}
+/** Given back, with the ball. */
+export async function giveBack(player: Page, staff: Page, table: SeedTable) {
+  const id = await bookingAt(staff, table);
+  await call(player, 'POST', `/t/${table.qrToken}/end`);
+  await call(staff, 'POST', `/bar/${LOCATION}/bookings/${id}/ball`, { ball: 'back' });
+}
+
+/** "Yes" to every question of the page from now on; what it asked is in the list. */
+export function sayYes(page: Page): string[] {
+  const asked: string[] = [];
+  page.on('dialog', (d) => {
+    asked.push(d.message());
+    void d.accept();
+  });
+  return asked;
+}

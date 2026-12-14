@@ -15,6 +15,7 @@
     "test:db": "node tests/db.mjs",
     "coverage": "node tests/db.mjs --coverage",
     "e2e": "npm run build && npm run build:server && playwright test",
+    "coverage:e2e": "node tests/e2e/coverage.mjs",
     "typecheck": "tsc -b"
   },
   "dependencies": {
@@ -37,6 +38,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
+    "monocart-coverage-reports": "^3.3.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

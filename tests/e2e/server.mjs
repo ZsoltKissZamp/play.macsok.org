@@ -5,7 +5,9 @@ import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-if (!existsSync('dist/index.html') || !existsSync('dist-server/app.js')) {
+// npm run coverage:e2e has its own.
+const dist = process.env.E2E_DIST ?? 'dist';
+if (!existsSync(join(dist, 'index.html')) || !existsSync('dist-server/app.js')) {
   console.error('e2e: no built app. Run "npm run e2e", or npm run build and npm run build:server first.');
   process.exit(1);
 }
@@ -15,7 +17,7 @@ const dir = mkdtempSync(join(tmpdir(), 'play-e2e-'));
 const clean = () => rmSync(dir, { recursive: true, force: true });
 const data = join(dir, 'data.json');
 
-cpSync('dist', join(dir, 'public'), { recursive: true });
+cpSync(dist, join(dir, 'public'), { recursive: true });
 // .cjs: no package.json next to it here that says what kind of module it is.
 cpSync('dist-server/app.js', join(dir, 'app.cjs'));
 const seed = spawnSync(process.execPath, ['--import', 'tsx', 'server/seed.ts'], {

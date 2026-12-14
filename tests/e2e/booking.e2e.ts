@@ -36,6 +36,8 @@ test('a booking from the QR code to the returned ball', async ({ as }) => {
 
   await bar.getByRole('button', { name: /Labda visszaadva/ }).click();
   await expect(player.locator('.ticket-ball')).toHaveCount(0);
+  // The ball is back, the booking still runs: not in the way of the other tests.
+  await call(player, 'POST', `/t/${table.qrToken}/end`);
 });
 
 test('at a darts board the texts are about the equipment, not a ball', async ({ as }) => {

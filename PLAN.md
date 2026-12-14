@@ -658,7 +658,7 @@ A legnagyobb hiány nem a százalékokban van: a tesztek a memóriás tárolóva
 ### 23.1 Mérés és korlát (ez az első)
 
 - `npm run coverage`: vitest (`@vitest/coverage-v8`) a `shared/` és a `server/` mappára.
-- `npm run coverage:e2e`: a böngészős tesztek lefedettsége a forrásfájlokra visszavetítve (`monocart-coverage-reports`). Egy ideiglenes másolatban kipróbálva működik, és nem lassítja a teszteket.
+- `npm run coverage:e2e`: a böngészős tesztek lefedettsége a forrásfájlokra visszavetítve (`monocart-coverage-reports`). **Kész:** saját fordítást használ a `coverage/` mappában, a kiadandó `dist/`-hez nem nyúl; a fordítások és a jogi szövegek nem számítanak bele. Kézzel futtatjuk, a CI-ben nincs.
 - A CI-ben alsó korlát a mindenkori értéken; csak felfelé mozdulhat. Ami alá esik, nem kerül ki élesre.
 
 ### 23.2 Az éles adatbázis (a legfontosabb)
@@ -735,6 +735,11 @@ Böngészős tesztek fontossági sorrendben; zárójelben a mostani elágazás-l
 1. **Asztal és játék:** statisztikás játék indítása, csatlakozás, lokális játékos, eredmény és megerősítés (`GameCard` 0%, `NewGame` 0%).
 2. **Pult:** elutasítás indokkal, zárolás, elveszett felszerelés, kóddal jóváhagyás (`dialogs` 6%, `entry` 0%).
 3. **Esemény:** jelentkezés, várólista, partner, lemondás, meghívólink, „Érdekel” (`signup` 13%).
+
+   **Az 1–3. pont kész:** 14 új böngészős teszt (`game`, `bar`, `signup`). Elágazások most: `GameCard` 92%, `NewGame` 90%, `dialogs` 69%, `entry` 77%, `signup` 75%. A `src/` egésze ugyanazzal a mérővel a 35 régi teszttel 60% sor / 56% elágazás volt, a 49-cel 69% / 65%. A becsült 78% / 67%-tól a sorok elmaradnak: a hiány nagy része a 4–6. pont oldalain van.
+
+   Talált és javított hiba: ha a pultos egy már felhasznált vagy érvénytelen QR-kódot nyitott meg a telefonja kamerájával, az app azt írta, hogy a kódot a pultos olvassa be. Hálózati hibánál ugyanez történt. Most a valódi okot írja ki.
+
 4. **Admin:** felhasználó tiltása és szerepe (`UserDialog` 0%), helyszín jóváhagyása (`OfficialBox` 0%), látogatók, napló, kihasználtság.
 5. **Fiók:** regisztráció a levélben kapott linkkel, jelszócsere, adatletöltés, fióktörlés (`Auth` 24%, `Profile` 21%).
 6. **QR-olvasó** hamis kameraképpel (`Scanner` 0%), visszajelzés képpel, jogi oldalak.
@@ -757,10 +762,10 @@ Mellettük:
 | 1 | 23.1 mérés és korlát, 23.2 MySQL | 40 | az éles adatbázis lefedve |
 | 2 | 23.3 szerver | 60, plusz a mátrix | `server/` 100% / 95% |
 | 3 | 23.4 szabályok | 35 | `shared/` 100% / 95% |
-| 4 | 23.5 1–3. pont | 15 böngészős | `src/` kb. 78% / 67% |
+| 4 | 23.5 1–3. pont | 14 böngészős (kész) | `src/` 69% / 65% |
 | 5 | 23.5 többi, 23.6 | 20 böngészős | `src/` 90% / 80% |
 
-A böngészős tesztek most 2,1 percig futnak. 5 perc felett két részre bontva, párhuzamosan futnának a CI-ben.
+A böngészős tesztek most 3,2 percig futnak. 5 perc felett két részre bontva, párhuzamosan futnának a CI-ben.
 
 ### 23.8 A két terv sorrendje
 
@@ -768,4 +773,4 @@ A böngészős tesztek most 2,1 percig futnak. 5 perc felett két részre bontva
 2. 23. 1. köre: a MySQL-tesztek védik a 22.1 adatbázis-módosításait – kész.
 3. 22.1 – kész.
 4. 23. 2. és 3. köre – kész.
-5. 22.2 – kész; utána 23. 4–5. köre.
+5. 22.2 – kész; 23. 4. köre – kész; utána az 5. köre.
