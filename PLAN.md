@@ -581,3 +581,136 @@ Döntések:
 **Asztaltípusok:** a sportág kártyáján vehetők fel; a hozzáadottak átnevezhetők (`PATCH /api/admin/table-types/:id`), és a velük jelölt asztalok címkéje is átíródik. A beépítettek nem módosíthatók.
 
 **Lapozás** (`Pager.tsx`): felhasználók, látogatók és visszajelzések alapból 5, a helyszín naplója 25 soronként; 5 / 10 / 25 / 50 választható.
+
+## 22. Optimalizálás (terv, 2026-12-14)
+
+**Kiindulás (mérve, 2026-12-14, az `a1a9064` élő változaton):** az app nem lassú, a fájlok tömörítve és egy évre gyorsítótárazva mennek ki, a szerver a hálózattal együtt kb. 0,1 mp alatt válaszol. Nyereség az indulás sorrendjében, az adatbázisnál és a fölösleges lekéréseknél van.
+
+| Mit | Most | Cél |
+|---|---|---|
+| Kezdőlap első megnyitása, lassú 4G (150 ms, 1,6 Mbit, 4× lassított processzor) | 2,1 mp | 1,6 mp alatt |
+| Ugyanez gyors 4G-n (40 ms, 10 Mbit) | 0,73 mp | 0,6 mp alatt |
+| Induláskor letöltött kód (gzip): fő csomag + nyelv + stílus | 131 + 20 + 9 kB | 150 kB alatt |
+| Beolvasott felhasználók egy helyszín admin oldalához | mind (legfeljebb 10 000) | csak az érintettek |
+| Adatbázis-műveletek egy esemény vagy verseny lekérésénél | 5, ebből 2 ismétlés | 3 |
+| 32 fős verseny válasza | 21 kB, tömörítetlenül | 4 kB |
+
+### 22.1 Első kör: kis munka, biztos nyereség
+
+1. **Párhuzamos indulás.** Most sorban várnak egymásra: fő csomag → nyelvi fájl → `/api/me` → a lista. A `main.tsx` indítsa el a `/api/me` kérést a nyelvi fájllal egyszerre, ne az első kirajzolás után. Becsült nyereség lassú 4G-n 0,2–0,3 mp.
+2. **Tömörített API-válaszok.** A JSON-t az Apache most nem tömöríti (a HTML-t, a JS-t és a CSS-t igen). Hono `compress` az `/api/*`-ra, 1 kB felett; a képekre nem.
+3. **Helyszín admin oldala:** az `adminRes` minden megnyitáskor és minden mentéskor az összes felhasználót beolvassa, hogy megtalálja a pultosokat és a helyi adminokat. Helyette új tárolóművelet (`listStaff(locationId)`), amely csak őket adja vissza.
+4. **Dupla beolvasás:** az esemény és a verseny lekérése kétszer kéri el ugyanazt az eseményt és helyszínt. A már betöltöttet kell továbbadni.
+5. **Nevek egyenként:** a `names()` hibajelentésenként külön lekérést indít. Helyette egy `getUsers(ids)`.
+
+### 22.2 Második kör: kevesebb ismétlődő kérés
+
+6. **„Nem változott” válasz mindenhol.** A verseny- és a kivetítőoldal már tudja (`unchanged`); ugyanez kell az eseményhez, a pulthoz, az asztalhoz és a helyszínhez. Egységesen, ETag-gel és 304-gyel, nem végpontonként külön megoldással.
+7. **A `usePoll` ne rajzoljon újra,** ha a válasz ugyanaz, és hálózati hiba után ritkuló időközzel próbálkozzon (most változatlan ütemben kérdez tovább).
+8. **Nyelvi fájl előtöltése:** a szerver helyett a build tegyen az `index.html` mellé egy kis külön szkriptet, amely a mentett vagy a böngésző szerinti nyelv fájlját a fő csomaggal egyszerre kéri. (Beágyazott szkriptet a biztonsági fejléc nem enged.) Becsült nyereség lassú 4G-n 0,3 mp.
+
+### 22.3 Harmadik kör: csak ha a mérés indokolja
+
+9. **Fő csomag bontása.** Kipróbálva: az esemény-, az asztal- és a helyszínoldal külön töltése csak 12 kB-ot hoz (131 → 119 kB), mert a nagy része a React (kb. 210 kB tömörítetlenül). További kb. 10 kB lehet a QR-rajzoló és a versenymotor leválasztása. Hátránya, hogy ezeknek az oldalaknak az első megnyitása egy letöltéssel hosszabb, éppen a QR-kód beolvasása után.
+10. **Játékok helyszín szerint:** a `listGames` a JSON szövegében keres (`LIKE`). Kb. 10 000 játékig elég, utána `location_id` oszlop és index kell.
+11. **Felhasználók keresése:** a `LIKE '%…%'` végigolvassa a táblát. Néhány ezer felhasználóig nem gond.
+
+### 22.4 Amit a tárhelyen kell megnézni (kód nélkül)
+
+- **HTTP/2:** az élő oldal HTTP/1.1-en válaszol. A Pleskben bekapcsolható lehet, a tárhelytől függ.
+- **Látogatói IP-cím:** a kéréskorlát (`authLimit`, `mailLimit`) az `X-Forwarded-For` utolsó elemére épül, és nginxet feltételez a szerver előtt; az élő oldal fejléce viszont Apache-ot mutat. Ha a cím hibás, vagy mindenki egy közös korlátot kap, vagy a korlát megkerülhető. Ellenőrzés: a Profil → „Adataim letöltése” fájlban a legutóbbi `terms_accept` vagy `rules_accept` sor `ip` mezője a saját nyilvános címed-e. **Ez biztonsági kérdés, a többi előtt érdemes megnézni.**
+
+### 22.5 Amit nem érdemes
+
+- React cseréje kisebb könyvtárra: kb. 50 kB nyereség, cserébe minden oldal újratesztelése.
+- Offline működés a service workerrel: foglalni úgysem lehet kapcsolat nélkül, a beragadt régi változat viszont valós veszély.
+- Élő kapcsolat (WebSocket) a lekérdezés helyett: a tárhely leállítja a tétlen szervert, és a mostani forgalomnál nincs haszna.
+
+### 22.6 Hogyan mérjük
+
+Minden kör előtt és után ugyanaz a mérés, a számok ide kerülnek. A CI-ben két korlát: a fő csomag legfeljebb 135 kB gzip, a gyakori lekérések adatbázis-műveleteinek száma tesztben rögzítve (`tests/api/queries.test.ts`), így a visszaromlás kiderül.
+
+## 23. Teljes tesztlefedettség (terv, 2026-12-14)
+
+**Kiindulás (mérve, 2026-12-14):** 227 egység- és API-teszt, 34 böngészős teszt, mind sikeres.
+
+| Rész | Mi méri | Sorok | Elágazások |
+|---|---|---|---|
+| `shared/` (szabályok) | vitest | 97% | 88% |
+| `server/` | vitest | 87% | 79% |
+| ebből `storage/mysql.ts` (**az éles adatbázis**) | – | **0%** | **0%** |
+| `src/` (felület) | Playwright | 68% | 55% |
+
+A legnagyobb hiány nem a százalékokban van: a tesztek a memóriás tárolóval futnak, az éles MySQL-réteget egyetlen teszt sem érinti.
+
+**Mit jelent itt a „teljes”:** `shared/` és `server/` 100% sor és 95% elágazás; `src/` 90% sor és 80% elágazás. A felületen a 100% drága és keveset ér: a maradék jellemzően hálózati hibák és ritka böngészők ága. Ahol egy sor szándékosan kimarad, ott megjegyzés mondja meg, miért. A fordítások és a jogi szövegek nem számítanak bele.
+
+### 23.1 Mérés és korlát (ez az első)
+
+- `npm run coverage`: vitest (`@vitest/coverage-v8`) a `shared/` és a `server/` mappára.
+- `npm run coverage:e2e`: a böngészős tesztek lefedettsége a forrásfájlokra visszavetítve (`monocart-coverage-reports`). Egy ideiglenes másolatban kipróbálva működik, és nem lassítja a teszteket.
+- A CI-ben alsó korlát a mindenkori értéken; csak felfelé mozdulhat. Ami alá esik, nem kerül ki élesre.
+
+### 23.2 Az éles adatbázis (a legfontosabb)
+
+- Közös tesztsor a két tárolóra (`tests/storage/contract.ts`): a `Storage` minden műveletére ugyanaz az elvárás a `memory.ts`-nél és a `mysql.ts`-nél.
+- Külön a MySQL-re: két egyidejű foglalás ugyanarra az asztalra (csak az egyik sikerülhet), tranzakció visszagörgetése hibánál, régi séma frissítése (`google_sub`), ékezet, emoji, `%` és `_` a keresésben, foglalt e-mail-cím, a gyorsítótár két szerverfolyamatnál.
+- Az API-tesztek egyszer MySQL-lel is lefutnak.
+- A CI-ben MariaDB-konténer, az élessel azonos főverzióval; helyben csak megadott `TEST_DB_*` változókkal fut, különben jól láthatóan kimarad. Soha nem az éles adatbázison.
+
+### 23.3 A szerver hiányzó ágai
+
+- **Teljesen teszteletlen műveletek:** foglalás befejezése és asztal feloldása a pultnál, szándék visszavonása, partner választása eseményre, verseny törlése és újranyitása, szervező által lezárt szünet, kilépés a játékból, a megerősítő levél újraküldése, `server/main.ts` indulása (hiányzó vagy rövid `SESSION_SECRET`), SMTP-küldés (`mail/send.ts`).
+- **Hibás bemenet** táblázatos tesztekkel: rossz név, e-mail, jelszó, kép, ismeretlen művelet → a megfelelő hibakulcs, soha nem 500.
+- **Jogosultsági mátrix:** mind a 137 végpont × vendég, játékos, tiltott, pultos, másik helyszín pultosa, helyi admin, admin. Egy táblázat mondja meg, ki mit kap; új végpont nem maradhat ki belőle (a teszt az app útvonalait sorolja fel).
+- **Kieső szolgáltatás:** levél, push vagy Google nem válaszol → a művelet akkor is sikerül, a hiba a naplóba kerül.
+- **Személyes adat:** az adatletöltés minden fajta adatot tartalmaz, a fióktörlés után a név sehol nem marad.
+
+### 23.4 A szabályok (`shared/`)
+
+- A hiányzó ágak: `location/ranking.ts` (38% elágazás), `engine/result.ts`, `engine/standings.ts` (holtversenyek), `events/interest.ts`, `events/tournaments.ts`, `engine/modes/rounds.ts`.
+- **Véletlen versenyek:** minden lebonyolítási rendszer 2–64 résztvevővel, rögzített kezdőértékkel végigjátszva. Mindig véget ér, senki nem játszik önmaga ellen, a helyezések hiánytalanok.
+- **Véletlen foglalási sorozatok:** egy asztalon soha nincs két futó foglalás, senkinek nincs több a megengedettnél.
+- Óraátállítás (március, október) a nyitvatartásnál, az emlékeztetőnél és a versenyidőnél.
+
+### 23.5 A felület
+
+Böngészős tesztek fontossági sorrendben; zárójelben a mostani elágazás-lefedettség:
+
+1. **Asztal és játék:** statisztikás játék indítása, csatlakozás, lokális játékos, eredmény és megerősítés (`GameCard` 0%, `NewGame` 0%).
+2. **Pult:** elutasítás indokkal, zárolás, elveszett felszerelés, kóddal jóváhagyás (`dialogs` 6%, `entry` 0%).
+3. **Esemény:** jelentkezés, várólista, partner, lemondás, meghívólink, „Érdekel” (`signup` 13%).
+4. **Admin:** felhasználó tiltása és szerepe (`UserDialog` 0%), helyszín jóváhagyása (`OfficialBox` 0%), látogatók, napló, kihasználtság.
+5. **Fiók:** regisztráció a levélben kapott linkkel, jelszócsere, adatletöltés, fióktörlés (`Auth` 24%, `Profile` 21%).
+6. **QR-olvasó** hamis kameraképpel (`Scanner` 0%), visszajelzés képpel, jogi oldalak.
+
+Mellettük:
+
+- **Segédfüggvények** vitesttel, böngésző nélkül: `links.ts`, `format.ts`, `words.ts`, `labels.ts`.
+- **Mind a 16 nyelv** telefonméretben a fő oldalakon: nem lóg ki semmi, nincs hiányzó szöveg. (A négy új nyelvnél kézzel már megtörtént.)
+- **Akadálymentesség:** `axe` a fő oldalakon világos és sötét témában.
+- **Safari (WebKit)** a foglalás és a pult tesztjeire, mert az iPhone-os játékosok ezt használják; a többi marad Chromiumon.
+
+### 23.6 A kiadás után
+
+- A `health.yml` mellé kiadás utáni ellenőrzés az élő oldalon, csak olvasással: a kezdőlap betölt, az új fájlok kint vannak, az admin végpontok 401-et adnak. Most ezt kézzel nézzük.
+
+### 23.7 Ütemezés
+
+| Kör | Tartalom | Becsült új teszt | Várható eredmény |
+|---|---|---|---|
+| 1 | 23.1 mérés és korlát, 23.2 MySQL | 40 | az éles adatbázis lefedve |
+| 2 | 23.3 szerver | 60, plusz a mátrix | `server/` 100% / 95% |
+| 3 | 23.4 szabályok | 35 | `shared/` 100% / 95% |
+| 4 | 23.5 1–3. pont | 15 böngészős | `src/` kb. 78% / 67% |
+| 5 | 23.5 többi, 23.6 | 20 böngészős | `src/` 90% / 80% |
+
+A böngészős tesztek most 2,1 percig futnak. 5 perc felett két részre bontva, párhuzamosan futnának a CI-ben.
+
+### 23.8 A két terv sorrendje
+
+1. Az IP-cím ellenőrzése (22.4).
+2. 23. 1. köre: a MySQL-tesztek védik a 22.1 adatbázis-módosításait.
+3. 22.1.
+4. 23. 2–3. köre.
+5. 22.2, utána 23. 4–5. köre.
