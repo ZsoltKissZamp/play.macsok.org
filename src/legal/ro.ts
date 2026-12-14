@@ -133,7 +133,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'Barul îți vede numele și poza de profil când îți aprobă rezervarea.',
             'Jucătorii autentificați îți văd numele la sosirile planificate, printre participanții la evenimente și în turnee.',
-            'Statisticile tale le vezi doar tu. Dacă ceri să apari în clasamentele locațiilor, în locațiile cu clasament jucătorii autentificați îți văd numele, poza de profil, numărul meciurilor și al victoriilor tale de acolo.',
+            'Statisticile tale le vezi doar tu. Dacă ceri să apari în clasamentele locațiilor, în locațiile cu clasament jucătorii autentificați îți văd numele, poza de profil, numărul meciurilor și al victoriilor tale de acolo, iar pe pagina principală aceleași date, însumate pentru aceste locații.',
             'Feedbackul tău îl văd doar administratorii operatorului.',
             'Administratorii locației și administratorii operatorului văd jurnalul propriei locații; administratorul locației vede și numele și poza de profil ale celor care au fost acolo (nu și adresa de e-mail), ca să-i poată bloca la locație. Administratorii operatorului pot vedea și jurnalul unui utilizator, din toate locațiile.',
           ],

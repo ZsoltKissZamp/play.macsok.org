@@ -34,7 +34,7 @@ export function LocationPage() {
 
   return (
     <div className="stack">
-      <BackLink to="/" />
+      <BackLink to="/?tab=locations" />
       <ErrorBox error={res.error} />
       <div className="row between">
         <div>

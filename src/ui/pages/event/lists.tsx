@@ -1,17 +1,15 @@
-// The lists of events: on the home, location and bar pages, the archive, and one's own.
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+// The lists of events: on the home, location, bar and admin pages (ahead, past, a new one), and one's own.
+import { type ReactNode, useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import type { NowView, PlayEventSummary } from '../../../../shared/api';
 import { ARCHIVE_PAGE } from '../../../../shared/types';
-import { api } from '../../../api';
+import { api, serverNow } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { BackLink, ErrorBox, fromHere, Loading, Tag } from '../../components';
+import { ErrorBox, fromHere, Loading, Tag } from '../../components';
 import { fmtTime } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
-import { locKey, useLocationId } from '../../lib/where';
 import { countLine, evTypeKey, fmtSpan, Podium, statusKey } from './common';
-
-const archiveLink = (locationId?: string) => `/events/past${locationId ? `?l=${locKey(locationId)}` : ''}`;
+import { NewEventForm } from './EventFormPage';
 
 function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
   const t = useT();
@@ -53,76 +51,148 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
   );
 }
 
-/** "New event", of the location given or, when there are more, of the one chosen here. */
+/** The form of a new event: at the only location, or, when there are more, at the one chosen here. */
 function NewEvent({ locations }: { locations: Array<{ id: string; name?: string }> }) {
   const t = useT();
-  const nav = useNavigate();
-  const { pathname, search } = useLocation();
   const [chosen, setChosen] = useState('');
-  const path = (id: string) => `/l/${locKey(id)}/events/new`;
-  const state = fromHere(pathname + search);
-  if (locations.length === 1)
+  if (!locations.length)
     return (
-      <Link className="btn btn-sm btn-primary" to={path(locations[0].id)} state={state}>
-        {t('ev_new')}
-      </Link>
+      <p>
+        {t('home_no_locations')} <Link to="/admin?tab=locations">{t('admin_locations')}</Link>
+      </p>
     );
+  const id = locations.length === 1 ? locations[0].id : chosen;
   return (
-    <form
-      className="row"
-      onSubmit={(e) => {
-        e.preventDefault();
-        nav(path(chosen), { state });
-      }}
-    >
-      <select name="eventLocation" aria-label={t('t_location')} required value={chosen} onChange={(e) => setChosen(e.target.value)}>
-        <option value="">{t('t_location')}…</option>
-        {locations.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.name}
-          </option>
-        ))}
-      </select>
-      <button className="btn btn-sm btn-primary" disabled={!chosen}>
-        {t('ev_new')}
-      </button>
-    </form>
+    <>
+      {locations.length > 1 && (
+        <label className="narrow">
+          {t('t_location')}
+          <select name="eventLocation" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+            <option value="">{t('t_location')}…</option>
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {id && <NewEventForm key={id} locationId={id} />}
+    </>
   );
 }
 
+const VIEWS = { upcoming: 'ev_upcoming', past: 'ev_past', new: 'ev_new' } as const satisfies Record<string, Key>;
+type View = keyof typeof VIEWS;
+
 /**
- * Upcoming events: everywhere, or of one location. With a "new event" button for the organizers of
- * the location (`manage`), or for the admins at any of `locations`.
+ * The events everywhere, or of one location, by what one looks for: the ones ahead, the past ones
+ * (logged in), and a new one, for the organizers of the location (`manage`) or the admins at any of
+ * `locations`. Which one is open is in the address (?ev=), like the tab it is on. `pastExtra`: under the past ones.
  */
-export function EventList({ locationId, manage = false, locations }: { locationId?: string; manage?: boolean; locations?: Array<{ id: string; name: string }> }) {
+export function EventList({ locationId, manage = false, locations, pastExtra }: { locationId?: string; manage?: boolean; locations?: Array<{ id: string; name: string }>; pastExtra?: ReactNode }) {
+  const t = useT();
+  const me = useMe();
+  const { state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const at = locations ?? (manage && locationId ? [{ id: locationId }] : null);
+  const views: View[] = ['upcoming', ...(me?.user ? (['past'] as const) : []), ...(at ? (['new'] as const) : [])];
+  const view = views.find((x) => x === params.get('ev')) ?? 'upcoming';
+  // Once opened it stays: a half-filled form is still there after a look at the others.
+  const [made, setMade] = useState(view === 'new');
+  if (view === 'new' && !made) setMade(true);
+  const go = (x: View) =>
+    setParams(
+      (p) => {
+        if (x === 'upcoming') p.delete('ev');
+        else p.set('ev', x);
+        return p;
+      },
+      { replace: true, state },
+    );
+  return (
+    <>
+      {views.length > 1 && (
+        <div className="chips" role="group" aria-label={t('ev_title')}>
+          {views.map((x) => (
+            <button key={x} type="button" className={`chip ${view === x ? 'on' : ''}`} aria-pressed={view === x} onClick={() => go(x)}>
+              {x === 'new' && '+ '}
+              {t(VIEWS[x])}
+            </button>
+          ))}
+        </div>
+      )}
+      {view === 'upcoming' && <Upcoming locationId={locationId} />}
+      {view === 'past' && (
+        <>
+          <Past key={locationId ?? ''} locationId={locationId} />
+          {pastExtra}
+        </>
+      )}
+      {at && made && (
+        <div className="stack" hidden={view !== 'new'}>
+          <NewEvent locations={at} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Upcoming({ locationId }: { locationId?: string }) {
   const t = useT();
   const me = useMe();
   const q = locationId ? `?locationId=${encodeURIComponent(locationId)}` : '';
-  const at = locations ?? (manage && locationId ? [{ id: locationId }] : []);
   const list = usePoll(() => api<PlayEventSummary[]>('GET', `/events${q}`), [q, me?.user?.id], 30000);
-  // Past events are for logged-in users.
-  const archive = me?.user ? (
-    <p className="small">
-      <Link to={archiveLink(locationId)}>{t('ev_archive_link')}</Link>
-    </p>
-  ) : null;
-  if (!list.data) return null;
-  // On the home page the list is only there when it has something.
-  if (!list.data.length && !at.length && !locationId) return archive;
+  // One that runs late stays until it is closed (the server sends it for a day); the others are among the past ones.
+  const ahead = list.data?.filter((e) => e.endsAt > serverNow() || e.status === 'published');
   return (
     <>
-      <div className="row between">
-        <h2>{t('ev_title')}</h2>
-        {at.length > 0 && <NewEvent locations={at} />}
-      </div>
       <ErrorBox error={list.error} />
-      {list.data.length === 0 && <p className="muted">{t('ev_none')}</p>}
+      {!ahead && !list.error && <Loading />}
+      {ahead?.length === 0 && <p className="muted">{t('ev_none')}</p>}
       <div className="grid">
-        {list.data.map((e) => (
+        {ahead?.map((e) => (
           <EventCard key={e.id} e={e} showLocation={!locationId} />
         ))}
       </div>
-      {archive}
+    </>
+  );
+}
+
+/** Newest first, with the podiums. */
+function Past({ locationId }: { locationId?: string }) {
+  const t = useT();
+  const [items, setItems] = useState<PlayEventSummary[] | null>(null);
+  const [more, setMore] = useState(false);
+  const act = useAction();
+  const load = (before?: number) =>
+    act.run(async () => {
+      const q = new URLSearchParams({ past: '1' });
+      if (locationId) q.set('locationId', locationId);
+      if (before) q.set('before', String(before));
+      const r = await api<PlayEventSummary[]>('GET', `/events?${q}`);
+      setItems((x) => (before && x ? [...x, ...r] : r));
+      setMore(r.length >= ARCHIVE_PAGE);
+    });
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <>
+      <ErrorBox error={act.error} params={act.params} />
+      {!items && !act.error && <Loading />}
+      {items?.length === 0 && <p className="muted">{t('ev_archive_none')}</p>}
+      <div className="grid">
+        {items?.map((e) => (
+          <EventCard key={e.id} e={e} showLocation={!locationId} past />
+        ))}
+      </div>
+      {more && items && (
+        <button className="btn self-start" disabled={act.busy} onClick={() => load(items[items.length - 1].startsAt)}>
+          {t('ev_archive_more')}
+        </button>
+      )}
     </>
   );
 }
@@ -189,52 +259,9 @@ export function MyEventsPage() {
   );
 }
 
-/** Past events, newest first, with the podiums: everywhere, or of one location (?l=). */
-export function EventArchivePage() {
-  const t = useT();
-  const me = useMe();
+/** The past events' own page before: now a part of the lists (old links). */
+export function OldArchiveLink() {
   const [params] = useSearchParams();
-  const locationId = useLocationId(params.get('l') ?? '');
-  const [items, setItems] = useState<PlayEventSummary[] | null>(null);
-  const [more, setMore] = useState(false);
-  const act = useAction();
-  const load = (before?: number) =>
-    act.run(async () => {
-      const q = new URLSearchParams({ past: '1' });
-      if (locationId) q.set('locationId', locationId);
-      if (before) q.set('before', String(before));
-      const r = await api<PlayEventSummary[]>('GET', `/events?${q}`);
-      setItems((x) => (before && x ? [...x, ...r] : r));
-      setMore(r.length >= ARCHIVE_PAGE);
-    });
-  useEffect(() => {
-    if (me?.user && locationId !== null) void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locationId, me?.user?.id]);
-  const here = archiveLink(locationId ?? undefined);
-  if (!me) return <Loading />;
-  if (!me.user) return <Navigate to={`/login?next=${encodeURIComponent(here)}`} replace />;
-  const back = locationId ? `/l/${locKey(locationId)}` : '/';
-  return (
-    <div className="stack">
-      <BackLink to={back} />
-      <h1>
-        {t('ev_archive')}
-        {locationId && items?.[0] && <span className="muted"> · {items[0].locationName}</span>}
-      </h1>
-      <ErrorBox error={act.error} params={act.params} />
-      {!items && !act.error && <Loading />}
-      {items?.length === 0 && <p className="muted">{t('ev_archive_none')}</p>}
-      <div className="grid">
-        {items?.map((e) => (
-          <EventCard key={e.id} e={e} showLocation={!locationId} past />
-        ))}
-      </div>
-      {more && items && (
-        <button className="btn" disabled={act.busy} onClick={() => load(items[items.length - 1].startsAt)}>
-          {t('ev_archive_more')}
-        </button>
-      )}
-    </div>
-  );
+  const l = params.get('l');
+  return <Navigate to={`${l ? `/l/${encodeURIComponent(l)}` : '/'}?tab=events&ev=past`} replace />;
 }

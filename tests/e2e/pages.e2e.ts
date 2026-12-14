@@ -3,12 +3,15 @@ import type { TournamentRes } from '../../shared/api';
 import { call, expect, LOCATION, SLUG, inHours, test, tournamentEvent, type Who } from './fixtures';
 
 const PAGES: Record<Who, string[]> = {
-  guest: ['/', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/login', '/register', '/forgot', '/terms', '/privacy', '/rules', '/events/past'],
-  user: ['/', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/new-location', '/manage', '/profile', '/feedback', '/my-events', '/me/stats', '/rules'],
+  guest: ['/', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/login', '/register', '/forgot', '/terms', '/privacy', '/rules', '/?tab=locations'],
+  user: ['/', '/?ev=past', '/?tab=locations', '/?tab=ranking', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/new-location', '/manage', '/profile', '/feedback', '/my-events', '/me/stats', '/rules'],
   jatekos: ['/', `/l/${SLUG}`, '/me/stats'],
   pult: ['/bar', `/bar/${SLUG}`, `/bar/${SLUG}?tab=events`, `/bar/${SLUG}?tab=qr`, `/bar/${SLUG}?tab=photos`, `/l/${SLUG}/events/new`],
   admin: [
     '/admin',
+    '/admin?tab=events',
+    '/admin?tab=events&ev=past',
+    '/admin?tab=events&ev=new',
     '/admin?tab=users',
     '/admin?tab=feedback',
     `/admin/l/${SLUG}`,
@@ -69,6 +72,35 @@ test('the pages that became tabs: their old addresses, and only the stickers are
   await expect(page.locator('.bar-scan')).toBeHidden();
 });
 
+test('the home page: events, locations, and the ranking for who is logged in', async ({ as }) => {
+  const admin = await as('admin');
+  const name = 'Kezdőlapi kupa';
+  await tournamentEvent(admin, name, inHours(70));
+  const guest = await as('guest');
+  await guest.goto('/');
+  const main = guest.locator('main');
+  await expect(main.getByRole('tab')).toHaveText(['Események', 'Helyszínek']);
+  await expect(main).toContainText(name);
+  await expect(main.getByRole('button', { name: 'Elmúlt' })).toHaveCount(0);
+  await guest.locator('header').getByRole('link', { name: 'Helyszínek' }).click();
+  await expect(main.getByRole('tab', { name: 'Helyszínek' })).toHaveAttribute('aria-selected', 'true');
+  await main.locator('a.tile:visible').first().click();
+  await guest.locator('.back-link').click();
+  await expect(main.getByRole('tab', { name: 'Helyszínek' })).toHaveAttribute('aria-selected', 'true');
+
+  const user = await as('user');
+  await user.goto('/');
+  await user.getByRole('button', { name: 'Elmúlt' }).click();
+  await expect(user.locator('main')).not.toContainText(name);
+  await user.goto(`/#/events/past?l=${SLUG}`); // its own page before
+  await expect(user.locator('main h1')).toContainText('Teszt Klub');
+  await expect(user.getByRole('button', { name: 'Elmúlt' })).toHaveAttribute('aria-pressed', 'true');
+  await user.goto('/#/?tab=ranking');
+  await expect(user.getByRole('heading', { name: 'Ranglista' })).toBeVisible();
+  await user.getByRole('link', { name: 'Statisztikám' }).click();
+  await expect(user.locator('main h1')).toBeVisible();
+});
+
 test('an old address with the location’s id still opens it, under its name', async ({ as }) => {
   const page = await as('guest');
   await page.goto(`/#/l/${LOCATION}`);
@@ -98,7 +130,7 @@ test('the locations can be filtered by sport, and "Back" keeps it', async ({ as 
   const admin = await as('admin');
   await call(admin, 'POST', '/admin/locations', { name: 'Pingpong Pince', address: 'Alagsor', public: true, sports: [{ sport: 'table_tennis', count: 2 }] });
   const page = await as('guest');
-  await page.goto('/');
+  await page.goto('/#/?tab=locations');
   const tiles = page.locator('main a.tile[href*="#/l/"]');
   const chip = (name: string) => page.locator('.chips .chip', { hasText: name });
   await expect(tiles).toHaveCount(2);

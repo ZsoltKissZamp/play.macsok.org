@@ -208,7 +208,7 @@ export function VerifyPage() {
   return (
     <Card className="narrow">
       {done ? <h2>{t('auth_verified')}</h2> : act.error ? <ErrorBox error={act.error} /> : <p>{t('auth_verifying')}</p>}
-      <Link to="/">{t('nav_locations')}</Link>
+      <Link to="/?tab=locations">{t('nav_locations')}</Link>
     </Card>
   );
 }

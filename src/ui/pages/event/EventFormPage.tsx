@@ -91,6 +91,14 @@ export function EventFormPage() {
   return <EventForm locationId={locationId!} bar={bar.data} event={ev.data?.event} />;
 }
 
+/** A new event's form as a part of a page (the lists' "New event"). */
+export function NewEventForm({ locationId }: { locationId: string }) {
+  const bar = usePoll(() => api<BarRes>('GET', `/bar/${locationId}`), [locationId], 0);
+  if (bar.error) return <ErrorBox error={bar.error} />;
+  if (!bar.data) return <Loading />;
+  return <EventForm locationId={locationId} bar={bar.data} part />;
+}
+
 /** The form's steps, and the checked fields on each. */
 const EVENT_STEPS: Array<{ title: Key; fields: EventField[] }> = [
   { title: 'ev_step_basics', fields: ['name'] },
@@ -98,7 +106,8 @@ const EVENT_STEPS: Array<{ title: Key; fields: EventField[] }> = [
   { title: 'ev_step_signup', fields: ['capacity'] },
 ];
 
-function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes; event?: PlayEventView }) {
+/** `part`: of a page with its own title and way back. */
+function EventForm({ locationId, bar, event, part = false }: { locationId: string; bar: BarRes; event?: PlayEventView; part?: boolean }) {
   const t = useT();
   const nav = useNavigate();
   const act = useAction();
@@ -203,8 +212,12 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
       }}
     >
       <p className="muted small">{loc.name}</p>
-      <BackLink to={event ? `/e/${event.id}` : `/l/${locKey(locationId)}`} />
-      <h1>{event ? t('ev_edit') : t('ev_new')}</h1>
+      {!part && (
+        <>
+          <BackLink to={event ? `/e/${event.id}` : `/l/${locKey(locationId)}`} />
+          <h1>{event ? t('ev_edit') : t('ev_new')}</h1>
+        </>
+      )}
       <Steps titles={EVENT_STEPS.map((x) => t(x.title))} step={step} bad={(i) => tried.includes(i) && stepBad(i)} onGo={(i) => (i <= step ? go(i) : goTo(i))} />
       <h2 ref={top} tabIndex={-1} className="step-title">
         {t(EVENT_STEPS[step].title)}
@@ -362,9 +375,11 @@ function EventForm({ locationId, bar, event }: { locationId: string; bar: BarRes
             {event ? t('save') : t('ev_create')}
           </button>
         )}
-        <Link className="btn btn-ghost" to={event ? `/e/${event.id}` : `/bar/${locKey(locationId)}`}>
-          {t('cancel')}
-        </Link>
+        {!part && (
+          <Link className="btn btn-ghost" to={event ? `/e/${event.id}` : `/bar/${locKey(locationId)}`}>
+            {t('cancel')}
+          </Link>
+        )}
       </div>
       {!event && last && <p className="muted small">{t('ev_create_hint')}</p>}
     </form>

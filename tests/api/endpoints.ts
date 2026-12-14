@@ -94,6 +94,7 @@ export const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/locations': { who: ANYONE },
   'GET /api/where/:key': { who: ANYONE, path: '/api/where/klub' },
   'GET /api/locations/:id': { who: ANYONE, path: '/api/locations/l1' },
+  'GET /api/ranking': { who: USER, path: '/api/ranking?period=all' },
   'GET /api/locations/:id/ranking': { who: USER, path: '/api/locations/l1/ranking?period=all' },
   'POST /api/locations/:id/intents': { who: ACTIVE, path: '/api/locations/l1/intents', body: { at: T + HOUR, minutes: 60 } },
   'DELETE /api/locations/:id/intents/:intentId': { who: USER, path: '/api/locations/l1/intents/i-mine', body: {} },

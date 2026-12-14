@@ -100,6 +100,17 @@ describe('API: what a location switches', () => {
     expect((await rows(bela)).listed).toBe(true);
     await anna('PATCH', '/api/me', { ranking: false });
     expect((await rows(bela)).rows.map((x) => x.name)).toEqual(['bela']);
+    // The home page's: the same from every public location that has one.
+    const all = '/api/ranking?period=month';
+    expect((await s.client()('GET', all)).status).toBe(401);
+    expect((await anna('GET', '/api/ranking?period=x')).status).toBe(400);
+    expect((await rows(bela, all)).rows).toEqual([{ place: 1, name: 'bela', won: 0, played: 1, me: true }]);
+    await helga('PATCH', url, { public: false });
+    expect((await rows(bela, all)).rows).toEqual([]);
+    await helga('PATCH', url, { public: true });
+    await helga('PATCH', url, { features: { ranking: false } });
+    expect((await rows(bela, all)).rows).toEqual([]);
+    await helga('PATCH', url, { features: { ranking: true } });
     // Next month: empty, all time not.
     s.tick(30 * 24 * 3600_000);
     expect((await rows(bela)).rows).toEqual([]);

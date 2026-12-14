@@ -6,7 +6,7 @@ import { call, expect, inHours, LOCATION, SLUG, test, tournamentEvent } from './
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
   const page = await as('pult');
   await page.goto(`/#/bar/${SLUG}?tab=events`);
-  await page.locator('main a[href*="events/new"]').click();
+  await page.getByRole('button', { name: 'Új esemény' }).click();
   await page.locator('input[name=name]').fill('E2E kupa');
   const next = page.getByRole('button', { name: /Tovább/ });
   await next.click();
@@ -270,19 +270,23 @@ test('a new event from the admin pages: for a chosen location, or on the locatio
   const { location } = await call<{ location: { id: string } }>(page, 'POST', '/admin/locations', { name: 'Másik klub', public: false });
   await page.goto('/#/admin');
   await page.getByRole('tab', { name: 'Események' }).click();
-  const create = page.getByRole('button', { name: 'Új esemény' });
-  await expect(create).toBeDisabled();
+  const view = (name: string) => page.locator('.tab-panel:visible').getByRole('button', { name });
+  await expect(view('Közelgő')).toHaveAttribute('aria-pressed', 'true');
+  await view('Új esemény').click();
+  await expect(page.locator('.ev-form')).toHaveCount(0); // where?
   await page.locator('select[name=eventLocation]').selectOption({ label: 'Másik klub' });
-  await create.click();
   await expect(page.locator('.ev-form')).toContainText('Másik klub');
-  // "Back" leads to the tab it was opened from.
-  await page.locator('.back-link').click();
-  await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
+  // What is filled in is still there after a look at the past ones.
+  await page.locator('input[name=name]').fill('Félkész');
+  await view('Elmúlt').click();
+  await expect(page.locator('.ev-form')).toBeHidden();
+  await view('Új esemény').click();
+  await expect(page.locator('input[name=name]')).toHaveValue('Félkész');
   await call(page, 'POST', `/admin/locations/${location.id}/delete`);
 
   await page.goto(`/#/admin/l/${SLUG}?tab=events`);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('link', { name: 'Új esemény' }).click();
+  await page.getByRole('button', { name: 'Új esemény' }).click();
   await page.locator('input[name=name]').fill('Admin kupa');
   const next = page.getByRole('button', { name: /Tovább/ });
   await next.click();
@@ -305,7 +309,7 @@ test('an admin deletes an event and restores it; the bar only calls it off', asy
   await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('main')).not.toContainText('Törlendő kupa');
 
-  await page.goto('/#/admin?tab=events');
+  await page.goto('/#/admin?tab=events&ev=past');
   await page.getByText(/Törölt események/).click();
   await page.locator('li', { hasText: 'Törlendő kupa' }).getByRole('button', { name: 'Visszaállítás' }).click();
   await expect(page.locator('main h1')).toContainText('Törlendő kupa');
@@ -321,7 +325,7 @@ test('the local admin deletes an event of their location and restores it there',
   await page.goto(`/#/e/${id}?tab=manage`);
   await page.getByRole('button', { name: 'Esemény törlése' }).click();
   await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
-  await page.goto(`/#/admin/l/${SLUG}?tab=events`);
+  await page.goto(`/#/admin/l/${SLUG}?tab=events&ev=past`);
   await page.getByText(/Törölt események/).click();
   await page.locator('li', { hasText: 'Helyi törlendő' }).getByRole('button', { name: 'Visszaállítás' }).click();
   await expect(page.locator('main h1')).toContainText('Helyi törlendő');

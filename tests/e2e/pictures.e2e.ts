@@ -30,7 +30,7 @@ test('a location’s photo: the list loads its small version', async ({ as }) =>
   await expect(bar.locator('.photo-grid img')).toHaveCount(1);
 
   const player = await as('jatekos');
-  await player.goto('/');
+  await player.goto('/#/?tab=locations');
   await player.locator('img.cover').first().scrollIntoViewIfNeeded();
   await widthOf(player, 'img.cover').toBe(800);
   // Opened on the location's page, it is the full one.

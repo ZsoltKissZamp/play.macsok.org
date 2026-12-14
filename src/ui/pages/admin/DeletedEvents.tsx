@@ -1,4 +1,4 @@
-// Under the events on the admins' page, and on a location's own one: the deleted ones, to restore.
+// Under the past events on the admins' page, and on a location's own one: the deleted ones, to restore.
 import { useNavigate } from 'react-router-dom';
 import type { DeletedEvent } from '../../../../shared/api';
 import { api } from '../../../api';
@@ -31,7 +31,7 @@ export function DeletedEvents({ locationId }: { locationId?: string }) {
             <button
               className="btn btn-sm"
               disabled={act.busy}
-              onClick={() => void act.run(() => api('POST', `/events/${e.id}/restore`)).then((r) => r && nav(`/e/${e.id}`, { state: fromHere(`${locationId ? `/admin/l/${locKey(locationId)}` : '/admin'}?tab=events`) }))}
+              onClick={() => void act.run(() => api('POST', `/events/${e.id}/restore`)).then((r) => r && nav(`/e/${e.id}`, { state: fromHere(`${locationId ? `/admin/l/${locKey(locationId)}` : '/admin'}?tab=events&ev=past`) }))}
             >
               {t('admin_restore')}
             </button>

@@ -40,7 +40,21 @@ export function rankingOf(players: Id[], events: PlayEvent[], games: Game[], fro
     }
     return row;
   });
-  // The most wins first; of the same number, who needed fewer matches. Equal in both: the same place.
+  return inOrder(rows);
+}
+
+/** The rankings of several locations as one: each player's matches and wins added up. */
+export function addedUp(lists: RankingEntry[][]): RankingEntry[] {
+  const sum = new Map<Id, RankingEntry>();
+  for (const r of lists.flat()) {
+    const x = sum.get(r.userId) ?? { userId: r.userId, place: 0, won: 0, played: 0 };
+    sum.set(r.userId, { ...x, won: x.won + r.won, played: x.played + r.played });
+  }
+  return inOrder([...sum.values()]);
+}
+
+/** The most wins first; of the same number, who needed fewer matches. Equal in both: the same place. */
+function inOrder(rows: RankingEntry[]): RankingEntry[] {
   const list = rows.filter((r) => r.played > 0).sort((a, b) => b.won - a.won || a.played - b.played);
   list.forEach((r, i) => {
     const p = list[i - 1];

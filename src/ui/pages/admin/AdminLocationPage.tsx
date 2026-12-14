@@ -243,7 +243,7 @@ export function AdminLocationPage() {
           },
           { id: 'qr', label: t('tab_qr'), content: <QrStickers name={loc.name} tables={loc.tables} /> },
           { id: 'photos', label: t('photos_manage'), content: <Photos id={id} /> },
-          { id: 'events', label: t('ev_title'), content: <><EventList locationId={id} manage /><DeletedEvents locationId={id} /></> },
+          { id: 'events', label: t('ev_title'), content: <EventList locationId={id} manage pastExtra={<DeletedEvents locationId={id} />} /> },
           {
             id: 'staff',
             label: t('tab_staff'),

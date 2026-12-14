@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { finishTournament, recordResult } from '../../shared/engine/tournament';
 import * as E from '../../shared/events';
-import { rankingOf } from '../../shared/location/ranking';
+import { addedUp, rankingOf } from '../../shared/location/ranking';
 import type { PlayEvent } from '../../shared/types';
 import { aGame, aLocation, anEvent } from '../helpers/docs';
 
@@ -26,6 +26,13 @@ describe('who wins the most here', () => {
     const game = aGame('g', ['b', 'a'], T, { sides: [[{ key: 'u:b', userId: 'b', name: 'b' }], [{ key: 'u:a', userId: 'a', name: 'a' }]], status: 'confirmed', winLoss: true });
     // a: 2 of 3, b: 2 of 3 (one a game), c: 1 of 3; d is not asked about, e has not played.
     expect(show(['a', 'b', 'c', 'e'], events, [game])).toEqual(['1. a 2/3', '1. b 2/3', '3. c 1/3']);
+  });
+
+  it('several locations added up: wins and matches summed, the places made again', () => {
+    const row = (userId: string, won: number, played: number) => ({ userId, won, played, place: 9 });
+    const list = addedUp([[row('a', 3, 5), row('b', 2, 2)], [row('b', 1, 3), row('c', 4, 9)], []]);
+    expect(list.map((r) => `${r.place}. ${r.userId} ${r.won}/${r.played}`)).toEqual(['1. c 4/9', '2. a 3/5', '2. b 3/5']);
+    expect(addedUp([])).toEqual([]);
   });
 
   it('of the same number of wins, fewer matches go first', () => {

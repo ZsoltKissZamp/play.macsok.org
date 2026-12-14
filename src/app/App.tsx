@@ -10,7 +10,7 @@ import { pages } from './lazyPages';
 import { keepPush } from './push';
 import { useAction, useMe } from '../ui/lib/hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../ui/pages/account/Auth';
-import { EventArchivePage, MyEventsPage, NOW_KEYS, nowPath, EventFormPage, EventPage, EventPosterPage } from '../ui/pages/event';
+import { OldArchiveLink, MyEventsPage, NOW_KEYS, nowPath, EventFormPage, EventPage, EventPosterPage } from '../ui/pages/event';
 import { HomePage } from '../ui/pages/Home';
 import { LocationPage } from '../ui/pages/location/Location';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from '../ui/pages/info/Legal';
@@ -87,7 +87,7 @@ function Header() {
   const localAdmin = user?.role !== 'admin' && manages.length > 0;
   const barsOnly = (me?.barOf ?? []).filter((id) => !localAdmin || !manages.includes(id));
   // On one of their locations' setup or bar pages, the local admin's "Admin" stays lit.
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const at = pathname.match(/^\/(?:admin\/l|bar)\/([^/]+)/)?.[1];
   const onManaged = !!at && manages.includes(at);
   // First what they are playing in now, else the events ahead: straight to the only one, or a choice.
@@ -123,9 +123,9 @@ function Header() {
         )}
         {/* Bar users: straight to their bar, or a choice. A local admin's bars are on their Admin page. */}
         {barsOnly.length > 0 && <NavLink to={barsOnly.length === 1 ? `/bar/${locKey(barsOnly[0])}` : '/bar'}>{t('nav_bar')}</NavLink>}
-        <NavLink to="/" end>
+        <Link to="/?tab=locations" className={pathname === '/' && new URLSearchParams(search).get('tab') === 'locations' ? 'active' : undefined}>
           {t('nav_locations')}
-        </NavLink>
+        </Link>
         {localAdmin && (
           <NavLink to="/manage" className={({ isActive }) => (isActive || onManaged ? 'active' : undefined)}>
             {t('nav_admin')}
@@ -168,7 +168,7 @@ function Gate() {
           <Route path="/l/:id" element={<AtLocation><LocationPage /></AtLocation>} />
           <Route path="/l/:id/photos" element={<ToTab of="/bar" tab="photos" />} />
           <Route path="/t/:qr" element={<TablePage />} />
-          <Route path="/events/past" element={<EventArchivePage />} />
+          <Route path="/events/past" element={<OldArchiveLink />} />
           <Route path="/my-events" element={<MyEventsPage />} />
           <Route path="/e/:id" element={<EventPage />} />
           <Route path="/e/:id/poster" element={<EventPosterPage />} />

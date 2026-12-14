@@ -284,8 +284,8 @@ await bar.waitForSelector('button:has-text("Újranyitás")');
 await bar.goto(evLink.replace('/?e=', '/#/e/'));
 await bar.waitForSelector('.podium');
 await bar.screenshot({ path: `${SHOTS}/event-podium.png`, fullPage: true });
-await anna.goto(`${BASE}/#/events/past`);
-await anna.waitForSelector('h1:has-text("Korábbi események")');
+await anna.goto(`${BASE}/#/?ev=past`);
+await anna.waitForSelector('button[aria-pressed="true"]:has-text("Elmúlt")');
 
 // A local admin: the admin gives Anna this location; she runs it from her Manage button.
 await boss.goto(`${BASE}/#/admin/l/${locId}`);

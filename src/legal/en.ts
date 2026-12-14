@@ -133,7 +133,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'The bar sees your name and profile picture when approving your booking.',
             'Signed-in players see your name in planned arrivals, among event participants and in tournaments.',
-            'Your stats are seen only by you. If you ask to be on the venues’ rankings, logged-in players see your name, profile picture, and the number of your matches and wins there, at the venues that have a ranking.',
+            'Your stats are seen only by you. If you ask to be on the venues’ rankings, logged-in players see your name, profile picture, and the number of your matches and wins there, at the venues that have a ranking, and the same added up over these venues on the home page.',
             'Your feedback is seen only by the operator’s admins.',
             'Venue admins and the operator’s admins see the log of their own venue; a venue admin also sees the names and profile pictures (not the email addresses) of those who have been there, so they can bar them from the venue. The operator’s admins can also view a single user’s log, across all venues.',
           ],

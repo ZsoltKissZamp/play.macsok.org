@@ -9,7 +9,9 @@ import { BarStatus, Card, ErrorBox, HiddenTag, Loading, fromHere, SportCounts, S
 import { smallImgUrl } from '../lib/images';
 import { fmtLength, fmtTime } from '../lib/format';
 import { useMe, usePoll } from '../lib/hooks';
+import { Tabs } from '../components/Tabs';
 import { EventList } from './event';
+import { RankingCard } from './location/Ranking';
 import { GamesToConfirm } from './table/game';
 import { scannedRoute } from '../../app/links';
 import { Scanner } from '../components/Scanner';
@@ -120,43 +122,65 @@ export function HomePage() {
         />
       )}
 
-      <EventList />
-
-      <h2>{t('nav_locations')}</h2>
-      <ErrorBox error={locs.error} />
-      {!locs.data && !locs.error && <Loading />}
-      {locs.data?.length === 0 && <p className="muted">{t('home_no_locations')}</p>}
-      {sports.length > 1 && (
-        <div className="chips" role="group" aria-label={t('home_sport_filter')}>
-          {[undefined, ...sports].map((s) => (
-            <button key={s ?? 'all'} type="button" className={`chip ${sport === s ? 'on' : ''}`} aria-pressed={sport === s} onClick={() => pickSport(s)}>
-              {s ? (
-                <SportLabel sport={s} />
-              ) : (
-                t('home_sport_all')
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="grid">
-        {shown?.map((l) => (
-          <Link key={l.id} to={`/l/${locKey(l.id)}`} state={sport && fromHere(`/?sport=${sport}`)} className={`card card-link tile ${l.cover ? 'has-cover' : ''}`}>
-            {l.cover && <img className="cover" src={smallImgUrl(l.cover)} alt="" loading="lazy" />}
-            <div className="tile-head">
-              <h3>{l.name}</h3>
-              <HiddenTag isPublic={l.public} />
-            </div>
-            {l.address && <p className="muted small">{l.address}</p>}
-            <SportCounts sports={l.sports} />
-            <div className="tile-foot">
-              <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
-              {l.intents > 0 && <span className="muted">{t('home_intents', { n: l.intents })}</span>}
-            </div>
-          </Link>
-        ))}
-      </div>
-      <OwnLocationCta />
+      <Tabs
+        tabs={[
+          { id: 'events', label: t('ev_title'), content: <EventList /> },
+          {
+            id: 'locations',
+            label: t('nav_locations'),
+            content: (
+              <>
+                <ErrorBox error={locs.error} />
+                {!locs.data && !locs.error && <Loading />}
+                {locs.data?.length === 0 && <p className="muted">{t('home_no_locations')}</p>}
+                {sports.length > 1 && (
+                  <div className="chips" role="group" aria-label={t('home_sport_filter')}>
+                    {[undefined, ...sports].map((s) => (
+                      <button key={s ?? 'all'} type="button" className={`chip ${sport === s ? 'on' : ''}`} aria-pressed={sport === s} onClick={() => pickSport(s)}>
+                        {s ? (
+                          <SportLabel sport={s} />
+                        ) : (
+                          t('home_sport_all')
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="grid">
+                  {shown?.map((l) => (
+                    <Link key={l.id} to={`/l/${locKey(l.id)}`} state={fromHere(`/?tab=locations${sport ? `&sport=${sport}` : ''}`)} className={`card card-link tile ${l.cover ? 'has-cover' : ''}`}>
+                      {l.cover && <img className="cover" src={smallImgUrl(l.cover)} alt="" loading="lazy" />}
+                      <div className="tile-head">
+                        <h3>{l.name}</h3>
+                        <HiddenTag isPublic={l.public} />
+                      </div>
+                      {l.address && <p className="muted small">{l.address}</p>}
+                      <SportCounts sports={l.sports} />
+                      <div className="tile-foot">
+                        <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
+                        {l.intents > 0 && <span className="muted">{t('home_intents', { n: l.intents })}</span>}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+                <OwnLocationCta />
+              </>
+            ),
+          },
+          me?.user && {
+            id: 'ranking',
+            label: t('feat_ranking'),
+            content: (
+              <>
+                <RankingCard />
+                <Link className="btn self-start" to="/me/stats">
+                  {t('st_title')}
+                </Link>
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
-// Who wins the most at the location, where its local admin switched it on; and asking to be on it.
+// Who wins the most: at a location, where its local admin switched it on, or at all of those together
+// (the home page); and asking to be on it.
 import { useState } from 'react';
 import type { MeRes, RankingRes } from '../../../../shared/api';
 import { RANKING_PERIODS, type RankingPeriod } from '../../../../shared/location/ranking';
@@ -7,11 +8,12 @@ import { useT } from '../../../i18n';
 import { Avatar, Card, ErrorBox, Loading } from '../../components';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 
-export function RankingCard({ id }: { id: string }) {
+/** Without `id`: every public location with a ranking, added up. */
+export function RankingCard({ id }: { id?: string }) {
   const t = useT();
   const me = useMe();
   const [period, setPeriod] = useState<RankingPeriod>('month');
-  const res = usePoll(() => api<RankingRes>('GET', `/locations/${id}/ranking?period=${period}`), [id, period, me?.user?.ranking], 0);
+  const res = usePoll(() => api<RankingRes>('GET', `${id ? `/locations/${id}` : ''}/ranking?period=${period}`), [id, period, me?.user?.ranking], 0);
   return (
     <Card>
       <div className="row between">
@@ -24,7 +26,7 @@ export function RankingCard({ id }: { id: string }) {
           ))}
         </div>
       </div>
-      <p className="muted small">{t('rank_text')}</p>
+      <p className="muted small">{t(id ? 'rank_text' : 'rank_text_all')}</p>
       <ErrorBox error={res.error} />
       {!res.data ? (
         !res.error && <Loading />

@@ -132,7 +132,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await main.locator('input[name=public]').click();
   await expect(main).toContainText('Mindenki látja a listában');
   const guest = await as('guest');
-  await guest.goto('/#/');
+  await guest.goto('/#/?tab=locations');
   await expect(guest.locator('a.tile', { hasText: 'Klára Garázsa' })).toBeVisible();
 
   // Renamed: the admins are to look at it.
@@ -152,6 +152,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await main.getByRole('link', { name: 'Beállítások' }).or(main.locator('.tile a.btn-primary')).first().click();
   await expect(owner).toHaveURL(new RegExp(`/admin/l/`));
   await main.getByRole('button', { name: 'Helyszín törlése' }).click();
+  await main.getByRole('tab', { name: 'Helyszínek' }).click();
   await expect(main.getByRole('link', { name: /Saját helyszín létrehozása/ })).toBeVisible();
   expect(ownerAsked.at(-1)).toContain('Biztosan törlöd: Klára Klubja?');
   await owner.goto(setup);

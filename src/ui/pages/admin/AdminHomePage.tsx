@@ -122,7 +122,7 @@ export function AdminHomePage() {
               </>
             ),
           },
-          { id: 'events', label: t('ev_title'), content: <><EventList locations={mine ?? []} /><DeletedEvents /></> },
+          { id: 'events', label: t('ev_title'), content: mine ? <EventList locations={mine} pastExtra={<DeletedEvents />} /> : <Loading /> },
           { id: 'users', label: t('admin_users'), content: <AdminUsers /> },
           { id: 'feedback', label: t('admin_feedback'), count: openFeedback, content: <AdminFeedback list={feedback} /> },
           { id: 'types', label: t('sp_title'), count: types.data?.requests.filter((x) => x.status === 'pending').length, content: <AdminSports res={types} /> },

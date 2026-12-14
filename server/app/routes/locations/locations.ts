@@ -8,9 +8,9 @@ import * as G from '../../../../shared/games/games';
 import * as L from '../../../../shared/logic';
 import { featureOn } from '../../../../shared/location/features';
 import { monthStart } from '../../../../shared/location/hours';
-import { RANKING_PERIODS, RANKING_ROWS, rankingOf, type RankingPeriod } from '../../../../shared/location/ranking';
+import { addedUp, RANKING_PERIODS, RANKING_ROWS, type RankingEntry, rankingOf, type RankingPeriod } from '../../../../shared/location/ranking';
 import { findLocation } from '../../../../shared/location/slug';
-import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
+import { INTENT_MINUTES, type IntentMinutes, type LocationDoc, type User } from '../../../../shared/types';
 import { body, MIN } from '../../config';
 import type { Ctx } from '../../context';
 
@@ -48,33 +48,52 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
     return c.json({ location: view, serverNow: now() });
   });
 
+  const periodOf = (x: string | undefined) => (RANKING_PERIODS.includes(x as RankingPeriod) ? (x as RankingPeriod) : fail('err_bad_request'));
+  type Ranked = RankingEntry & { name: string; avatarId?: string };
+
+  /** Everybody on a location's ranking, kept for a minute. */
+  async function rankingAt(doc: LocationDoc, period: RankingPeriod): Promise<Ranked[]> {
+    const t = now();
+    const key = `${doc.id}:${period}`;
+    const hit = rankingCache.get(key);
+    if (hit && t - hit.at < MIN) return hit.rows;
+    const from = period === 'month' ? monthStart(t, doc.hours?.tz ?? timeZone) : undefined;
+    const [events, games] = await Promise.all([
+      storage.listPlayEvents({ locationId: doc.id, ...(from === undefined ? {} : { startsFrom: from - EVENT_MAX_MS }) }),
+      storage.listGames({ locationId: doc.id, from }),
+    ]);
+    const played = new Set([...games.flatMap((g) => g.userIds), ...events.flatMap((ev) => ev.tournaments ?? []).flatMap((x) => x.participants.flatMap((p) => p.playerIds))]);
+    const users = await storage.getUsers([...played]);
+    const listed = new Map(users.filter((x) => x.rankingAt && x.status !== 'banned' && !L.bannedHere(doc, x.id)).map((x) => [x.id, x]));
+    const rows = rankingOf([...listed.keys()], events.filter((ev) => !ev.deletedAt), games, from).map((r) => {
+      const { name, avatarId } = listed.get(r.userId)!;
+      return { ...r, name, ...(avatarId ? { avatarId } : {}) };
+    });
+    rankingCache.set(key, { at: t, rows });
+    return rows;
+  }
+  const rankingRes = (u: User, rows: Ranked[]): RankingRes => ({
+    rows: rows.slice(0, RANKING_ROWS).map(({ userId, ...r }) => ({ ...r, me: userId === u.id })),
+    listed: !!u.rankingAt,
+    serverNow: now(),
+  });
+
   /** Who wins the most here; ?period=month|all. For logged-in users, where the local admin switched it on. */
   app.get('/api/locations/:id/ranking', async (c) => {
     const u = await needUser(c);
     const doc = await loadDoc(c.req.param('id'));
     if (!canSee(u, doc) || !featureOn(doc, 'ranking')) fail('err_not_found', 404);
-    const period = c.req.query('period') as RankingPeriod;
-    if (!RANKING_PERIODS.includes(period)) fail('err_bad_request');
-    const t = now();
-    const key = `${doc.id}:${period}`;
-    let hit = rankingCache.get(key);
-    if (!hit || t - hit.at >= MIN) {
-      const from = period === 'month' ? monthStart(t, doc.hours?.tz ?? timeZone) : undefined;
-      const [events, games] = await Promise.all([
-        storage.listPlayEvents({ locationId: doc.id, ...(from === undefined ? {} : { startsFrom: from - EVENT_MAX_MS }) }),
-        storage.listGames({ locationId: doc.id, from }),
-      ]);
-      const played = new Set([...games.flatMap((g) => g.userIds), ...events.flatMap((ev) => ev.tournaments ?? []).flatMap((x) => x.participants.flatMap((p) => p.playerIds))]);
-      const users = await storage.getUsers([...played]);
-      const listed = new Map(users.filter((x) => x.rankingAt && x.status !== 'banned' && !L.bannedHere(doc, x.id)).map((x) => [x.id, x]));
-      const rows = rankingOf([...listed.keys()], events.filter((ev) => !ev.deletedAt), games, from).slice(0, RANKING_ROWS).map(({ userId, ...r }) => {
-        const { name, avatarId } = listed.get(userId)!;
-        return { userId, ...r, name, ...(avatarId ? { avatarId } : {}) };
-      });
-      rankingCache.set(key, (hit = { at: t, rows }));
-    }
-    const res: RankingRes = { rows: hit.rows.map(({ userId, ...r }) => ({ ...r, me: userId === u.id })), listed: !!u.rankingAt, serverNow: t };
-    return c.json(res);
+    return c.json(rankingRes(u, await rankingAt(doc, periodOf(c.req.query('period')))));
+  });
+
+  /** The same for the home page: the public locations that have a ranking, added up. */
+  app.get('/api/ranking', async (c) => {
+    const u = await needUser(c);
+    const period = periodOf(c.req.query('period'));
+    const docs = (await liveLocations()).filter((d) => d.public && featureOn(d, 'ranking'));
+    const lists = await Promise.all(docs.map((d) => rankingAt(d, period)));
+    const who = new Map(lists.flat().map(({ userId, name, avatarId }) => [userId, { name, ...(avatarId ? { avatarId } : {}) }]));
+    return c.json(rankingRes(u, addedUp(lists).map((r) => ({ ...r, ...who.get(r.userId)! }))));
   });
 
   app.post('/api/locations/:id/intents', async (c) => {
