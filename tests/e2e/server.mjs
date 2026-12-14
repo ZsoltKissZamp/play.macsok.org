@@ -1,7 +1,7 @@
 // The server for the browser tests: the built app, as it is released (app.js next to public/),
 // in a temporary folder with freshly seeded data. Started by playwright.config.ts.
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,6 +13,9 @@ if (!existsSync(join(dist, 'index.html')) || !existsSync('dist-server/app.js')) 
 }
 
 const port = process.env.PORT ?? '3977';
+// What the server says, the emails too: without a mail server it prints them (fixtures.ts, mailTo).
+const log = join(tmpdir(), `play-e2e-${port}.log`);
+writeFileSync(log, '');
 const dir = mkdtempSync(join(tmpdir(), 'play-e2e-'));
 const clean = () => rmSync(dir, { recursive: true, force: true });
 const data = join(dir, 'data.json');
@@ -40,10 +43,16 @@ const app = spawn(process.execPath, ['app.cjs'], {
     PUBLIC_URL: `http://localhost:${port}`,
     ADMIN_EMAILS: 'admin@example.com',
   },
-  stdio: 'inherit',
+  stdio: ['inherit', 'pipe', 'inherit'],
+});
+app.stdout.on('data', (x) => {
+  appendFileSync(log, x);
+  // The mails only there.
+  if (!String(x).startsWith('play: mail to')) process.stdout.write(x);
 });
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => app.kill());
 app.on('exit', (code) => {
   clean();
+  rmSync(log, { force: true });
   process.exit(code ?? 0);
 });

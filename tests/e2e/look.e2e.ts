@@ -1,0 +1,85 @@
+// The main pages in all 16 languages on a small phone, and what axe finds on them, light and dark.
+import AxeBuilder from '@axe-core/playwright';
+import { LANGS } from '../../src/i18n';
+import type { Page } from '@playwright/test';
+import { call, expect, giveBack, inHours, playing, seedTable, SLUG, test, tournamentEvent } from './fixtures';
+
+/** The page is there with its data. Opened anew: nothing of the one before is left. */
+async function open(page: Page, path: string) {
+  await page.goto('/#/rules');
+  await page.goto(`/#${path}`);
+  await expect(page.locator('main').locator('h1, h2').first()).toBeVisible();
+  await expect(page.locator('main .loading')).toHaveCount(0);
+}
+
+test('every language fits on a small phone, with no text missing', async ({ as }) => {
+  test.slow();
+  const admin = await as('admin');
+  const id = await tournamentEvent(admin, 'Nyelvek kupa', inHours(44));
+  const table = await seedTable(admin, 'dev-t1');
+  const bad: string[] = [];
+  const pages = [
+    [await as('guest'), ['/', `/l/${SLUG}`, '/register', '/rules', `/e/${id}`]],
+    [await as('jatekos'), [`/t/${table.qrToken}`, '/profile', '/me/stats', '/my-events', '/feedback']],
+    [admin, [`/bar/${SLUG}`, '/admin', '/admin?tab=users', `/admin/l/${SLUG}`, `/admin/l/${SLUG}?tab=hours`, `/e/${id}?tab=people`, `/e/${id}/edit`, `/e/${id}/tournament/new`]],
+  ] as const;
+  for (const [page, paths] of pages) {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/#/rules');
+    for (const { code } of LANGS) {
+      await page.evaluate((l) => localStorage.setItem('play-lang', l), code);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      for (const path of paths) {
+        await open(page, path);
+        const found = await page.evaluate(() => {
+          const text = document.body.innerText;
+          return {
+            wide: document.documentElement.scrollWidth - innerWidth,
+            // A key shown instead of its text, or a {param} not filled in.
+            raw: text.match(/\{\w+\}|\b(?:admin|auth|ev|err|loc|tn|bar|home|st|us|uf|tbl|nav|profile|t)_[a-z_]+\b/g) ?? [],
+          };
+        });
+        if (found.wide > 0) bad.push(`${code} ${path}: ${found.wide} px wider than the phone`);
+        if (found.raw.length) bad.push(`${code} ${path}: ${found.raw.join(' ')}`);
+      }
+    }
+  }
+  expect(bad).toEqual([]);
+});
+
+for (const theme of ['light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzini'])
+  test(`accessible: ${theme}`, async ({ as }) => {
+    test.slow();
+    // The table makers' looks differ in their colours only.
+    const colours = theme !== 'light' && theme !== 'dark';
+    const admin = await as('admin');
+    const table = await seedTable(admin, 'dev-t3');
+    const player = await as('jatekos');
+    const guest = await as('guest');
+    const id = await tournamentEvent(admin, `Akadálymentes kupa ${theme}`, inHours({ light: 46, dark: 48, garlando: 50, leonhart: 52, tornado: 54, bonzini: 56 }[theme]!));
+    const made = await call<{ tournament: { id: string } }>(admin, 'POST', `/events/${id}/tournaments`, {
+      name: 'Kupa', mode: 'elimination', formation: 'single', playerIds: ['dev-admin', 'dev-bar', 'dev-player', 'dev-user'], tableIds: ['dev-t1'],
+    });
+    await playing(player, admin, table, 'singles');
+    await call(admin, 'POST', `/t/${table.qrToken}/game/join`);
+    const found = new Map<string, string>();
+    for (const [page, paths] of [
+      [guest, ['/', `/l/${SLUG}`, '/login', '/register', '/rules', '/terms', `/e/${id}`]],
+      [player, ['/', `/t/${table.qrToken}`, '/profile', '/profile?tab=look', '/me/stats', '/feedback', `/l/${SLUG}?tab=intents`]],
+      [admin, [`/bar/${SLUG}`, '/admin', '/admin?tab=users', '/admin?tab=types', `/admin/l/${SLUG}?tab=tables`, `/admin/l/${SLUG}?tab=hours`, `/admin/l/${SLUG}?tab=log`, `/admin/l/${SLUG}?tab=usage`, `/e/${id}?tab=people`, `/e/${id}/edit`, `/e/${id}/tournament/new`, `/e/${id}/t/${made.tournament.id}`]],
+    ] as const) {
+      await page.goto('/#/rules');
+      await page.evaluate((x) => localStorage.setItem('play_theme', x), theme);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      for (const path of paths) {
+        await open(page, path);
+        const axe = new AxeBuilder({ page });
+        const { violations } = await (colours ? axe.withRules('color-contrast') : axe.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])).analyze();
+        for (const v of violations) for (const n of v.nodes) found.set(`${v.id} ${n.target.join(' ')}`, `${path}: ${v.id}: ${n.html.slice(0, 160)} ${n.any[0]?.message.slice(0, 160) ?? ''}`);
+      }
+    }
+    await giveBack(player, admin, table);
+    expect([...found.values()]).toEqual([]);
+  });

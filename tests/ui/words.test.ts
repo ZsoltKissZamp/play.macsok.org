@@ -1,0 +1,53 @@
+// Times, lengths and a tournament's rules in words; no text is missing in any language.
+import { beforeAll, expect, it } from 'vitest';
+import type { MatchSettings } from '../../shared/engine/types';
+import { LOCK_REASONS, type Sport } from '../../shared/types';
+import { LANGS, loadLang, translate, type Lang, type Params, type T } from '../../src/i18n';
+import { fmtDuration, fmtHours, fmtLeft, fmtLength, lockKey, stateKey } from '../../src/ui/lib/format';
+import { formationLabel, modeDesc, modeLabel } from '../../src/ui/tournament/labels';
+import { settingsSummary, sideName } from '../../src/ui/tournament/words';
+
+const tOf = (lang: Lang): T => Object.assign((k: string, p?: Params) => translate(lang, k, p), { lang, locale: LANGS.find((l) => l.code === lang)!.locale }) as T;
+beforeAll(async () => void (await Promise.all(LANGS.map((l) => loadLang(l.code)))));
+const hu = () => tOf('hu');
+const rules: MatchSettings = { scoring: 'goals', goalsToWin: 10, winningSets: 1, winBy: 1, allowDraw: false } as MatchSettings;
+
+it('time left, to the second, never below zero', () => {
+  expect([754_000, 3_723_000, 0, -5000, 59_600].map(fmtLeft)).toEqual(['12:34', '1:02:03', '0:00', '0:00', '1:00']);
+});
+
+it('lengths and durations', () => {
+  const t = hu();
+  expect([30, 60, 90, 120].map((m) => fmtLength(t, m))).toEqual([t('min', { n: 30 }), t('hour'), t('hour_half'), t('hours_2')]);
+  expect(fmtDuration(t, 101)).toBe('1 óra 40 perc');
+  expect(fmtDuration(t, 120)).toBe('2 óra');
+  expect(fmtDuration(t, 1)).toBe('5 perc');
+  expect(fmtHours(t, 210)).toContain('3,5');
+  expect(fmtHours(t, 6010)).toContain('100');
+});
+
+it('the rules of a match in a line', () => {
+  const t = hu();
+  const sum = (s: Partial<MatchSettings>, sport: Sport = 'foosball') => settingsSummary(t, { ...rules, ...s }, sport);
+  expect(sum({})).toBe(t('tn_sum_goals', { n: 10 }));
+  expect(sum({ winBy: 2, winningSets: 3, allowDraw: true }).split(', ')).toHaveLength(4);
+  expect(sum({ scoring: 'quick', winBy: 2, winningSets: 3 })).toBe(t('tn_sum_quick'));
+});
+
+it('a side’s names; one that is gone is a question mark', () => {
+  const tn = { participants: [{ id: 'a', name: 'Anna' }] } as never;
+  expect(sideName(tn, { participantIds: ['a', 'b'] } as never)).toBe('Anna & ?');
+});
+
+it('what the keys are put together from has a text in every language', () => {
+  for (const { code } of LANGS) {
+    const t = tOf(code);
+    const texts = [
+      ...['free', 'busy', 'locked', 'pending', 'offered', 'closed'].map((s) => t(stateKey(s))),
+      ...LOCK_REASONS.map((r) => t(lockKey(r))),
+      ...(['elimination', 'double_elimination', 'round_robin'] as const).flatMap((m) => [modeLabel(t, m), modeDesc(t, m)]),
+      ...(['single', 'fixed_pairs', 'draw_pairs', 'rotating'] as const).map((f) => formationLabel(t, f)),
+    ];
+    for (const x of texts) expect(x, code).not.toMatch(/^[a-z]+_[a-z_]+$/);
+  }
+});

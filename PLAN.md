@@ -744,16 +744,20 @@ Böngészős tesztek fontossági sorrendben; zárójelben a mostani elágazás-l
 5. **Fiók:** regisztráció a levélben kapott linkkel, jelszócsere, adatletöltés, fióktörlés (`Auth` 24%, `Profile` 21%).
 6. **QR-olvasó** hamis kameraképpel (`Scanner` 0%), visszajelzés képpel, jogi oldalak.
 
-Mellettük:
+   **A 4–6. pont kész:** 13 új böngészős teszt (`account`, `admin`, `scanner`). A `src/` most 85% sor / 79% elágazás; a kitűzött 90% / 80%-tól a sorok még elmaradnak.
+
+Mellettük (**kész**: `look.e2e.ts`, `tests/ui/words.test.ts`, WebKit a CI-ben):
 
 - **Segédfüggvények** vitesttel, böngésző nélkül: `links.ts`, `format.ts`, `words.ts`, `labels.ts`.
 - **Mind a 16 nyelv** telefonméretben a fő oldalakon: nem lóg ki semmi, nincs hiányzó szöveg. (A négy új nyelvnél kézzel már megtörtént.)
 - **Akadálymentesség:** `axe` a fő oldalakon világos és sötét témában.
-- **Safari (WebKit)** a foglalás és a pult tesztjeire, mert az iPhone-os játékosok ezt használják; a többi marad Chromiumon.
+- **Safari (WebKit)** a foglalás és a pult tesztjeire, mert az iPhone-os játékosok ezt használják; a többi marad Chromiumon. A QR-olvasó sem fut WebKiten, mert ott az utánzott kamera képe néha megáll.
+
+Az akadálymentességi teszt hibákat talált, javítva: a halvány szöveg a világos és a Tornado témában nem volt elég kontrasztos; a játék formátumának, játékosainak és pontszámának mezői név nélkül voltak a képernyőolvasóknak; az egyenes kieséses ágrajzot billentyűzettel nem lehetett görgetni.
 
 ### 23.6 A kiadás után
 
-- A `health.yml` mellé kiadás utáni ellenőrzés az élő oldalon, csak olvasással: a kezdőlap betölt, az új fájlok kint vannak, az admin végpontok 401-et adnak. Most ezt kézzel nézzük.
+- A `health.yml` mellé kiadás utáni ellenőrzés az élő oldalon, csak olvasással: a kezdőlap betölt, az új fájlok kint vannak, az admin végpontok 401-et adnak. **Kész:** `tests/live.mjs`, a `deploy.yml` végén fut. Az élesben futó verzióra 15 percet vár. A mostani élő oldalon kézzel kipróbálva; a CI-ben az első feltöltéskor fut először.
 
 ### 23.7 Ütemezés
 
@@ -763,9 +767,9 @@ Mellettük:
 | 2 | 23.3 szerver | 60, plusz a mátrix | `server/` 100% / 95% |
 | 3 | 23.4 szabályok | 35 | `shared/` 100% / 95% |
 | 4 | 23.5 1–3. pont | 14 böngészős (kész) | `src/` 69% / 65% |
-| 5 | 23.5 többi, 23.6 | 20 böngészős | `src/` 90% / 80% |
+| 5 | 23.5 többi, 23.6 | 20 böngészős, 5 egységteszt (kész) | `src/` 85% / 79% |
 
-A böngészős tesztek most 3,2 percig futnak. 5 perc felett két részre bontva, párhuzamosan futnának a CI-ben.
+A 69 böngészős teszt egymás után kb. 7 perc, ezért a CI-ben párhuzamosan futnak: két részben Chromiumon (2,5 és 4 perc) és külön WebKiten.
 
 ### 23.8 A két terv sorrendje
 
@@ -773,4 +777,4 @@ A böngészős tesztek most 3,2 percig futnak. 5 perc felett két részre bontva
 2. 23. 1. köre: a MySQL-tesztek védik a 22.1 adatbázis-módosításait – kész.
 3. 22.1 – kész.
 4. 23. 2. és 3. köre – kész.
-5. 22.2 – kész; 23. 4. köre – kész; utána az 5. köre.
+5. 22.2 – kész; 23. 4. és 5. köre – kész.

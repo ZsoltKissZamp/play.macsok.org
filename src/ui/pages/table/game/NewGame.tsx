@@ -24,8 +24,8 @@ export function NewGame({ g, sport, busy, onSave }: { g: GameRes; sport: Sport; 
   if (g.players.length < size * 2) return <p className="muted small">{t('gm_need_players', { n: size * 2 })}</p>;
   const chosen = [...a, ...b].filter(Boolean);
   const ready = chosen.length === size * 2 && new Set(chosen).size === chosen.length && sa !== '' && sb !== '';
-  const pick = (list: string[], set: (x: string[]) => void, i: number) => (
-    <select key={i} value={list[i]} onChange={(e) => set(list.map((x, j) => (j === i ? e.target.value : x)))}>
+  const pick = (side: string, list: string[], set: (x: string[]) => void, i: number) => (
+    <select key={i} aria-label={size > 1 ? `${side} ${i + 1}` : side} value={list[i]} onChange={(e) => set(list.map((x, j) => (j === i ? e.target.value : x)))}>
       <option value="">{t('gm_choose')}</option>
       {g.players.map((p) => (
         <option key={p.key} value={p.key} disabled={chosen.includes(p.key) && list[i] !== p.key}>
@@ -43,8 +43,8 @@ export function NewGame({ g, sport, busy, onSave }: { g: GameRes; sport: Sport; 
     setA(x);
     setB(y);
   };
-  const score = (v: string, set: (s: string) => void) => (
-    <input autoComplete="off" type="number" inputMode="numeric" min={0} max={99} value={v} placeholder={String(targetOf(sport))} onChange={(e) => set(e.target.value)} />
+  const score = (side: string, v: string, set: (s: string) => void) => (
+    <input autoComplete="off" aria-label={`${side}: ${t('tn_col_points')}`} type="number" inputMode="numeric" min={0} max={99} value={v} placeholder={String(targetOf(sport))} onChange={(e) => set(e.target.value)} />
   );
   return (
     <form
@@ -71,13 +71,13 @@ export function NewGame({ g, sport, busy, onSave }: { g: GameRes; sport: Sport; 
       <div className="gm-sides">
         <fieldset className="stack">
           <legend>{t('gm_side_a')}</legend>
-          {a.map((_, i) => pick(a, setA, i))}
-          {score(sa, setSa)}
+          {a.map((_, i) => pick(t('gm_side_a'), a, setA, i))}
+          {score(t('gm_side_a'), sa, setSa)}
         </fieldset>
         <fieldset className="stack">
           <legend>{t('gm_side_b')}</legend>
-          {b.map((_, i) => pick(b, setB, i))}
-          {score(sb, setSb)}
+          {b.map((_, i) => pick(t('gm_side_b'), b, setB, i))}
+          {score(t('gm_side_b'), sb, setSb)}
         </fieldset>
       </div>
       <button className="btn btn-primary self-start" disabled={busy || !ready}>

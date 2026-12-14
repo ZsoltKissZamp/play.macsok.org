@@ -3,6 +3,7 @@ import { canEditMatch } from '../../../shared/engine/tournament';
 import type { Match, Tournament } from '../../../shared/engine/types';
 import { type T, useT } from '../../i18n';
 import { ResultEditor } from './ResultEditor';
+import { modeLabel } from './labels';
 import { isMine, type MatchProps } from './matches';
 import { sideName } from './words';
 
@@ -99,7 +100,8 @@ export function Bracket(props: MatchProps) {
       {bracketSections(tn, t).map((sec) => (
         <div key={sec.title}>
           {sec.title && <h3 className="bracket-title">{sec.title}</h3>}
-          <div className="bracket">
+          {/* Reachable with the keyboard too: the arrows scroll it. */}
+          <div className="bracket" tabIndex={0} role="group" aria-label={sec.title || modeLabel(t, tn.mode)}>
             {sec.cols.map((col, i) => (
               <div key={i} className="col">
                 <h3>{col.title}</h3>

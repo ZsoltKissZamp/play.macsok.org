@@ -9,7 +9,7 @@ export const FORMAT_KEYS: Record<GameFormat, Key> = { singles: 'gm_singles', dou
 export function FormatSelect({ value, onChange, disabled }: { value: GameFormat; onChange: (f: GameFormat) => void; disabled?: boolean }) {
   const t = useT();
   return (
-    <select name="format" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as GameFormat)}>
+    <select name="format" aria-label={t('gm_format')} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as GameFormat)}>
       {GAME_FORMATS.map((f) => (
         <option key={f} value={f}>
           {t(FORMAT_KEYS[f])}

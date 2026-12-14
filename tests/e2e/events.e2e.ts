@@ -375,7 +375,7 @@ test('the admins’ users, five on a page', async ({ as }) => {
   const first = await cards.first().innerText();
   await admin.getByRole('button', { name: 'Következő oldal' }).click();
   await expect(admin.getByRole('button', { name: '2. oldal' })).toHaveAttribute('aria-current', 'page');
-  await expect(cards).not.toHaveCount(5);
+  await expect(cards.first()).not.toHaveText(first, { useInnerText: true });
   expect(await cards.allInnerTexts()).not.toContain(first);
   await admin.getByLabel('Oldalanként').selectOption('10');
   await expect(cards.first()).toHaveText(/Lapozó/);

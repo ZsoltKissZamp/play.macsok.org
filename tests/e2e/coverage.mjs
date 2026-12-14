@@ -12,7 +12,7 @@ const dist = 'coverage/e2e-build';
 rmSync(outputDir, { recursive: true, force: true });
 let code = run(['vite', 'build', '--outDir', dist, '--sourcemap', 'inline', '--logLevel', 'warn']) || run(['esbuild', 'server/main.ts', '--bundle', '--platform=node', '--target=node20', '--format=cjs', '--outfile=dist-server/app.js', '--log-level=warning']);
 if (code === 0) {
-  code = run(['playwright', 'test', ...process.argv.slice(2)], { E2E_DIST: dist, E2E_COVERAGE: outputDir });
+  code = run(['playwright', 'test', '--project', 'chromium', ...process.argv.slice(2)], { E2E_DIST: dist, E2E_COVERAGE: outputDir });
   await new CoverageReport({
     name: 'MACSOK Play – src/',
     outputDir,

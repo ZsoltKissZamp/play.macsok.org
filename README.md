@@ -84,7 +84,7 @@ Minden teszt a `tests/` mappában van, csoportonként: `api/` (a szerver végpon
 
 Valódi adatbázison: `npm run test:db` (Docker kell hozzá). Elindít egy eldobható MariaDB-t a memóriában, csak erről a gépről elérhető porton, lefuttatja rajta a tároló és az API tesztjeit, majd törli; az éles adatbázishoz nem nyúl. Más változattal: `DB_IMAGE=mysql:8.4 npm run test:db`. A `npm run coverage` ugyanígy az összes vitest-tesztet futtatja, és méri a `shared/` és a `server/` lefedettségét (részletesen: `coverage/index.html`); ha a `vite.config.ts`-ben megadott korlát alá esik, hibával áll le. A GitHub is ezt futtatja feltöltéskor. Az új tárolóműveletek tesztje a `tests/storage/contract.ts`-be kerül: az mindkét tárolón lefut.
 
-A böngészős tesztek saját szervert indítanak (3977-es port, `E2E_PORT`) friss adatokkal egy ideiglenes mappában; a dev szervert és a `server-data.json`-t nem érintik. Első használat előtt egyszer: `npx playwright install --only-shell chromium`. A GitHub is lefuttatja őket feltöltéskor: ha valamelyik elbukik, az új verzió nem kerül ki.
+A böngészős tesztek saját szervert indítanak (3977-es port, `E2E_PORT`) friss adatokkal egy ideiglenes mappában; a dev szervert és a `server-data.json`-t nem érintik. Első használat előtt egyszer: `npx playwright install --only-shell chromium`. A GitHub is lefuttatja őket feltöltéskor: ha valamelyik elbukik, az új verzió nem kerül ki. Ott párhuzamosan futnak: két részben Chromiumon, és a foglalás, a pult meg a játék tesztjei WebKiten is (az iPhone-ok böngészője). Helyben a WebKit csak kérésre: `npx playwright install --with-deps webkit`, majd `E2E_WEBKIT=1 npx playwright test --project webkit`.
 
 Helyi tesztadatok (admin, pultos, két játékos, egy helyszín három asztallal): `npm run seed`, utána indítsd újra a `dev:server`-t. A belépések: `admin@example.com`, `pult@example.com`, `jatekos@example.com`, `user@example.com`, a jelszó mind a négy fióknál `jelszo123`.
 
@@ -118,6 +118,8 @@ Környezeti változók:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | „Folytatás Google-fiókkal”: Google Cloud → Google Auth Platform → Clients (Web application), átirányítási cím: `https://play.macsok.org/api/auth/google/callback`. Nélkülük a gomb nem jelenik meg. |
 
 Ezután: **Node.js aktivieren**, és minden deploy után **App neu starten**. Ellenőrzés: `https://play.macsok.org/api/health` → `{"ok":true}`.
+
+A kiadás végén a GitHub maga is megnézi az élő oldalt (`tests/live.mjs`), csak olvasással: az új verzió fut-e, minden fájl a most kiadott-e, és az admin végpontok belépés nélkül zárva vannak-e. Az új verzióra legfeljebb 15 percet vár. Ha addig nem indul el (például elmaradt az újraindítás), a futás piros lesz, de a kiadott fájlok a `deploy` ágon maradnak. Kézzel: `node tests/live.mjs <a deploy ág mappája>`.
 
 Óránkénti teendők (esemény-emlékeztető 24 órával a kezdés előtt, a lejárt naplók, visszajelzések, hibafotók és lokális becenevek törlése): a futó szerver magától elvégzi őket, indulás után az első alkalommal fél percen belül. Ütemezett feladat nem kell hozzá. Ha senki nem használja az appot, a tárhely leállíthatja a szervert, és ilyenkor a teendők a következő látogatásig várnak; a pontos emlékeztetőkhöz rendszeresen kell hívni a `https://play.macsok.org/api/health` címet (kulcs nem kell hozzá). Ezt a [health.yml](.github/workflows/health.yml) GitHub-munkafolyamat óránként megteszi, és ha az oldal nem válaszol, a GitHub e-mailt küld. Kívülről is indítható: `https://play.macsok.org/api/cron?key=<CRON_SECRET>`; többszöri hívás sem küld kétszer emlékeztetőt.
 

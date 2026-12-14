@@ -1,6 +1,6 @@
 // Browser tests of the built app (npm run e2e). They start their own server with fresh data in a
 // temporary folder: the dev server and its server-data.json are not touched.
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.E2E_PORT ?? 3977);
 const URL = `http://localhost:${PORT}`;
@@ -24,6 +24,15 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  projects: [
+    { name: 'chromium' },
+    // The iPhones' browser, for what a player and the bar do most. Not the scanner: the pretended
+    // camera's picture stops now and then there. It needs system libraries
+    // (npx playwright install --with-deps webkit), so here only when asked for: E2E_WEBKIT=1.
+    ...(process.env.CI || process.env.E2E_WEBKIT
+      ? [{ name: 'webkit', testMatch: /(booking|bar|game)\.e2e\.ts/, use: { ...devices['iPhone 14'], viewport: { width: 390, height: 850 } } }]
+      : []),
+  ],
   webServer: {
     command: 'node tests/e2e/server.mjs',
     env: { PORT: String(PORT) },

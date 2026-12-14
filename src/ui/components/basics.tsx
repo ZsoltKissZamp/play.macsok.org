@@ -64,5 +64,5 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function Loading() {
   const t = useT();
-  return <p className="muted">{t('loading')}</p>;
+  return <p className="muted loading">{t('loading')}</p>;
 }

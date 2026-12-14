@@ -1,7 +1,12 @@
 // The seeded people (server/seed.ts), each with their own browser, logged in. A page that throws,
 // or an answer of the server's that says it failed (5xx), fails the test.
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test as base, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import qrcode from 'qrcode-generator';
 import { TERMS_VERSION } from '../../shared/account/legal';
+import { RULES_VERSION } from '../../shared/types';
 import type { BarRes } from '../../shared/api';
 
 export type Who = 'admin' | 'pult' | 'jatekos' | 'user' | 'guest';
@@ -141,4 +146,57 @@ export function sayYes(page: Page): string[] {
     void d.accept();
   });
   return asked;
+}
+
+let people = 0;
+/** Somebody new, signed up through the API on a guest's page: for what would change the seeded ones. Signing up is limited per address, so each has their own. */
+export async function newPerson(guest: Page, name: string) {
+  const n = ++people;
+  await guest.context().setExtraHTTPHeaders({ 'x-forwarded-for': `10.2.${test.info().workerIndex % 250}.${n}` });
+  const email = `${name.toLowerCase().replace(/[^a-z]/g, '')}.${test.info().workerIndex}.${n}@example.com`;
+  await call(guest, 'POST', '/auth/register', { name, email, password: 'jelszo123', lang: 'hu', ageOk: true, acceptTerms: true });
+  await call(guest, 'POST', '/rules/accept', { version: RULES_VERSION });
+  return email;
+}
+
+/** The link in the newest email to this address; `param`: which kind (?verify=, ?reset=). */
+export async function mailedLink(to: string, param: string): Promise<string> {
+  const file = join(tmpdir(), `play-e2e-${process.env.E2E_PORT ?? 3977}.log`);
+  let link = '';
+  await expect(() => {
+    const mail = readFileSync(file, 'utf8').split(`play: mail to ${to}: `).at(-1)!.split('play: mail to ')[0];
+    link = mail.match(new RegExp(`https?://\\S+[?&]${param}=\\S+`))?.[0] ?? '';
+    expect(link).not.toBe('');
+  }).toPass();
+  return link;
+}
+
+/** A camera for the page (before it is opened) that sees what showQr() holds up to it. */
+export async function fakeCamera(page: Page) {
+  await page.addInitScript(() => {
+    const c = document.createElement('canvas');
+    c.width = 640;
+    c.height = 480;
+    const g = c.getContext('2d')!;
+    const w = window as unknown as { seen: boolean[][] };
+    w.seen = [];
+    // Painted again and again: a canvas that does not change gives no new frames.
+    setInterval(() => {
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, 640, 480);
+      g.fillStyle = '#000';
+      const px = Math.floor(400 / (w.seen.length || 1));
+      w.seen.forEach((row, y) => row.forEach((dark, x) => dark && g.fillRect(120 + x * px, 40 + y * px, px, px)));
+    }, 50);
+    navigator.mediaDevices.getUserMedia = async () => c.captureStream(20);
+  });
+}
+/** Holds this text's QR code up to the fake camera; an empty text: nothing. */
+export async function showQr(page: Page, text: string) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  if (text) qr.make();
+  const n = text ? qr.getModuleCount() : 0;
+  const rows = Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => qr.isDark(y, x)));
+  await page.evaluate((r) => void ((window as unknown as { seen: boolean[][] }).seen = r), rows);
 }
