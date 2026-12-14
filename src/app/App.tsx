@@ -25,13 +25,12 @@ const { ScreenPage, TournamentPage, TournamentWizardPage } = pages(() => import(
 const { ProfilePage } = pages(() => import('../ui/pages/account/Profile'));
 const { StatsPage } = pages(() => import('../ui/pages/account/Stats'));
 
-export function App() {
+/** `me`: the first look at who is logged in, under way since the start (main.tsx). */
+export function App({ me }: { me: Promise<unknown> }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    refreshMe()
-      .catch(() => undefined)
-      .finally(() => setReady(true));
-  }, []);
+    void me.then(() => setReady(true));
+  }, [me]);
   return (
     <HashRouter>
       <Header />

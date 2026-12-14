@@ -60,11 +60,12 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
     let hit = rankingCache.get(key);
     if (!hit || t - hit.at >= MIN) {
       const from = period === 'month' ? monthStart(t, doc.hours?.tz ?? timeZone) : undefined;
-      const [users, events, games] = await Promise.all([
-        storage.listUsers(undefined, 10_000),
+      const [events, games] = await Promise.all([
         storage.listPlayEvents({ locationId: doc.id, ...(from === undefined ? {} : { startsFrom: from - EVENT_MAX_MS }) }),
         storage.listGames({ locationId: doc.id, from }),
       ]);
+      const played = new Set([...games.flatMap((g) => g.userIds), ...events.flatMap((ev) => ev.tournaments ?? []).flatMap((x) => x.participants.flatMap((p) => p.playerIds))]);
+      const users = await storage.getUsers([...played]);
       const listed = new Map(users.filter((x) => x.rankingAt && x.status !== 'banned' && !L.bannedHere(doc, x.id)).map((x) => [x.id, x]));
       const rows = rankingOf([...listed.keys()], events.filter((ev) => !ev.deletedAt), games, from).slice(0, RANKING_ROWS).map(({ userId, ...r }) => {
         const { name, avatarId } = listed.get(userId)!;

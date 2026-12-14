@@ -58,9 +58,9 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
   });
 
   app.get('/api/events/:id', async (c) => {
-    const { ev, u } = await loadEvent(c);
+    const { ev, doc, u } = await loadEvent(c);
     if (u) await noteVisit(ev.locationId, u.id);
-    return c.json(await eventRes(ev.id, u, linkOk(ev, c.req.query('i'))));
+    return c.json(await eventRes({ ev, doc }, u, linkOk(ev, c.req.query('i'))));
   });
 
   app.post('/api/events', async (c) => {

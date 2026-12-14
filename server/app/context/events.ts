@@ -95,9 +95,15 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
   /** Puts the event's hold on its tables (or takes it off) in the location's document. */
   const syncHold = (ev: PlayEvent) => update(ev.locationId, (doc) => E.applyHold(doc, ev));
 
-  async function eventRes(id: Id, u: User | null, withLink = false): Promise<PlayEventRes> {
-    const ev = (await storage.getPlayEvent(id)) ?? fail('err_not_found', 404);
-    const doc = await loadDoc(ev.locationId);
+  /** An event with its location as they are now; not read again where the request has just read them. */
+  async function current(x: Id | { ev: PlayEvent; doc: LocationDoc }): Promise<{ ev: PlayEvent; doc: LocationDoc }> {
+    if (typeof x !== 'string') return x;
+    const ev = (await storage.getPlayEvent(x)) ?? fail('err_not_found', 404);
+    return { ev, doc: await loadDoc(ev.locationId) };
+  }
+
+  async function eventRes(x: Parameters<typeof current>[0], u: User | null, withLink = false): Promise<PlayEventRes> {
+    const { ev, doc } = await current(x);
     const view = E.eventView(ev, doc, u?.id ?? null, runsEvent(u, ev, doc), now(), withLink);
     return { event: { ...view, cup: C.cupView(ev, doc, now()), canSetResultConfirm: canSetResultConfirm(u, doc) }, serverNow: now() };
   }
@@ -125,9 +131,8 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
         (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, timeZone), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
         12 * 3600,
       );
-    for (const id of new Set(userIds)) {
-      const u = await storage.getUser(id);
-      if (!u || u.status === 'banned') continue;
+    for (const u of await storage.getUsers([...new Set(userIds)])) {
+      if (u.status === 'banned') continue;
       const m = eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone);
       try {
         await mailer({ to: u.email, ...m });
@@ -139,5 +144,5 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
 
   const ids = (ps: Participant[]) => ps.map((p) => p.userId);
 
-  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, syncHold, eventRes, logEvent, mailEvent, ids };
+  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, syncHold, current, eventRes, logEvent, mailEvent, ids };
 }

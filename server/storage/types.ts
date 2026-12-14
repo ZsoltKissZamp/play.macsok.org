@@ -34,6 +34,10 @@ export interface Storage {
   /** False if the email is taken. */
   createUser(u: User): Promise<boolean>;
   getUser(id: Id): Promise<User | null>;
+  /** These users, in this order; the ones that do not exist are left out. */
+  getUsers(ids: Id[]): Promise<User[]>;
+  /** Who works at this location: its bar users (barOf) and local admins (managerOf); newest first. */
+  usersOfLocation(locationId: Id): Promise<User[]>;
   getUserByEmail(email: string): Promise<User | null>;
   getUserByGoogle(sub: string): Promise<User | null>;
   updateUser(id: Id, fn: (u: User) => User): Promise<User | null>;

@@ -32,15 +32,15 @@ import type { Ctx } from '../../context';
 export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   const {
     cfg, storage, mailer, now, admins, roleOf, isAdmin, log, needActive, loadDoc, update, needAdmin, needLocalAdmin,
-    recheckHours, timeZone, adminRes, visitorsOf, adminChange,
+    recheckHours, timeZone, names, adminRes, visitorsOf, adminChange,
   } = ctx;
 
   app.get('/api/admin/locations/:id/users', async (c) => {
     const doc = await loadDoc(c.req.param('id'), true);
     const by = await needLocalAdmin(c, doc);
     const seen = await visitorsOf(doc);
-    const users = await storage.listUsers(undefined, 10_000);
-    const names = new Map(users.map((u) => [u.id, u.name]));
+    const users = await storage.getUsers([...seen.keys()]);
+    const banners = await names((doc.bans ?? []).map((b) => b.by));
     const q = (c.req.query('q') ?? '').trim().toLocaleLowerCase();
     const list = users
       .filter((u) => seen.has(u.id) && (!q || u.name.toLocaleLowerCase().includes(q)))
@@ -51,7 +51,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
           name: u.name,
           ...(u.avatarId ? { avatarId: u.avatarId } : {}),
           lastSeen: seen.get(u.id)!,
-          ...(ban ? { bannedHere: { note: ban.note, at: ban.at, byName: names.get(ban.by) } } : {}),
+          ...(ban ? { bannedHere: { note: ban.note, at: ban.at, byName: banners.get(ban.by) } } : {}),
           bannedEverywhere: u.status === 'banned',
           locked: isAdmin(u) || !!u.managerOf?.includes(doc.id) || u.id === by.id,
         };

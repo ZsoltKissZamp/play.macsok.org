@@ -29,6 +29,8 @@ export interface AppConfig {
   /** For the tests: Google's token endpoint. */
   fetch?: typeof fetch;
   now?: () => number;
+  /** The release that runs (the commit), for /api/health. */
+  version?: string;
 }
 
 export const SESSION_COOKIE = 'play_s';

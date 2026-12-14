@@ -53,6 +53,18 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect(await s.createUser(aUser('a2', { email: 'a@x.hu' }))).toBe(true);
     });
 
+    it('several users at once, in the order asked; and those who work at a location', async () => {
+      const s = await make();
+      await s.createUser(aUser('a', { createdAt: 1, barOf: ['l1', 'l2'] }));
+      await s.createUser(aUser('b', { createdAt: 2, managerOf: ['l1'] }));
+      await s.createUser(aUser('c', { createdAt: 3, source: { kind: 'table', locationId: 'l1', at: 1 } }));
+      await s.createUser(aUser('d', { createdAt: 4, managerOf: ['l11'] }));
+      expect(ids(await s.getUsers(['c', 'nobody', 'a']))).toEqual(['c', 'a']);
+      expect(await s.getUsers([])).toEqual([]);
+      expect(ids(await s.usersOfLocation('l1'))).toEqual(['b', 'a']);
+      expect(ids(await s.usersOfLocation('l_'))).toEqual([]);
+    });
+
     it('changes of one user at the same time are all kept', async () => {
       const s = await make();
       await s.createUser(aUser('a', { sessionVersion: 0 }));

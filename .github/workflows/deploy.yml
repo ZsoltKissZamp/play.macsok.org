@@ -47,6 +47,7 @@ jobs:
         run: |
           mkdir deploy
           cp dist-server/app.js deploy/app.js
+          echo "${GITHUB_SHA::7}" > deploy/version.txt
           cp -r dist deploy/public
           printf '<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=public/"><a href="public/">MACSOK Play</a>\n' > deploy/index.html
       - name: Push to the deploy branch

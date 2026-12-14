@@ -5,7 +5,7 @@ import { upgradeDoc } from '../../shared/logic';
 import type { EventKind, Feedback, Game, LocationDoc, LogEvent, PlayEvent, CustomSport, TableType, User } from '../../shared/types';
 import { docCache } from '../docCache';
 import type { Storage, StoredImage } from './types';
-import { likeEscape, norm } from './util';
+import { likeEscape, norm, worksAt } from './util';
 
 export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> {
   const pool = mysql.createPool({ ...config, connectionLimit: 5, charset: 'utf8mb4' });
@@ -169,6 +169,17 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     async getUser(id) {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE id = ?', [id]);
       return rows.length ? userOf(rows[0]) : null;
+    },
+    async getUsers(ids) {
+      if (!ids.length) return [];
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE id IN (?)', [ids]);
+      const found = new Map(rows.map(userOf).map((u) => [u.id, u]));
+      return ids.flatMap((id) => found.get(id) ?? []);
+    },
+    async usersOfLocation(id) {
+      // The database narrows it to those whose row mentions the location; where it does is looked at here.
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE data LIKE ? ORDER BY created_at DESC', [`%"${likeEscape(id)}"%`]);
+      return rows.map(userOf).filter((u) => worksAt(u, id));
     },
     async getUserByEmail(email) {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE email = ?', [norm(email)]);

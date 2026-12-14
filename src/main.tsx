@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { getLang, loadLang } from './i18n';
+import { refreshMe } from './api';
 import { reloadOnNewVersion } from './app/newVersion';
 import { App } from './app/App';
 import { routeOf } from './app/links';
@@ -18,13 +19,16 @@ reloadOnNewVersion();
 document.documentElement.lang = getLang();
 initTheme();
 
+// Who is logged in: asked together with the language, not after it.
+const me = refreshMe().catch(() => undefined);
+
 // Only the language in use is downloaded; render once it is here (or failed to arrive).
 void loadLang(getLang())
   .catch(() => undefined)
   .then(() =>
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
-        <App />
+        <App me={me} />
       </StrictMode>,
     ),
   );

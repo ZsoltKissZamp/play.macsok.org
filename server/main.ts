@@ -13,7 +13,7 @@
 //   PUSH           – 'log': print the notifications' addresses instead of sending them (the tests)
 //   PORT           – default 3002 (Passenger sets its own)
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -45,7 +45,13 @@ async function main() {
     secret = env.DATA_FILE ? `dev:${env.DATA_FILE}` : randomBytes(32).toString('hex');
   }
 
+  const here = typeof __dirname === 'undefined' ? process.cwd() : __dirname;
+  // Written beside app.js by the release (.github/workflows/deploy.yml).
+  const versionFile = join(here, 'version.txt');
+  const version = existsSync(versionFile) ? readFileSync(versionFile, 'utf8').trim().slice(0, 40) : undefined;
+
   const app = createApp({
+    version,
     storage,
     secret,
     mailer: createMailer(env),
@@ -63,7 +69,6 @@ async function main() {
   });
 
   // The web server normally serves public/ itself; this is the fallback.
-  const here = typeof __dirname === 'undefined' ? process.cwd() : __dirname;
   const publicDir = join(here, 'public');
   if (existsSync(join(publicDir, 'index.html'))) {
     const root = relative(process.cwd(), publicDir) || '.';

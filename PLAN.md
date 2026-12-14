@@ -603,6 +603,10 @@ Döntések:
 4. **Dupla beolvasás:** az esemény és a verseny lekérése kétszer kéri el ugyanazt az eseményt és helyszínt. A már betöltöttet kell továbbadni.
 5. **Nevek egyenként:** a `names()` hibajelentésenként külön lekérést indít. Helyette egy `getUsers(ids)`.
 
+**Kész (2026-12-14):** mind az öt. Új tárolóműveletek: `getUsers(ids)` és `usersOfLocation(locationId)` (a `listStaff` helyett); ezeket használja a látogatók listája, a ranglista, a levelek és az értesítések küldése is. Az esemény és a verseny lekérése 5 helyett 3 adatbázis-művelet. A tömörítés a `middleware.ts`-ben van, 1 kB-tól, csak JSON-ra. Az olvasások számát a `tests/api/queries.test.ts` őrzi. A `/api/health` a futó kiadást is megmondja (`version`, a kiadáskor írt `version.txt`-ből).
+
+Mérés helyi szerveren, amely a fájlokat tömörítetlenül adja (ezért a számok nagyobbak, mint élesben): lassú 4G 4,11 → 3,62 mp, gyors 4G 0,96 → 0,85 mp.
+
 ### 22.2 Második kör: kevesebb ismétlődő kérés
 
 6. **„Nem változott” válasz mindenhol.** A verseny- és a kivetítőoldal már tudja (`unchanged`); ugyanez kell az eseményhez, a pulthoz, az asztalhoz és a helyszínhez. Egységesen, ETag-gel és 304-gyel, nem végpontonként külön megoldással.
@@ -618,7 +622,7 @@ Döntések:
 ### 22.4 Amit a tárhelyen kell megnézni (kód nélkül)
 
 - **HTTP/2:** az élő oldal HTTP/1.1-en válaszol. A Pleskben bekapcsolható lehet, a tárhelytől függ.
-- **Látogatói IP-cím:** a kéréskorlát (`authLimit`, `mailLimit`) az `X-Forwarded-For` utolsó elemére épül, és nginxet feltételez a szerver előtt; az élő oldal fejléce viszont Apache-ot mutat. Ha a cím hibás, vagy mindenki egy közös korlátot kap, vagy a korlát megkerülhető. Ellenőrzés: a Profil → „Adataim letöltése” fájlban a legutóbbi `terms_accept` vagy `rules_accept` sor `ip` mezője a saját nyilvános címed-e. **Ez biztonsági kérdés, a többi előtt érdemes megnézni.**
+- **Látogatói IP-cím (megnézve 2026-12-14, rendben: a naplóban látogatónként különböző nyilvános címek vannak):** a kéréskorlát (`authLimit`, `mailLimit`) az `X-Forwarded-For` utolsó elemére épül, és nginxet feltételez a szerver előtt; az élő oldal fejléce viszont Apache-ot mutat. Ha a cím hibás, vagy mindenki egy közös korlátot kap, vagy a korlát megkerülhető. Ellenőrzés: a Profil → „Adataim letöltése” fájlban a legutóbbi `terms_accept` vagy `rules_accept` sor `ip` mezője a saját nyilvános címed-e. 
 
 ### 22.5 Amit nem érdemes
 
@@ -718,8 +722,8 @@ A böngészős tesztek most 2,1 percig futnak. 5 perc felett két részre bontva
 
 ### 23.8 A két terv sorrendje
 
-1. Az IP-cím ellenőrzése (22.4).
-2. 23. 1. köre: a MySQL-tesztek védik a 22.1 adatbázis-módosításait.
-3. 22.1.
+1. Az IP-cím ellenőrzése (22.4) – kész.
+2. 23. 1. köre: a MySQL-tesztek védik a 22.1 adatbázis-módosításait – kész.
+3. 22.1 – kész.
 4. 23. 2–3. köre.
 5. 22.2, utána 23. 4–5. köre.

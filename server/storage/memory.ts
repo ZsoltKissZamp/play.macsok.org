@@ -5,7 +5,7 @@ import { upgradeDoc } from '../../shared/logic';
 import type { Feedback, Game, Id, LocationDoc, LogEvent, PlayEvent, CustomSport, TableType, User } from '../../shared/types';
 import { deepFreeze } from '../docCache';
 import type { Storage, StoredImage } from './types';
-import { norm } from './util';
+import { norm, worksAt } from './util';
 
 export function memoryStorage(file?: string): Storage {
   let users = new Map<Id, User>();
@@ -89,6 +89,15 @@ export function memoryStorage(file?: string): Storage {
     async getUser(id) {
       const u = users.get(id);
       return u ? clone(u) : null;
+    },
+    async getUsers(ids) {
+      return ids.flatMap((id) => (users.has(id) ? [clone(users.get(id)!)] : []));
+    },
+    async usersOfLocation(id) {
+      return [...users.values()]
+        .filter((u) => worksAt(u, id))
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(clone);
     },
     async getUserByEmail(email) {
       const u = [...users.values()].find((x) => norm(x.email) === norm(email));

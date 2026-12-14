@@ -43,9 +43,8 @@ export function push(ctx: ReturnType<typeof base>) {
    */
   async function pushTo(userIds: Iterable<Id>, message: (u: User) => PushMessage, ttl: number) {
     try {
-      for (const id of new Set(userIds)) {
-        const u = await storage.getUser(id);
-        if (!u || u.status === 'banned') continue;
+      for (const u of await storage.getUsers([...new Set(userIds)])) {
+        if (u.status === 'banned') continue;
         const devices = (u.pushDevices ?? []).filter((d) => d.session === u.sessionVersion);
         await Promise.all(devices.map((d) => sendTo(u, d, message(u), ttl)));
       }

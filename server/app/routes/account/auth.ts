@@ -14,7 +14,7 @@ import type { Ctx } from '../../context';
 export function authRoutes(app: Hono, ctx: Ctx) {
   const { cfg, storage, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail } = ctx;
 
-  app.get('/api/health', (c) => c.json({ ok: true }));
+  app.get('/api/health', (c) => c.json({ ok: true, ...(cfg.version ? { version: cfg.version } : {}) }));
 
   /** Where a new user came from (PLAN.md 17): the client's token, with its ids looked up. */
   async function signupSource(x: unknown): Promise<User['source']> {

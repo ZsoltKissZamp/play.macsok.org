@@ -15,7 +15,7 @@ import { body, isStr } from '../../config';
 import type { Ctx } from '../../context';
 
 export function eventDayRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, actionLimit, limit, needUser, loadDoc, runsEvent, loadEvent, needManager, changeEvent, eventRes, logEvent } = ctx;
+  const { current, storage, now, actionLimit, limit, needUser, loadDoc, runsEvent, loadEvent, needManager, changeEvent, eventRes, logEvent } = ctx;
 
   /** "I am here": the player, from the event's QR code, in the check-in window. */
   app.post('/api/events/:id/checkin', async (c) => {
@@ -87,9 +87,8 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     return c.json(await eventRes(old.id, u));
   });
 
-  async function tournamentRes(eventId: Id, tid: Id, u: User | null): Promise<TournamentRes> {
-    const ev = (await storage.getPlayEvent(eventId)) ?? fail('err_not_found', 404);
-    const doc = await loadDoc(ev.locationId);
+  async function tournamentRes(x: Parameters<typeof current>[0], tid: Id, u: User | null): Promise<TournamentRes> {
+    const { ev, doc } = await current(x);
     return {
       tournament: E.tournamentOf(ev, tid),
       event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status, cup: C.cupView(ev, doc, now()) },
@@ -173,9 +172,9 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
   // Who sees the event sees its tournaments (live view for players comes next).
   // Polling sends back the version it has: nothing changed, nothing sent.
   app.get('/api/events/:id/tournaments/:tid', async (c) => {
-    const { ev, u } = await loadEvent(c);
+    const { ev, doc, u } = await loadEvent(c);
     if (c.req.query('v') && c.req.query('v') === String(ev.updatedAt)) return c.json({ unchanged: true, serverNow: now() });
-    return c.json(await tournamentRes(ev.id, c.req.param('tid'), u));
+    return c.json(await tournamentRes({ ev, doc }, c.req.param('tid'), u));
   });
 
   /** The organizer's steps; each runs the engine on the stored tournament. */

@@ -1,10 +1,17 @@
 // Before and after every request: body sizes, security headers, what is due, errors.
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import type { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { Fail } from '../../shared/errors';
 import { MAX_FEEDBACK_IMAGES, MAX_IMAGE_BYTES, MAX_SMALL_IMAGE_BYTES } from '../../shared/types';
 import type { Ctx } from './context';
+
+const gzipAsync = promisify(gzip);
+
+/** Shorter answers are sent as they are. */
+const GZIP_FROM = 1024;
 
 export function middleware(app: Hono, ctx: Ctx) {
   const { catchUp, pushDue } = ctx;
@@ -44,6 +51,19 @@ export function middleware(app: Hono, ctx: Ctx) {
           "manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
       );
     c.header('X-Content-Type-Options', 'nosniff');
+  });
+
+  // The web server packs the files of public/, not these answers: a big tournament is five times smaller.
+  app.use('/api/*', async (c, next) => {
+    await next();
+    if (!c.res.headers.get('Content-Type')?.includes('json')) return;
+    c.header('Vary', 'Accept-Encoding', { append: true });
+    if (!/\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/i.test(c.req.header('accept-encoding') ?? '')) return;
+    const plain = Buffer.from(await c.res.arrayBuffer());
+    const big = plain.length >= GZIP_FROM;
+    c.res = new Response(big ? await gzipAsync(plain) : plain, c.res);
+    c.res.headers.delete('Content-Length');
+    if (big) c.res.headers.set('Content-Encoding', 'gzip');
   });
 
   app.use('/api/*', async (c, next) => {

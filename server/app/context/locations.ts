@@ -107,13 +107,8 @@ export function locations(ctx: ReturnType<typeof base>) {
   }
 
   async function names(ids: Iterable<string | undefined>): Promise<Map<string, string>> {
-    const out = new Map<string, string>();
-    for (const id of new Set(ids)) {
-      if (!id || id === 'bar' || id === 'system' || out.has(id)) continue;
-      const u = await storage.getUser(id);
-      if (u) out.set(id, u.name);
-    }
-    return out;
+    const real = [...new Set(ids)].filter((id): id is string => !!id && id !== 'bar' && id !== 'system');
+    return new Map((await storage.getUsers(real)).map((u) => [u.id, u.name]));
   }
 
   async function reportViews(doc: LocationDoc, events: LogEvent[]): Promise<ReportView[]> {
@@ -130,9 +125,9 @@ export function locations(ctx: ReturnType<typeof base>) {
   }
 
   async function adminRes(doc: LocationDoc, viewer: User): Promise<AdminLocationRes> {
-    const users = await storage.listUsers(undefined, 10_000);
+    const users = await storage.usersOfLocation(doc.id);
     const brief = (u: User) => ({ id: u.id, name: u.name, email: u.email });
-    const owner = doc.createdBy ? users.find((u) => u.id === doc.createdBy) : undefined;
+    const owner = doc.createdBy ? (users.find((u) => u.id === doc.createdBy) ?? (await storage.getUser(doc.createdBy))) : undefined;
     const o = doc.official;
     return {
       location: L.locationView(doc, now(), null, true),
