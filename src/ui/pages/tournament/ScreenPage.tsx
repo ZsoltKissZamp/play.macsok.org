@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { ScreenRes } from '../../../../shared/api';
 import { modeById } from '../../../../shared/engine/modes';
 import type { Tournament } from '../../../../shared/engine/types';
-import { api, noteServerTime } from '../../../api';
+import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { ErrorBox, Loading, Qr } from '../../components';
 import { fmtTime } from '../../lib/format';
@@ -26,7 +26,6 @@ export function ScreenPage() {
     async () => {
       const q = new URLSearchParams({ ...(invite ? { i: invite } : {}), ...(last.current ? { v: String(last.current.version) } : {}) });
       const r = await api<ScreenRes | { unchanged: true; serverNow: number }>('GET', `/events/${encodeURIComponent(id)}/screen?${q}`);
-      noteServerTime(r.serverNow);
       if ('unchanged' in r) return last.current!;
       last.current = r;
       return r;

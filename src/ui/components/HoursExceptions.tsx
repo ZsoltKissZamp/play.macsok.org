@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { clock, dateAt, MAX_HOURS_EXCEPTIONS, MAX_HOURS_NOTE, type HoursException, type OpeningHours } from '../../../shared/location/hours';
 import { serverNow } from '../../api';
 import { useT, type T } from '../../i18n';
+import { useNow } from '../lib/hooks';
 import { fmtDayHours, toMinutes } from './Hours';
 
 /** The day of the week only where it is one day: in a range it says little. */
@@ -13,8 +14,8 @@ function fmtDay(t: T, day: string, single: boolean) {
 
 export function ExceptionList({ hours }: { hours: OpeningHours }) {
   const t = useT();
+  const today = dateAt(useNow(60_000), hours.tz);
   if (!hours.exceptions?.length) return null;
-  const today = dateAt(serverNow(), hours.tz);
   return (
     <>
       <h3>{t('feat_hoursExceptions')}</h3>

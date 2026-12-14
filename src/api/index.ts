@@ -14,12 +14,18 @@ export class ApiError extends Error {
   }
 }
 
+/** The last answers by path: asked again, the server only says when nothing changed ("304"). */
+const answers = new Map<string, { tag: string; json: unknown }>();
+const KEEP_ANSWERS = 30;
+
+/** Asking for what has not changed gives the very same object: a page that has it need not draw again. */
 export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  const had = method === 'GET' ? answers.get(path) : undefined;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(had ? { 'if-none-match': had.tag } : {}) },
       credentials: 'same-origin',
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
     });
@@ -27,14 +33,24 @@ export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: 
     throw new ApiError('err_network', 0);
   }
   let json: unknown = null;
-  try {
-    json = await res.json();
-  } catch {
-    /* not JSON */
-  }
-  if (!res.ok) {
+  if (had && res.status === 304) json = had.json;
+  else
+    try {
+      json = await res.json();
+    } catch {
+      /* not JSON */
+    }
+  if (!res.ok && res.status !== 304) {
     const e = json as { error?: string; params?: Record<string, string | number> } | null;
     throw new ApiError(e?.error ?? 'err_server', res.status, e?.params);
+  }
+  const now = Number(res.headers.get('server-now')) || (json as { serverNow?: unknown } | null)?.serverNow;
+  if (typeof now === 'number') noteServerTime(now);
+  const tag = res.headers.get('etag');
+  if (method === 'GET' && tag && res.status === 200) {
+    answers.delete(path);
+    answers.set(path, { tag, json });
+    if (answers.size > KEEP_ANSWERS) answers.delete(answers.keys().next().value!);
   }
   // Every successful answer about the user refreshes the shared state.
   if (json && typeof json === 'object' && 'barOf' in json && 'serverNow' in json) setMe(json as MeRes);
@@ -50,9 +66,9 @@ let skew = 0; // server clock minus ours
 const listeners = new Set<() => void>();
 
 export function setMe(m: MeRes) {
+  if (m === me) return;
   me = m;
   adoptTheme(m.user?.theme);
-  noteServerTime(m.serverNow);
   listeners.forEach((f) => f());
 }
 export const getMe = () => me;
@@ -60,7 +76,7 @@ export const subscribeMe = (f: () => void) => (listeners.add(f), () => void list
 export const refreshMe = () => api<MeRes>('GET', '/me');
 
 /** Every answer carries the server's time; countdowns use it, not the phone's clock. */
-export function noteServerTime(serverNow: number) {
+function noteServerTime(serverNow: number) {
   skew = serverNow - Date.now();
 }
 export const serverNow = () => Date.now() + skew;

@@ -23,7 +23,8 @@ export function LocationPage() {
   const res = usePoll(() => api<Res>('GET', `/locations/${id}`), [id, me?.user?.id], 15000);
   const act = useAction();
   const loc = res.data?.location;
-  if (res.error) return <ErrorBox error={res.error} />;
+  // A lost connection leaves what is there (a half-filled form too); a location that is gone goes.
+  if (res.error && (!loc || res.error === 'err_not_found')) return <ErrorBox error={res.error} />;
   if (!loc) return <Loading />;
   const mine = loc.intents.find((i) => i.mine);
   // An admin may do both anywhere; a local admin both, a bar user the bar, at their own locations.
@@ -34,6 +35,7 @@ export function LocationPage() {
   return (
     <div className="stack">
       <BackLink to="/" />
+      <ErrorBox error={res.error} />
       <div className="row between">
         <div>
           <h1>

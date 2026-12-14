@@ -595,6 +595,8 @@ Döntések:
 | Adatbázis-műveletek egy esemény vagy verseny lekérésénél | 5, ebből 2 ismétlés | 3 |
 | 32 fős verseny válasza | 21 kB, tömörítetlenül | 4 kB |
 
+Javítás (2026-12-14): a két betöltési idő a főcím megjelenésének rosszul mért ideje (a Playwright ritkuló időközönként néz rá, ezért fél másodperces lépcsőkben mért). Az oldal saját órájával mérve az élő kezdőlap az első kör után lassú 4G-n 1,6 mp; az utolsó kérés 1,95 helyett 1,76 mp-nél ér véget. Ezentúl így mérünk.
+
 ### 22.1 Első kör: kis munka, biztos nyereség
 
 1. **Párhuzamos indulás.** Most sorban várnak egymásra: fő csomag → nyelvi fájl → `/api/me` → a lista. A `main.tsx` indítsa el a `/api/me` kérést a nyelvi fájllal egyszerre, ne az első kirajzolás után. Becsült nyereség lassú 4G-n 0,2–0,3 mp.
@@ -605,13 +607,17 @@ Döntések:
 
 **Kész (2026-12-14):** mind az öt. Új tárolóműveletek: `getUsers(ids)` és `usersOfLocation(locationId)` (a `listStaff` helyett); ezeket használja a látogatók listája, a ranglista, a levelek és az értesítések küldése is. Az esemény és a verseny lekérése 5 helyett 3 adatbázis-művelet. A tömörítés a `middleware.ts`-ben van, 1 kB-tól, csak JSON-ra. Az olvasások számát a `tests/api/queries.test.ts` őrzi. A `/api/health` a futó kiadást is megmondja (`version`, a kiadáskor írt `version.txt`-ből).
 
-Mérés helyi szerveren, amely a fájlokat tömörítetlenül adja (ezért a számok nagyobbak, mint élesben): lassú 4G 4,11 → 3,62 mp, gyors 4G 0,96 → 0,85 mp.
-
 ### 22.2 Második kör: kevesebb ismétlődő kérés
 
 6. **„Nem változott” válasz mindenhol.** A verseny- és a kivetítőoldal már tudja (`unchanged`); ugyanez kell az eseményhez, a pulthoz, az asztalhoz és a helyszínhez. Egységesen, ETag-gel és 304-gyel, nem végpontonként külön megoldással.
 7. **A `usePoll` ne rajzoljon újra,** ha a válasz ugyanaz, és hálózati hiba után ritkuló időközzel próbálkozzon (most változatlan ütemben kérdez tovább).
 8. **Nyelvi fájl előtöltése:** a szerver helyett a build tegyen az `index.html` mellé egy kis külön szkriptet, amely a mentett vagy a böngésző szerinti nyelv fájlját a fő csomaggal egyszerre kéri. (Beágyazott szkriptet a biztonsági fejléc nem enged.) Becsült nyereség lassú 4G-n 0,3 mp.
+
+**Kész (2026-12-14):** a 6. és a 7.
+
+- Minden `GET` JSON-válasz kap `ETag`-et (a `serverNow` nélkül számolva), és ha a böngésző ugyanazt már ismeri, 304-et; a szerver ideje a `Server-Now` fejlécben jön. Az `api()` ilyenkor ugyanazt az objektumot adja vissza, így a React nem rajzol újra. Ami az órától függ a felületen, az `useNow`-t használjon, ne a lekérdezésre hagyatkozzon. A verseny és a kivetítő `unchanged` válasza megmaradt: ott a szerver a számolást is megspórolja.
+- `usePoll`: elérhetetlen szervernél ritkuló kérések, legfeljebb percenként; visszatérő hálózatnál azonnal. Egyszerre egy kérés fut, és az elkésett régi válasz nem írja felül az újat.
+- A 8. (nyelvi fájl előtöltése) kipróbálva és elvetve: lassú 4G-n 0,09 mp-et nyert, gyorson 0,05 mp-et vesztett.
 
 ### 22.3 Harmadik kör: csak ha a mérés indokolja
 
@@ -726,4 +732,4 @@ A böngészős tesztek most 2,1 percig futnak. 5 perc felett két részre bontva
 2. 23. 1. köre: a MySQL-tesztek védik a 22.1 adatbázis-módosításait – kész.
 3. 22.1 – kész.
 4. 23. 2–3. köre.
-5. 22.2, utána 23. 4–5. köre.
+5. 22.2 – kész; utána 23. 4–5. köre.

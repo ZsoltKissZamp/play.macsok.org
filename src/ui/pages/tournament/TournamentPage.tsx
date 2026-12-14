@@ -8,7 +8,7 @@ import { isLocalId } from '../../../../shared/games/cup';
 import { modeById } from '../../../../shared/engine/modes';
 import { canStartNextRound, isComplete, roundComplete } from '../../../../shared/engine/tournament';
 import type { Match, SetScore } from '../../../../shared/engine/types';
-import { api, noteServerTime, refreshMe } from '../../../api';
+import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { PlayQueue } from '../../components/PlayQueue';
 import { BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
@@ -29,7 +29,6 @@ export function TournamentPage() {
     async () => {
       const v = last.current && last.current.tournament.id === tid ? `?v=${last.current.version}` : '';
       const r = await api<TournamentRes | { unchanged: true; serverNow: number }>('GET', `${base}${v}`);
-      noteServerTime(r.serverNow);
       if ('unchanged' in r) return last.current!;
       last.current = r;
       return r;

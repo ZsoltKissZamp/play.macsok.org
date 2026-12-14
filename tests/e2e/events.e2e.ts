@@ -239,7 +239,9 @@ test('"My event" in the header opens it without "Back"; from a list "Back" leads
   const id = await tournamentEvent(admin, 'Egyetlen kupa', inHours(90));
   // The other tests' events and running tournaments would be in the header too: only this one.
   await player.route('**/api/me', async (r) => {
-    const res = await r.fetch();
+    const headers = r.request().headers();
+    delete headers['if-none-match']; // the whole answer, to change it
+    const res = await r.fetch({ headers });
     const me = (await res.json()) as { myEvents: string[] };
     await r.fulfill({ response: res, json: { ...me, myNow: [], myEvents: me.myEvents.filter((x) => x === id) } });
   });

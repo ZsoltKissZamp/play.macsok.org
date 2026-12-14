@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { BarRes, TableView } from '../../../../shared/api';
-import { api, noteServerTime } from '../../../api';
+import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { BarAlert } from '../../components/Hours';
 import { QrStickers } from '../../components/QrStickers';
@@ -27,11 +27,7 @@ export function BarPage() {
   const here = `/bar/${locKey(id)}${confirmToken ? `?confirm=${encodeURIComponent(confirmToken)}` : ''}`;
 
   const res = usePoll(
-    async () => {
-      const r = await api<BarRes>('GET', `/bar/${id}`);
-      noteServerTime(r.serverNow);
-      return r;
-    },
+    () => api<BarRes>('GET', `/bar/${id}`),
     [id, me?.user?.id],
     5000,
   );
@@ -88,7 +84,6 @@ function BarView({
   const post: Post = async (path, body) =>
     !!(await act.run(async () => {
       const r = await api<BarRes>('POST', `/bar/${id}${path}`, body);
-      noteServerTime(r.serverNow);
       set(r);
       return true;
     }));

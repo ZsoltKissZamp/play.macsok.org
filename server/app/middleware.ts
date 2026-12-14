@@ -1,4 +1,5 @@
 // Before and after every request: body sizes, security headers, what is due, errors.
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import type { Hono } from 'hono';
@@ -58,10 +59,22 @@ export function middleware(app: Hono, ctx: Ctx) {
     await next();
     if (!c.res.headers.get('Content-Type')?.includes('json')) return;
     c.header('Vary', 'Accept-Encoding', { append: true });
+    // Pages that ask again and again say which answer they have: the same one is not sent again, only
+    // the time (src/api). The clock alone does not make an answer another one.
+    if (c.req.method === 'GET' && c.res.status === 200) {
+      const text = await c.res.text();
+      const tag = `W/"${createHash('sha1').update(text.replace(/"serverNow":\d+/g, '')).digest('base64url')}"`;
+      const same = c.req.header('if-none-match') === tag;
+      c.res = new Response(same ? null : text, { status: same ? 304 : 200, headers: c.res.headers });
+      c.res.headers.delete('Content-Length');
+      c.res.headers.set('ETag', tag);
+      c.res.headers.set('Server-Now', String(ctx.now()));
+      if (same) return c.res.headers.delete('Content-Type');
+    }
     if (!/\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/i.test(c.req.header('accept-encoding') ?? '')) return;
     const plain = Buffer.from(await c.res.arrayBuffer());
     const big = plain.length >= GZIP_FROM;
-    c.res = new Response(big ? await gzipAsync(plain) : plain, c.res);
+    c.res = new Response(big ? await gzipAsync(plain) : plain, { status: c.res.status, headers: c.res.headers });
     c.res.headers.delete('Content-Length');
     if (big) c.res.headers.set('Content-Encoding', 'gzip');
   });

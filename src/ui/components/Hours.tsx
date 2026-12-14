@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import type { LocationView } from '../../../shared/api';
 import { clock, weekdayAt, type DayHours, type OpeningHours } from '../../../shared/location/hours';
-import { serverNow } from '../../api';
 import { useT, type T } from '../../i18n';
+import { useNow } from '../lib/hooks';
 import { Card } from '.';
 import { ExceptionList } from './HoursExceptions';
 
@@ -13,32 +13,33 @@ export const dayName = (t: T, day: number, weekday: 'long' | 'short' = 'long') =
 export const fmtDayHours = (t: T, d: DayHours | null) => (!d ? t('t_closed_title') : d.open === d.close ? '0–24' : `${clock(d.open)}–${clock(d.close)}`);
 
 /** "22:00", or with the day when it is not today. In the location's time. */
-function fmtWhen(t: T, at: number, tz: string) {
+function fmtWhen(t: T, at: number, tz: string, now: number) {
   const day = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: tz });
   return new Date(at).toLocaleString(t.locale, {
     timeZone: tz,
     hour: '2-digit',
     minute: '2-digit',
-    ...(day(at) === day(serverNow()) ? {} : { weekday: 'long' }),
+    ...(day(at) === day(now) ? {} : { weekday: 'long' }),
   });
 }
 
 /** Whether the bar is open, and what comes next by the opening hours. */
 export function BarAlert({ loc }: { loc: LocationView }) {
   const t = useT();
+  const now = useNow(60_000);
   const next = loc.hours?.next;
   return (
     <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>
       {loc.barOpen ? t('bar_open') : t('bar_closed')}
       {/* Closed by hand during the hours (or open outside them): the next change says nothing new. */}
-      {next && next.open !== loc.barOpen && ` · ${t(next.open ? 'hours_opens' : 'hours_closes', { time: fmtWhen(t, next.at, loc.hours!.tz) })}`}
+      {next && next.open !== loc.barOpen && ` · ${t(next.open ? 'hours_opens' : 'hours_closes', { time: fmtWhen(t, next.at, loc.hours!.tz, now) })}`}
     </div>
   );
 }
 
 export function HoursCard({ hours }: { hours: OpeningHours }) {
   const t = useT();
-  const today = weekdayAt(serverNow(), hours.tz);
+  const today = weekdayAt(useNow(60_000), hours.tz);
   return (
     <Card>
       <h2>{t('hours_title')}</h2>

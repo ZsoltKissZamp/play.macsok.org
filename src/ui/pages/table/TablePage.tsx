@@ -2,11 +2,11 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { TableRes } from '../../../../shared/api';
-import { api, noteServerTime, serverNow } from '../../../api';
+import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, TableDetails } from '../../components';
 import { fmtTime, lockKey } from '../../lib/format';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { BookFlow, MyBooking, PendingTicket } from './booking';
 import { FaultPhoto } from './FaultPhoto';
@@ -17,12 +17,9 @@ export function TablePage() {
   const t = useT();
   const { qr = '' } = useParams();
   const me = useMe();
+  const now = useNow(60_000);
   const res = usePoll(
-    async () => {
-      const r = await api<TableRes>('GET', `/t/${encodeURIComponent(qr)}`);
-      noteServerTime(r.serverNow);
-      return r;
-    },
+    () => api<TableRes>('GET', `/t/${encodeURIComponent(qr)}`),
     [qr, me?.user?.id],
     3000,
   );
@@ -32,7 +29,6 @@ export function TablePage() {
   const doAction = (method: 'POST' | 'DELETE', sub: string, body?: unknown) =>
     act.run(async () => {
       const r = await api<TableRes>(method, `${path}/${sub}`, body);
-      noteServerTime(r.serverNow);
       res.set(r);
       void api('GET', '/me');
       return r;
@@ -67,7 +63,7 @@ export function TablePage() {
       )}
 
       {/* Within the longest booking: closing ends it. */}
-      {location.closesAt && location.closesAt - serverNow() < 2 * 60 * 60_000 && (
+      {location.closesAt && location.closesAt - now < 2 * 60 * 60_000 && (
         <div className="alert alert-warn">{t('hours_table', { time: fmtTime(t, location.closesAt) })}</div>
       )}
 

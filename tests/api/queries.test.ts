@@ -74,3 +74,26 @@ it('the health check tells which release runs', async () => {
   const s = setup({ version: 'abc1234' });
   expect(await (await s.app.request('/api/health')).json()).toEqual({ ok: true, version: 'abc1234' });
 });
+
+it('the same answer is not sent again: only the time, until something changes', async () => {
+  const s = setup();
+  const boss = await s.player('boss');
+  const { location } = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 30 })).json;
+  const get = (tag?: string) => s.app.request(`/api/locations/${location.id}`, { headers: { 'accept-encoding': 'gzip', ...(tag ? { 'if-none-match': tag } : {}) } });
+  const first = await get();
+  const tag = first.headers.get('etag')!;
+  expect(tag).toMatch(/^W\/"/);
+  s.tick(5000);
+  const again = await get(tag);
+  expect(again.status).toBe(304);
+  expect(await again.text()).toBe('');
+  expect(again.headers.get('content-encoding')).toBeNull();
+  expect(Number(again.headers.get('server-now'))).toBe(Number(first.headers.get('server-now')) + 5000);
+  expect(again.headers.get('x-frame-options')).toBe('DENY');
+  await boss('POST', `/api/bar/${location.id}/open`, { open: true });
+  const changed = await get(tag);
+  expect(changed.status).toBe(200);
+  expect(changed.headers.get('etag')).not.toBe(tag);
+  // Refusals and answers to changes have none.
+  expect((await s.app.request('/api/locations/nincs')).headers.get('etag')).toBeNull();
+});

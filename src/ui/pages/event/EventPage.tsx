@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import type { PlayEventRes } from '../../../../shared/api';
-import { api, getMe, noteServerTime, refreshMe } from '../../../api';
+import { api, getMe, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { PlayQueue } from '../../components/PlayQueue';
 import { Tabs } from '../../components/Tabs';
@@ -24,11 +24,7 @@ export function EventPage() {
   const { state } = useLocation();
   const invite = params.get('i') ?? undefined;
   const res = usePoll(
-    async () => {
-      const r = await api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}${invite ? `?i=${encodeURIComponent(invite)}` : ''}`);
-      noteServerTime(r.serverNow);
-      return r;
-    },
+    () => api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}${invite ? `?i=${encodeURIComponent(invite)}` : ''}`),
     [id, invite, me?.user?.id],
     15000,
   );
