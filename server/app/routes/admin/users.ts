@@ -125,7 +125,11 @@ export function adminUsersRoutes(app: Hono, ctx: Ctx) {
       days,
       total: r.total,
       kinds: r.kinds,
-      locations: r.locations.map((x) => ({ ...x, name: docs.find((d) => d.id === x.locationId)?.name ?? '?' })),
+      // A location that is gone for good (not only deleted) has no name and no page to open.
+      locations: r.locations.flatMap((x) => {
+        const doc = docs.find((d) => d.id === x.locationId);
+        return doc ? [{ ...x, name: doc.name }] : [];
+      }),
     };
     return c.json(res);
   });

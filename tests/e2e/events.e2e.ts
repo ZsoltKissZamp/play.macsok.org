@@ -346,8 +346,12 @@ test('the admins’ sports: a new one with its table type, chosen for a table; a
   await expect(card.getByRole('button', { name: 'Szerkesztés: Brunswick' })).toBeVisible();
 
   // It can be chosen for a table.
-  await admin.goto('/#/admin?tab=new');
+  await admin.goto('/#/admin');
+  await expect(admin.getByRole('tab')).toHaveText([/^Helyszínek/, /^Események/, /^Felhasználók/, /^Visszajelzések/, /^Sportágak/, /^Regisztrációk/]);
+  await admin.getByRole('button', { name: '+ Új helyszín' }).click();
   await expect(admin.getByRole('group', { name: 'Bowling' })).toBeVisible();
+  await admin.getByRole('button', { name: 'Mégse' }).click();
+  await expect(admin.getByRole('button', { name: '+ Új helyszín' })).toBeVisible();
 
   await admin.goto('/#/admin?tab=types');
   await card.getByRole('button', { name: 'Eltávolítás: Brunswick' }).click();

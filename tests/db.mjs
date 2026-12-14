@@ -1,10 +1,10 @@
 // npm run test:db – the storage and API tests on a real database: starts a throwaway MariaDB in
 // Docker (in memory, on a free port of this machine only), runs vitest, and removes it.
-// Other arguments go to vitest: npm run test:db -- tests/storage. Another server: DB_IMAGE=mysql:8.4
+// 10.6 is what the live site has. Other arguments go to vitest: npm run test:db -- tests/storage. Another server: DB_IMAGE=mysql:8.4
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 
-const image = process.env.DB_IMAGE ?? 'mariadb:10.11';
+const image = process.env.DB_IMAGE ?? 'mariadb:10.6';
 const name = `play-test-db-${randomBytes(4).toString('hex')}`;
 const password = randomBytes(12).toString('hex');
 const docker = (...args) => spawnSync('docker', args, { encoding: 'utf8' });

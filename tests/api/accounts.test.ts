@@ -381,6 +381,9 @@ describe('API: accounts', () => {
     expect(stats.total).toBe(7);
     expect(Object.fromEntries(stats.kinds.map((k) => [k.kind, k.n]))).toEqual({ table: 2, event: 1, code: 0, direct: 1, unknown: 3 });
     expect(stats.locations).toEqual([{ locationId: made.id, name: 'Klub', n: 1 }]);
+    // One whose location is gone from the database: counted, but not under a nameless place.
+    await s.storage.updateUser(users.find((u) => u.name === 'eltunt')!.id, (u) => ({ ...u, source: { ...u.source!, locationId: 'gone' } }));
+    expect((await boss<SignupStatsRes>('GET', '/api/admin/signups?days=30')).json).toMatchObject({ total: 7, locations: stats.locations });
     s.tick(31 * 24 * 3600_000);
     expect((await boss<SignupStatsRes>('GET', '/api/admin/signups?days=30')).json.total).toBe(0);
     expect((await boss<SignupStatsRes>('GET', '/api/admin/signups')).json.total).toBe(7);
