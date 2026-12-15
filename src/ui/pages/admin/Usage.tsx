@@ -111,7 +111,7 @@ function UsageGrid({ grid }: { grid: number[][] }) {
                 <td
                   key={d}
                   title={`${dayName(t, d)}, ${hour(h)}: ${pct(x[h])}%`}
-                  style={x[h] > 0 ? { background: `color-mix(in srgb, var(--accent) ${Math.round(6 + (34 * x[h]) / max)}%, var(--card))` } : undefined}
+                  style={x[h] > 0 ? { background: `color-mix(in srgb, var(--accent) ${Math.round(6 + (24 * x[h]) / max)}%, var(--card))` } : undefined}
                 >
                   {x[h] > 0 && `${pct(x[h])}%`}
                 </td>

@@ -132,16 +132,14 @@ function Header() {
 
 /**
  * The address of a page that is a tab now: old links, mails and bookmarks still find it. `to`: the
- * page (its :id from this address); `tab`: the one to open when the address names none; `rename`:
- * tabs of the old page that have another name there. The rest of the address stays.
+ * page (its :id from this address); `tab`: the one to open when the address names none. The rest
+ * of the address stays.
  */
-function Moved({ to, tab, rename = {} }: { to: string; tab?: string; rename?: Record<string, string> }) {
+function Moved({ to, tab }: { to: string; tab?: string }) {
   const { id = '' } = useParams();
   const { search, state } = useLocation();
   const q = new URLSearchParams(search);
-  const was = q.get('tab');
-  const now = (was && rename[was]) || was || tab;
-  if (now) q.set('tab', now);
+  if (tab && !q.get('tab')) q.set('tab', tab);
   const rest = q.toString();
   return <Navigate to={`${to.replace(':id', encodeURIComponent(id))}${rest ? `?${rest}` : ''}`} state={state} replace />;
 }
@@ -192,7 +190,7 @@ function Gate() {
           <Route path="/new-location" element={<NewOwnLocationPage />} />
           <Route path="/admin" element={<Moved to="/" />} />
           <Route path="/admin/users" element={<Moved to="/" tab="users" />} />
-          <Route path="/admin/l/:id" element={<Moved to="/l/:id" tab="details" rename={{ tables: 'setup' }} />} />
+          <Route path="/admin/l/:id" element={<Moved to="/l/:id" tab="details" />} />
           <Route path="/admin/l/:id/qr" element={<Moved to="/l/:id" tab="qr" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -51,7 +51,7 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
 /* A table's own code on its card, for who works the bar. */
 .table-qr { justify-content: space-between; }
 .table-qr svg { border-radius: 6px; }
-.table-balls { border-top: 1px solid var(--line); padding-top: 8px; }
+.table-balls, .table-setup { border-top: 1px solid var(--line); padding-top: 8px; }
 
 @media print {
   .no-print { display: none !important; }

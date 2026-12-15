@@ -10,7 +10,7 @@ test('the switches of a location, and what they bring', async ({ as }) => {
   await expect(player.locator('main h1')).toContainText('Teszt');
   await expect(player.getByRole('heading', { name: 'Ranglista' })).toHaveCount(0);
 
-  await admin.goto(`/#/admin/l/${SLUG}?tab=features`);
+  await admin.goto(`/#/l/${SLUG}?tab=features`);
   await admin.getByLabel('Ranglista').click();
   await expect(admin.getByLabel('Ranglista')).toBeChecked();
   // The utilisation's tab comes and goes with its switch.
@@ -20,6 +20,17 @@ test('the switches of a location, and what they bring', async ({ as }) => {
   await admin.getByLabel('Kihasználtság').click();
   await admin.getByRole('tab', { name: 'Kihasználtság' }).click();
   await expect(admin.getByRole('heading', { name: 'Kihasználtság' })).toBeVisible();
+
+  // A tab hidden: nobody sees it, the local admin neither; switched on, it is back.
+  await admin.getByRole('tab', { name: 'Funkciók' }).click();
+  const intents = admin.locator('input[name=feat_intents]');
+  await intents.click();
+  await expect(admin.getByRole('tab', { name: /^Ki jön\?/ })).toHaveCount(0);
+  await player.reload();
+  await expect(player.getByRole('tab', { name: 'Asztalok' })).toBeVisible();
+  await expect(player.getByRole('tab', { name: /^Ki jön\?/ })).toHaveCount(0);
+  await intents.click();
+  await expect(admin.getByRole('tab', { name: /^Ki jön\?/ })).toBeVisible();
 
   // The player asks to be on the ranking, right there.
   await player.reload();

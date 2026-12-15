@@ -7,6 +7,7 @@ import { locKey, useLocId } from '../../lib/where';
 import { Suspense, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { LocationView, TableView } from '../../../../shared/api';
+import { tabShown } from '../../../../shared/location/features';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
@@ -18,14 +19,18 @@ import { RankingCard } from './Ranking';
 
 type Res = { location: LocationView; serverNow: number };
 
-/** What the bar puts on the tables' tab: its own (fresher) view of the tables, the requests on top, each table's controls. */
-export interface TablesOfBar {
+/**
+ * What those who work the location put on the tables' tab: their own view of the tables (the
+ * switched-off ones too), the requests on top, each table's controls, a new table at the end.
+ */
+export interface TablesOfStaff {
   /** Until it has come, the visitors' view. */
   tables?: TableView[];
   top: ReactNode;
   /** What waits for the bar there. */
   count: number;
   table: (id: string) => { className: string; content: ReactNode } | null;
+  end: ReactNode;
 }
 
 // Downloaded by those who work the location only.
@@ -58,8 +63,8 @@ export function LocationPage() {
   // by somebody who does not work it. Who does lands on the tables, with the bar's controls.
   const notBar = params.get('tab') === 'bar' && !canBar;
 
-  /** The tables' tab; with `bar`, for those who work it. */
-  const tablesTab = (bar?: TablesOfBar): Tab => ({
+  /** The tables' tab; with `bar`, for those who work the location. */
+  const tablesTab = (bar?: TablesOfStaff): Tab => ({
     id: 'tables',
     label: t('loc_tables'),
     count: bar?.count,
@@ -92,6 +97,7 @@ export function LocationPage() {
             );
           })}
         </div>
+        {bar?.end}
 
         {loc.hours && <HoursCard hours={loc.hours} />}
 
@@ -221,13 +227,13 @@ export function LocationPage() {
             </>
           }
         >
-          <LocationStaffTabs id={id} head={head} below={below} tabs={tabs} tablesTab={tablesTab} canBar={canBar} canEdit={canEdit} onChange={() => void res.reload()} />
+          <LocationStaffTabs id={id} head={head} below={below} tabs={tabs} tablesTab={tablesTab} canBar={canBar} canEdit={canEdit} features={loc.features} onChange={() => void res.reload()} />
         </Suspense>
       ) : (
         <>
           {head}
           {below}
-          <Tabs key={id} tabs={tabs} />
+          <Tabs key={id} tabs={tabs.filter((x) => tabShown(loc.features, x.id))} />
         </>
       )}
     </div>
