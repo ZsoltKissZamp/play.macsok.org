@@ -1,13 +1,10 @@
 // Hungarian: the source language. Every other language defines the same keys.
 export const hu = {
   app_name: 'MACSOK Play',
-  app_tagline: 'Csocsóasztal-foglalás a helyszínen, QR-kóddal',
 
   // navigation
   nav_locations: 'Helyszínek',
-  nav_profile: 'Profil',
   nav_login: 'Belépés',
-  nav_admin: 'Admin',
   nav_bar: 'Pult',
   nav_my_event: 'Eseményem',
   nav_my_events: 'Eseményeim',
@@ -15,7 +12,6 @@ export const hu = {
   nav_my_game: 'Játékom',
   nav_my_tournament: 'Versenyem',
   nav_my_now: 'Most zajlik',
-  nav_users: 'Felhasználók',
 
   // common
   loading: 'Betöltés…',
@@ -23,8 +19,6 @@ export const hu = {
   cancel: 'Mégse',
   back: 'Vissza',
   close: 'Bezár',
-  yes: 'Igen',
-  no: 'Nem',
   min: '{n} perc',
   hour: '1 óra',
   hour_half: 'másfél óra',
@@ -76,7 +70,6 @@ export const hu = {
   banned_banner: 'A fiókod le van tiltva. Keresd a klub vezetőségét.',
 
   // location page
-  loc_edit: 'Módosítás',
   loc_tables: 'Asztalok',
   loc_intents: 'Ki jön?',
   loc_no_intents: 'Még senki nem jelezte, hogy jön.',
@@ -191,7 +184,6 @@ export const hu = {
   rules_8: 'Tudomásul veszem, hogy minden foglalás a nevemhez kötve naplózva van, és rongálás vagy vissza nem adott felszerelés esetén a fiókom letiltható, a kárt pedig meg kell térítenem.',
   rules_check_all: 'Pipáld ki mindegyik pontot.',
   rules_accept: 'Elfogadom',
-  rules_accepted: 'Elfogadtad ({date}).',
   rules_new_version: 'A szabályzat megváltozott – kérjük, fogadd el újra.',
 
   // profile
@@ -200,7 +192,6 @@ export const hu = {
   profile_saved: 'Mentve.',
 
   // bar
-  bar_title: 'Pult – {name}',
   bar_login_title: 'Pult belépés',
   bar_login_text: 'A pult kezeléséhez lépj be azzal a fiókkal, amelyet az admin pultosnak jelölt ki ehhez a helyszínhez.',
   bar_open_btn: 'Pult nyitása',
@@ -220,16 +211,12 @@ export const hu = {
   bar_lock_note: 'Megjegyzés (nem kötelező)',
   bar_balls: 'Kint lévő labdák',
   bar_balls_gear: 'Kint lévő felszerelés',
-  bar_no_balls: 'Minden labda bent van.',
-  bar_no_balls_gear: 'Minden felszerelés bent van.',
   bar_overdue: 'Lejárt!',
   bar_ball_since: 'kint {time} óta',
   bar_reports: 'Hibajelzések (24 óra)',
   bar_no_reports: 'Nincs hibajelzés.',
   bar_waiting: 'Vár: {names}',
-  bar_player: 'Játékos',
   bar_not_staff: 'Ehhez a helyszínhez nincs pult-jogod. Az admin vagy a helyszín-admin adhatja meg.',
-  bar_choose: 'Melyik pult?',
   bar_scan: 'QR beolvasása',
   bar_scan_title: 'Tartsd a kamera elé a játékos QR-kódját',
   bar_scan_no_camera: 'A kamera nem érhető el. Hagyd jóvá a kérést a listából, a játékos 4 jegyű kódjával.',
@@ -254,13 +241,11 @@ export const hu = {
   bar_locked_until: 'Feloldás: {time}',
 
   // admin
-  admin_title: 'Admin',
   admin_locations: 'Helyszínek',
   admin_new_location: 'Új helyszín',
   admin_name: 'Név',
   admin_address: 'Cím',
   admin_create: 'Létrehozás',
-  admin_open: 'Megnyitás',
   admin_details: 'Adatok',
   hours_title: 'Nyitvatartás',
   hours_use: 'Van állandó nyitvatartás',
@@ -316,10 +301,10 @@ export const hu = {
   set_ballGraceMin: 'Labda, felszerelés visszahozására a vége után (perc)',
   set_confirmMin: 'Foglalási kérés érvényessége jóváhagyásig (perc)',
   admin_tables: 'Asztalok',
+  admin_table_setup: 'Asztalbeállítás',
   admin_table_name: 'Asztal neve',
   admin_add_table: 'Asztal hozzáadása',
   admin_rename: 'Átnevezés',
-  admin_active: 'Aktív',
   admin_inactive: 'Kikapcsolva',
   admin_activate: 'Bekapcsolás',
   admin_deactivate: 'Kikapcsolás',
@@ -327,7 +312,6 @@ export const hu = {
   admin_new_qr_confirm: 'A régi matrica nem fog működni. Folytatod?',
   tab_qr: 'QR-matricák',
   admin_qr_hint: 'Szkenneld be a telefonoddal – foglalás a pultnál nyitva tartás alatt.',
-  admin_qr_none: 'Ennél a helyszínnél még nincs aktív asztal. Vegyél fel asztalt a helyszín oldalán, utána itt megjelennek a matricák.',
   tab_staff: 'Munkatársak',
   tab_guests: 'Látogatók',
   tab_signups: 'Regisztrációk',
@@ -361,9 +345,6 @@ export const hu = {
   role_user: 'Felhasználó',
   role_bar: 'Pultos',
   role_admin: 'Admin',
-  nav_manage: 'Kezelés',
-  manage_choose: 'Melyik helyszín?',
-  manage_none: 'Nem vagy egyik helyszín helyszín-adminja sem.',
   admin_managers: 'Helyszín-adminok',
   admin_managers_text: 'A helyszín-admin ezt a helyszínt kezeli: eseményeit, pultosait, adatait, asztalait, képeit és a pultját. Törölni nem tudja, más helyszínhez nem fér hozzá. Csak admin adhatja.',
   admin_no_managers: 'Nincs helyszín-adminja.',
@@ -518,7 +499,6 @@ export const hu = {
   ev_reopen: 'Újranyitás',
   ev_reopen_hint: 'Az esemény ugyanazzal a linkkel, QR-kóddal és jelentkezőkkel újra közzé lesz téve.',
   ev_reopen_confirm: 'Újranyitod az eseményt? Újra közzéteszed, és újra lefoglalja az asztalait.',
-  ev_to_bar: 'Pult nézet',
   ev_type: 'Típus',
   ev_name: 'Név',
   ev_description: 'Leírás',
@@ -672,7 +652,6 @@ export const hu = {
   tn_tab_places: 'Helyezések',
   tn_tab_table: 'Tabella',
   tn_tables_btn: 'Asztalok ({n})',
-  tn_m_table: 'asztal',
   tn_reopen: 'Újranyitás',
   tn_t_delete: 'Verseny törlése',
   tn_t_delete_confirm: 'Törlöd a(z) „{name}” versenyt? Ez nem vonható vissza.',
@@ -984,7 +963,6 @@ export const hu = {
   err_ban_note: 'Írd meg a tiltás okát (legalább 3 karakter).',
   ev_loc_ban: 'Kitiltva a helyszínről',
   ev_loc_unban: 'Helyszíni tiltás feloldva',
-  manage_setup: 'Beállítások',
   loc_users_title: 'Felhasználók',
   loc_users_text: 'Akik jártak itt: megnyitották egy asztal QR-kódját vagy egy itteni eseményt, foglaltak, jelezték, hogy jönnek, vagy jelentkeztek. Innen csak erről a helyszínről tilthatod ki őket, okkal.',
   loc_users_none: 'Még senki nem járt itt.',

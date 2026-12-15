@@ -11,6 +11,9 @@ import { useMe } from './hooks';
 /** What to write in a link to a location: its name when known, otherwise the id (it changes on arrival). */
 export const locKey = (id: string) => encodeURIComponent(slugs.get(id) ?? id);
 
+/** A location's bar: its tables' tab, where those who work it have its controls. */
+export const barTab = (id: string) => `/l/${locKey(id)}?tab=tables`;
+
 /** The id behind what is in the address; null until known. One not found stays as it is: the page tells why. */
 export function useLocationId(key: string): string | null {
   const user = useMe()?.user?.id;

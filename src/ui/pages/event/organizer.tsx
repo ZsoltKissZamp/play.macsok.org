@@ -5,7 +5,7 @@ import type { PlayEventRes, PlayEventView } from '../../../../shared/api';
 import type { EventStatus } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { Card, ErrorBox, fromHere, Qr } from '../../components';
+import { Card, ErrorBox, Qr } from '../../components';
 import { useAction, useNow, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { eventLink } from './common';
@@ -34,17 +34,6 @@ export function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean;
   return (
     <Card>
       <h2>{t('ev_manage')}</h2>
-      {/* Going somewhere: always the same two, side by side. */}
-      <div className="manage-links">
-        {open && (
-          <Link className="btn" to={`/e/${ev.id}/edit`}>
-            ✎ {t('ev_edit')}
-          </Link>
-        )}
-        <Link className="btn" to={`/bar/${locKey(ev.locationId)}`} state={fromHere(`/e/${ev.id}`)}>
-          {t('ev_to_bar')} →
-        </Link>
-      </div>
       {/* The event's next step, on its own, with what it does. */}
       {ev.status === 'draft' && (
         <div className="manage-section">
@@ -59,7 +48,7 @@ export function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean;
           {ev.announced && ev.interestedCount > 0 && <p className="small">{t('ev_publish_interested', { n: ev.interestedCount })}</p>}
           {!ev.locationOfficial && (
             <div className="alert alert-warn">
-              {t('err_event_not_official')} <Link to={`/admin/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
+              {t('err_event_not_official')} <Link to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
             </div>
           )}
           <button

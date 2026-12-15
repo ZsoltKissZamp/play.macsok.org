@@ -73,8 +73,8 @@ if (running)
 
 console.log(`Kész: ${FILE}
 
-  Admin    admin@example.com / ${PASSWORD}     ${APP}/#/admin
-  Pultos   pult@example.com / ${PASSWORD}      ${APP}/#/bar/${LOCATION_ID}
+  Admin    admin@example.com / ${PASSWORD}     ${APP}/#/
+  Pultos   pult@example.com / ${PASSWORD}      ${APP}/#/l/${LOCATION_ID}?tab=bar
   Játékos  jatekos@example.com / ${PASSWORD}
   Játékos  user@example.com / ${PASSWORD}
 

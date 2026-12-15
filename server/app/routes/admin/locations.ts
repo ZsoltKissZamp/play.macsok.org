@@ -274,7 +274,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const note = O.officialText((await body<{ note?: unknown }>(c)).note);
     const { doc } = await update(doc0.id, (d) => O.requestOfficial(d, by.id, note, now()));
     await log({ kind: 'location_request', locationId: doc.id, by: by.id, data: note ? { note } : undefined });
-    const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/admin`);
+    const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/?tab=locations`);
     for (const to of admins) {
       try {
         await mailer({ to, replyTo: by.email, ...m });
@@ -300,7 +300,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     await log({ kind, locationId: doc.id, by: admin.id, data: { name: doc.name, ...(reason ? { reason } : {}), ...(doc.public ? { public: true } : {}) } });
     const owner = doc.createdBy ? await storage.getUser(doc.createdBy) : null;
     if (owner && owner.status !== 'banned') {
-      const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/admin/l/${doc.slug ?? doc.id}` });
+      const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/l/${doc.slug ?? doc.id}?tab=details` });
       try {
         await mailer({ to: owner.email, ...m });
       } catch (e) {

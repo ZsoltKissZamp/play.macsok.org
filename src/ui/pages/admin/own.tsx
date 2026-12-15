@@ -1,60 +1,14 @@
-// A local admin's pages: their locations, and making their own one.
+// Making one's own location: its maker is its local admin at once.
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import type { AdminLocationRes, LocationSummary } from '../../../../shared/api';
+import { Navigate, useNavigate } from 'react-router-dom';
+import type { AdminLocationRes } from '../../../../shared/api';
 import { OWN_MAX_TABLES } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
-import { OwnLocationCta } from '../../components/OwnLocationCta';
-import { BackLink, BarStatus, Card, ErrorBox, fromHere, HiddenTag, Loading, SportCounts } from '../../components';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { BackLink, Card, ErrorBox } from '../../components';
+import { useAction, useMe } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
-
-/** A local admin's "Admin" button: their locations, each with its setup and its bar. */
-export function ManagePage() {
-  const t = useT();
-  const me = useMe();
-  const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
-  const mine = (locs.data ?? []).filter((l) => me?.manageOf.includes(l.id));
-  if (me && !me.user) return <Navigate to="/login?next=/manage" replace />;
-  return (
-    <div className="stack narrow">
-      <h1>{t('manage_choose')}</h1>
-      {!locs.data ? (
-        <Loading />
-      ) : mine.length === 0 ? (
-        !me?.canCreateLocation && (
-          <Card>
-            <p>{t('manage_none')}</p>
-          </Card>
-        )
-      ) : (
-        mine.map((l) => (
-          <Card key={l.id} className="tile">
-            <div className="tile-head">
-              <h3>{l.name}</h3>
-              <HiddenTag isPublic={l.public} />
-            </div>
-            {l.address && <p className="muted small">{l.address}</p>}
-            <SportCounts sports={l.sports} />
-            {l.id === me?.ownLocationId && <p className="muted small">{t('own_yours')}</p>}
-            <BarStatus open={l.barOpen} free={l.free} total={l.tables} />
-            <div className="row">
-              <Link className="btn btn-primary" to={`/admin/l/${locKey(l.id)}`} state={fromHere('/manage')}>
-                {t('manage_setup')}
-              </Link>
-              <Link className="btn" to={`/bar/${locKey(l.id)}`} state={fromHere('/manage')}>
-                {t('nav_bar')} →
-              </Link>
-            </div>
-          </Card>
-        ))
-      )}
-      <OwnLocationCta />
-    </div>
-  );
-}
 
 /** A user's own location: name, address, tables; they are its local admin at once. */
 export function NewOwnLocationPage() {
@@ -66,7 +20,7 @@ export function NewOwnLocationPage() {
   const [address, setAddress] = useState('');
   const [sports, setSports] = useState<CountBySport>({ foosball: 1 });
   if (me && !me.user) return <Navigate to="/login?next=/new-location" replace />;
-  if (me?.ownLocationId) return <Navigate to={`/admin/l/${locKey(me.ownLocationId)}`} replace />;
+  if (me?.ownLocationId) return <Navigate to={`/l/${locKey(me.ownLocationId)}?tab=details`} replace />;
   return (
     <div className="stack narrow">
       <h1>{t('own_create')}</h1>
@@ -82,7 +36,7 @@ export function NewOwnLocationPage() {
               .then(async (r) => {
                 if (!r) return;
                 await refreshMe().catch(() => undefined);
-                nav(`/admin/l/${locKey(r.location.id)}`);
+                nav(`/l/${locKey(r.location.id)}?tab=details`);
               });
           }}
         >

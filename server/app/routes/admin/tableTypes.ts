@@ -79,7 +79,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     await storage.putTableType(entry);
     await log({ kind: 'table_type', locationId: doc?.id, by: u.id, data: { action: admin ? 'add' : 'request', label: TT.typeLabel(entry) } });
     if (!admin) {
-      const m = tableTypeRequestMailText({ label: TT.typeLabel(entry), location: doc!.name, note: entry.note }, u, `${cfg.publicUrl}/#/admin`);
+      const m = tableTypeRequestMailText({ label: TT.typeLabel(entry), location: doc!.name, note: entry.note }, u, `${cfg.publicUrl}/#/?tab=types`);
       for (const to of admins) {
         try {
           await mailer({ to, replyTo: u.email, ...m });

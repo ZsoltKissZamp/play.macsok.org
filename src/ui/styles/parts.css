@@ -93,9 +93,7 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .list li.loc-user { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; flex-direction: row; }
 .loc-user-who { min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; overflow-wrap: anywhere; }
 .loc-user-ban { margin-top: 2px; }
-.card-arrow { color: var(--muted); font-weight: 400; }
 /* An admin's location card: the name alone on top (room left for the arrow), the states together at the bottom. */
-.card-link:hover .card-arrow { color: var(--accent); }
 .table-actions { justify-content: flex-end; }
 
 /* ---------- the admin's user list: filter chips and sort ---------- */
@@ -112,7 +110,6 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 }
 
 /* ---------- an event's organizer box ---------- */
-.manage-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .manage-section { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .manage-section p { margin: 0; }
 .btn-wide { width: 100%; }

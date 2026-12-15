@@ -58,7 +58,7 @@ function NewEvent({ locations }: { locations: Array<{ id: string; name?: string 
   if (!locations.length)
     return (
       <p>
-        {t('home_no_locations')} <Link to="/admin?tab=locations">{t('admin_locations')}</Link>
+        {t('home_no_locations')} <Link to="/?tab=locations">{t('admin_locations')}</Link>
       </p>
     );
   const id = locations.length === 1 ? locations[0].id : chosen;

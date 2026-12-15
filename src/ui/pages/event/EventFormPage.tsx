@@ -1,6 +1,6 @@
-// The organizer's form, in steps: a new event, or changing one.
+// The organizer's form, in steps: a new event (the lists' "New event"), or changing one (a tab of the event's page).
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { BarRes, PlayEventRes, PlayEventView } from '../../../../shared/api';
 import { checkEventForm, EVENT_CAPACITY, type EventField, eventMaxMs, isMultiDay } from '../../../../shared/events/eventForm';
 import {
@@ -14,10 +14,9 @@ import {
 } from '../../../../shared/types';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { BackLink, Card, ErrorBox, Loading, Steps } from '../../components';
+import { Card, ErrorBox, Loading, Steps } from '../../components';
 import { fromInput, toInput } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
-import { locKey, useLocId } from '../../lib/where';
 import { evTypeKey, fmtSpan, modeKey, teamKey } from './common';
 
 interface Form {
@@ -77,26 +76,20 @@ function formOf(ev: PlayEventView): Form {
   };
 }
 
-/** New event (/l/:id/events/new) or editing one (/e/:id/edit). */
-export function EventFormPage() {
-  // Both addresses have an :id: at a location (AtLocation) it is the location's, not an event's.
-  const locId = useLocId();
-  const { id: param } = useParams();
-  const id = locId ? undefined : param;
-  const ev = usePoll(() => (id ? api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`) : Promise.resolve(null)), [id], 0);
-  const locationId = locId || ev.data?.event.locationId;
-  const bar = usePoll(() => (locationId ? api<BarRes>('GET', `/bar/${locationId}`) : Promise.resolve(null)), [locationId], 0);
-  if (ev.error || bar.error) return <ErrorBox error={ev.error ?? bar.error} />;
-  if ((id && !ev.data) || !bar.data) return <Loading />;
-  return <EventForm locationId={locationId!} bar={bar.data} event={ev.data?.event} />;
+/** Changing an event: a tab of its page. `onSaved`: with the event as it is now. */
+export function EditEventForm({ event, onSaved }: { event: PlayEventView; onSaved: (r: PlayEventRes) => void }) {
+  const bar = usePoll(() => api<BarRes>('GET', `/bar/${event.locationId}`), [event.locationId], 0);
+  if (bar.error) return <ErrorBox error={bar.error} />;
+  if (!bar.data) return <Loading />;
+  return <EventForm locationId={event.locationId} bar={bar.data} event={event} onSaved={onSaved} />;
 }
 
-/** A new event's form as a part of a page (the lists' "New event"). */
+/** A new event's form (the lists' "New event"). */
 export function NewEventForm({ locationId }: { locationId: string }) {
   const bar = usePoll(() => api<BarRes>('GET', `/bar/${locationId}`), [locationId], 0);
   if (bar.error) return <ErrorBox error={bar.error} />;
   if (!bar.data) return <Loading />;
-  return <EventForm locationId={locationId} bar={bar.data} part />;
+  return <EventForm locationId={locationId} bar={bar.data} />;
 }
 
 /** The form's steps, and the checked fields on each. */
@@ -106,8 +99,18 @@ const EVENT_STEPS: Array<{ title: Key; fields: EventField[] }> = [
   { title: 'ev_step_signup', fields: ['capacity'] },
 ];
 
-/** `part`: of a page with its own title and way back. */
-function EventForm({ locationId, bar, event, part = false }: { locationId: string; bar: BarRes; event?: PlayEventView; part?: boolean }) {
+/** Always a part of a page with its own title. `onSaved`: instead of going to the event's page. */
+function EventForm({
+  locationId,
+  bar,
+  event,
+  onSaved,
+}: {
+  locationId: string;
+  bar: BarRes;
+  event?: PlayEventView;
+  onSaved?: (r: PlayEventRes) => void;
+}) {
   const t = useT();
   const nav = useNavigate();
   const act = useAction();
@@ -141,7 +144,11 @@ function EventForm({ locationId, bar, event, part = false }: { locationId: strin
         };
         return event ? api<PlayEventRes>('PATCH', `/events/${event.id}`, body) : api<PlayEventRes>('POST', '/events', body);
       })
-      .then((r) => (r ? nav(`/e/${r.event.id}`) : undefined));
+      .then((r) => {
+        if (!r) return;
+        if (onSaved) onSaved(r);
+        else nav(`/e/${r.event.id}`);
+      });
 
   const errors = checkEventForm(
     {
@@ -212,12 +219,6 @@ function EventForm({ locationId, bar, event, part = false }: { locationId: strin
       }}
     >
       <p className="muted small">{loc.name}</p>
-      {!part && (
-        <>
-          <BackLink to={event ? `/e/${event.id}` : `/l/${locKey(locationId)}`} />
-          <h1>{event ? t('ev_edit') : t('ev_new')}</h1>
-        </>
-      )}
       <Steps titles={EVENT_STEPS.map((x) => t(x.title))} step={step} bad={(i) => tried.includes(i) && stepBad(i)} onGo={(i) => (i <= step ? go(i) : goTo(i))} />
       <h2 ref={top} tabIndex={-1} className="step-title">
         {t(EVENT_STEPS[step].title)}
@@ -374,11 +375,6 @@ function EventForm({ locationId, bar, event, part = false }: { locationId: strin
           <button key="save" type="button" className="btn btn-primary" disabled={act.busy} onClick={() => goTo(step, save)}>
             {event ? t('save') : t('ev_create')}
           </button>
-        )}
-        {!part && (
-          <Link className="btn btn-ghost" to={event ? `/e/${event.id}` : `/bar/${locKey(locationId)}`}>
-            {t('cancel')}
-          </Link>
         )}
       </div>
       {!event && last && <p className="muted small">{t('ev_create_hint')}</p>}

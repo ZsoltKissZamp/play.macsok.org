@@ -1,4 +1,4 @@
-import { AtLocation, locKey } from '../ui/lib/where';
+import { AtLocation } from '../ui/lib/where';
 import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { TERMS_VERSION } from '../../shared/account/legal';
@@ -10,7 +10,7 @@ import { pages } from './lazyPages';
 import { keepPush } from './push';
 import { useAction, useMe } from '../ui/lib/hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../ui/pages/account/Auth';
-import { OldArchiveLink, MyEventsPage, NOW_KEYS, nowPath, EventFormPage, EventPage, EventPosterPage } from '../ui/pages/event';
+import { OldArchiveLink, MyEventsPage, NOW_KEYS, nowPath, EventPage, EventPosterPage } from '../ui/pages/event';
 import { HomePage } from '../ui/pages/Home';
 import { LocationPage } from '../ui/pages/location/Location';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from '../ui/pages/info/Legal';
@@ -18,8 +18,8 @@ import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
 
 // What players rarely (or never) open is downloaded when it is first opened.
-const { AdminHomePage, AdminLocationPage, ManagePage, NewOwnLocationPage } = pages(() => import('../ui/pages/admin'));
-const { BarListPage, BarPage, ConfirmLinkPage } = pages(() => import('../ui/pages/bar'));
+const { NewOwnLocationPage } = pages(() => import('../ui/pages/admin'));
+const { ConfirmLinkPage } = pages(() => import('../ui/pages/bar'));
 const { FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));
 const { ScreenPage, TournamentPage, TournamentWizardPage } = pages(() => import('../ui/pages/tournament'));
 const { ProfilePage } = pages(() => import('../ui/pages/account/Profile'));
@@ -83,13 +83,9 @@ function Header() {
   const t = useT();
   const me = useMe();
   const user = me?.user;
-  const manages = me?.manageOf ?? [];
-  const localAdmin = user?.role !== 'admin' && manages.length > 0;
-  const barsOnly = (me?.barOf ?? []).filter((id) => !localAdmin || !manages.includes(id));
-  // On one of their locations' setup or bar pages, the local admin's "Admin" stays lit.
-  const { pathname, search } = useLocation();
-  const at = pathname.match(/^\/(?:admin\/l|bar)\/([^/]+)/)?.[1];
-  const onManaged = !!at && manages.includes(at);
+  // No menu for locations, their bars and setup, nor the admins' parts: those are tabs of the home
+  // page (the icon) and of a location's page, for who may see them.
+  const { pathname } = useLocation();
   // First what they are playing in now, else the events ahead: straight to the only one, or a choice.
   const myNow = me?.myNow ?? [];
   const myEvents = me?.myEvents ?? [];
@@ -121,17 +117,6 @@ function Header() {
             {t(mine.length === 1 ? mine[0].label : myNow.length ? 'nav_my_now' : 'nav_my_events')}
           </NavLink>
         )}
-        {/* Bar users: straight to their bar, or a choice. A local admin's bars are on their Admin page. */}
-        {barsOnly.length > 0 && <NavLink to={barsOnly.length === 1 ? `/bar/${locKey(barsOnly[0])}` : '/bar'}>{t('nav_bar')}</NavLink>}
-        <Link to="/?tab=locations" className={pathname === '/' && new URLSearchParams(search).get('tab') === 'locations' ? 'active' : undefined}>
-          {t('nav_locations')}
-        </Link>
-        {localAdmin && (
-          <NavLink to="/manage" className={({ isActive }) => (isActive || onManaged ? 'active' : undefined)}>
-            {t('nav_admin')}
-          </NavLink>
-        )}
-        {user?.role === 'admin' && <NavLink to="/admin">{t('nav_admin')}</NavLink>}
         {user ? (
           <NavLink to="/profile" className="nav-me" title={t('nav_profile_of', { name: user.name })} aria-label={t('nav_profile_of', { name: user.name })}>
             {user.avatarId && <Avatar id={user.avatarId} name={user.name} size={24} />}
@@ -145,10 +130,20 @@ function Header() {
   );
 }
 
-/** The address of a page that is a tab now: old links and mails still find it. */
-function ToTab({ of, tab }: { of: string; tab: string }) {
-  const { id } = useParams();
-  return <Navigate to={`${of}${id ? `/${encodeURIComponent(id)}` : ''}?tab=${tab}`} replace />;
+/**
+ * The address of a page that is a tab now: old links, mails and bookmarks still find it. `to`: the
+ * page (its :id from this address); `tab`: the one to open when the address names none; `rename`:
+ * tabs of the old page that have another name there. The rest of the address stays.
+ */
+function Moved({ to, tab, rename = {} }: { to: string; tab?: string; rename?: Record<string, string> }) {
+  const { id = '' } = useParams();
+  const { search, state } = useLocation();
+  const q = new URLSearchParams(search);
+  const was = q.get('tab');
+  const now = (was && rename[was]) || was || tab;
+  if (now) q.set('tab', now);
+  const rest = q.toString();
+  return <Navigate to={`${to.replace(':id', encodeURIComponent(id))}${rest ? `?${rest}` : ''}`} state={state} replace />;
 }
 
 /** Banners about the account, and the terms and rules gates before anything a player does. */
@@ -166,17 +161,17 @@ function Gate() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/l/:id" element={<AtLocation><LocationPage /></AtLocation>} />
-          <Route path="/l/:id/photos" element={<ToTab of="/bar" tab="photos" />} />
+          <Route path="/l/:id/photos" element={<Moved to="/l/:id" tab="photos" />} />
           <Route path="/t/:qr" element={<TablePage />} />
           <Route path="/events/past" element={<OldArchiveLink />} />
           <Route path="/my-events" element={<MyEventsPage />} />
           <Route path="/e/:id" element={<EventPage />} />
           <Route path="/e/:id/poster" element={<EventPosterPage />} />
           <Route path="/e/:id/tv" element={<ScreenPage />} />
-          <Route path="/e/:id/edit" element={<EventFormPage />} />
+          <Route path="/e/:id/edit" element={<Moved to="/e/:id" tab="edit" />} />
           <Route path="/e/:id/tournament/new" element={<TournamentWizardPage />} />
           <Route path="/e/:id/t/:tid" element={<TournamentPage />} />
-          <Route path="/l/:id/events/new" element={<AtLocation><EventFormPage /></AtLocation>} />
+          <Route path="/l/:id/events/new" element={<Moved to="/l/:id" tab="events" />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot" element={<ForgotPage />} />
@@ -187,18 +182,18 @@ function Gate() {
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/feedback" element={<FeedbackPage />} />
-          <Route path="/admin/feedback" element={<ToTab of="/admin" tab="feedback" />} />
+          <Route path="/admin/feedback" element={<Moved to="/" tab="feedback" />} />
           <Route path="/me/stats" element={<StatsPage />} />
-          <Route path="/bar" element={<BarListPage />} />
-          <Route path="/bar/:id" element={<AtLocation><BarPage /></AtLocation>} />
-          <Route path="/bar/:id/qr" element={<ToTab of="/bar" tab="qr" />} />
+          <Route path="/bar" element={<Moved to="/" tab="locations" />} />
+          <Route path="/bar/:id" element={<Moved to="/l/:id" tab="bar" />} />
+          <Route path="/bar/:id/qr" element={<Moved to="/l/:id" tab="qr" />} />
           <Route path="/c/:token" element={<ConfirmLinkPage />} />
-          <Route path="/manage" element={<ManagePage />} />
+          <Route path="/manage" element={<Moved to="/" tab="locations" />} />
           <Route path="/new-location" element={<NewOwnLocationPage />} />
-          <Route path="/admin" element={<AdminHomePage />} />
-          <Route path="/admin/users" element={<ToTab of="/admin" tab="users" />} />
-          <Route path="/admin/l/:id" element={<AtLocation><AdminLocationPage /></AtLocation>} />
-          <Route path="/admin/l/:id/qr" element={<ToTab of="/admin/l" tab="qr" />} />
+          <Route path="/admin" element={<Moved to="/" />} />
+          <Route path="/admin/users" element={<Moved to="/" tab="users" />} />
+          <Route path="/admin/l/:id" element={<Moved to="/l/:id" tab="details" rename={{ tables: 'setup' }} />} />
+          <Route path="/admin/l/:id/qr" element={<Moved to="/l/:id" tab="qr" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

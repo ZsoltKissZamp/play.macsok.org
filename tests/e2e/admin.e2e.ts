@@ -54,7 +54,8 @@ test('a user’s role and ban, and what they see of it', async ({ as }) => {
   await dialog.getByRole('button', { name: 'Mentés' }).click();
   await expect(dialog).toHaveCount(0);
   await person.reload();
-  await expect(main).toContainText('Ehhez nincs jogosultságod.');
+  await expect(main.getByRole('tab', { name: /Helyszínek/ })).toBeVisible();
+  await expect(main.getByRole('tab', { name: /Felhasználók/ })).toHaveCount(0);
 
   dialog = await edit(admin, 'Szerepes');
   await dialog.getByLabel('Tiltás oka').fill('Eltörte a rudat');
@@ -147,10 +148,11 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await expect(box).toContainText('Nem hivatalos');
 
   // Not official any more: the owner may delete it. The admin brings it back, then deletes it for good.
-  await owner.goto('/#/manage');
-  await expect(main.locator('.tile')).toContainText('A saját helyszíned');
-  await main.getByRole('link', { name: 'Beállítások' }).or(main.locator('.tile a.btn-primary')).first().click();
-  await expect(owner).toHaveURL(new RegExp(`/admin/l/`));
+  await owner.goto('/#/manage'); // an old address: the locations, theirs first
+  await expect(main.locator('a.tile').first()).toContainText('A saját helyszíned');
+  await main.locator('a.tile').first().click();
+  await expect(owner).toHaveURL(/\/l\/klara-klubja/);
+  await main.getByRole('tab', { name: 'Adatok' }).click();
   await main.getByRole('button', { name: 'Helyszín törlése' }).click();
   await main.getByRole('tab', { name: 'Helyszínek' }).click();
   await expect(main.getByRole('link', { name: /Saját helyszín létrehozása/ })).toBeVisible();
@@ -305,5 +307,5 @@ test('the log and the utilisation show what was booked; where the users came fro
   await expect(panel.locator('li', { hasText: 'Asztal QR-kódja' }).first()).toBeVisible();
   await panel.getByRole('button', { name: 'Összes' }).click();
   await expect(panel.locator('li', { hasText: 'Ismeretlen' })).toBeVisible(); // the seeded ones
-  await expect(panel.getByRole('link', { name: 'Teszt Klub' })).toHaveAttribute('href', new RegExp(`/admin/l/(${SLUG}|${LOCATION})`));
+  await expect(panel.getByRole('link', { name: 'Teszt Klub' })).toHaveAttribute('href', new RegExp(`/l/(${SLUG}|${LOCATION})$`));
 });

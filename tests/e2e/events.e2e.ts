@@ -17,14 +17,18 @@ test('the bar makes an event, publishes it and changes its name', async ({ as })
   await expect(page.getByRole('button', { name: 'Közzététel' })).toHaveCount(0);
   const id = page.url().match(/#\/e\/([^/?]+)/)![1];
 
-  await page.goto(`/#/e/${id}/edit`);
+  // Changed on its own tab; saved, the first one shows it.
+  await page.getByRole('tab', { name: 'Szerkesztés' }).click();
   await expect(page.locator('input[name=name]')).toHaveValue('E2E kupa');
   await page.locator('input[name=name]').fill('E2E kupa 2');
   await page.getByRole('button', { name: 'Mentés' }).click();
   await expect(page.locator('main h1')).toContainText('E2E kupa 2');
+  await expect(page.getByRole('tab', { name: 'Adatok' })).toHaveAttribute('aria-selected', 'true');
+  await page.goto(`/#/e/${id}/edit`); // its own page before
+  await expect(page.locator('input[name=name]')).toHaveValue('E2E kupa 2');
 
   const guest = await as('guest');
-  await guest.goto('/');
+  await guest.goto('/#/?tab=events');
   await expect(guest.locator('main')).toContainText('E2E kupa 2');
 });
 
@@ -353,7 +357,7 @@ test('the admins’ sports: a new one with its table type, chosen for a table; a
 
   // It can be chosen for a table.
   await admin.goto('/#/admin');
-  await expect(admin.getByRole('tab')).toHaveText([/^Helyszínek/, /^Események/, /^Felhasználók/, /^Visszajelzések/, /^Sportágak/, /^Regisztrációk/]);
+  await expect(admin.getByRole('tab')).toHaveText([/^Helyszínek/, /^Események/, /^Ranglista/, /^Felhasználók/, /^Visszajelzések/, /^Sportágak/, /^Regisztrációk/]);
   await admin.getByRole('button', { name: '+ Új helyszín' }).click();
   await expect(admin.getByRole('group', { name: 'Bowling' })).toBeVisible();
   await admin.getByRole('button', { name: 'Mégse' }).click();

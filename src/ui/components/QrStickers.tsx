@@ -1,40 +1,60 @@
-// The tables' QR stickers, to print: a tab of the bar's and of the location's admin page.
+// The tables' QR stickers, to print: from each table's card for those who work the bar, one or all.
+import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { TableView } from '../../../shared/api';
 import { useT } from '../../i18n';
 import { Qr, tableLink } from './qr';
 
-/** One sticker per table. Printed, the page is nothing but them (styles/pages.css). */
-export function QrStickers({ name, tables: all }: { name: string; tables: Array<Pick<TableView, 'id' | 'name' | 'active' | 'qrToken'>> }) {
+type StickerTable = Pick<TableView, 'id' | 'name' | 'qrToken'>;
+
+/** One table's sticker. */
+export function Sticker({ name, table }: { name: string; table: StickerTable }) {
   const t = useT();
-  const tables = all.filter((x) => x.active && x.qrToken);
-  if (!tables.length) return <div className="alert alert-warn">{t('admin_qr_none')}</div>;
+  const link = tableLink(table.qrToken!);
   return (
-    <>
-      <div className="row between no-print">
-        <h2>{t('tab_qr')}</h2>
-        <button className="btn btn-sm btn-primary" onClick={() => print()}>
-          {t('print')}
-        </button>
+    <div className="sticker">
+      <div className="sticker-brand">
+        MACSOK <span>Play</span>
       </div>
-      <div className="stickers">
-        {tables.map((x) => (
-          <div key={x.id} className="sticker">
-            <div className="sticker-brand">
-              MACSOK <span>Play</span>
-            </div>
-            <div className="sticker-name">
-              {name} · {x.name}
-            </div>
-            <Qr value={tableLink(x.qrToken!)} size={210} />
-            {/* The same link in writing, for a phone that cannot scan. */}
-            <a className="sticker-link" href={tableLink(x.qrToken!)}>
-              {tableLink(x.qrToken!).replace(/^https?:\/\//, '')}
-            </a>
-            <div className="sticker-hint">{t('admin_qr_hint')}</div>
-            <div className="sticker-rules">🦾 🦵 🍺 🔧 ⚽</div>
-          </div>
+      <div className="sticker-name">
+        {name} · {table.name}
+      </div>
+      <Qr value={link} size={210} />
+      {/* The same link in writing, for a phone that cannot scan. */}
+      <a className="sticker-link" href={link}>
+        {link.replace(/^https?:\/\//, '')}
+      </a>
+      <div className="sticker-hint">{t('admin_qr_hint')}</div>
+      <div className="sticker-rules">🦾 🦵 🍺 🔧 ⚽</div>
+    </div>
+  );
+}
+
+/**
+ * The stickers of `tables` (of the location `name`), printed: put straight into the page's body, they
+ * are all that is printed then (styles/pages.css). `onDone`: printed, or the printing given up.
+ */
+export function PrintSheet({ name, tables, onDone }: { name: string; tables: StickerTable[]; onDone: () => void }) {
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    const after = () => done.current();
+    addEventListener('afterprint', after);
+    // After they are drawn; and once, also where React tries the effect twice (StrictMode).
+    const timer = setTimeout(() => print(), 50);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener('afterprint', after);
+    };
+  }, []);
+  return createPortal(
+    <div className="stickers print-sheet">
+      {tables
+        .filter((x) => x.qrToken)
+        .map((x) => (
+          <Sticker key={x.id} name={name} table={x} />
         ))}
-      </div>
-    </>
+    </div>,
+    document.body,
   );
 }

@@ -1,6 +1,6 @@
 // The event page: what its QR code opens.
 import { useEffect } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { PlayEventRes } from '../../../../shared/api';
 import { api, getMe, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
@@ -11,6 +11,7 @@ import { fmtDateTime } from '../../lib/format';
 import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { countLine, eventLink, evTypeKey, fmtSpan, modeKey, PastLogin, StatusBadge, teamKey } from './common';
+import { EditEventForm } from './EventFormPage';
 import { InviteBox, Manage, WalkInBox } from './organizer';
 import { Interest, Signup } from './signup';
 import { CupPage, MyMatch, TournamentList } from './tournaments';
@@ -22,6 +23,7 @@ export function EventPage() {
   const now = useNow(15000);
   const [params] = useSearchParams();
   const { state } = useLocation();
+  const nav = useNavigate();
   const invite = params.get('i') ?? undefined;
   const res = usePoll(
     () => api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}${invite ? `?i=${encodeURIComponent(invite)}` : ''}`),
@@ -61,6 +63,7 @@ export function EventPage() {
   // The header's "My event" leads here: a page of the menu, with nothing above it. Opened from a list, "← Back" leads there.
   const fromMenu = !!me && !me.myNow.length && me.myEvents.length === 1 && me.myEvents[0] === ev.id && !(state as { from?: unknown } | null)?.from;
   const canStart = ev.canManage && (ev.status === 'published' || ev.status === 'finished');
+  const canEdit = ev.canManage && (ev.status === 'draft' || ev.status === 'published');
   const hasPeople = !!ev.participants?.length || !!ev.gone?.length;
 
   return (
@@ -258,6 +261,20 @@ export function EventPage() {
             ),
           },
           ev.canManage && { id: 'manage', label: t('ev_manage'), content: <Manage ev={ev} busy={act.busy} onSend={send} /> },
+          canEdit && {
+            id: 'edit',
+            label: t('ev_edit'),
+            // Saved: what it is like now, on its first tab.
+            content: (
+              <EditEventForm
+                event={ev}
+                onSaved={(r) => {
+                  res.set(r);
+                  nav(`${path}${invite ? '&' : '?'}tab=info`, { replace: true, state });
+                }}
+              />
+            ),
+          },
         ]}
       />
     </div>

@@ -6,20 +6,34 @@ const PAGES: Record<Who, string[]> = {
   guest: ['/', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/login', '/register', '/forgot', '/terms', '/privacy', '/rules', '/?tab=locations'],
   user: ['/', '/?ev=past', '/?tab=locations', '/?tab=ranking', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/new-location', '/manage', '/profile', '/feedback', '/my-events', '/me/stats', '/rules'],
   jatekos: ['/', `/l/${SLUG}`, '/me/stats'],
-  pult: ['/bar', `/bar/${SLUG}`, `/bar/${SLUG}?tab=events`, `/bar/${SLUG}?tab=qr`, `/bar/${SLUG}?tab=photos`, `/l/${SLUG}/events/new`],
+  pult: [
+    '/bar',
+    `/l/${SLUG}?tab=tables`,
+    `/l/${SLUG}?tab=events`,
+    `/l/${SLUG}?tab=events&ev=new`,
+    `/l/${SLUG}?tab=reports`,
+    `/l/${SLUG}?tab=photos`,
+    `/l/${SLUG}/events/new`,
+  ],
   admin: [
-    '/admin',
-    '/admin?tab=events',
-    '/admin?tab=events&ev=past',
-    '/admin?tab=events&ev=new',
-    '/admin?tab=users',
-    '/admin?tab=feedback',
-    `/admin/l/${SLUG}`,
-    `/admin/l/${SLUG}?tab=tables`,
-    `/admin/l/${SLUG}?tab=staff`,
-    `/admin/l/${SLUG}?tab=qr`,
-    `/admin/l/${SLUG}?tab=photos`,
-    `/bar/${SLUG}`,
+    '/',
+    '/?tab=events',
+    '/?tab=events&ev=past',
+    '/?tab=events&ev=new',
+    '/?tab=users',
+    '/?tab=feedback',
+    '/?tab=types',
+    '/?tab=signups',
+    `/l/${SLUG}`,
+    `/l/${SLUG}?tab=setup`,
+    `/l/${SLUG}?tab=details`,
+    `/l/${SLUG}?tab=staff`,
+    `/l/${SLUG}?tab=hours`,
+    `/l/${SLUG}?tab=rules`,
+    `/l/${SLUG}?tab=features`,
+    `/l/${SLUG}?tab=guests`,
+    `/l/${SLUG}?tab=log`,
+    `/l/${SLUG}?tab=photos`,
     `/l/${SLUG}/events/new`,
   ],
 };
@@ -30,7 +44,7 @@ for (const who of Object.keys(PAGES) as Who[])
     const paths = [...PAGES[who]];
     if (who === 'admin') {
       const id = await tournamentEvent(page, 'Oldalak kupa', inHours(40));
-      paths.push(`/e/${id}`, `/e/${id}/edit`, `/e/${id}/poster`, `/e/${id}/tournament/new`);
+      paths.push(`/e/${id}`, `/e/${id}?tab=edit`, `/e/${id}/poster`, `/e/${id}/tournament/new`);
       for (const mode of ['elimination', 'double_elimination', 'round_robin']) {
         const made = await call<TournamentRes>(page, 'POST', `/events/${id}/tournaments`, {
           name: mode, mode, formation: 'single', playerIds: ['dev-admin', 'dev-bar', 'dev-player', 'dev-user'], tableIds: ['dev-t1'],
@@ -56,20 +70,39 @@ test('the pages that became tabs: their old addresses, and only the stickers are
   const page = await as('admin');
   const tab = page.locator('[role=tab][aria-selected=true]');
   for (const [path, name] of [
+    ['/admin', 'Helyszínek'],
+    ['/admin?tab=types', 'Sportágak'],
     ['/admin/users', 'Felhasználók'],
     ['/admin/feedback', 'Visszajelzések'],
-    [`/admin/l/${SLUG}/qr`, 'QR-matricák'],
+    ['/manage', 'Helyszínek'],
+    [`/admin/l/${SLUG}`, 'Adatok'],
+    [`/admin/l/${SLUG}?tab=tables`, 'Asztalbeállítás'],
+    [`/admin/l/${SLUG}?tab=log`, 'Napló'],
+    [`/admin/l/${SLUG}/qr`, 'Ki jön?'],
     [`/l/${SLUG}/photos`, 'Képek'],
-    [`/bar/${SLUG}/qr`, 'QR-matricák'],
+    [`/bar/${SLUG}`, 'Asztalok'],
+    [`/bar/${SLUG}?tab=reports`, 'Hibajelzések'],
+    [`/bar/${SLUG}/qr`, 'Ki jön?'],
   ]) {
     await page.goto(`/#${path}`);
     await expect(tab).toContainText(name);
   }
-  await expect(page.locator('.sticker').first()).toBeVisible();
+  // Each table's code on its card; printed, one sticker or all of them, and nothing else.
+  await page.getByRole('tab', { name: /^Asztalok/ }).click();
+  await expect(page.locator('.bar-table .table-qr .qr').first()).toBeVisible();
+  await page.evaluate(() => (window.print = () => undefined));
+  await expect(page.locator('.sticker')).toHaveCount(0);
+  await page.locator('.bar-table').first().locator('.table-qr').getByRole('button', { name: /^Nyomtatás/ }).click();
+  await expect(page.locator('.print-sheet .sticker')).toHaveCount(1);
+  await expect(page.locator('.print-sheet')).toBeHidden(); // on the screen
   await page.emulateMedia({ media: 'print' });
-  await expect(page.locator('.sticker').first()).toBeVisible();
-  await expect(page.locator('main h1')).toBeHidden();
-  await expect(page.locator('.bar-scan')).toBeHidden();
+  await expect(page.locator('.print-sheet .sticker')).toBeVisible();
+  await expect(page.locator('main')).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('.print-sheet')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nyomtatás: QR-matricák' }).click();
+  expect(await page.locator('.print-sheet .sticker').count()).toBeGreaterThan(1);
 });
 
 test('the home page: events, locations, and the ranking for who is logged in', async ({ as }) => {
@@ -79,17 +112,20 @@ test('the home page: events, locations, and the ranking for who is logged in', a
   const guest = await as('guest');
   await guest.goto('/');
   const main = guest.locator('main');
-  await expect(main.getByRole('tab')).toHaveText(['Események', 'Helyszínek']);
+  await expect(main.getByRole('tab')).toHaveText(['Helyszínek', 'Események']);
+  await main.getByRole('tab', { name: 'Események' }).click();
   await expect(main).toContainText(name);
   await expect(main.getByRole('button', { name: 'Elmúlt' })).toHaveCount(0);
-  await guest.locator('header').getByRole('link', { name: 'Helyszínek' }).click();
+  // No "Locations" in the menu: the icon leads there.
+  await expect(guest.locator('header').getByRole('link', { name: 'Helyszínek' })).toHaveCount(0);
+  await guest.locator('header .brand').click();
   await expect(main.getByRole('tab', { name: 'Helyszínek' })).toHaveAttribute('aria-selected', 'true');
   await main.locator('a.tile:visible').first().click();
   await guest.locator('.back-link').click();
   await expect(main.getByRole('tab', { name: 'Helyszínek' })).toHaveAttribute('aria-selected', 'true');
 
   const user = await as('user');
-  await user.goto('/');
+  await user.goto('/#/?tab=events');
   await user.getByRole('button', { name: 'Elmúlt' }).click();
   await expect(user.locator('main')).not.toContainText(name);
   await user.goto(`/#/events/past?l=${SLUG}`); // its own page before
@@ -106,6 +142,31 @@ test('an old address with the location’s id still opens it, under its name', a
   await page.goto(`/#/l/${LOCATION}`);
   await expect(page.locator('main h1')).toContainText('Teszt Klub');
   await expect(page).toHaveURL(new RegExp(`#/l/${SLUG}$`));
+});
+
+test('a location’s page: the bar’s and the setup’s tabs for who may use them, no buttons to other pages', async ({ as }) => {
+  const tabsOf = async (who: Who) => {
+    const page = await as(who);
+    await page.goto(`/#/l/${SLUG}?tab=tables`);
+    const main = page.locator('main');
+    await expect(main.getByRole('tab').first()).toBeVisible();
+    // The bar and the setup are here: no buttons to them, nor "Locations", "Bar" and "Admin" in the menu.
+    await expect(main.getByRole('link', { name: /^(Pult|Módosítás)$/ })).toHaveCount(0);
+    await expect(page.locator('header nav').getByRole('link', { name: /^(Helyszínek|Pult|Admin)$/ })).toHaveCount(0);
+    // Beside the name, the bar's buttons; on the tables, their controls: for who works the bar.
+    const works = who === 'jatekos' ? 0 : 1;
+    await expect(page.locator('.loc-head').getByRole('button', { name: /^Pult (nyitása|zárása)$/ })).toHaveCount(works);
+    const controls = main.locator('.bar-table').getByRole('button', { name: /Asztal zárolása|Feloldás/ });
+    if (works) await expect(controls.first()).toBeVisible();
+    else await expect(controls).toHaveCount(0);
+    return main.getByRole('tab');
+  };
+  // Who is coming first, then the events, the tables, the reports, then the rest.
+  await expect(await tabsOf('jatekos')).toHaveText([/^Ki jön\?/, 'Események', 'Asztalok']);
+  const bar = [/^Ki jön\?/, 'Események', /^Asztalok/, /^Hibajelzések/];
+  await expect(await tabsOf('pult')).toHaveText([...bar, 'Képek']);
+  const setup = ['Asztalbeállítás', 'Képek', 'Adatok', 'Munkatársak', 'Nyitvatartás', 'Szabályok', 'Funkciók', 'Látogatók', 'Napló'];
+  await expect(await tabsOf('admin')).toContainText([...bar, ...setup]);
 });
 
 test('a location that does not exist is said so', async ({ as }) => {

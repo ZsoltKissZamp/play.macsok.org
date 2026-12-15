@@ -47,7 +47,7 @@ function NewLocationForm({ onClose }: { onClose: () => void }) {
           e.preventDefault();
           void act
             .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, sports: sportRows(sports) }))
-            .then((r) => r && nav(`/admin/l/${locKey(r.location.id)}`));
+            .then((r) => r && nav(`/l/${locKey(r.location.id)}?tab=details`));
         }}
       >
         <div className="form-row">

@@ -16,8 +16,7 @@ test('a request turned down, with a reason and a word to the player', async ({ a
   await ask(player, table, { conditionOk: false, note: 'Laza a kapus rúdja' });
   await player.goto(`/#/t/${table.qrToken}`);
   const bar = await as('pult');
-  await bar.goto('/#/bar'); // the only one of theirs opens at once
-  await expect(bar).toHaveURL(new RegExp(`/bar/${SLUG}$`));
+  await bar.goto(`/#/l/${SLUG}?tab=tables`);
   const request = bar.locator('li', { hasText: 'Játékos' });
   await expect(request).toContainText('Hibát jelzett: Laza a kapus rúdja');
   await request.getByRole('button', { name: 'Elutasítom' }).click();
@@ -79,11 +78,10 @@ test('a booking ended by the bar, its ball lost', async ({ as }) => {
   await bar.goto(`/#/bar/${SLUG}`);
   await tile(bar, table.name).getByRole('button', { name: 'Foglalás lezárása' }).click();
   expect(asked).toEqual(['Lezárod Felhasználó foglalását?']);
-  await expect(tile(bar, table.name)).not.toContainText('Felhasználó');
-  // The ball is still out.
-  await bar.getByRole('tab', { name: /Kint lévő/ }).click();
-  const out = bar.locator('.tab-panel:visible li', { hasText: 'Felhasználó' });
-  await expect(out).toContainText(table.name);
+  await expect(tile(bar, table.name).getByRole('button', { name: 'Foglalás lezárása' })).toHaveCount(0);
+  // The ball is still out: on the table's card.
+  const out = tile(bar, table.name).locator('.table-balls li', { hasText: 'Felhasználó' });
+  await expect(out).toContainText('kint');
   await out.getByRole('button', { name: 'Elveszett' }).click();
   await expect(out).toHaveCount(0);
   expect(asked.at(-1)).toContain('Biztosan elveszettnek jelölöd');
@@ -121,10 +119,8 @@ test('without a camera the scanner says how to go on; no right to a bar', async 
   await bar.getByRole('button', { name: /QR beolvasása/ }).click();
   await expect(bar.locator('body')).toContainText('A kamera nem érhető el.');
   const player = await as('jatekos');
-  for (const path of ['/#/bar', `/#/bar/${LOCATION}`]) {
-    await player.goto(path);
-    await expect(player.locator('main')).toContainText('Ehhez a helyszínhez nincs pult-jogod.');
-  }
+  await player.goto(`/#/bar/${LOCATION}`);
+  await expect(player.locator('main')).toContainText('Ehhez a helyszínhez nincs pult-jogod.');
   const guest = await as('guest');
   await guest.goto(`/#/bar/${SLUG}`);
   await expect(guest.locator('main')).toContainText('Pult belépés');
