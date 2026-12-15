@@ -36,7 +36,7 @@ export function SportIcon({ sport }: { sport: Sport }) {
 /** The texts about what the bar hands out that come in two: the ball, or the equipment (…_gear). */
 type BallKey =
   | 't_show_bar' | 't_ball_out' | 't_ball_back' | 't_ending_soon' | 't_pending_text' | 'gm_wait_ball'
-  | 'bar_ball_back' | 'bar_ball_lost_confirm' | 'bar_balls' | 'bar_no_balls' | 'bar_approve';
+  | 'bar_ball_back' | 'bar_ball_lost_confirm' | 'bar_balls' | 'bar_approve';
 
 /** The one for this table's sport, or for all of a location's. */
 export const gearKey = (key: BallKey, ...sports: Sport[]): BallKey | `${BallKey}_gear` => (sports.every(onlyBall) ? key : `${key}_gear`);

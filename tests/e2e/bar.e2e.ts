@@ -16,8 +16,7 @@ test('a request turned down, with a reason and a word to the player', async ({ a
   await ask(player, table, { conditionOk: false, note: 'Laza a kapus rúdja' });
   await player.goto(`/#/t/${table.qrToken}`);
   const bar = await as('pult');
-  await bar.goto('/#/bar'); // the only one of theirs opens at once
-  await expect(bar).toHaveURL(new RegExp(`/l/${SLUG}\\?tab=tables$`));
+  await bar.goto(`/#/l/${SLUG}?tab=tables`);
   const request = bar.locator('li', { hasText: 'Játékos' });
   await expect(request).toContainText('Hibát jelzett: Laza a kapus rúdja');
   await request.getByRole('button', { name: 'Elutasítom' }).click();
@@ -120,10 +119,8 @@ test('without a camera the scanner says how to go on; no right to a bar', async 
   await bar.getByRole('button', { name: /QR beolvasása/ }).click();
   await expect(bar.locator('body')).toContainText('A kamera nem érhető el.');
   const player = await as('jatekos');
-  for (const path of ['/#/bar', `/#/bar/${LOCATION}`]) {
-    await player.goto(path);
-    await expect(player.locator('main')).toContainText('Ehhez a helyszínhez nincs pult-jogod.');
-  }
+  await player.goto(`/#/bar/${LOCATION}`);
+  await expect(player.locator('main')).toContainText('Ehhez a helyszínhez nincs pult-jogod.');
   const guest = await as('guest');
   await guest.goto(`/#/bar/${SLUG}`);
   await expect(guest.locator('main')).toContainText('Pult belépés');

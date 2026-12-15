@@ -10,7 +10,7 @@ import { pages } from './lazyPages';
 import { keepPush } from './push';
 import { useAction, useMe } from '../ui/lib/hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../ui/pages/account/Auth';
-import { OldArchiveLink, MyEventsPage, NOW_KEYS, nowPath, EventFormPage, EventPage, EventPosterPage } from '../ui/pages/event';
+import { OldArchiveLink, MyEventsPage, NOW_KEYS, nowPath, EventPage, EventPosterPage } from '../ui/pages/event';
 import { HomePage } from '../ui/pages/Home';
 import { LocationPage } from '../ui/pages/location/Location';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from '../ui/pages/info/Legal';
@@ -19,7 +19,7 @@ import { TablePage } from '../ui/pages/table';
 
 // What players rarely (or never) open is downloaded when it is first opened.
 const { NewOwnLocationPage } = pages(() => import('../ui/pages/admin'));
-const { BarListPage, ConfirmLinkPage } = pages(() => import('../ui/pages/bar'));
+const { ConfirmLinkPage } = pages(() => import('../ui/pages/bar'));
 const { FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));
 const { ScreenPage, TournamentPage, TournamentWizardPage } = pages(() => import('../ui/pages/tournament'));
 const { ProfilePage } = pages(() => import('../ui/pages/account/Profile'));
@@ -171,7 +171,7 @@ function Gate() {
           <Route path="/e/:id/edit" element={<Moved to="/e/:id" tab="edit" />} />
           <Route path="/e/:id/tournament/new" element={<TournamentWizardPage />} />
           <Route path="/e/:id/t/:tid" element={<TournamentPage />} />
-          <Route path="/l/:id/events/new" element={<AtLocation><EventFormPage /></AtLocation>} />
+          <Route path="/l/:id/events/new" element={<Moved to="/l/:id" tab="events" />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot" element={<ForgotPage />} />
@@ -184,7 +184,7 @@ function Gate() {
           <Route path="/feedback" element={<FeedbackPage />} />
           <Route path="/admin/feedback" element={<Moved to="/" tab="feedback" />} />
           <Route path="/me/stats" element={<StatsPage />} />
-          <Route path="/bar" element={<BarListPage />} />
+          <Route path="/bar" element={<Moved to="/" tab="locations" />} />
           <Route path="/bar/:id" element={<Moved to="/l/:id" tab="bar" />} />
           <Route path="/bar/:id/qr" element={<Moved to="/l/:id" tab="qr" />} />
           <Route path="/c/:token" element={<ConfirmLinkPage />} />
