@@ -59,7 +59,9 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
 @media (max-width: 520px) {
   h1 { font-size: 22px; }
   .main { padding: 14px 12px 64px; }
-  .scan { flex-direction: column; align-items: flex-start; }
+  /* The icon stays beside the title (alone on a row of its own it looked shifted), only smaller. */
+  .scan { align-items: flex-start; gap: 12px; }
+  .scan-icon { font-size: 32px; margin-top: 2px; }
 }
 
 /* ---------- the booking request: QR code shown at the bar ---------- */
