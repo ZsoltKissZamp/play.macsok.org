@@ -6,7 +6,7 @@ import { RULES_VERSION } from '../../shared/types';
 import { api, refreshMe } from '../api';
 import { LANGS, setLang, useT, type Key, type Lang } from '../i18n';
 import { Avatar, Loading } from '../ui/components';
-import { pages } from './lazyPages';
+import { pages, staffPages } from './lazyPages';
 import { keepPush } from './push';
 import { useAction, useMe } from '../ui/lib/hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../ui/pages/account/Auth';
@@ -18,8 +18,8 @@ import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
 
 // What players rarely (or never) open is downloaded when it is first opened.
-const { NewOwnLocationPage } = pages(() => import('../ui/pages/admin'));
-const { ConfirmLinkPage } = pages(() => import('../ui/pages/bar'));
+const { NewOwnLocationPage } = staffPages(() => import('../ui/pages/admin'));
+const { ConfirmLinkPage } = staffPages(() => import('../ui/pages/bar'));
 const { FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));
 const { ScreenPage, TournamentPage, TournamentWizardPage } = pages(() => import('../ui/pages/tournament'));
 const { ProfilePage } = pages(() => import('../ui/pages/account/Profile'));

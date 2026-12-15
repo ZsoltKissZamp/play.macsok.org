@@ -1,6 +1,7 @@
 // Who wins the most: at a location, where its local admin switched it on, or at all of those together
-// (the home page); and asking to be on it.
+// (the home page); and, on the profile page, asking to be on it and whether to see it.
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { MeRes, RankingRes } from '../../../../shared/api';
 import { RANKING_PERIODS, type RankingPeriod } from '../../../../shared/location/ranking';
 import { api } from '../../../api';
@@ -58,31 +59,44 @@ export function RankingCard({ id }: { id?: string }) {
           </tbody>
         </table>
       )}
-      <RankingChoice />
+      {res.data && !res.data.listed && (
+        <p className="muted small">
+          {t('rank_join_profile')} <Link to="/profile">{t('profile_title')}</Link>
+        </p>
+      )}
     </Card>
   );
 }
 
-/** Being on the rankings is asked for: here, and on the profile page. */
-export function RankingChoice() {
+/** On the profile page: being on the rankings, and seeing them (the home page's tab, the locations'). */
+export function RankingSettings() {
   const t = useT();
   const me = useMe();
   const act = useAction();
   if (!me?.user) return null;
-  return (
-    <div>
+  const check = (name: 'ranking' | 'rankingShown', label: string, text: string) => (
+    <li>
       <label className="check">
         <input
-          name="ranking"
+          name={name}
           type="checkbox"
-          checked={me.user.ranking}
+          checked={me.user![name]}
           disabled={act.busy}
-          onChange={(e) => void act.run(() => api<MeRes>('PATCH', '/me', { ranking: e.target.checked }))}
+          onChange={(e) => void act.run(() => api<MeRes>('PATCH', '/me', { [name]: e.target.checked }))}
         />
-        {t('rank_join')}
+        <b>{label}</b>
       </label>
-      <p className="muted small">{t('rank_join_text')}</p>
+      <p className="muted small">{text}</p>
+    </li>
+  );
+  return (
+    <Card>
+      <h2>{t('feat_ranking')}</h2>
+      <ul className="list">
+        {check('rankingShown', t('rank_show'), t('rank_show_text'))}
+        {check('ranking', t('rank_join'), t('rank_join_text'))}
+      </ul>
       <ErrorBox error={act.error} />
-    </div>
+    </Card>
   );
 }

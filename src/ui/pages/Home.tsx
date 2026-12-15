@@ -2,7 +2,7 @@ import { Suspense, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
-import { pages } from '../../app/lazyPages';
+import { staffPages } from '../../app/lazyPages';
 import { scannedRoute } from '../../app/links';
 import { useT } from '../../i18n';
 import { BarStatus, Card, ErrorBox, fromHere, HiddenTag, Loading, SportCounts, SportLabel, useSports } from '../components';
@@ -19,8 +19,7 @@ import { RankingCard } from './location/Ranking';
 import { GamesToConfirm } from './table/game';
 
 // The admins' tabs, and the tables of those who work some bars: downloaded by them only.
-const { AdminHomeTabs } = pages(() => import('./admin'));
-const { MyTables } = pages(() => import('./location/myTables'));
+const { AdminHomeTabs } = staffPages(() => import('./admin'));
 
 export function HomePage() {
   const t = useT();
@@ -97,18 +96,8 @@ export function HomePage() {
         </>
       ),
     },
-    // Those who work some bars: their tables, by location (the admins: all of them).
-    !!me?.user && (me.user.role === 'admin' || me.barOf.length > 0) && {
-      id: 'tables',
-      label: t('loc_tables'),
-      content: (
-        <Suspense fallback={<Loading />}>
-          <MyTables />
-        </Suspense>
-      ),
-    },
     { id: 'events', label: t('ev_title'), content: <EventList /> },
-    me?.user && {
+    me?.user?.rankingShown && {
       id: 'ranking',
       label: t('feat_ranking'),
       content: (

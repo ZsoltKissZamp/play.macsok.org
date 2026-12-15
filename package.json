@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "wsl": "vite --host",
     "dev:server": "DATA_FILE=server-data.json ADMIN_EMAILS=${ADMIN_EMAILS:-admin@example.com} tsx watch server/main.ts",
     "seed": "DATA_FILE=server-data.json tsx server/seed.ts",
     "build": "tsc -b && vite build",

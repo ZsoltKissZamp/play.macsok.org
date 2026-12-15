@@ -1,46 +1,74 @@
 // Translations. Hungarian (hu.ts) is the source: its keys are the Key type, and every other
 // language must define all of them (the compiler checks). Values may contain {param}s.
 // Each language is its own chunk: the browser downloads only the one in use (main.tsx loads
-// it before the first render; setLang loads the new one before switching).
+// it before the first render; setLang loads the new one before switching). The staff's pages' texts
+// (staff/) are a chunk of their own too, downloaded with those pages (loadStaffTexts).
 import { useSyncExternalStore } from 'react';
 import type { ErrKey } from '../../shared/errors';
-import type { Key } from './hu';
+import type { BaseKey, Key } from './hu';
 
-export type { Key } from './hu';
+export type { BaseKey, Key } from './hu';
 export type Lang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk' | 'hr' | 'sr' | 'sl' | 'uk';
 export type Params = Record<string, string | number>;
 
-// Every error the server can send has a text.
-const _errorsTranslated: ErrKey extends Key ? true : never = true;
+// Every error the server can send has a text, on every page.
+const _errorsTranslated: ErrKey extends BaseKey ? true : never = true;
 void _errorsTranslated;
 
 type Dict = Record<Key, string>;
 
-export const LANGS: Array<{ code: Lang; label: string; locale: string; load: () => Promise<Dict> }> = [
-  { code: 'hu', label: 'Magyar', locale: 'hu-HU', load: () => import('./hu').then((m) => m.hu) },
-  { code: 'ro', label: 'Română', locale: 'ro-RO', load: () => import('./ro').then((m) => m.ro) },
-  { code: 'en', label: 'English', locale: 'en-GB', load: () => import('./en').then((m) => m.en) },
-  { code: 'de', label: 'Deutsch', locale: 'de-DE', load: () => import('./de').then((m) => m.de) },
-  { code: 'es', label: 'Español', locale: 'es-ES', load: () => import('./es').then((m) => m.es) },
-  { code: 'fr', label: 'Français', locale: 'fr-FR', load: () => import('./fr').then((m) => m.fr) },
-  { code: 'it', label: 'Italiano', locale: 'it-IT', load: () => import('./it').then((m) => m.it) },
-  { code: 'pt', label: 'Português', locale: 'pt-PT', load: () => import('./pt').then((m) => m.pt) },
-  { code: 'nl', label: 'Nederlands', locale: 'nl-NL', load: () => import('./nl').then((m) => m.nl) },
-  { code: 'pl', label: 'Polski', locale: 'pl-PL', load: () => import('./pl').then((m) => m.pl) },
-  { code: 'cs', label: 'Čeština', locale: 'cs-CZ', load: () => import('./cs').then((m) => m.cs) },
-  { code: 'sk', label: 'Slovenčina', locale: 'sk-SK', load: () => import('./sk').then((m) => m.sk) },
-  { code: 'hr', label: 'Hrvatski', locale: 'hr-HR', load: () => import('./hr').then((m) => m.hr) },
-  { code: 'sr', label: 'Srpski', locale: 'sr-Latn-RS', load: () => import('./sr').then((m) => m.sr) },
-  { code: 'sl', label: 'Slovenščina', locale: 'sl-SI', load: () => import('./sl').then((m) => m.sl) },
-  { code: 'uk', label: 'Українська', locale: 'uk-UA', load: () => import('./uk').then((m) => m.uk) },
+/** `load`: the texts all pages use; `staff`: those of the staff's pages. */
+export const LANGS: Array<{ code: Lang; label: string; locale: string; load: () => Promise<Partial<Dict>>; staff: () => Promise<Partial<Dict>> }> = [
+  { code: 'hu', label: 'Magyar', locale: 'hu-HU', load: () => import('./hu').then((m) => m.hu), staff: () => import('./staff/hu').then((m) => m.hu) },
+  { code: 'ro', label: 'Română', locale: 'ro-RO', load: () => import('./ro').then((m) => m.ro), staff: () => import('./staff/ro').then((m) => m.ro) },
+  { code: 'en', label: 'English', locale: 'en-GB', load: () => import('./en').then((m) => m.en), staff: () => import('./staff/en').then((m) => m.en) },
+  { code: 'de', label: 'Deutsch', locale: 'de-DE', load: () => import('./de').then((m) => m.de), staff: () => import('./staff/de').then((m) => m.de) },
+  { code: 'es', label: 'Español', locale: 'es-ES', load: () => import('./es').then((m) => m.es), staff: () => import('./staff/es').then((m) => m.es) },
+  { code: 'fr', label: 'Français', locale: 'fr-FR', load: () => import('./fr').then((m) => m.fr), staff: () => import('./staff/fr').then((m) => m.fr) },
+  { code: 'it', label: 'Italiano', locale: 'it-IT', load: () => import('./it').then((m) => m.it), staff: () => import('./staff/it').then((m) => m.it) },
+  { code: 'pt', label: 'Português', locale: 'pt-PT', load: () => import('./pt').then((m) => m.pt), staff: () => import('./staff/pt').then((m) => m.pt) },
+  { code: 'nl', label: 'Nederlands', locale: 'nl-NL', load: () => import('./nl').then((m) => m.nl), staff: () => import('./staff/nl').then((m) => m.nl) },
+  { code: 'pl', label: 'Polski', locale: 'pl-PL', load: () => import('./pl').then((m) => m.pl), staff: () => import('./staff/pl').then((m) => m.pl) },
+  { code: 'cs', label: 'Čeština', locale: 'cs-CZ', load: () => import('./cs').then((m) => m.cs), staff: () => import('./staff/cs').then((m) => m.cs) },
+  { code: 'sk', label: 'Slovenčina', locale: 'sk-SK', load: () => import('./sk').then((m) => m.sk), staff: () => import('./staff/sk').then((m) => m.sk) },
+  { code: 'hr', label: 'Hrvatski', locale: 'hr-HR', load: () => import('./hr').then((m) => m.hr), staff: () => import('./staff/hr').then((m) => m.hr) },
+  { code: 'sr', label: 'Srpski', locale: 'sr-Latn-RS', load: () => import('./sr').then((m) => m.sr), staff: () => import('./staff/sr').then((m) => m.sr) },
+  { code: 'sl', label: 'Slovenščina', locale: 'sl-SI', load: () => import('./sl').then((m) => m.sl), staff: () => import('./staff/sl').then((m) => m.sl) },
+  { code: 'uk', label: 'Українська', locale: 'uk-UA', load: () => import('./uk').then((m) => m.uk), staff: () => import('./staff/uk').then((m) => m.uk) },
 ];
 
-/** The dictionaries downloaded so far. */
-const dicts: Partial<Record<Lang, Dict>> = {};
+/** The dictionaries downloaded so far: the parts that have come, together. */
+const dicts: Partial<Record<Lang, Partial<Dict>>> = {};
+const loaded = new Map<string, Promise<void>>();
+/** The staff's pages were opened: a language switched to brings their texts too. */
+let staffWanted = false;
 
-/** Downloads a language (once). */
+/** Downloads a part of a language (once). */
+function loadPart(lang: Lang, part: 'load' | 'staff'): Promise<void> {
+  const id = `${lang}:${part}`;
+  let p = loaded.get(id);
+  if (!p) {
+    p = LANGS.find((l) => l.code === lang)!
+      [part]()
+      .then((d) => void (dicts[lang] = { ...dicts[lang], ...d }))
+      .catch((e: unknown) => {
+        loaded.delete(id); // tried again next time
+        throw e;
+      });
+    loaded.set(id, p);
+  }
+  return p;
+}
+
+/** Downloads a language (once): its staff's texts too, once those pages were opened. */
 export async function loadLang(lang: Lang): Promise<void> {
-  if (!dicts[lang]) dicts[lang] = await LANGS.find((l) => l.code === lang)!.load();
+  await Promise.all([loadPart(lang, 'load'), staffWanted && loadPart(lang, 'staff')]);
+}
+
+/** Downloads the staff's pages' texts in the language in use (lazyPages.ts, with those pages). */
+export async function loadStaffTexts(): Promise<void> {
+  staffWanted = true;
+  await loadPart(current, 'staff');
 }
 
 const STORE_KEY = 'play-lang';

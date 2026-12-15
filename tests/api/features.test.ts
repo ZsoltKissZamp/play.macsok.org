@@ -101,6 +101,11 @@ describe('API: what a location switches', () => {
     // Another change to the account leaves it; asking to be off takes effect at once.
     await bela('PATCH', '/api/me', { theme: 'dark' });
     expect((await rows(bela)).listed).toBe(true);
+    // Hiding the rankings from oneself: still on them.
+    expect((await bela('PATCH', '/api/me', { rankingShown: 'no' })).status).toBe(400);
+    expect((await bela<MeRes>('PATCH', '/api/me', { rankingShown: false })).json.user).toMatchObject({ rankingShown: false, ranking: true });
+    expect((await rows(bela)).listed).toBe(true);
+    expect((await bela<MeRes>('PATCH', '/api/me', { rankingShown: true })).json.user?.rankingShown).toBe(true);
     await anna('PATCH', '/api/me', { ranking: false });
     expect((await rows(bela)).rows.map((x) => x.name)).toEqual(['bela']);
     // The home page's: the same from every public location that has one.

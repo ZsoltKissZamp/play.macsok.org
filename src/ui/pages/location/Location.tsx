@@ -1,6 +1,6 @@
 // A location's page: who is coming, its events and its tables, in tabs; for those who work it, the
 // bar's controls and the setup's tabs too (staff.tsx).
-import { pages } from '../../../app/lazyPages';
+import { staffPages } from '../../../app/lazyPages';
 import { BarAlert, HoursCard } from '../../components/Hours';
 import { type Tab, Tabs } from '../../components/Tabs';
 import { locKey, useLocId } from '../../lib/where';
@@ -34,7 +34,7 @@ export interface TablesOfStaff {
 }
 
 // Downloaded by those who work the location only.
-const { DeletedLocation, LocationStaffTabs } = pages(() => import('./staff'));
+const { DeletedLocation, LocationStaffTabs } = staffPages(() => import('./staff'));
 
 export function LocationPage() {
   const t = useT();
@@ -101,7 +101,7 @@ export function LocationPage() {
 
         {loc.hours && <HoursCard hours={loc.hours} />}
 
-        {me?.user && loc.features.ranking && <RankingCard id={loc.id} />}
+        {me?.user?.rankingShown && loc.features.ranking && <RankingCard id={loc.id} />}
       </>
     ),
   });

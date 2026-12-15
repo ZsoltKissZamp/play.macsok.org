@@ -36,6 +36,8 @@ export interface MeUser {
   avatarId?: Id;
   /** On the locations' rankings (asked for). */
   ranking: boolean;
+  /** Sees the rankings (unless they hid them). */
+  rankingShown: boolean;
 }
 
 export interface MeRes {

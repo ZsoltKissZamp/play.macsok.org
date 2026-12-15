@@ -49,6 +49,7 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
       ...(user.theme ? { theme: user.theme } : {}),
       ...(user.avatarId ? { avatarId: user.avatarId } : {}),
       ranking: !!user.rankingAt,
+      rankingShown: !user.rankingHidden,
     };
     return {
       user: mu,

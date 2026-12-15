@@ -72,7 +72,7 @@ export const ENDPOINTS: Record<string, Endpoint> = {
     body: async (w: World) => ({ token: signer.emailToken('reset', 'mate', HOUR, (await w.storage.getUser('mate'))!.passwordHash, T), password: 'masikjelszo' }),
   },
   'GET /api/me': { who: ANYONE },
-  'PATCH /api/me': { who: USER, body: { lang: 'en', theme: 'dark', ranking: true } },
+  'PATCH /api/me': { who: USER, body: { lang: 'en', theme: 'dark', ranking: true, rankingShown: false } },
   'GET /api/me/stats': { who: USER },
   'POST /api/terms/accept': { who: USER, body: { version: TERMS_VERSION, ageOk: true } },
   'GET /api/me/export': { who: USER },
@@ -121,7 +121,6 @@ export const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/me/games': { who: USER },
 
   // ---------------------------------------------------------------- the bar
-  'GET /api/bar': { who: USER },
   'GET /api/bar/:id': { who: BAR, path: '/api/bar/l1' },
   'POST /api/bar/:id/open': { who: BAR, path: '/api/bar/l1/open', body: { open: false } },
   'POST /api/bar/:id/bookings/:bid/ball': { who: BAR, path: '/api/bar/l1/bookings/b-theirs/ball', body: { ball: 'back' } },
