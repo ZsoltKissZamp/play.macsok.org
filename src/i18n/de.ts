@@ -306,6 +306,7 @@ export const de: Record<Key, string> = {
   set_ballGraceMin: 'Zeit für die Rückgabe von Ball oder Ausrüstung nach dem Ende (Min.)',
   set_confirmMin: 'Buchungsanfrage wartet auf Freigabe (Min.)',
   admin_tables: 'Tische',
+  admin_table_setup: 'Tische einrichten',
   admin_table_name: 'Tischname',
   admin_add_table: 'Tisch hinzufügen',
   admin_rename: 'Umbenennen',

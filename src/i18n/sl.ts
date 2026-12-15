@@ -306,6 +306,7 @@ export const sl: Record<Key, string> = {
   set_ballGraceMin: 'Čas za vračilo žogice ali opreme po koncu (min)',
   set_confirmMin: 'Zahteva za rezervacijo čaka na odobritev (min)',
   admin_tables: 'Mize',
+  admin_table_setup: 'Nastavitve miz',
   admin_table_name: 'Ime mize',
   admin_add_table: 'Dodaj mizo',
   admin_rename: 'Preimenuj',

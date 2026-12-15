@@ -5,4 +5,4 @@ export { EventList, NOW_KEYS, nowPath, MyEventsPage, OldArchiveLink } from './li
 export { CupOver } from './tournaments';
 export { EventPage } from './EventPage';
 export { EventPosterPage } from './EventPosterPage';
-export { EventFormPage } from './EventFormPage';
+export { EditEventForm, EventFormPage } from './EventFormPage';

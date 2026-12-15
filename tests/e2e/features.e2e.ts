@@ -6,7 +6,7 @@ const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().s
 test('the switches of a location, and what they bring', async ({ as }) => {
   const admin = await as('admin');
   const player = await as('jatekos');
-  await player.goto(`/#/l/${SLUG}`);
+  await player.goto(`/#/l/${SLUG}?tab=tables`);
   await expect(player.locator('main h1')).toContainText('Teszt');
   await expect(player.getByRole('heading', { name: 'Ranglista' })).toHaveCount(0);
 

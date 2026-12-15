@@ -150,7 +150,7 @@ export interface ReportView {
 export interface BarRes {
   location: LocationView;
   /** Bookings whose ball is out, oldest first. */
-  ballsOut: Array<{ bookingId: Id; tableName: string; sport: Sport; player: string; since: number; endedAt: number; overdue: boolean }>;
+  ballsOut: Array<{ bookingId: Id; tableId: Id; tableName: string; sport: Sport; player: string; since: number; endedAt: number; overdue: boolean }>;
   reports: ReportView[];
   serverNow: number;
 }

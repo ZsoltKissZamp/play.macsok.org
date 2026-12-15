@@ -306,6 +306,7 @@ export const nl: Record<Key, string> = {
   set_ballGraceMin: 'Tijd om de bal of het materiaal terug te brengen na het einde (min)',
   set_confirmMin: 'Een reserveringsverzoek wacht op goedkeuring (min)',
   admin_tables: 'Tafels',
+  admin_table_setup: 'Tafels instellen',
   admin_table_name: 'Tafelnaam',
   admin_add_table: 'Tafel toevoegen',
   admin_rename: 'Hernoemen',

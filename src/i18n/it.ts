@@ -306,6 +306,7 @@ export const it: Record<Key, string> = {
   set_ballGraceMin: 'Tempo per restituire la pallina o l’attrezzatura dopo la fine (min)',
   set_confirmMin: 'Una richiesta di prenotazione attende l’approvazione (min)',
   admin_tables: 'Tavoli',
+  admin_table_setup: 'Configura tavoli',
   admin_table_name: 'Nome del tavolo',
   admin_add_table: 'Aggiungi tavolo',
   admin_rename: 'Rinomina',

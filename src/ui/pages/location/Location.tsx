@@ -1,10 +1,12 @@
-// A location, for its visitors: its tables, events, and who is coming, in tabs.
+// A location's page: who is coming, its events and its tables, in tabs; for those who work it, the
+// bar's controls and the setup's tabs too (staff.tsx).
+import { pages } from '../../../app/lazyPages';
 import { BarAlert, HoursCard } from '../../components/Hours';
-import { Tabs } from '../../components/Tabs';
+import { type Tab, Tabs } from '../../components/Tabs';
 import { locKey, useLocId } from '../../lib/where';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import type { LocationView } from '../../../../shared/api';
+import { Suspense, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import type { LocationView, TableView } from '../../../../shared/api';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
@@ -16,48 +18,173 @@ import { RankingCard } from './Ranking';
 
 type Res = { location: LocationView; serverNow: number };
 
+/** What the bar puts on the tables' tab: its own (fresher) view of the tables, the requests on top, each table's controls. */
+export interface TablesOfBar {
+  /** Until it has come, the visitors' view. */
+  tables?: TableView[];
+  top: ReactNode;
+  /** What waits for the bar there. */
+  count: number;
+  table: (id: string) => { className: string; content: ReactNode } | null;
+}
+
+// Downloaded by those who work the location only.
+const { DeletedLocation, LocationStaffTabs } = pages(() => import('./staff'));
+
 export function LocationPage() {
   const t = useT();
   const id = useLocId();
   const me = useMe();
   const res = usePoll(() => api<Res>('GET', `/locations/${id}`), [id, me?.user?.id], 15000);
   const act = useAction();
+  const [params] = useSearchParams();
   const loc = res.data?.location;
+  // An admin may do both anywhere; a local admin both, a bar user the bar, at their own locations.
+  const admin = me?.user?.role === 'admin';
+  // Deleted: only the admins see it, to restore it.
+  if (res.error === 'err_not_found' && admin)
+    return (
+      <Suspense fallback={<Loading />}>
+        <DeletedLocation id={id} onRestored={() => void res.reload()} />
+      </Suspense>
+    );
   // A lost connection leaves what is there (a half-filled form too); a location that is gone goes.
   if (res.error && (!loc || res.error === 'err_not_found')) return <ErrorBox error={res.error} />;
   if (!loc) return <Loading />;
   const mine = loc.intents.find((i) => i.mine);
-  // An admin may do both anywhere; a local admin both, a bar user the bar, at their own locations.
-  const admin = me?.user?.role === 'admin';
   const canEdit = admin || !!me?.manageOf.includes(loc.id);
   const canBar = admin || !!me?.barOf.includes(loc.id);
+  // A link to the bar (an old one to its page, a bookmark: ?tab=bar, there is no such tab), opened
+  // by somebody who does not work it. Who does lands on the tables, with the bar's controls.
+  const notBar = params.get('tab') === 'bar' && !canBar;
 
-  return (
-    <div className="stack">
-      <BackLink to="/?tab=locations" />
-      <ErrorBox error={res.error} />
-      <div className="row between">
-        <div>
-          <h1>
-            {loc.name} <HiddenBadge isPublic={loc.public} /> <UnofficialTag official={loc.official} />
-          </h1>
-          {loc.address && <p className="muted">{loc.address}</p>}
+  /** The tables' tab; with `bar`, for those who work it. */
+  const tablesTab = (bar?: TablesOfBar): Tab => ({
+    id: 'tables',
+    label: t('loc_tables'),
+    count: bar?.count,
+    content: (
+      <>
+        {bar?.top}
+        <div className="grid">
+          {(bar?.tables ?? loc.tables).map((tb) => {
+            const ours = bar?.table(tb.id);
+            return (
+              <Card key={tb.id} className={ours?.className}>
+                <div className="row between">
+                  <h3>{tb.name}</h3>
+                  <StateBadge state={tb.state} />
+                </div>
+                {/* The bar has its own, fuller line. */}
+                {!ours && (
+                  <p className="muted small">
+                    {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt) })}
+                    {tb.state === 'locked' && tb.lockReason && t(lockKey(tb.lockReason))}
+                    {tb.lockNote && tb.eventId && ` – ${tb.lockNote}`}
+                    {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
+                    {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
+                  </p>
+                )}
+                <TableDetails table={tb} />
+                {tb.photos && <Gallery ids={tb.photos} alt={tb.name} small />}
+                {ours?.content}
+              </Card>
+            );
+          })}
         </div>
-        {(canEdit || canBar) && (
-          <div className="row">
-            {canBar && (
-              <Link className="btn" to={`/bar/${locKey(loc.id)}`}>
-                {t('nav_bar')}
+
+        {loc.hours && <HoursCard hours={loc.hours} />}
+
+        {me?.user && loc.features.ranking && <RankingCard id={loc.id} />}
+      </>
+    ),
+  });
+
+  // The visitors' tabs: who is coming first, then the events, then the tables.
+  const tabs: Tab[] = [
+    {
+      id: 'intents',
+      label: t('loc_intents'),
+      count: loc.intents.length,
+      content: (
+        <>
+          {!me?.user ? (
+            <Card>
+              <p className="muted">{t('loc_intents_login')}</p>
+              <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent(`/l/${locKey(id)}?tab=intents`)}`}>
+                {t('auth_login')}
               </Link>
-            )}
-            {canEdit && (
-              <Link className="btn" to={`/admin/l/${locKey(loc.id)}`}>
-                {t('loc_edit')}
-              </Link>
-            )}
-          </div>
-        )}
-      </div>
+            </Card>
+          ) : (
+          <Card>
+            {loc.intents.length === 0 && <p className="muted">{t('loc_no_intents')}</p>}
+            <ul className="list">
+              {loc.intents.map((i) => (
+                <li key={i.id} className="stack">
+                  <div className="row between">
+                    <span>
+                      <b>{i.userName}</b> {i.mine && <span className="muted">{t('loc_intent_mine')}</span>}
+                    </span>
+                    <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at), length: fmtLength(t, i.minutes) })}</span>
+                    {i.mine ? (
+                      <button
+                        className="btn btn-sm"
+                        disabled={act.busy}
+                        onClick={() => act.run(() => api<Res>('DELETE', `/locations/${id}/intents/${i.id}`)).then((r) => r && res.set(r))}
+                      >
+                        {t('loc_intent_remove')}
+                      </button>
+                    ) : (
+                      <button
+                        className={`btn btn-sm ${i.joined ? '' : 'btn-primary'}`}
+                        disabled={act.busy}
+                        aria-pressed={i.joined}
+                        onClick={() =>
+                          act.run(() => api<Res>(i.joined ? 'DELETE' : 'POST', `/locations/${id}/intents/${i.id}/join`)).then((r) => r && res.set(r))
+                        }
+                      >
+                        {i.joined ? t('loc_join_leave') : t('loc_join')}
+                      </button>
+                    )}
+                  </div>
+                  {i.joiners.length > 0 && <p className="muted small">{t('loc_joiners', { names: i.joiners.join(', ') })}</p>}
+                </li>
+              ))}
+            </ul>
+          </Card>
+          )}
+
+          {me?.user && (
+            <IntentForm
+              key={mine?.id ?? 'new'}
+              busy={act.busy}
+              onSend={(at, minutes) =>
+                act.run(() => api<Res>('POST', `/locations/${id}/intents`, { at, minutes })).then((r) => {
+                  if (r) res.set(r);
+                  void api('GET', '/me');
+                })
+              }
+            />
+          )}
+          <ErrorBox error={act.error} />
+        </>
+      ),
+    },
+    { id: 'events', label: t('ev_title'), content: <EventList locationId={loc.id} /> },
+    tablesTab(),
+  ];
+
+  // The name; beside it, for who works the bar, its buttons (staff.tsx).
+  const head = (
+    <div>
+      <h1>
+        {loc.name} <HiddenBadge isPublic={loc.public} /> <UnofficialTag official={loc.official} />
+      </h1>
+      {loc.address && <p className="muted">{loc.address}</p>}
+    </div>
+  );
+  const below = (
+    <>
       <Gallery ids={loc.photos} alt={loc.name} />
       {loc.photosHidden && !me?.user && (
         <p className="muted small">
@@ -65,112 +192,44 @@ export function LocationPage() {
         </p>
       )}
       <BarAlert loc={loc} />
+      {notBar &&
+        (me?.user ? (
+          <p className="alert alert-warn">{t('bar_not_staff')}</p>
+        ) : (
+          <Card>
+            <h2>{t('bar_login_title')}</h2>
+            <p>{t('bar_login_text')}</p>
+            <Link className="btn btn-primary self-start" to={`/login?next=${encodeURIComponent(`/l/${locKey(id)}`)}`}>
+              {t('auth_login')}
+            </Link>
+          </Card>
+        ))}
+    </>
+  );
 
-      <Tabs
-        key={id}
-        tabs={[
-          {
-            id: 'tables',
-            label: t('loc_tables'),
-            content: (
-              <>
-                <div className="grid">
-                  {loc.tables.map((tb) => (
-                    <Card key={tb.id}>
-                      <div className="row between">
-                        <h3>{tb.name}</h3>
-                        <StateBadge state={tb.state} />
-                      </div>
-                      <p className="muted small">
-                        {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt) })}
-                        {tb.state === 'locked' && tb.lockReason && t(lockKey(tb.lockReason))}
-                        {tb.lockNote && tb.eventId && ` – ${tb.lockNote}`}
-                        {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
-                        {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
-                      </p>
-                      <TableDetails table={tb} />
-                      {tb.photos && <Gallery ids={tb.photos} alt={tb.name} small />}
-                    </Card>
-                  ))}
-                </div>
-
-                {loc.hours && <HoursCard hours={loc.hours} />}
-
-                {me?.user && loc.features.ranking && <RankingCard id={loc.id} />}
-              </>
-            ),
-          },
-          { id: 'events', label: t('ev_title'), content: <EventList locationId={loc.id} /> },
-          {
-            id: 'intents',
-            label: t('loc_intents'),
-            count: loc.intents.length,
-            content: (
-              <>
-                {!me?.user ? (
-                  <Card>
-                    <p className="muted">{t('loc_intents_login')}</p>
-                    <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent(`/l/${locKey(id)}?tab=intents`)}`}>
-                      {t('auth_login')}
-                    </Link>
-                  </Card>
-                ) : (
-                <Card>
-                  {loc.intents.length === 0 && <p className="muted">{t('loc_no_intents')}</p>}
-                  <ul className="list">
-                    {loc.intents.map((i) => (
-                      <li key={i.id} className="stack">
-                        <div className="row between">
-                          <span>
-                            <b>{i.userName}</b> {i.mine && <span className="muted">{t('loc_intent_mine')}</span>}
-                          </span>
-                          <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at), length: fmtLength(t, i.minutes) })}</span>
-                          {i.mine ? (
-                            <button
-                              className="btn btn-sm"
-                              disabled={act.busy}
-                              onClick={() => act.run(() => api<Res>('DELETE', `/locations/${id}/intents/${i.id}`)).then((r) => r && res.set(r))}
-                            >
-                              {t('loc_intent_remove')}
-                            </button>
-                          ) : (
-                            <button
-                              className={`btn btn-sm ${i.joined ? '' : 'btn-primary'}`}
-                              disabled={act.busy}
-                              aria-pressed={i.joined}
-                              onClick={() =>
-                                act.run(() => api<Res>(i.joined ? 'DELETE' : 'POST', `/locations/${id}/intents/${i.id}/join`)).then((r) => r && res.set(r))
-                              }
-                            >
-                              {i.joined ? t('loc_join_leave') : t('loc_join')}
-                            </button>
-                          )}
-                        </div>
-                        {i.joiners.length > 0 && <p className="muted small">{t('loc_joiners', { names: i.joiners.join(', ') })}</p>}
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-                )}
-
-                {me?.user && (
-                  <IntentForm
-                    key={mine?.id ?? 'new'}
-                    busy={act.busy}
-                    onSend={(at, minutes) =>
-                      act.run(() => api<Res>('POST', `/locations/${id}/intents`, { at, minutes })).then((r) => {
-                        if (r) res.set(r);
-                        void api('GET', '/me');
-                      })
-                    }
-                  />
-                )}
-                <ErrorBox error={act.error} />
-              </>
-            ),
-          },
-        ]}
-      />
+  return (
+    <div className="stack">
+      <BackLink to="/?tab=locations" />
+      <ErrorBox error={res.error} />
+      {canEdit || canBar ? (
+        <Suspense
+          fallback={
+            <>
+              {head}
+              {below}
+              <Loading />
+            </>
+          }
+        >
+          <LocationStaffTabs id={id} head={head} below={below} tabs={tabs} tablesTab={tablesTab} canBar={canBar} canEdit={canEdit} onChange={() => void res.reload()} />
+        </Suspense>
+      ) : (
+        <>
+          {head}
+          {below}
+          <Tabs key={id} tabs={tabs} />
+        </>
+      )}
     </div>
   );
 }

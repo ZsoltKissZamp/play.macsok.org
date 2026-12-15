@@ -306,6 +306,7 @@ export const pt: Record<Key, string> = {
   set_ballGraceMin: 'Prazo para devolver a bola ou o material após o fim (min)',
   set_confirmMin: 'Um pedido de reserva aguarda aprovação (min)',
   admin_tables: 'Mesas',
+  admin_table_setup: 'Configurar mesas',
   admin_table_name: 'Nome da mesa',
   admin_add_table: 'Adicionar mesa',
   admin_rename: 'Mudar o nome',

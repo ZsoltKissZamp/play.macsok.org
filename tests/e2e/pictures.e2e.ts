@@ -66,7 +66,7 @@ test('a fault reported with a photo reaches the bar', async ({ as }) => {
 
   const bar = await as('pult');
   await bar.goto(`/#/bar/${SLUG}?tab=reports`);
-  await expect(bar.locator('main .list')).toContainText('Eltört egy rúd');
-  await bar.locator('.gallery-item').first().click();
+  await expect(bar.locator('.tab-panel:visible .list')).toContainText('Eltört egy rúd');
+  await bar.locator('.tab-panel:visible .gallery-item').first().click();
   await widthOf(bar, '.lightbox img').toBe(1200);
 });

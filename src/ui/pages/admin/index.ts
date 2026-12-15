@@ -1,5 +1,6 @@
 // Setup and oversight: locations, tables and their QR stickers, users and their roles, the log. Admins
-// see everything; a location's local admin sees its own page, without the admins' parts.
+// see everything; a location's local admin sees its own location's setup, without the admins' parts.
+// Both are tabs: of the home page (homeTabs) and of a location's page (locationTabs).
 export { ManagePage, NewOwnLocationPage } from './own';
-export { AdminHomePage } from './AdminHomePage';
-export { AdminLocationPage } from './AdminLocationPage';
+export { AdminHomeTabs } from './homeTabs';
+export { DeletedLocation, useAdminTabs } from './locationTabs';

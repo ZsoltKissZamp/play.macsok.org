@@ -316,6 +316,7 @@ export const hu = {
   set_ballGraceMin: 'Labda, felszerelés visszahozására a vége után (perc)',
   set_confirmMin: 'Foglalási kérés érvényessége jóváhagyásig (perc)',
   admin_tables: 'Asztalok',
+  admin_table_setup: 'Asztalbeállítás',
   admin_table_name: 'Asztal neve',
   admin_add_table: 'Asztal hozzáadása',
   admin_rename: 'Átnevezés',

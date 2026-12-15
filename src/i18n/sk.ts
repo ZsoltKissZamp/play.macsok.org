@@ -306,6 +306,7 @@ export const sk: Record<Key, string> = {
   set_ballGraceMin: 'Čas na vrátenie loptičky alebo vybavenia po konci (min)',
   set_confirmMin: 'Žiadosť o rezerváciu čaká na schválenie (min)',
   admin_tables: 'Stoly',
+  admin_table_setup: 'Nastavenie stolov',
   admin_table_name: 'Názov stola',
   admin_add_table: 'Pridať stôl',
   admin_rename: 'Premenovať',

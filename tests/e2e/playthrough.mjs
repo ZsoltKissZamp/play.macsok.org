@@ -105,13 +105,13 @@ await boss.setInputFiles('input[type=file] >> nth=0', await photo(boss, '#1f4d7a
 await boss.waitForFunction(() => document.querySelectorAll('.photo-grid img').length === 3);
 await boss.screenshot({ path: `${SHOTS}/photos.png`, fullPage: true });
 
-// The bar user's own Bar button leads to this bar.
+// The bar user finds this bar on the location's page, as a tab.
 await boss.goto(`${BASE}/#/admin/users`);
 await boss.waitForSelector('tr:has-text("pult@x.hu")');
 await boss.screenshot({ path: `${SHOTS}/admin-users.png`, fullPage: true });
 await bar.goto(`${BASE}/#/`);
 await bar.reload(); // a fresh load picks up the new role
-await bar.click('header >> text=Pult');
+await bar.goto(`${BASE}/#/l/${locId}?tab=tables`);
 await bar.waitForSelector('text=Pult nyitása');
 await bar.goto(`${BASE}/#/bar/${locId}`);
 await bar.waitForSelector('text=Pult nyitása');

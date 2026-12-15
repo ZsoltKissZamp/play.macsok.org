@@ -58,7 +58,7 @@ export function SignupSources() {
               <ul className="list">
                 {r.data.locations.map((l) => (
                   <li key={l.locationId} className="row between">
-                    <Link to={`/admin/l/${locKey(l.locationId)}`} state={fromHere('/admin?tab=signups')}>{l.name}</Link>
+                    <Link to={`/l/${locKey(l.locationId)}`} state={fromHere('/?tab=signups')}>{l.name}</Link>
                     <b>{l.n}</b>
                   </li>
                 ))}

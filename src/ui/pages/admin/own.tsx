@@ -66,7 +66,7 @@ export function NewOwnLocationPage() {
   const [address, setAddress] = useState('');
   const [sports, setSports] = useState<CountBySport>({ foosball: 1 });
   if (me && !me.user) return <Navigate to="/login?next=/new-location" replace />;
-  if (me?.ownLocationId) return <Navigate to={`/admin/l/${locKey(me.ownLocationId)}`} replace />;
+  if (me?.ownLocationId) return <Navigate to={`/l/${locKey(me.ownLocationId)}?tab=details`} replace />;
   return (
     <div className="stack narrow">
       <h1>{t('own_create')}</h1>
@@ -82,7 +82,7 @@ export function NewOwnLocationPage() {
               .then(async (r) => {
                 if (!r) return;
                 await refreshMe().catch(() => undefined);
-                nav(`/admin/l/${locKey(r.location.id)}`);
+                nav(`/l/${locKey(r.location.id)}?tab=details`);
               });
           }}
         >

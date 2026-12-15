@@ -103,6 +103,7 @@ export function locations(ctx: ReturnType<typeof base>) {
         .sort((a, b) => (a.ballOutAt ?? 0) - (b.ballOutAt ?? 0))
         .map((b) => ({
           bookingId: b.id,
+          tableId: b.tableId,
           tableName: doc.tables.find((x) => x.id === b.tableId)?.name ?? '?',
           sport: sportOf(doc.tables.find((x) => x.id === b.tableId) ?? {}),
           player: b.userName,

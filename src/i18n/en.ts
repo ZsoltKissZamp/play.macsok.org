@@ -306,6 +306,7 @@ export const en: Record<Key, string> = {
   set_ballGraceMin: 'Time to return the ball or equipment after the end (min)',
   set_confirmMin: 'A booking request waits for approval (min)',
   admin_tables: 'Tables',
+  admin_table_setup: 'Table setup',
   admin_table_name: 'Table name',
   admin_add_table: 'Add table',
   admin_rename: 'Rename',

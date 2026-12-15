@@ -110,7 +110,7 @@ export function AdminUsers() {
                     </span>
                   )}
                   {u.locationBans.map((b) => (
-                    <Link key={b.locationId} to={`/admin/l/${locKey(b.locationId)}`} state={fromHere('/admin?tab=users')} className="badge badge-busy" title={b.note}>
+                    <Link key={b.locationId} to={`/l/${locKey(b.locationId)}?tab=guests`} state={fromHere('/?tab=users')} className="badge badge-busy" title={b.note}>
                       {t('loc_banned_at', { name: b.locationName })}
                     </Link>
                   ))}

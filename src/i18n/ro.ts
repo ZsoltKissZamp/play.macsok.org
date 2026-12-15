@@ -306,6 +306,7 @@ export const ro: Record<Key, string> = {
   set_ballGraceMin: 'Timp de returnare a mingii sau a echipamentului după final (min)',
   set_confirmMin: 'Cererea de rezervare așteaptă aprobarea (min)',
   admin_tables: 'Mese',
+  admin_table_setup: 'Configurare mese',
   admin_table_name: 'Numele mesei',
   admin_add_table: 'Adaugă masă',
   admin_rename: 'Redenumește',

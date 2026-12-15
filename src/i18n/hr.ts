@@ -306,6 +306,7 @@ export const hr: Record<Key, string> = {
   set_ballGraceMin: 'Vrijeme za povrat loptice ili opreme nakon kraja (min)',
   set_confirmMin: 'Zahtjev za rezervaciju čeka odobrenje (min)',
   admin_tables: 'Stolovi',
+  admin_table_setup: 'Postavke stolova',
   admin_table_name: 'Naziv stola',
   admin_add_table: 'Dodaj stol',
   admin_rename: 'Preimenuj',

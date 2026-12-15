@@ -306,6 +306,7 @@ export const uk: Record<Key, string> = {
   set_ballGraceMin: 'Час на повернення м’яча чи обладнання після кінця (хв)',
   set_confirmMin: 'Запит на бронювання очікує підтвердження (хв)',
   admin_tables: 'Столи',
+  admin_table_setup: 'Налаштування столів',
   admin_table_name: 'Назва столу',
   admin_add_table: 'Додати стіл',
   admin_rename: 'Перейменувати',
