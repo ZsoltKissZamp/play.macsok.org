@@ -213,24 +213,3 @@ describe('API: one place at a time', () => {
     expect(await w.storage.events({ kinds: ['unlock'] })).toHaveLength(1);
   });
 });
-
-describe('API: the tables of the bars one works (the home page)', () => {
-  it('by location: a bar user theirs, a local admin theirs to change, an admin every one', async () => {
-    const w = await world('player');
-    const mine = async (who: string) =>
-      json(await w.as(who, 'GET', '/api/bar')) as Array<{ location: { id: string }; tables: Array<{ qrToken?: string }>; canEdit: boolean; maxTables?: number }>;
-    expect(await mine('player')).toEqual([]);
-    expect(await mine('banned')).toEqual([]);
-    const bar = await mine('bar');
-    expect(bar.map((x) => [x.location.id, x.canEdit])).toEqual([['l1', false]]);
-    expect(bar[0].tables.length).toBeGreaterThan(0);
-    expect(bar[0].tables.every((x) => x.qrToken)).toBe(true); // the bar prints the stickers
-    const manager = await mine('manager');
-    expect(manager.map((x) => x.location.id).sort()).toEqual(['l1', 'own']);
-    expect(manager.every((x) => x.canEdit)).toBe(true);
-    expect(manager.find((x) => x.location.id === 'own')?.maxTables).toBeGreaterThan(0); // not official yet
-    const admin = await mine('admin');
-    expect(admin.length).toBeGreaterThanOrEqual(3);
-    expect(admin.every((x) => x.canEdit)).toBe(true);
-  });
-});

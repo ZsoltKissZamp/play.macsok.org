@@ -101,7 +101,7 @@ export function LocationPage() {
 
         {loc.hours && <HoursCard hours={loc.hours} />}
 
-        {me?.user && loc.features.ranking && <RankingCard id={loc.id} />}
+        {me?.user?.rankingShown && loc.features.ranking && <RankingCard id={loc.id} />}
       </>
     ),
   });

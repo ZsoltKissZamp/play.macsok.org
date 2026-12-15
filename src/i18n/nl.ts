@@ -220,6 +220,9 @@ export const nl: Record<BaseKey, string> = {
   rank_player: 'Speler',
   rank_join: 'Toon mij op de ranglijsten van de locaties',
   rank_join_text: 'Op elke locatie met een ranglijst, en in het totaal op de startpagina, zien ingelogde spelers je naam, je profielfoto en het aantal van je wedstrijden en overwinningen. Je kunt het altijd uitzetten.',
+  rank_show: 'Ranglijsten tonen',
+  rank_show_text: 'Toont het tabblad Ranglijst op de startpagina en de ranglijsten van de locaties. Uitgeschakeld zie je ze niet, maar als je erom vroeg, sta je er nog steeds op.',
+  rank_join_profile: 'Om er zelf ook op te staan, schakel het hier in:',
   admin_remove: 'Verwijderen',
   err_manager_user: 'Een lokale beheerder moet een geregistreerde, niet-geblokkeerde gebruiker zijn die geen admin is (e-mailadres).',
 

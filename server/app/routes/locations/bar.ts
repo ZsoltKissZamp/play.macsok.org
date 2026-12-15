@@ -1,8 +1,7 @@
 // The bar's screen: opening, the balls, locks, and its decisions on the requests.
 import type { Context, Hono } from 'hono';
-import type { ConfirmView, MyTablesRes } from '../../../../shared/api';
+import type { ConfirmView } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
-import * as O from '../../../../shared/location/official';
 import { sportOf } from '../../../../shared/location/tableInfo';
 import * as L from '../../../../shared/logic';
 import {
@@ -12,7 +11,6 @@ import {
   LOCK_MINUTES,
   LOCK_REASONS,
   type LockReason,
-  OWN_MAX_TABLES,
   type LogEvent,
   REJECT_REASONS,
   type RejectReason,
@@ -21,26 +19,7 @@ import { body, isStr, type Staff } from '../../config';
 import type { Ctx } from '../../context';
 
 export function barRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, actionLimit, limit, log, liveLocations, loadDoc, update, needStaff, barLog, barRes, needUser, isAdmin, barLocations, managedLocations } = ctx;
-
-  /** The tables of the bars this user works (an admin: every location's), by location. */
-  app.get('/api/bar', async (c) => {
-    const u = await needUser(c);
-    const t = now();
-    const docs = (await liveLocations()).sort((a, b) => a.name.localeCompare(b.name));
-    const admin = u.status !== 'banned' && isAdmin(u);
-    const works = new Set(admin ? docs.map((d) => d.id) : barLocations(u, docs));
-    const manages = new Set(admin ? docs.map((d) => d.id) : managedLocations(u, docs));
-    const res: MyTablesRes = docs
-      .filter((d) => works.has(d.id))
-      .map((d) => ({
-        location: { id: d.id, slug: d.slug ?? d.id, name: d.name, public: d.public },
-        tables: L.locationView(d, t, null, true).tables,
-        canEdit: manages.has(d.id),
-        ...(O.isOfficial(d) ? {} : { maxTables: OWN_MAX_TABLES }),
-      }));
-    return c.json(res);
-  });
+  const { storage, now, actionLimit, limit, log, liveLocations, loadDoc, update, needStaff, barLog, barRes } = ctx;
 
   app.get('/api/bar/:id', async (c) => {
     const doc = await loadDoc(c.req.param('id'));

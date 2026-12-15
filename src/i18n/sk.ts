@@ -220,6 +220,9 @@ export const sk: Record<BaseKey, string> = {
   rank_player: 'Hráč',
   rank_join: 'Chcem byť v rebríčkoch miest',
   rank_join_text: 'Na každom mieste s rebríčkom a v ich súčte na úvodnej stránke vidia prihlásení hráči tvoje meno, profilovú fotku a počet tvojich zápasov a výhier. Kedykoľvek to môžeš vypnúť.',
+  rank_show: 'Zobrazovať rebríčky',
+  rank_show_text: 'Zobrazuje záložku Rebríček na úvodnej stránke a rebríčky miest. Keď ich vypnete, neuvidíte ich, ale ak ste o to požiadali, budete v nich naďalej.',
+  rank_join_profile: 'Ak v ňom chcete byť aj vy, zapnite to tu:',
   admin_remove: 'Odobrať',
   err_manager_user: 'Miestnym správcom môže byť iba registrovaný, nezablokovaný používateľ, ktorý nie je admin (e-mailová adresa).',
 

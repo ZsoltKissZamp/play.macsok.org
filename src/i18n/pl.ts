@@ -220,6 +220,9 @@ export const pl: Record<BaseKey, string> = {
   rank_player: 'Gracz',
   rank_join: 'Pokazuj mnie w rankingach lokali',
   rank_join_text: 'W każdym lokalu z rankingiem oraz w ich łącznym zestawieniu na stronie głównej zalogowani gracze widzą twoją nazwę, zdjęcie profilowe oraz liczbę twoich meczów i zwycięstw. Możesz to wyłączyć w każdej chwili.',
+  rank_show: 'Pokazuj rankingi',
+  rank_show_text: 'Pokazuje zakładkę Ranking na stronie głównej i rankingi miejsc. Po wyłączeniu ich nie widzisz, ale jeśli o to prosiłeś, nadal w nich jesteś.',
+  rank_join_profile: 'Aby też w nim być, włącz to tutaj:',
   admin_remove: 'Usuń',
   err_manager_user: 'Lokalnym administratorem może być tylko zarejestrowany, niezablokowany użytkownik, który nie jest administratorem (adres e-mail).',
 

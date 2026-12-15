@@ -220,6 +220,9 @@ export const ro: Record<BaseKey, string> = {
   rank_player: 'Jucător',
   rank_join: 'Vreau să apar în clasamentele locațiilor',
   rank_join_text: 'În fiecare locație cu clasament, precum și în totalul lor de pe pagina principală, jucătorii autentificați îți văd numele, poza de profil, numărul de meciuri și de victorii. Poți dezactiva oricând.',
+  rank_show: 'Afișează clasamentele',
+  rank_show_text: 'Afișează fila Clasament de pe pagina principală și clasamentele locațiilor. Oprite, nu le mai vezi, dar dacă ai cerut, apari în continuare în ele.',
+  rank_join_profile: 'Ca să apari și tu în el, pornește aici:',
   admin_remove: 'Elimină',
   err_manager_user: 'Administratorul local trebuie să fie un utilizator înregistrat, neblocat, care nu e admin (adresă de e-mail).',
 

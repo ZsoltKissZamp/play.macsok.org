@@ -220,6 +220,9 @@ export const fr: Record<BaseKey, string> = {
   rank_player: 'Joueur',
   rank_join: 'Me montrer dans les classements des lieux',
   rank_join_text: 'Dans chaque lieu avec un classement, et dans leur total sur la page d’accueil, les joueurs connectés voient ton nom, ta photo de profil et le nombre de tes matchs et victoires. Tu peux le désactiver à tout moment.',
+  rank_show: 'Afficher les classements',
+  rank_show_text: 'Affiche l’onglet Classement de l’accueil et les classements des lieux. Désactivé, vous ne les voyez pas, mais si vous l’avez demandé, vous y figurez toujours.',
+  rank_join_profile: 'Pour y figurer vous aussi, activez-le ici :',
   admin_remove: 'Retirer',
   err_manager_user: 'L\'administrateur local doit être un utilisateur inscrit, non banni et non administrateur (adresse e-mail).',
 

@@ -220,6 +220,9 @@ export const es: Record<BaseKey, string> = {
   rank_player: 'Jugador',
   rank_join: 'Quiero aparecer en las clasificaciones de los locales',
   rank_join_text: 'En cada local con clasificación, y en el total de la página de inicio, los jugadores con sesión iniciada ven tu nombre, tu foto de perfil y el número de tus partidos y victorias. Puedes desactivarlo cuando quieras.',
+  rank_show: 'Mostrar las clasificaciones',
+  rank_show_text: 'Muestra la pestaña Clasificación de la página de inicio y las clasificaciones de los locales. Desactivado no las ves, pero si lo pediste, sigues en ellas.',
+  rank_join_profile: 'Para aparecer tú también, actívalo aquí:',
   admin_remove: 'Quitar',
   err_manager_user: 'El administrador local debe ser un usuario registrado, no bloqueado y que no sea administrador (e-mail).',
 

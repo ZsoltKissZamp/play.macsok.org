@@ -78,6 +78,8 @@ export interface User {
   avatarId?: Id;
   /** When they asked to be on the rankings of the locations (shared/location/ranking.ts); missing: not on them. */
   rankingAt?: number;
+  /** They do not want to see the rankings (the home page's tab, the locations' list); on them or not. */
+  rankingHidden?: true;
   /** The devices where they asked for notifications. */
   pushDevices?: PushDevice[];
   /** The Google account ("sub") the user logs in with, once they used it. */

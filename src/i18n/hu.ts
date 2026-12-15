@@ -233,6 +233,9 @@ export const hu = {
   rank_player: 'Játékos',
   rank_join: 'Szerepeljek a helyszínek ranglistáin',
   rank_join_text: 'Minden helyszínen, ahol van ranglista, és ezek összesítésében a kezdőlapon a belépett játékosok látják a nevedet, a profilképedet, a meccseid és a győzelmeid számát. Bármikor kikapcsolhatod.',
+  rank_show: 'A ranglisták mutatása',
+  rank_show_text: 'A kezdőlap Ranglista fülét és a helyszínek ranglistáját mutatja. Kikapcsolva te nem látod őket, de ha kérted, továbbra is szerepelsz rajtuk.',
+  rank_join_profile: 'Hogy te is szerepelj rajta, itt kapcsolhatod be:',
   admin_remove: 'Eltávolítás',
   err_manager_user: 'Helyszín-admin csak regisztrált, nem tiltott, nem admin felhasználó lehet (e-mail-cím).',
 

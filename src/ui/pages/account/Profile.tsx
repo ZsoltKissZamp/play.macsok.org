@@ -9,6 +9,7 @@ import { PushCard } from '../../components/Push';
 import { Tabs } from '../../components/Tabs';
 import { disablePush } from '../../../app/push';
 import { StatsCard } from './Stats';
+import { RankingSettings } from '../location/Ranking';
 import { THEMES, type Theme } from '../../../../shared/types';
 import { getTheme, setTheme } from '../../../app/theme';
 import type { Key } from '../../../i18n';
@@ -91,6 +92,7 @@ export function ProfilePage() {
                     </div>
                   </form>
                 </Card>
+                <RankingSettings />
                 <PushCard />
                 <StatsCard />
               </>

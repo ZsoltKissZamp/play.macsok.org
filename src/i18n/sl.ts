@@ -220,6 +220,9 @@ export const sl: Record<BaseKey, string> = {
   rank_player: 'Igralec',
   rank_join: 'Pokaži me na lestvicah lokacij',
   rank_join_text: 'Na vsaki lokaciji z lestvico in v njihovem seštevku na začetni strani prijavljeni igralci vidijo tvoje ime, profilno sliko ter število tvojih tekem in zmag. Kadar koli lahko izklopiš.',
+  rank_show: 'Prikaži lestvice',
+  rank_show_text: 'Prikazuje zavihek Lestvica na začetni strani in lestvice lokacij. Izklopljeno jih ne vidiš, a če si to želel, si še vedno na njih.',
+  rank_join_profile: 'Če želiš biti tudi ti na njej, to vklopi tukaj:',
   admin_remove: 'Odstrani',
   err_manager_user: 'Lokalni admin mora biti registriran, neblokiran uporabnik, ki ni admin (e-naslov).',
 

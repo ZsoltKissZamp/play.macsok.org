@@ -155,13 +155,6 @@ export interface BarRes {
   serverNow: number;
 }
 
-/**
- * The tables of every location whose bar the viewer works (all of them for the admins), by
- * location: the home page's "Tables". `canEdit`: may add and change tables there; `maxTables`:
- * how many it may have (not official yet).
- */
-export type MyTablesRes = Array<{ location: { id: Id; slug: string; name: string; public: boolean }; tables: TableView[]; canEdit: boolean; maxTables?: number }>;
-
 /** How much the tables are booked, since `from` (shared/location/usage.ts). */
 export interface UsageRes {
   from: number;

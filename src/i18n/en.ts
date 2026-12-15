@@ -220,6 +220,9 @@ export const en: Record<BaseKey, string> = {
   rank_player: 'Player',
   rank_join: 'Show me on the locations\' rankings',
   rank_join_text: 'At every location with a ranking, and in their total on the home page, logged-in players see your name, profile picture, and the number of your matches and wins. You can switch it off at any time.',
+  rank_show: 'Show the rankings',
+  rank_show_text: 'Shows the home page\'s Ranking tab and the locations\' rankings. Switched off, you do not see them, but if you asked to be on them, you still are.',
+  rank_join_profile: 'To be on it yourself, switch it on here:',
   admin_remove: 'Remove',
   err_manager_user: 'A local admin must be a registered, non-banned user who is not an admin (e-mail address).',
 

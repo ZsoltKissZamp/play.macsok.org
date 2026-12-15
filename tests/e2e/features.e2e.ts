@@ -32,10 +32,25 @@ test('the switches of a location, and what they bring', async ({ as }) => {
   await intents.click();
   await expect(admin.getByRole('tab', { name: /^Ki jön\?/ })).toBeVisible();
 
-  // The player asks to be on the ranking, right there.
+  // The player sees the ranking; to be on it, the way is to the profile, where it is asked for.
   await player.reload();
+  const ranking = player.locator('.card', { has: player.getByRole('heading', { name: 'Ranglista' }) });
+  await ranking.getByRole('link', { name: 'Profil' }).click();
   await player.getByLabel('Szerepeljek a helyszínek ranglistáin').click();
   await expect(player.getByLabel('Szerepeljek a helyszínek ranglistáin')).toBeChecked();
+  // Not to see the rankings: neither at the location nor on the home page; on them still.
+  await player.getByLabel('A ranglisták mutatása').click();
+  await expect(player.getByLabel('A ranglisták mutatása')).not.toBeChecked();
+  await player.goto(`/#/l/${SLUG}?tab=tables`);
+  await expect(player.locator('main h1')).toContainText('Teszt');
+  await expect(player.getByRole('heading', { name: 'Ranglista' })).toHaveCount(0);
+  await player.goto('/');
+  await expect(player.locator('main').getByRole('tab', { name: 'Helyszínek' })).toBeVisible();
+  await expect(player.locator('main').getByRole('tab', { name: 'Ranglista' })).toHaveCount(0);
+  await call(player, 'PATCH', '/me', { rankingShown: true });
+  await player.goto(`/#/l/${SLUG}?tab=tables`);
+  await player.reload();
+  await expect(player.getByRole('heading', { name: 'Ranglista' })).toBeVisible();
 
   // A holiday: only once there are usual hours (the bar does not follow them here).
   await admin.getByRole('tab', { name: 'Nyitvatartás' }).click();
@@ -55,7 +70,7 @@ test('the switches of a location, and what they bring', async ({ as }) => {
   // As it was, for the other tests.
   await call(admin, 'PATCH', `/admin/locations/${LOCATION}`, { exceptions: [], features: { ranking: false } });
   await call(admin, 'PATCH', `/admin/locations/${LOCATION}`, { hours: null });
-  await call(player, 'PATCH', '/me', { ranking: false });
+  await call(player, 'PATCH', '/me', { ranking: false, rankingShown: true });
 });
 
 test('a fault found at booking goes with a photo', async ({ as }) => {

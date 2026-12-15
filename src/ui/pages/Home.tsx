@@ -20,7 +20,6 @@ import { GamesToConfirm } from './table/game';
 
 // The admins' tabs, and the tables of those who work some bars: downloaded by them only.
 const { AdminHomeTabs } = staffPages(() => import('./admin'));
-const { MyTables } = staffPages(() => import('./location/myTables'));
 
 export function HomePage() {
   const t = useT();
@@ -97,18 +96,8 @@ export function HomePage() {
         </>
       ),
     },
-    // Those who work some bars: their tables, by location (the admins: all of them).
-    !!me?.user && (me.user.role === 'admin' || me.barOf.length > 0) && {
-      id: 'tables',
-      label: t('loc_tables'),
-      content: (
-        <Suspense fallback={<Loading />}>
-          <MyTables />
-        </Suspense>
-      ),
-    },
     { id: 'events', label: t('ev_title'), content: <EventList /> },
-    me?.user && {
+    me?.user?.rankingShown && {
       id: 'ranking',
       label: t('feat_ranking'),
       content: (

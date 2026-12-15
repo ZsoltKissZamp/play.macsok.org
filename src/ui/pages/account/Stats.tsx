@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import type { PlayedTable, UserStats, UserStatsRes } from '../../../../shared/api';
 import { api } from '../../../api';
-import { RankingChoice } from '../location/Ranking';
 import { useT, type T } from '../../../i18n';
 import { BackLink, fromHere, Card, ErrorBox, Loading } from '../../components';
 import { fmtHours as hours } from '../../lib/format';
@@ -103,7 +102,6 @@ export function StatsCard() {
       {res.error && !res.data ? <ErrorBox error={res.error} /> : !res.data ? <Loading /> : <Headline s={res.data.stats} />}
       {res.data && <PlayedTables tables={res.data.stats.tables.top} max={5} from="/profile" />}
       <p className="muted small">{t('st_private')}</p>
-      <RankingChoice />
     </Card>
   );
 }

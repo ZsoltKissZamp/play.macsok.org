@@ -220,6 +220,9 @@ export const de: Record<BaseKey, string> = {
   rank_player: 'Spieler',
   rank_join: 'Mich in den Ranglisten der Standorte zeigen',
   rank_join_text: 'An jedem Standort mit Rangliste und in der Gesamtliste auf der Startseite sehen angemeldete Spieler deinen Namen, dein Profilbild und die Zahl deiner Spiele und Siege. Du kannst es jederzeit ausschalten.',
+  rank_show: 'Ranglisten anzeigen',
+  rank_show_text: 'Zeigt den Reiter Rangliste auf der Startseite und die Ranglisten der Standorte. Ausgeschaltet siehst du sie nicht, bist aber weiterhin darauf, wenn du es gewünscht hast.',
+  rank_join_profile: 'Um selbst darauf zu stehen, schalte es hier ein:',
   admin_remove: 'Entfernen',
   err_manager_user: 'Lokaler Admin kann nur ein registrierter, nicht gesperrter Nutzer sein, der kein Admin ist (E-Mail-Adresse).',
 
