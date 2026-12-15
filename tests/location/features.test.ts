@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { featureOn, featuresOf, parseFeatures } from '../../shared/location/features';
+import { featureOn, featuresOf, parseFeatures, tabShown } from '../../shared/location/features';
 import { rankingOf } from '../../shared/location/ranking';
 import { usageOf } from '../../shared/location/usage';
 import type { Game, LogEvent } from '../../shared/types';
@@ -8,10 +8,16 @@ const at = (s: string) => Date.parse(s);
 
 describe('what a location switches', () => {
   it('starts as it comes; only known switches', () => {
-    expect(featuresOf({})).toEqual({ usage: true, ranking: false, hoursExceptions: true, faultPhoto: true });
+    expect(featuresOf({})).toMatchObject({ usage: true, ranking: false, hoursExceptions: true, faultPhoto: true, intents: true, log: true });
     expect(featureOn({ features: { ranking: true } }, 'ranking')).toBe(true);
     expect(parseFeatures({ usage: false })).toEqual({ usage: false });
-    for (const bad of [null, [], 'x', { other: true }, { usage: 1 }]) expect(parseFeatures(bad)).toBeNull();
+    for (const bad of [null, [], 'x', { other: true }, { usage: 1 }, { tables: false }]) expect(parseFeatures(bad)).toBeNull();
+  });
+
+  it('a tab is hidden when switched off; the tables, the details and the switches never are', () => {
+    const f = featuresOf({ features: { intents: false, usage: false } });
+    expect(['intents', 'usage'].map((x) => tabShown(f, x))).toEqual([false, false]);
+    expect(['events', 'tables', 'details', 'features'].map((x) => tabShown(f, x))).toEqual([true, true, true, true]);
   });
 });
 

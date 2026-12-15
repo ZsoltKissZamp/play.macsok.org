@@ -15,14 +15,17 @@ async function place() {
 
 describe('API: what a location switches', () => {
   it('its local admin switches, nobody else; only what is known', async () => {
-    const { s, helga, url } = await place();
+    const { s, helga, id, url } = await place();
     const anna = await s.player('anna');
-    expect((await helga<AdminLocationRes>('GET', url)).json.location.features).toEqual({ usage: true, ranking: false, hoursExceptions: true, faultPhoto: true });
+    expect((await helga<AdminLocationRes>('GET', url)).json.location.features).toMatchObject({ usage: true, ranking: false, hoursExceptions: true, faultPhoto: true, intents: true });
     expect((await anna('PATCH', url, { features: { ranking: true } })).status).toBe(403);
     expect((await helga('PATCH', url, { features: { other: true } })).status).toBe(400);
     expect((await helga<AdminLocationRes>('PATCH', url, { features: { ranking: true } })).json.location.features).toMatchObject({ usage: true, ranking: true });
     // One switch leaves the others.
     expect((await helga<AdminLocationRes>('PATCH', url, { features: { usage: false } })).json.location.features).toMatchObject({ usage: false, ranking: true });
+    // A tab hidden: the visitors' view of the location says so too.
+    await helga('PATCH', url, { features: { intents: false } });
+    expect((await anna<{ location: LocationView }>('GET', `/api/locations/${id}`)).json.location.features).toMatchObject({ intents: false, events: true });
   });
 
   it('utilisation: for the admins of the location, while it is on', async () => {

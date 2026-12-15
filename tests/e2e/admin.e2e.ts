@@ -206,7 +206,7 @@ test('a location’s tables and their details, its staff and settings', async ({
   answer(admin, 'Bal szélső');
   await admin.goto(`/#/admin/l/${location.id}?tab=tables`);
   const panel = admin.locator('.tab-panel:visible');
-  const tables = panel.locator('.list > li');
+  const tables = panel.locator('.grid > .card');
   await panel.locator('input[name=newTable]').fill('Pingpong');
   await panel.locator('form.form-row select[name=sport]').selectOption('table_tennis');
   await panel.getByRole('button', { name: 'Asztal hozzáadása' }).click();

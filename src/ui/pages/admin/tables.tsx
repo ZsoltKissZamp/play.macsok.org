@@ -1,15 +1,58 @@
-// A table's details, and how many tables of each sport a new location has.
+// A table's details, a new table, and how many tables of each sport a new location has.
 import { useState } from 'react';
-import type { TableTypesRes, TableView } from '../../../../shared/api';
+import type { AdminLocationRes, TableTypesRes, TableView } from '../../../../shared/api';
 import { type EquipmentItem, type Sport, TABLE_INFO_LIMITS } from '../../../../shared/types';
+import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { useSports } from '../../components';
+import { ErrorBox, useSports } from '../../components';
+import { useAction } from '../../lib/hooks';
 import { TypeRequestForm } from './tableTypes';
 
 export type CountBySport = Partial<Record<Sport, number>>;
 
 /** For the server: only those there are any of. */
 export const sportRows = (c: CountBySport) => (Object.keys(c) as Sport[]).flatMap((sport) => (c[sport] ? [{ sport, count: c[sport] }] : []));
+
+/**
+ * A new table at a location, by its local admin or an admin. `count`: how many it has (the next
+ * one's name is suggested by it); `max`: how many it may have. `onAdded`: the location as it is now.
+ */
+export function AddTableForm({ locationId, count, max, onAdded }: { locationId: string; count: number; max?: number; onAdded: (r: AdminLocationRes) => void }) {
+  const t = useT();
+  const act = useAction();
+  const [name, setName] = useState('');
+  const [sport, setSport] = useState<Sport>('foosball');
+  const full = max !== undefined && count >= max;
+  return (
+    <>
+      <form
+        className="form-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void act.run(() => api<AdminLocationRes>('POST', `/admin/locations/${locationId}/tables`, { name, sport })).then((r) => {
+            if (!r) return;
+            setName('');
+            onAdded(r);
+          });
+        }}
+      >
+        <label>
+          {t('admin_table_name')}
+          <input autoComplete="off" name="newTable" value={name} required onChange={(e) => setName(e.target.value)} placeholder={`#${count + 1}`} />
+        </label>
+        <label>
+          {t('tbl_sport')}
+          <SportSelect value={sport} onChange={setSport} />
+        </label>
+        <button className="btn btn-primary" disabled={act.busy || full}>
+          {t('admin_add_table')}
+        </button>
+      </form>
+      {max !== undefined && <p className="muted small">{t('off_tables_max', { n: max })}</p>}
+      <ErrorBox error={act.error} />
+    </>
+  );
+}
 
 /** How many tables of each sport a new location has: 2 ping-pong, 1 foosball… */
 export function SportCountsField({ label, max, value, onChange }: { label: string; max: number; value: CountBySport; onChange: (c: CountBySport) => void }) {

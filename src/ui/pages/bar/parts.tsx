@@ -30,9 +30,11 @@ export interface BarParts {
   dialogs: ReactNode;
   /** By id: `reports`. */
   tabs: Record<string, Tab>;
+  /** Asks again now (something was changed elsewhere on the page). */
+  reload: () => void;
 }
 
-const NONE: BarParts = { data: null, actions: null, top: null, count: 0, table: () => null, dialogs: null, tabs: {} };
+const NONE: Omit<BarParts, 'reload'> = { data: null, actions: null, top: null, count: 0, table: () => null, dialogs: null, tabs: {} };
 
 /**
  * The bar's data (looked at every few seconds) and its parts of the page.
@@ -55,8 +57,9 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
   const [printing, setPrinting] = useState<TableView[] | null>(null);
   const res = usePoll(() => (on ? api<BarRes>('GET', `/bar/${id}`) : Promise.resolve(null)), [id, on, me?.user?.id], 5000);
   const data = res.data;
-  if (!on) return NONE;
-  if (!data) return { ...NONE, top: res.error ? <ErrorBox error={res.error} /> : <Loading /> };
+  const reload = () => void res.reload();
+  if (!on) return { ...NONE, reload };
+  if (!data) return { ...NONE, reload, top: res.error ? <ErrorBox error={res.error} /> : <Loading /> };
 
   const loc = data.location;
   const tables = loc.tables.filter((tb) => tb.active);
@@ -346,5 +349,5 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
     ),
   };
 
-  return { data, actions, top, count: pending.length + data.ballsOut.length, table, dialogs, tabs: { reports } };
+  return { data, actions, top, count: pending.length + data.ballsOut.length, table, dialogs, tabs: { reports }, reload };
 }

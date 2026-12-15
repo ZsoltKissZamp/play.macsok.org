@@ -1,5 +1,6 @@
 // Every page opens for the people it is for: no "not found", no crash, nothing wider than the phone.
-import type { TournamentRes } from '../../shared/api';
+import type { Page } from '@playwright/test';
+import type { AdminLocationRes, TournamentRes } from '../../shared/api';
 import { call, expect, LOCATION, SLUG, inHours, test, tournamentEvent, type Who } from './fixtures';
 
 const PAGES: Record<Who, string[]> = {
@@ -8,6 +9,7 @@ const PAGES: Record<Who, string[]> = {
   jatekos: ['/', `/l/${SLUG}`, '/me/stats'],
   pult: [
     '/bar',
+    '/?tab=tables',
     `/l/${SLUG}?tab=tables`,
     `/l/${SLUG}?tab=events`,
     `/l/${SLUG}?tab=events&ev=new`,
@@ -25,7 +27,7 @@ const PAGES: Record<Who, string[]> = {
     '/?tab=types',
     '/?tab=signups',
     `/l/${SLUG}`,
-    `/l/${SLUG}?tab=setup`,
+    '/?tab=tables',
     `/l/${SLUG}?tab=details`,
     `/l/${SLUG}?tab=staff`,
     `/l/${SLUG}?tab=hours`,
@@ -76,7 +78,7 @@ test('the pages that became tabs: their old addresses, and only the stickers are
     ['/admin/feedback', 'Visszajelzések'],
     ['/manage', 'Helyszínek'],
     [`/admin/l/${SLUG}`, 'Adatok'],
-    [`/admin/l/${SLUG}?tab=tables`, 'Asztalbeállítás'],
+    [`/admin/l/${SLUG}?tab=tables`, 'Asztalok'],
     [`/admin/l/${SLUG}?tab=log`, 'Napló'],
     [`/admin/l/${SLUG}/qr`, 'Ki jön?'],
     [`/l/${SLUG}/photos`, 'Képek'],
@@ -165,8 +167,33 @@ test('a location’s page: the bar’s and the setup’s tabs for who may use th
   await expect(await tabsOf('jatekos')).toHaveText([/^Ki jön\?/, 'Események', 'Asztalok']);
   const bar = [/^Ki jön\?/, 'Események', /^Asztalok/, /^Hibajelzések/];
   await expect(await tabsOf('pult')).toHaveText([...bar, 'Képek']);
-  const setup = ['Asztalbeállítás', 'Képek', 'Adatok', 'Munkatársak', 'Nyitvatartás', 'Szabályok', 'Funkciók', 'Látogatók', 'Napló'];
-  await expect(await tabsOf('admin')).toContainText([...bar, ...setup]);
+  // The switches last: what is on there, which tabs are shown.
+  const setup = ['Képek', 'Adatok', 'Munkatársak', 'Nyitvatartás', 'Szabályok', 'Kihasználtság', 'Látogatók', 'Napló', 'Funkciók'];
+  const admin = await tabsOf('admin');
+  await expect(admin).toContainText([...bar, ...setup]);
+  await expect(admin.last()).toHaveText('Funkciók');
+});
+
+test('the home page’s tables: by location, for who works a bar; a new one where one sets it up', async ({ as }) => {
+  const club = (page: Page) => page.locator('main .my-tables', { has: page.getByRole('link', { name: 'Teszt Klub', exact: true }) });
+  const player = await as('jatekos');
+  await player.goto('/');
+  await expect(player.locator('main').getByRole('tab', { name: 'Asztalok' })).toHaveCount(0);
+  const bar = await as('pult');
+  await bar.goto('/#/?tab=tables');
+  await expect(club(bar).locator('li').first()).toBeVisible();
+  await expect(club(bar).locator('input[name=newTable]')).toHaveCount(0); // the bar does not set it up
+  const admin = await as('admin');
+  await admin.goto('/#/?tab=tables');
+  await club(admin).locator('input[name=newTable]').fill('Otthoni asztal');
+  await club(admin).getByRole('button', { name: 'Asztal hozzáadása' }).click();
+  await expect(club(admin).locator('li', { hasText: 'Otthoni asztal' })).toBeVisible();
+  // Not in the way of the other tests.
+  const { location } = await call<AdminLocationRes>(admin, 'GET', `/admin/locations/${LOCATION}`);
+  const made = location.tables.find((x) => x.name === 'Otthoni asztal')!;
+  await call(admin, 'PATCH', `/admin/locations/${LOCATION}/tables/${made.id}`, { active: false });
+  await club(admin).getByRole('link', { name: 'Teszt Klub', exact: true }).click();
+  await expect(admin).toHaveURL(new RegExp(`/l/${SLUG}\\?tab=tables$`));
 });
 
 test('a location that does not exist is said so', async ({ as }) => {

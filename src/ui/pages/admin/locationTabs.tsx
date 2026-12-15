@@ -1,15 +1,15 @@
-// One location's setup, as tabs of its page: for its local admin, and for the admins with their own parts.
+// One location's setup on its page: on its tables' cards and in tabs. For its local admin, and for the
+// admins with their own parts.
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { AdminLocationRes, TableTypesRes } from '../../../../shared/api';
-import type { Sport } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { HoursForm } from '../../components/Hours';
 import { ExceptionsForm } from '../../components/HoursExceptions';
 import type { Tab } from '../../components/Tabs';
-import { BackLink, Card, ErrorBox, Loading, SportLabel, StateBadge } from '../../components';
-import { fmtDateTime, lockKey } from '../../lib/format';
+import { BackLink, Card, ErrorBox, Loading } from '../../components';
+import { fmtDateTime } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { FeaturesCard } from './Features';
 import { LocationUsers } from './LocationUsers';
@@ -17,34 +17,47 @@ import { OfficialBox } from './OfficialBox';
 import { DetailsForm, EmailAdd, SettingsForm } from './locationForms';
 import { EventLog } from './logs';
 import { TypeRequestList } from './tableTypes';
-import { SportSelect, TableInfoForm } from './tables';
+import { AddTableForm, TableInfoForm } from './tables';
 import { Usage } from './Usage';
 
+/** A location's setup on its page. */
+export interface AdminParts {
+  data: AdminLocationRes | null;
+  /** Above the tabs: its official state, a failed change. */
+  top: ReactNode;
+  /** On a table's card: its details, renaming, switching off, a new QR code. */
+  table: (id: string) => ReactNode;
+  /** Under the tables: a new one; the sports asked for. */
+  tablesEnd: ReactNode;
+  /** By id: details, staff, hours, rules, usage, guests, log. */
+  tabs: Record<string, Tab>;
+  /** What is on there, which tabs are shown; `labels`: the hideable tabs' names, by id. */
+  features: ((labels: Record<string, string>) => Tab) | null;
+}
+
+const NONE: AdminParts = { data: null, top: null, table: () => null, tablesEnd: null, tabs: {}, features: null };
+
 /**
- * A location's setup, by tab id (details, setup, staff, hours, rules, features, usage, guests, log),
- * and what stands above the tabs (`top`: its official state, a failed change). `on`: the viewer is
+ * A location's setup: the tables' part on their tab, and its own tabs. `on`: the viewer is
  * its local admin, or an admin; else nothing is asked and there are no tabs. `onChange`: after each
  * change (the page above shows the location too).
  */
-export function useAdminTabs(id: string, on: boolean, onChange?: () => void): { data: AdminLocationRes | null; top: ReactNode; tabs: Record<string, Tab> } {
+export function useAdminParts(id: string, on: boolean, onChange?: () => void): AdminParts {
   const t = useT();
   const res = usePoll(() => (on ? api<AdminLocationRes>('GET', `/admin/locations/${id}`) : Promise.resolve(null)), [id, on], 0);
   const types = usePoll(() => (on ? api<TableTypesRes>('GET', '/table-types') : Promise.resolve(null)), [id, on], 0);
   const act = useAction();
-  const [newTable, setNewTable] = useState('');
-  const [newSport, setNewSport] = useState<Sport>('foosball');
   const [editing, setEditing] = useState<string | null>(null);
   const me = useMe();
   const nav = useNavigate();
   // A local admin sees the same page, without the parts that are the admins' only.
   const admin = me?.user?.role === 'admin';
-  if (!on) return { data: null, top: null, tabs: {} };
+  if (!on) return NONE;
   if (!res.data) {
     const wait = res.error ? <ErrorBox error={res.error} /> : <Loading />;
-    return { data: null, top: null, tabs: { details: { id: 'details', label: t('admin_details'), content: wait } } };
+    return { ...NONE, tabs: { details: { id: 'details', label: t('admin_details'), content: wait } } };
   }
   const { location: loc, barUsers, managers, official, owner, canDelete, maxTables } = res.data;
-  const tablesFull = maxTables !== undefined && loc.tables.length >= maxTables;
   const managerIds = new Set(managers.map((u) => u.id));
   const change = (method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
     act.run(() => api<AdminLocationRes>(method, `/admin/locations/${id}${path}`, body)).then((r) => {
@@ -60,6 +73,74 @@ export function useAdminTabs(id: string, on: boolean, onChange?: () => void): { 
       <ErrorBox error={act.error} />
       {(owner || official.state !== 'approved') && (
         <OfficialBox official={official} ownerName={owner?.name} admin={admin} busy={act.busy} send={(path, body) => change('POST', path, body)} />
+      )}
+    </>
+  );
+
+  const table = (tableId: string) => {
+    const tb = loc.tables.find((x) => x.id === tableId);
+    if (!tb) return null;
+    return (
+      <div className="stack table-setup">
+        <div className="row">
+          {!tb.active && <span className="badge">{t('admin_inactive')}</span>}
+          {tb.model && <span className="muted small">{tb.model}</span>}
+          {tb.equipment && <span className="muted small">{tb.equipment.map((x) => `${x.count}× ${x.name}`).join(', ')}</span>}
+        </div>
+        <div className="row">
+          <button className="btn btn-sm btn-ghost" aria-expanded={editing === tb.id} onClick={() => setEditing(editing === tb.id ? null : tb.id)}>
+            {t('tbl_details')}
+          </button>
+          <button
+            className="btn btn-sm btn-ghost"
+            onClick={() => {
+              const name = prompt(t('admin_table_name'), tb.name);
+              if (name?.trim()) void change('PATCH', `/tables/${tb.id}`, { name: name.trim() });
+            }}
+          >
+            {t('admin_rename')}
+          </button>
+          <button className="btn btn-sm btn-ghost" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
+            {tb.active ? t('admin_deactivate') : t('admin_activate')}
+          </button>
+          <button className="btn btn-sm btn-ghost" onClick={() => confirm(t('admin_new_qr_confirm')) && change('POST', `/tables/${tb.id}/qr`)}>
+            {t('admin_new_qr')}
+          </button>
+        </div>
+        {editing === tb.id && (
+          <TableInfoForm
+            table={tb}
+            catalog={types.data?.catalog}
+            locationId={id}
+            onTypes={types.set}
+            busy={act.busy}
+            onCancel={() => setEditing(null)}
+            onSave={(info) => change('PATCH', `/tables/${tb.id}`, info).then((r) => r && setEditing(null))}
+          />
+        )}
+      </div>
+    );
+  };
+
+  const tablesEnd = (
+    <>
+      <Card>
+        <h2>{t('admin_add_table')}</h2>
+        <AddTableForm
+          locationId={id}
+          count={loc.tables.length}
+          max={maxTables}
+          onAdded={(r) => {
+            res.set(r);
+            onChange?.();
+          }}
+        />
+      </Card>
+      {!admin && !!types.data?.requests.length && (
+        <Card>
+          <h2>{t('tt_mine')}</h2>
+          <TypeRequestList items={types.data.requests} />
+        </Card>
       )}
     </>
   );
@@ -120,96 +201,6 @@ export function useAdminTabs(id: string, on: boolean, onChange?: () => void): { 
               >
                 {t('admin_delete')}
               </button>
-            </Card>
-          )}
-        </>
-      ),
-    },
-    {
-      id: 'setup',
-      label: t('admin_table_setup'),
-      content: (
-        <>
-          <Card>
-            <h2>{t('admin_tables')}</h2>
-            <ul className="list">
-              {loc.tables.map((tb) => (
-                <li key={tb.id} className="stack">
-                  <div className="row between">
-                    <span>
-                      <b>{tb.name}</b> {tb.active ? <StateBadge state={tb.state} /> : <span className="badge">{t('admin_inactive')}</span>}
-                      {tb.lockReason && <span className="muted small"> {t(lockKey(tb.lockReason))}</span>}
-                      <br />
-                      <span className="muted small">
-                        <SportLabel sport={tb.sport} />
-                        {tb.model && ` · ${tb.model}`}
-                        {tb.equipment && ` · ${tb.equipment.map((x) => `${x.count}× ${x.name}`).join(', ')}`}
-                      </span>
-                    </span>
-                    <span className="row">
-                      <button className="btn btn-sm btn-ghost" aria-expanded={editing === tb.id} onClick={() => setEditing(editing === tb.id ? null : tb.id)}>
-                        {t('tbl_details')}
-                      </button>
-                      <button
-                        className="btn btn-sm btn-ghost"
-                        onClick={() => {
-                          const name = prompt(t('admin_table_name'), tb.name);
-                          if (name?.trim()) void change('PATCH', `/tables/${tb.id}`, { name: name.trim() });
-                        }}
-                      >
-                        {t('admin_rename')}
-                      </button>
-                      <button className="btn btn-sm btn-ghost" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
-                        {tb.active ? t('admin_deactivate') : t('admin_activate')}
-                      </button>
-                      <button
-                        className="btn btn-sm btn-ghost"
-                        onClick={() => confirm(t('admin_new_qr_confirm')) && change('POST', `/tables/${tb.id}/qr`)}
-                      >
-                        {t('admin_new_qr')}
-                      </button>
-                    </span>
-                  </div>
-                  {editing === tb.id && (
-                    <TableInfoForm
-                      table={tb}
-                      catalog={types.data?.catalog}
-                      locationId={id}
-                      onTypes={types.set}
-                      busy={act.busy}
-                      onCancel={() => setEditing(null)}
-                      onSave={(info) => change('PATCH', `/tables/${tb.id}`, info).then((r) => r && setEditing(null))}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-            <form
-              className="form-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void change('POST', '/tables', { name: newTable, sport: newSport }).then(() => setNewTable(''));
-              }}
-            >
-              <label>
-                {t('admin_table_name')}
-                <input autoComplete="off" name="newTable" value={newTable} required onChange={(e) => setNewTable(e.target.value)} placeholder={`#${loc.tables.length + 1}`} />
-              </label>
-              <label>
-                {t('tbl_sport')}
-                <SportSelect value={newSport} onChange={setNewSport} />
-              </label>
-              <button className="btn btn-primary" disabled={act.busy || tablesFull}>
-                {t('admin_add_table')}
-              </button>
-            </form>
-            {maxTables !== undefined && <p className="muted small">{t('off_tables_max', { n: maxTables })}</p>}
-          </Card>
-
-          {!admin && !!types.data?.requests.length && (
-            <Card>
-              <h2>{t('tt_mine')}</h2>
-              <TypeRequestList items={types.data.requests} />
             </Card>
           )}
         </>
@@ -330,18 +321,18 @@ export function useAdminTabs(id: string, on: boolean, onChange?: () => void): { 
         </>
       ),
     },
-    {
-      id: 'features',
-      label: t('feat_title'),
-      content: <FeaturesCard features={loc.features} busy={act.busy} onChange={(features) => change('PATCH', '', { features })} />,
-    },
     loc.features.usage && { id: 'usage', label: t('feat_usage'), content: <Usage id={id} /> },
     { id: 'guests', label: t('tab_guests'), content: <LocationUsers id={id} /> },
     { id: 'log', label: t('admin_log'), content: <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} /> },
   ];
   const tabs: Record<string, Tab> = {};
   for (const x of list) if (x) tabs[x.id] = x;
-  return { data: res.data, top, tabs };
+  const features = (labels: Record<string, string>): Tab => ({
+    id: 'features',
+    label: t('feat_title'),
+    content: <FeaturesCard features={loc.features} tabs={labels} busy={act.busy} onChange={(f) => change('PATCH', '', { features: f })} />,
+  });
+  return { data: res.data, top, table, tablesEnd, tabs, features };
 }
 
 /**
