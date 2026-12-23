@@ -1,5 +1,6 @@
 // An event that starts now, with no end set: three new players sign up, a single-player
-// tournament starts, and closing the event is its end.
+// tournament starts, one result is entered (one entry is enough) and shows on the others' open
+// pages, and closing the event is its end. Two players confirming a result: events.e2e.ts.
 import type { Page } from '@playwright/test';
 import { call, expect, mailedLink, newPerson, sayYes, SLUG, test } from './fixtures';
 
@@ -11,9 +12,10 @@ const fieldTime = (page: Page, ms: number) =>
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
   }, ms);
 
-test('an event from now until it is closed: three sign up, a single-player tournament starts', async ({ as }) => {
+test('an event from now until it is closed: three sign up, a single-player tournament, a result, closed', async ({ as }) => {
   const admin = await as('admin');
   const main = admin.locator('main');
+  sayYes(admin);
 
   // The admin makes it at the public location: it starts now, with no end; signing up is open until it is closed.
   await admin.goto(`/#/bar/${SLUG}?tab=events`);
@@ -39,8 +41,10 @@ test('an event from now until it is closed: three sign up, a single-player tourn
     // Three new players, each with their address confirmed, sign up on the event's page and, as it
     // has started, say they are there (the tournament's wizard picks those who are).
     const names = ['Első Elek', 'Második Mari', 'Harmadik Hugó'];
+    const players: Page[] = [];
     for (const name of names) {
       const player = await as('guest');
+      players.push(player);
       const email = await newPerson(player, name);
       await player.goto(await mailedLink(email, 'verify'));
       await expect(player.locator('main')).toContainText('Az e-mail-címed megerősítve.');
@@ -50,6 +54,13 @@ test('an event from now until it is closed: three sign up, a single-player tourn
       await player.getByRole('button', { name: 'Itt vagyok' }).click();
       await expect(player.locator('main .alert-ok')).toBeVisible();
     }
+
+    // One entry of a result is enough: the other side need not confirm it.
+    await admin.goto(`/#/e/${id}?tab=manage`);
+    await admin.getByRole('tab', { name: 'Szervezés' }).click();
+    const one = admin.getByRole('button', { name: 'Egy beírás elég' });
+    await one.click();
+    await expect(one).toHaveAttribute('aria-pressed', 'true');
 
     // The admin starts a single-player round robin of the three.
     await admin.goto(`/#/e/${id}/tournament/new`);
@@ -62,9 +73,31 @@ test('an event from now until it is closed: three sign up, a single-player tourn
     await admin.getByRole('button', { name: /Verseny indítása/ }).click();
     // Everyone with everyone once: three matches.
     await expect(admin.locator('.match')).toHaveCount(3);
+    await expect(main).toContainText('3 meccs hátra');
+    const tournamentPage = admin.url().replace(/^.*#/, '/#');
+    expect(tournamentPage).toMatch(/\/e\/[^/]+\/t\/[^/?]+/);
+
+    // Each player looks at the tournament. Two of them play the first match; one of those enters its result.
+    for (const p of players) {
+      await p.goto(tournamentPage);
+      await expect(p.locator('main')).toContainText('3 meccs hátra');
+    }
+    const enter = (p: Page) => p.getByRole('button', { name: 'Eredmény beírása' });
+    await expect(async () => {
+      expect((await Promise.all(players.map((p) => enter(p).count()))).filter(Boolean)).toHaveLength(2);
+    }).toPass();
+    const [scorer] = (await Promise.all(players.map(async (p) => ((await enter(p).count()) ? p : null)))).filter((p) => p !== null);
+    await enter(scorer).click();
+    await scorer.locator('.editor .score-btns').nth(1).getByRole('button', { name: '3', exact: true }).click();
+    await scorer.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+    await expect(scorer.locator('.editor')).toHaveCount(0);
+    await expect(scorer.locator('main')).toContainText('2 meccs hátra');
+    // Without reloading, the other open pages show it: the admin's with the score, the other players'.
+    await expect(main).toContainText('2 meccs hátra');
+    await expect(admin.locator('.match .score', { hasText: '7:3' })).toHaveCount(1);
+    for (const p of players.filter((x) => x !== scorer)) await expect(p.locator('main')).toContainText('2 meccs hátra');
 
     // Closed: its end is now, and the page no longer says "until closed".
-    sayYes(admin);
     await admin.goto(`/#/e/${id}?tab=manage`);
     await admin.getByRole('button', { name: 'Esemény lezárása' }).click();
     await expect(admin.locator('main h1')).toContainText('Lezárva');
