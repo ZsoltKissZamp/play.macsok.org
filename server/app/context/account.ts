@@ -12,7 +12,7 @@ import type { base } from './base';
 import type { events } from './events';
 
 export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>) {
-  const { cfg, storage, mailer, signer, now, roleOf, isAdmin, barLocations, managedLocations, canSeeEvent } = ctx;
+  const { cfg, storage, mailQuietly, signer, now, roleOf, isAdmin, barLocations, managedLocations, canSeeEvent } = ctx;
 
   /** PLAN.md 13.: a verified user who is not banned (nor an admin: they have the admin form) makes one own location. */
   const mayCreateOwn = (u: User, all: LocationDoc[]) => u.verified && u.status !== 'banned' && !isAdmin(u) && O.canCreateOwn(all, u.id);
@@ -72,12 +72,7 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
         ? signer.emailToken('verify', user.id, 7 * 24 * 60 * MIN, '', now())
         : signer.emailToken('reset', user.id, 60 * MIN, user.passwordHash, now());
     const link = `${cfg.publicUrl}/?${kind}=${encodeURIComponent(token)}`;
-    const m = mailText(user.lang, kind, user.name, link);
-    try {
-      await mailer({ to: user.email, ...m });
-    } catch (e) {
-      console.error('play: mail failed', e);
-    }
+    await mailQuietly({ to: user.email, ...mailText(user.lang, kind, user.name, link) });
   }
 
   /** Recent answers (a minute): the page asks again when the period changes or it is reopened. */

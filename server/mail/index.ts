@@ -1,6 +1,6 @@
 // Outgoing email (verification, password reset, events, feedback to the admins). Without SMTP_HOST the mail is printed to
 // the console, which is enough for development.
-export { type Mail, type Mailer, type MailLang, createMailer, isMailLang, mailLang } from './send';
+export { type Mail, type Mailer, type MailLang, createMailer, isMailLang, mailLang, wantsMail } from './send';
 export { mailText } from './account';
 export { type EventMailKind, type EventMailInfo, eventMailText, eventPushText } from './events';
 export { locationMailText } from './locations';

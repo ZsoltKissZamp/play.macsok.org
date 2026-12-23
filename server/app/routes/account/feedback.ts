@@ -18,7 +18,7 @@ import { body, DAY } from '../../config';
 import type { Ctx } from '../../context';
 
 export function feedbackRoutes(app: Hono, ctx: Ctx) {
-  const { cfg, storage, mailer, now, admins, uploadLimit, limit, needUser, needAdmin, uploadedImage, dropFeedback } = ctx;
+  const { cfg, storage, mailAdmins, now, uploadLimit, limit, needUser, needAdmin, uploadedImage, dropFeedback } = ctx;
 
   /**
    * A logged-in user sends feedback: { kind, text, images?: base64 JPEG[], page?, device? }.
@@ -47,13 +47,7 @@ export function feedbackRoutes(app: Hono, ctx: Ctx) {
     await storage.createFeedback(f);
     // The admins (ADMIN_EMAILS) get it by email; a reply goes to the sender.
     const m = feedbackMailText({ ...f, images: f.imageIds.length }, u, `${cfg.publicUrl}/#/?tab=feedback`);
-    for (const to of admins) {
-      try {
-        await mailer({ to, replyTo: u.email, ...m });
-      } catch (e) {
-        console.error('play: mail failed', e);
-      }
-    }
+    await mailAdmins({ replyTo: u.email, ...m });
     return c.json({ ok: true });
   });
 
