@@ -745,6 +745,9 @@ export const it: Record<BaseKey, string> = {
   data_deleted: 'Il tuo account è stato eliminato.',
 
   // add to home screen (iOS)
+  mail_title: 'Notifiche via email',
+  mail_on: 'Mandami email sui miei eventi',
+  mail_on_text: 'Ricevi un’email quando ti iscrivi a un evento, quando entri dalla lista d’attesa, quando un tuo evento cambia, viene annullato o si avvicina, e sull’approvazione del tuo locale. Disattivato, non arrivano più, ma gli inviti agli eventi li ricevi comunque.',
   push_title: 'Notifiche',
   push_text: 'Ti avvisiamo quando tocca a te nella coda, quando la tua prenotazione finisce tra 5 minuti, quando la tua partita è chiamata a un tavolo e quando cambia un tuo evento. Si imposta su ogni dispositivo.',
   push_turn_on: 'Attiva su questo dispositivo',

@@ -118,7 +118,10 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
   /** The answer to the player's own step needs no notification: they are looking at it. */
   const OWN_STEP: EventMailKind[] = ['joined', 'waitlist'];
 
-  /** Event emails (and notifications), each in its reader's language. A failed mail does not fail the action. */
+  /**
+   * Event emails (and notifications), each in its reader's language. A failed mail does not fail the action.
+   * Those who switched the emails off get only the invitations by email (the notification still goes).
+   */
   async function mailEvent(kind: EventMailKind, ev: PlayEvent, userIds: Id[], by?: string) {
     if (!userIds.length) return;
     const doc = await storage.getLocation(ev.locationId);
@@ -132,7 +135,7 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
         12 * 3600,
       );
     for (const u of await storage.getUsers([...new Set(userIds)])) {
-      if (u.status === 'banned') continue;
+      if (u.status === 'banned' || (u.mailOff && kind !== 'invite')) continue;
       const m = eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone);
       try {
         await mailer({ to: u.email, ...m });

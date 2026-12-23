@@ -745,6 +745,9 @@ export const sk: Record<BaseKey, string> = {
   data_deleted: 'Tvoj účet bol zmazaný.',
 
   // add to home screen (iOS)
+  mail_title: 'Upozornenia e-mailom',
+  mail_on: 'Posielajte mi e-maily o mojich podujatiach',
+  mail_on_text: 'Dostaneš e-mail, keď sa prihlásiš na podujatie, keď sa dostaneš z čakacej listiny, keď sa tvoje podujatie zmení, zruší alebo blíži, a o schválení tvojho miesta. Po vypnutí neprichádzajú, ale pozvánky na podujatia dostávaš ďalej.',
   push_title: 'Oznámenia',
   push_text: 'Dáme ti vedieť, keď si v poradí na rade, keď tvoja rezervácia o 5 minút končí, keď je tvoj zápas volaný k stolu a keď sa zmení niektorá z tvojich akcií. Nastavuje sa na každom zariadení zvlášť.',
   push_turn_on: 'Zapnúť na tomto zariadení',

@@ -745,6 +745,9 @@ export const de: Record<BaseKey, string> = {
   data_deleted: 'Dein Konto wurde gelöscht.',
 
   // add to home screen (iOS)
+  mail_title: 'E-Mail-Benachrichtigungen',
+  mail_on: 'Schickt mir E-Mails zu meinen Veranstaltungen',
+  mail_on_text: 'Du bekommst eine E-Mail, wenn du dich zu einer Veranstaltung anmeldest, von der Warteliste nachrückst, wenn sich eine deiner Veranstaltungen ändert, ausfällt oder bevorsteht, und zur Freigabe deines eigenen Ortes. Ausgeschaltet kommen diese nicht, Einladungen zu Veranstaltungen bekommst du aber weiterhin.',
   push_title: 'Benachrichtigungen',
   push_text: 'Wir sagen dir, wenn du in der Warteschlange dran bist, wenn deine Buchung in 5 Minuten endet, wenn dein Spiel an einen Tisch gerufen wird und wenn sich eines deiner Events ändert. Für jedes Gerät einzeln einstellbar.',
   push_turn_on: 'Auf diesem Gerät einschalten',
