@@ -7,6 +7,7 @@ import { fail } from '../../../shared/errors';
 import * as L from '../../../shared/logic';
 import type { Id, LocationDoc, LogEvent, Role, User } from '../../../shared/types';
 import { rateLimiter, Signer } from '../../auth';
+import type { Mail } from '../../mail';
 import { type AppConfig, COOKIE_DAYS, MIN, SESSION_COOKIE, type Staff } from '../config';
 
 export function base(cfg: AppConfig) {
@@ -19,6 +20,20 @@ export function base(cfg: AppConfig) {
   const mailLimit = rateLimiter(5, 60 * MIN);
   const actionLimit = rateLimiter(120, MIN);
   const uploadLimit = rateLimiter(40, 60 * MIN);
+
+  /** Sends an email; one that fails is only logged: it does not fail the action. */
+  async function mailQuietly(m: Mail) {
+    try {
+      await mailer(m);
+    } catch (e) {
+      console.error('play: mail failed', e);
+    }
+  }
+
+  /** To each admin (ADMIN_EMAILS); a reply goes to `replyTo`, who asked. */
+  async function mailAdmins(m: Omit<Mail, 'to'>) {
+    for (const to of admins) await mailQuietly({ to, ...m });
+  }
 
   /**
    * The client's address, for the rate limits. The proxy in front (Plesk's nginx) appends the
@@ -133,7 +148,7 @@ export function base(cfg: AppConfig) {
   }
 
   return {
-    cfg, storage, mailer, signer, now, timeZone, admins, authLimit, mailLimit, actionLimit, uploadLimit, ip, limit,
+    cfg, storage, mailQuietly, mailAdmins, signer, now, timeZone, admins, authLimit, mailLimit, actionLimit, uploadLimit, ip, limit,
     cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };

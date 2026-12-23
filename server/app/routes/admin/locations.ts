@@ -25,13 +25,13 @@ import {
   type User,
 } from '../../../../shared/types';
 import { newKey } from '../../../auth';
-import { locationMailText, officialRequestMailText } from '../../../mail';
+import { locationMailText, officialRequestMailText, wantsMail } from '../../../mail';
 import { body, isStr, MIN } from '../../config';
 import type { Ctx } from '../../context';
 
 export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   const {
-    cfg, storage, mailer, now, admins, roleOf, isAdmin, log, needActive, loadDoc, update, needAdmin, needLocalAdmin,
+    cfg, storage, mailQuietly, mailAdmins, now, roleOf, isAdmin, log, needActive, loadDoc, update, needAdmin, needLocalAdmin,
     recheckHours, timeZone, names, adminRes, visitorsOf, adminChange,
   } = ctx;
 
@@ -198,6 +198,26 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   const newTables = (sports: Array<Sport | undefined>) =>
     sports.map((sport, i) => ({ id: randomUUID(), name: `#${i + 1}`, qrToken: newKey(9), active: true, ...(sport ? { sport } : {}) }));
 
+  /** A new location, empty and with the bar closed; `more` is what an admin's and a user's own differ in. */
+  async function newLocation(b: { name?: string; address?: unknown }, sports: Array<Sport | undefined>, more: Pick<LocationDoc, 'public'> & Partial<LocationDoc>): Promise<LocationDoc> {
+    const t = now();
+    return {
+      id: randomUUID(),
+      name: b.name!.trim(),
+      slug: freeSlug(b.name!, await storage.listLocations()),
+      address: isStr(b.address, 1, 200) ? b.address.trim() : '',
+      createdAt: t,
+      settings: { ...DEFAULT_SETTINGS },
+      barOpen: false,
+      barChangedAt: t,
+      tables: newTables(sports),
+      bookings: [],
+      queue: [],
+      intents: [],
+      ...more,
+    };
+  }
+
   app.post('/api/admin/locations', async (c) => {
     const admin = await needAdmin(c);
     const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tables?: number; sport?: unknown; sports?: unknown }>(c);
@@ -207,23 +227,8 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const barEmail = typeof b.barEmail === 'string' ? b.barEmail.trim() : '';
     const barUser = barEmail ? await storage.getUserByEmail(barEmail) : null;
     if (barEmail && (!barUser || barUser.status === 'banned')) fail('err_bar_user');
-    const t = now();
-    const doc: LocationDoc = {
-      id: randomUUID(),
-      name: b.name!.trim(),
-      slug: freeSlug(b.name!, await storage.listLocations()),
-      address: isStr(b.address, 1, 200) ? b.address.trim() : '',
-      createdAt: t,
-      settings: { ...DEFAULT_SETTINGS },
-      // Hidden until the admin has set it up, unless asked otherwise.
-      public: b.public === true,
-      barOpen: false,
-      barChangedAt: t,
-      tables: newTables(sports),
-      bookings: [],
-      queue: [],
-      intents: [],
-    };
+    // Hidden until the admin has set it up, unless asked otherwise.
+    const doc = await newLocation(b, sports, { public: b.public === true });
     await storage.createLocation(doc);
     if (barUser && !isAdmin(barUser)) {
       const u = await storage.updateUser(barUser.id, (x) => ({ ...x, role: 'bar', barOf: [...new Set([...(x.barOf ?? []), doc.id])] }));
@@ -243,24 +248,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const sports = tableSports(b, 1, OWN_MAX_TABLES, await storage.listSports());
     if (sports === 'too_many') return fail('err_too_many_tables');
     if (!O.canCreateOwn(await storage.listLocations(), u.id)) fail('err_own_location_limit');
-    const t = now();
-    const doc: LocationDoc = {
-      id: randomUUID(),
-      name: b.name!.trim(),
-      slug: freeSlug(b.name!, await storage.listLocations()),
-      address: isStr(b.address, 1, 200) ? b.address.trim() : '',
-      createdAt: t,
-      settings: { ...DEFAULT_SETTINGS },
-      public: false,
-      createdBy: u.id,
-      official: { state: 'none' },
-      barOpen: false,
-      barChangedAt: t,
-      tables: newTables(sports),
-      bookings: [],
-      queue: [],
-      intents: [],
-    };
+    const doc = await newLocation(b, sports, { public: false, createdBy: u.id, official: { state: 'none' } });
     await storage.createLocation(doc);
     const me2 = (await storage.updateUser(u.id, (x) => ({ ...x, managerOf: [...new Set([...(x.managerOf ?? []), doc.id])] }))) ?? u;
     await log({ kind: 'location_create', locationId: doc.id, userId: u.id, by: u.id, data: { name: doc.name } });
@@ -275,13 +263,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const { doc } = await update(doc0.id, (d) => O.requestOfficial(d, by.id, note, now()));
     await log({ kind: 'location_request', locationId: doc.id, by: by.id, data: note ? { note } : undefined });
     const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/?tab=locations`);
-    for (const to of admins) {
-      try {
-        await mailer({ to, replyTo: by.email, ...m });
-      } catch (e) {
-        console.error('play: mail failed', e);
-      }
-    }
+    await mailAdmins({ replyTo: by.email, ...m });
     return c.json(await adminRes(doc, by));
   });
 
@@ -299,13 +281,9 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const kind = ({ approve: 'location_approve', reject: 'location_reject', revoke: 'location_revoke' } as const)[decision];
     await log({ kind, locationId: doc.id, by: admin.id, data: { name: doc.name, ...(reason ? { reason } : {}), ...(doc.public ? { public: true } : {}) } });
     const owner = doc.createdBy ? await storage.getUser(doc.createdBy) : null;
-    if (owner && owner.status !== 'banned' && !owner.mailOff) {
+    if (owner && wantsMail(owner)) {
       const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/l/${doc.slug ?? doc.id}?tab=details` });
-      try {
-        await mailer({ to: owner.email, ...m });
-      } catch (e) {
-        console.error('play: mail failed', e);
-      }
+      await mailQuietly({ to: owner.email, ...m });
     }
     return c.json(await adminRes(doc, admin));
   });

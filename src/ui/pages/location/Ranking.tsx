@@ -2,12 +2,13 @@
 // (the home page); and, on the profile page, asking to be on it and whether to see it.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { MeRes, RankingRes } from '../../../../shared/api';
+import type { RankingRes } from '../../../../shared/api';
 import { RANKING_PERIODS, type RankingPeriod } from '../../../../shared/location/ranking';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Avatar, Card, ErrorBox, Loading } from '../../components';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { MeSwitches } from '../../components/MeSwitches';
+import { useMe, usePoll } from '../../lib/hooks';
 
 /** Without `id`: every public location with a ranking, added up. */
 export function RankingCard({ id }: { id?: string }) {
@@ -70,33 +71,13 @@ export function RankingCard({ id }: { id?: string }) {
 
 /** On the profile page: being on the rankings, and seeing them (the home page's tab, the locations'). */
 export function RankingSettings() {
-  const t = useT();
-  const me = useMe();
-  const act = useAction();
-  if (!me?.user) return null;
-  const check = (name: 'ranking' | 'rankingShown', label: string, text: string) => (
-    <li>
-      <label className="check">
-        <input
-          name={name}
-          type="checkbox"
-          checked={me.user![name]}
-          disabled={act.busy}
-          onChange={(e) => void act.run(() => api<MeRes>('PATCH', '/me', { [name]: e.target.checked }))}
-        />
-        <b>{label}</b>
-      </label>
-      <p className="muted small">{text}</p>
-    </li>
-  );
   return (
-    <Card>
-      <h2>{t('feat_ranking')}</h2>
-      <ul className="list">
-        {check('rankingShown', t('rank_show'), t('rank_show_text'))}
-        {check('ranking', t('rank_join'), t('rank_join_text'))}
-      </ul>
-      <ErrorBox error={act.error} />
-    </Card>
+    <MeSwitches
+      title="feat_ranking"
+      items={[
+        { name: 'rankingShown', label: 'rank_show', text: 'rank_show_text' },
+        { name: 'ranking', label: 'rank_join', text: 'rank_join_text' },
+      ]}
+    />
   );
 }

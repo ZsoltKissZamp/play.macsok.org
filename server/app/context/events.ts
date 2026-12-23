@@ -7,12 +7,12 @@ import * as E from '../../../shared/events';
 import * as L from '../../../shared/logic';
 import * as Q from '../../../shared/events/playQueue';
 import type { EventKind, Id, LocationDoc, Participant, PlayEvent, User } from '../../../shared/types';
-import { type EventMailKind, eventMailText, eventPushText } from '../../mail';
+import { type EventMailKind, eventMailText, eventPushText, wantsMail } from '../../mail';
 import type { base } from './base';
 import type { push } from './push';
 
 export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
-  const { cfg, storage, mailer, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
+  const { cfg, storage, mailQuietly, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
 
   /** Admins, the location's local admins and its bar users organize its events. */
   const canManage = (u: User | null, doc: LocationDoc) =>
@@ -135,13 +135,7 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
         12 * 3600,
       );
     for (const u of await storage.getUsers([...new Set(userIds)])) {
-      if (u.status === 'banned' || (u.mailOff && kind !== 'invite')) continue;
-      const m = eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone);
-      try {
-        await mailer({ to: u.email, ...m });
-      } catch (e) {
-        console.error('play: mail failed', e);
-      }
+      if (wantsMail(u, kind === 'invite')) await mailQuietly({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone) });
     }
   }
 

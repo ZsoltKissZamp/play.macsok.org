@@ -5,6 +5,7 @@ import { LANGS, setLang, useT, type Lang } from '../../../i18n';
 import { Avatar, Card, ErrorBox, PhotoButton } from '../../components';
 import { toJpeg } from '../../lib/images';
 import { useAction, useMe } from '../../lib/hooks';
+import { MeSwitches } from '../../components/MeSwitches';
 import { PushCard } from '../../components/Push';
 import { Tabs } from '../../components/Tabs';
 import { disablePush } from '../../../app/push';
@@ -14,7 +15,6 @@ import { THEMES, type Theme } from '../../../../shared/types';
 import { getTheme, setTheme } from '../../../app/theme';
 import type { Key } from '../../../i18n';
 import { LOG_RETENTION_DAYS } from '../../../../shared/account/legal';
-import type { MeRes } from '../../../../shared/api';
 
 export function ProfilePage() {
   const t = useT();
@@ -129,29 +129,7 @@ export function ProfilePage() {
 }
 
 /** The notification emails, on or off (an invitation to an event comes either way). */
-function MailCard() {
-  const t = useT();
-  const me = useMe();
-  const act = useAction();
-  if (!me?.user) return null;
-  return (
-    <Card>
-      <h2>{t('mail_title')}</h2>
-      <label className="check">
-        <input
-          name="mailOn"
-          type="checkbox"
-          checked={me.user.mailOn}
-          disabled={act.busy}
-          onChange={(e) => void act.run(() => api<MeRes>('PATCH', '/me', { mailOn: e.target.checked }))}
-        />
-        <b>{t('mail_on')}</b>
-      </label>
-      <p className="muted small">{t('mail_on_text')}</p>
-      <ErrorBox error={act.error} />
-    </Card>
-  );
-}
+const MailCard = () => <MeSwitches title="mail_title" items={[{ name: 'mailOn', label: 'mail_on', text: 'mail_on_text' }]} />;
 
 /** The table makers' looks go by their names; the plain ones are translated. */
 const MAKERS: Partial<Record<Theme, string>> = { garlando: 'Garlando', leonhart: 'Leonhart', tornado: 'Tornado', bonzini: 'Bonzini' };

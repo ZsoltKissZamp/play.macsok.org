@@ -1,5 +1,6 @@
 // Sending an email, or printing it to the console when there is no SMTP_HOST.
 import nodemailer from 'nodemailer';
+import { isLang, type Lang } from '../../shared/langs';
 
 export interface Mail {
   to: string;
@@ -10,6 +11,12 @@ export interface Mail {
 }
 
 export type Mailer = (m: Mail) => Promise<void>;
+
+/**
+ * Whether a user gets a notification email: not when banned, nor when they switched them off,
+ * unless it is one that comes either way (`always`: an invitation to an event).
+ */
+export const wantsMail = (u: { status: 'active' | 'banned'; mailOff?: true }, always = false) => u.status !== 'banned' && (always || !u.mailOff);
 
 export function createMailer(env: NodeJS.ProcessEnv): Mailer {
   if (!env.SMTP_HOST) {
@@ -28,9 +35,8 @@ export function createMailer(env: NodeJS.ProcessEnv): Mailer {
   };
 }
 
-/** The languages the emails and notifications are written in (the app's: src/i18n). */
-export const MAIL_LANGS = ['hu', 'ro', 'en', 'de', 'es', 'fr', 'it', 'pt', 'nl', 'pl', 'cs', 'sk', 'hr', 'sr', 'sl', 'uk'] as const;
-export type MailLang = (typeof MAIL_LANGS)[number];
-export const isMailLang = (x: unknown): x is MailLang => MAIL_LANGS.includes(x as MailLang);
+/** The languages the emails and notifications are written in: the app's (shared/langs). */
+export type MailLang = Lang;
+export const isMailLang = isLang;
 /** A user's language; Hungarian for those who signed up before it was kept. */
 export const mailLang = (x: unknown): MailLang => (isMailLang(x) ? x : 'hu');

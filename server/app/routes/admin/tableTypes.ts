@@ -14,7 +14,7 @@ import type { Ctx } from '../../context';
 
 export function tableTypesRoutes(app: Hono, ctx: Ctx) {
   const {
-    cfg, storage, mailer, now, admins, isAdmin, log, needActive, managedLocations, liveLocations, loadDoc, needAdmin,
+    cfg, storage, mailAdmins, now, isAdmin, log, needActive, managedLocations, liveLocations, loadDoc, needAdmin,
     needLocalAdmin, update,
   } = ctx;
 
@@ -80,13 +80,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     await log({ kind: 'table_type', locationId: doc?.id, by: u.id, data: { action: admin ? 'add' : 'request', label: TT.typeLabel(entry) } });
     if (!admin) {
       const m = tableTypeRequestMailText({ label: TT.typeLabel(entry), location: doc!.name, note: entry.note }, u, `${cfg.publicUrl}/#/?tab=types`);
-      for (const to of admins) {
-        try {
-          await mailer({ to, replyTo: u.email, ...m });
-        } catch (e) {
-          console.error('play: mail failed', e);
-        }
-      }
+      await mailAdmins({ replyTo: u.email, ...m });
     }
     return c.json(await tableTypesRes(u));
   });

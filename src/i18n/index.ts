@@ -5,10 +5,11 @@
 // (staff/) are a chunk of their own too, downloaded with those pages (loadStaffTexts).
 import { useSyncExternalStore } from 'react';
 import type { ErrKey } from '../../shared/errors';
+import { LANG_CODES, type Lang } from '../../shared/langs';
 import type { BaseKey, Key } from './hu';
 
 export type { BaseKey, Key } from './hu';
-export type Lang = 'hu' | 'ro' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'cs' | 'sk' | 'hr' | 'sr' | 'sl' | 'uk';
+export type { Lang } from '../../shared/langs';
 export type Params = Record<string, string | number>;
 
 // Every error the server can send has a text, on every page.
@@ -18,24 +19,27 @@ void _errorsTranslated;
 type Dict = Record<Key, string>;
 
 /** `load`: the texts all pages use; `staff`: those of the staff's pages. */
-export const LANGS: Array<{ code: Lang; label: string; locale: string; load: () => Promise<Partial<Dict>>; staff: () => Promise<Partial<Dict>> }> = [
-  { code: 'hu', label: 'Magyar', locale: 'hu-HU', load: () => import('./hu').then((m) => m.hu), staff: () => import('./staff/hu').then((m) => m.hu) },
-  { code: 'ro', label: 'Română', locale: 'ro-RO', load: () => import('./ro').then((m) => m.ro), staff: () => import('./staff/ro').then((m) => m.ro) },
-  { code: 'en', label: 'English', locale: 'en-GB', load: () => import('./en').then((m) => m.en), staff: () => import('./staff/en').then((m) => m.en) },
-  { code: 'de', label: 'Deutsch', locale: 'de-DE', load: () => import('./de').then((m) => m.de), staff: () => import('./staff/de').then((m) => m.de) },
-  { code: 'es', label: 'Español', locale: 'es-ES', load: () => import('./es').then((m) => m.es), staff: () => import('./staff/es').then((m) => m.es) },
-  { code: 'fr', label: 'Français', locale: 'fr-FR', load: () => import('./fr').then((m) => m.fr), staff: () => import('./staff/fr').then((m) => m.fr) },
-  { code: 'it', label: 'Italiano', locale: 'it-IT', load: () => import('./it').then((m) => m.it), staff: () => import('./staff/it').then((m) => m.it) },
-  { code: 'pt', label: 'Português', locale: 'pt-PT', load: () => import('./pt').then((m) => m.pt), staff: () => import('./staff/pt').then((m) => m.pt) },
-  { code: 'nl', label: 'Nederlands', locale: 'nl-NL', load: () => import('./nl').then((m) => m.nl), staff: () => import('./staff/nl').then((m) => m.nl) },
-  { code: 'pl', label: 'Polski', locale: 'pl-PL', load: () => import('./pl').then((m) => m.pl), staff: () => import('./staff/pl').then((m) => m.pl) },
-  { code: 'cs', label: 'Čeština', locale: 'cs-CZ', load: () => import('./cs').then((m) => m.cs), staff: () => import('./staff/cs').then((m) => m.cs) },
-  { code: 'sk', label: 'Slovenčina', locale: 'sk-SK', load: () => import('./sk').then((m) => m.sk), staff: () => import('./staff/sk').then((m) => m.sk) },
-  { code: 'hr', label: 'Hrvatski', locale: 'hr-HR', load: () => import('./hr').then((m) => m.hr), staff: () => import('./staff/hr').then((m) => m.hr) },
-  { code: 'sr', label: 'Srpski', locale: 'sr-Latn-RS', load: () => import('./sr').then((m) => m.sr), staff: () => import('./staff/sr').then((m) => m.sr) },
-  { code: 'sl', label: 'Slovenščina', locale: 'sl-SI', load: () => import('./sl').then((m) => m.sl), staff: () => import('./staff/sl').then((m) => m.sl) },
-  { code: 'uk', label: 'Українська', locale: 'uk-UA', load: () => import('./uk').then((m) => m.uk), staff: () => import('./staff/uk').then((m) => m.uk) },
-];
+type LangInfo = { label: string; locale: string; load: () => Promise<Partial<Dict>>; staff: () => Promise<Partial<Dict>> };
+/** Every language of shared/langs must be here (the compiler checks). */
+const INFO: Record<Lang, LangInfo> = {
+  hu: { label: 'Magyar', locale: 'hu-HU', load: () => import('./hu').then((m) => m.hu), staff: () => import('./staff/hu').then((m) => m.hu) },
+  ro: { label: 'Română', locale: 'ro-RO', load: () => import('./ro').then((m) => m.ro), staff: () => import('./staff/ro').then((m) => m.ro) },
+  en: { label: 'English', locale: 'en-GB', load: () => import('./en').then((m) => m.en), staff: () => import('./staff/en').then((m) => m.en) },
+  de: { label: 'Deutsch', locale: 'de-DE', load: () => import('./de').then((m) => m.de), staff: () => import('./staff/de').then((m) => m.de) },
+  es: { label: 'Español', locale: 'es-ES', load: () => import('./es').then((m) => m.es), staff: () => import('./staff/es').then((m) => m.es) },
+  fr: { label: 'Français', locale: 'fr-FR', load: () => import('./fr').then((m) => m.fr), staff: () => import('./staff/fr').then((m) => m.fr) },
+  it: { label: 'Italiano', locale: 'it-IT', load: () => import('./it').then((m) => m.it), staff: () => import('./staff/it').then((m) => m.it) },
+  pt: { label: 'Português', locale: 'pt-PT', load: () => import('./pt').then((m) => m.pt), staff: () => import('./staff/pt').then((m) => m.pt) },
+  nl: { label: 'Nederlands', locale: 'nl-NL', load: () => import('./nl').then((m) => m.nl), staff: () => import('./staff/nl').then((m) => m.nl) },
+  pl: { label: 'Polski', locale: 'pl-PL', load: () => import('./pl').then((m) => m.pl), staff: () => import('./staff/pl').then((m) => m.pl) },
+  cs: { label: 'Čeština', locale: 'cs-CZ', load: () => import('./cs').then((m) => m.cs), staff: () => import('./staff/cs').then((m) => m.cs) },
+  sk: { label: 'Slovenčina', locale: 'sk-SK', load: () => import('./sk').then((m) => m.sk), staff: () => import('./staff/sk').then((m) => m.sk) },
+  hr: { label: 'Hrvatski', locale: 'hr-HR', load: () => import('./hr').then((m) => m.hr), staff: () => import('./staff/hr').then((m) => m.hr) },
+  sr: { label: 'Srpski', locale: 'sr-Latn-RS', load: () => import('./sr').then((m) => m.sr), staff: () => import('./staff/sr').then((m) => m.sr) },
+  sl: { label: 'Slovenščina', locale: 'sl-SI', load: () => import('./sl').then((m) => m.sl), staff: () => import('./staff/sl').then((m) => m.sl) },
+  uk: { label: 'Українська', locale: 'uk-UA', load: () => import('./uk').then((m) => m.uk), staff: () => import('./staff/uk').then((m) => m.uk) },
+};
+export const LANGS: Array<LangInfo & { code: Lang }> = LANG_CODES.map((code) => ({ code, ...INFO[code] }));
 
 /** The dictionaries downloaded so far: the parts that have come, together. */
 const dicts: Partial<Record<Lang, Partial<Dict>>> = {};

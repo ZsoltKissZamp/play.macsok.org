@@ -1,0 +1,40 @@
+// The profile's on/off settings: a card of checkboxes, each saved at once (PATCH /api/me).
+import type { MeRes } from '../../../shared/api';
+import { api } from '../../api';
+import { useT, type Key } from '../../i18n';
+import { useAction, useMe } from '../lib/hooks';
+import { Card, ErrorBox } from './basics';
+
+/** The user's settings that are a plain on or off, by their name in /api/me. */
+export type MeSwitch = 'ranking' | 'rankingShown' | 'mailOn';
+
+export function MeSwitches({ title, items }: { title: Key; items: Array<{ name: MeSwitch; label: Key; text: Key }> }) {
+  const t = useT();
+  const me = useMe();
+  const act = useAction();
+  const user = me?.user;
+  if (!user) return null;
+  return (
+    <Card>
+      <h2>{t(title)}</h2>
+      <ul className="list">
+        {items.map(({ name, label, text }) => (
+          <li key={name}>
+            <label className="check">
+              <input
+                name={name}
+                type="checkbox"
+                checked={user[name]}
+                disabled={act.busy}
+                onChange={(e) => void act.run(() => api<MeRes>('PATCH', '/me', { [name]: e.target.checked }))}
+              />
+              <b>{t(label)}</b>
+            </label>
+            <p className="muted small">{t(text)}</p>
+          </li>
+        ))}
+      </ul>
+      <ErrorBox error={act.error} />
+    </Card>
+  );
+}
