@@ -63,6 +63,8 @@ export function TournamentPage() {
   if (res.error && !res.data) return <ErrorBox error={res.error} />;
   if (!res.data) return <Loading />;
   const { tournament: tn, event, tables, canManage, reports, disputes, resultConfirm } = res.data;
+  const tosses = res.data.tosses ?? [];
+  const tossOf = (m: Match) => tosses.find((x) => x.matchId === m.id);
   const single = resultConfirm === 'single';
   const mode = modeById(tn.mode);
   const userId = me?.user?.id;
@@ -87,9 +89,26 @@ export function TournamentPage() {
     return !!a && !!b && fmtSets(a.sets) === fmtSets(b.sets);
   };
   const editable = (m: Match) => running && (canManage || (sideOf(m) !== null && !settled(m)));
+  /** Before the match: who won the coin toss; the organizers toss for a match on a table (or again). */
+  const tossNote = (m: Match) => {
+    const x = tossOf(m);
+    const canToss = canManage && !!m.tableId;
+    if (!x && !canToss) return null;
+    return (
+      <p className="match-note">
+        {x && t('tn_toss_short', { name: sideName(tn, m.sides[x.winner]) })}{' '}
+        {canToss && (
+          <button type="button" className="btn-link" disabled={act.busy} onClick={() => void step('toss', { matchId: m.id })}>
+            {x ? t('tn_toss_again') : t('tn_toss_btn')}
+          </button>
+        )}
+      </p>
+    );
+  };
   const note = (m: Match) => {
     const rs = reports.filter((r) => r.matchId === m.id);
-    if (!rs.length || m.bye) return null;
+    if (m.bye) return null;
+    if (!rs.length) return running && m.status === 'pending' && m.sides.every((s) => s.participantIds.length) ? tossNote(m) : null;
     if (disputes.includes(m.id)) {
       const a = lastOf(reports, m.id, 0)!;
       const b = lastOf(reports, m.id, 1)!;
@@ -165,10 +184,12 @@ export function TournamentPage() {
           m={myMatch}
           side={sideOf(myMatch)!}
           reports={reports}
+          toss={tossOf(myMatch)}
           tableName={tableName}
           busy={act.busy}
           onEnter={() => setEditing(myMatch.id)}
           onConfirm={(sets) => save(myMatch.id, sets)}
+          onToss={() => void step('toss', { matchId: myMatch.id })}
         />
       )}
       {event.cup && <CupOver cup={event.cup} running={running} />}

@@ -5,6 +5,6 @@ export { BOOKING_MINUTES, type BookingMinutes, INTENT_MINUTES, type IntentMinute
 export { GAME_FORMATS, type GameFormat, type GamePlayer, type GameSession, type GameSidePlayer, type Game } from './games';
 export { type Settings, DEFAULT_SETTINGS, type LocationDoc, type OfficialState, type OfficialInfo, type LocationBan, MAX_LOCATION_PHOTOS, MAX_NEW_TABLES, OWN_MAX_TABLES, MAX_OFFICIAL_TEXT, type EventHold } from './locations';
 export { ROLES, type Role, THEMES, type Theme, type SignupSource, MAX_PUSH_DEVICES, type PushDevice, type User } from './users';
-export { EVENT_TYPES, type EventType, TEAM_FORMS, type TeamForm, EVENT_MODES, type EventMode, type EventStatus, type EventAccess, RESULT_CONFIRMS, type ResultConfirm, type ParticipantStatus, type Participant, type PlayEvent, type EventBreak, type EventInterest, type MatchReport, CHECKIN_MIN } from './events';
+export { EVENT_TYPES, type EventType, TEAM_FORMS, type TeamForm, EVENT_MODES, type EventMode, type EventStatus, type EventAccess, RESULT_CONFIRMS, type ResultConfirm, type ParticipantStatus, type Participant, type PlayEvent, type EventBreak, type EventInterest, type MatchReport, type MatchToss, CHECKIN_MIN } from './events';
 export { FEEDBACK_KINDS, type FeedbackKind, MAX_FEEDBACK_TEXT, MAX_FEEDBACK_IMAGES, FEEDBACK_PER_DAY, type Feedback } from './feedback';
 export { type EventKind, type LogEvent } from './log';

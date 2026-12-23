@@ -8,4 +8,5 @@ export { holdOf, applyHold, checkHoldFree } from './hold';
 export { promote, registrationOpen, register, leave, removeParticipant, invite, reminderDue, setPartner, checkInOpen, checkIn, addWalkIn } from './players';
 export { parseTournamentInput, addTournament, tournamentOf, changeTournament, removeTournament, podiumOf, tournamentSummary } from './tournaments';
 export { sideOf, reportsOf, disputedMatches, type ReportOutcome, resultConfirmOf, reportResult, setResultConfirm, clearMatch, checkNoDisputes, myMatch, OVERRUN_MS, tournamentsNow } from './results';
+export { tossesOf, tossOf, tossCoin } from './toss';
 export { eventSummary, eventView } from './views';

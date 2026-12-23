@@ -117,6 +117,7 @@ export function removeTournament(ev: PlayEvent, id: Id) {
   tournamentOf(ev, id);
   ev.tournaments = ev.tournaments!.filter((t) => t.id !== id);
   ev.matchReports = (ev.matchReports ?? []).filter((r) => r.tournamentId !== id);
+  ev.matchTosses = (ev.matchTosses ?? []).filter((x) => x.tournamentId !== id);
 }
 
 /** Places 1–3 of a finished tournament; none while it runs, or when it was played in groups. */

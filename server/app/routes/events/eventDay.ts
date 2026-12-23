@@ -1,5 +1,6 @@
 // The day of an event: check-in, breaks, the match queue, tournaments and results.
 import type { Hono } from 'hono';
+import { randomInt } from 'node:crypto';
 import type { PlayQueueRow, ScreenRes, TournamentRes } from '../../../../shared/api';
 import * as C from '../../../../shared/games/cup';
 import { tournamentSport } from '../../../../shared/engine/sports';
@@ -97,6 +98,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
       canManage: runsEvent(u, ev, doc),
       reports: E.reportsOf(ev, tid).map((r) => ({ matchId: r.matchId, side: r.side, name: r.name, sets: r.sets, at: r.at, staff: r.side === null })),
       disputes: E.disputedMatches(ev, tid),
+      tosses: E.tossesOf(ev, tid).map((x) => ({ matchId: x.matchId, winner: x.winner, at: x.at })),
       resultConfirm: E.resultConfirmOf(ev),
       queue: u ? Q.queueView(ev, doc, u.id, runsEvent(u, ev, doc), now()) : undefined,
       version: ev.updatedAt,
@@ -109,12 +111,16 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     const { ev, doc } = await loadEvent(c);
     if (c.req.query('v') && c.req.query('v') === String(ev.updatedAt)) return c.json({ unchanged: true, serverNow: now() });
     const q = Q.queueView(ev, doc, '', false, now());
-    const row = (x: PlayQueueRow) => ({
-      matchId: x.matchId,
-      sides: x.sides,
-      ...(x.tableName ? { tableName: x.tableName } : {}),
-      ...(q!.several ? { tournamentName: x.tournamentName } : {}),
-    });
+    const row = (x: PlayQueueRow) => {
+      const toss = E.tossOf(ev, x.tournamentId, x.matchId);
+      return {
+        matchId: x.matchId,
+        sides: x.sides,
+        ...(x.tableName ? { tableName: x.tableName } : {}),
+        ...(q!.several ? { tournamentName: x.tournamentName } : {}),
+        ...(toss ? { toss: toss.winner } : {}),
+      };
+    };
     const all = ev.tournaments ?? [];
     const running = all.filter((t) => t.status === 'running');
     const res: ScreenRes = {
@@ -155,6 +161,20 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     const { ev, result } = await changeEvent(old.id, (ev) => E.reportResult(ev, tid, matchId, u, sets, false, now()));
     await logEvent('match_result', ev, u.id, { tournamentId: tid, matchId, sets, outcome: result }, u.id);
     return c.json({ ...(await tournamentRes(ev.id, tid, u)), outcome: result });
+  });
+
+  /** The coin toss before a match: one of its players, or the organizers (who may toss it again). */
+  app.post('/api/events/:id/tournaments/:tid/toss', async (c) => {
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needUser(c);
+    if (u.status === 'banned') fail('err_banned', 403);
+    limit(actionLimit(u.id));
+    const tid = c.req.param('tid');
+    const b = await body<{ matchId?: unknown }>(c);
+    const matchId = isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request');
+    const staff = runsEvent(u, old, doc);
+    await changeEvent(old.id, (ev) => E.tossCoin(ev, tid, matchId, u.id, staff, () => (randomInt(2) === 0 ? 0 : 1), now()));
+    return c.json(await tournamentRes(old.id, tid, u));
   });
 
   /** The wizard: a new tournament from the players here. */

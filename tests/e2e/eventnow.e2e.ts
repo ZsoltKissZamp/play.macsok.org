@@ -1,7 +1,7 @@
 // Events that start now, with no end set: new players sign up and say they are there, a
 // single-player round robin starts, results are entered on the phones and show on everyone's open
 // pages, and closing the event is its end.
-//   - one entry is enough (the organizer's switch);
+//   - a coin toss before the match, and one entry is enough (the organizer's switch);
 //   - two entries: the other side confirms, or enters another score and the organizer decides.
 import type { Page } from '@playwright/test';
 import { call, expect, mailedLink, newPerson, sayYes, SLUG, test, type Who } from './fixtures';
@@ -138,8 +138,19 @@ test('an event from now until it is closed: three sign up, a single-player tourn
     await expect(one).toHaveAttribute('aria-pressed', 'true');
 
     await roundRobin(admin, players, id, names);
+    const [scorer, other] = await playingNow(players);
+    // Before the match: one of the two tosses the coin. The other's open page shows the same winner
+    // (no button any more), and the admin's match list who chooses.
+    await scorer.getByRole('button', { name: '🪙 Pénzfeldobás' }).click();
+    const won = scorer.locator('.toss', { hasText: 'nyerte a sorsolást' });
+    await expect(won).toBeVisible();
+    const winner = (await won.innerText()).match(/(\S.*) nyerte a sorsolást/)![1].replace(/^🪙\s*/, '');
+    expect(names).toContain(winner);
+    await expect(other.locator('.toss')).toContainText(`${winner} nyerte a sorsolást: ő választ oldalt vagy kezdést.`);
+    await expect(other.getByRole('button', { name: '🪙 Pénzfeldobás' })).toHaveCount(0);
+    await expect(admin.locator('.match-note', { hasText: `🪙 ${winner} választ` })).toBeVisible();
+
     // One of the two playing enters the result; the admin's and the others' open pages show it.
-    const [scorer] = await playingNow(players);
     await enter(scorer, 3, 'Eredmény beírása');
     await left([admin, ...players], 2);
     await expect(admin.locator('.match .score', { hasText: '7:3' })).toHaveCount(1);

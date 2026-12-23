@@ -114,3 +114,14 @@ details.round > summary { cursor: pointer; padding: 6px 0; display: flex; gap: 8
 .medal-2 { background: #cfd4da; }
 .medal-3 { background: #d9a066; }
 
+
+/* The coin toss before a match: it turns for a moment when it has just fallen. */
+.toss { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.toss .coin { display: inline-block; font-size: 1.6rem; }
+.toss .coin-flip { animation: coin-flip 1.2s ease-out; }
+@keyframes coin-flip {
+  from { transform: rotateY(0) translateY(0); }
+  40% { transform: rotateY(720deg) translateY(-.8rem); }
+  to { transform: rotateY(1440deg) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .toss .coin-flip { animation: none; } }

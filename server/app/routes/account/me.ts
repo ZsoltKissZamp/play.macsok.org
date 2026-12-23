@@ -155,6 +155,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
         participation: ev.participants.find((p) => p.userId === u.id) ?? null,
         interestedAt: ev.interested?.find((x) => x.userId === u.id) ? new Date(ev.interested.find((x) => x.userId === u.id)!.at).toISOString() : null,
         resultsEntered: (ev.matchReports ?? []).filter((r) => r.userId === u.id),
+        coinsTossed: (ev.matchTosses ?? []).filter((x) => x.by === u.id),
         breaks: (ev.breaks ?? []).filter((b) => b.userId === u.id).map((b) => ({ at: new Date(b.at).toISOString(), until: new Date(b.endedAt ?? b.until).toISOString() })),
       })),
       stats: computeUserStats(

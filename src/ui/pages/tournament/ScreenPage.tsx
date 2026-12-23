@@ -44,9 +44,15 @@ export function ScreenPage() {
     <li key={x.matchId}>
       <span className="tv-place">{place}</span>
       <span className="tv-sides">
-        <b>{x.sides[0]}</b>
+        <b>
+          {x.sides[0]}
+          {x.toss === 0 && <Coin name={x.sides[0]} />}
+        </b>
         <i>–</i>
-        <b>{x.sides[1]}</b>
+        <b>
+          {x.sides[1]}
+          {x.toss === 1 && <Coin name={x.sides[1]} />}
+        </b>
         {x.tournamentName && <small>{x.tournamentName}</small>}
       </span>
     </li>
@@ -214,4 +220,14 @@ function useScreen(): boolean {
     };
   }, []);
   return awake;
+}
+
+/** The side that won the coin toss: it chooses the table side or the kick-off. */
+function Coin({ name }: { name: string }) {
+  const t = useT();
+  return (
+    <span className="tv-toss" role="img" aria-label={t('tn_toss_short', { name })} title={t('tn_toss_short', { name })}>
+      {' '}🪙
+    </span>
+  );
 }
