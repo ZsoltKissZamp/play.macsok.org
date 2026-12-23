@@ -105,6 +105,8 @@ export interface PlayEvent {
   tournaments?: Tournament[];
   /** Who entered which result (players for their own match, or staff), for confirmation and disputes. */
   matchReports?: MatchReport[];
+  /** The coin tosses before matches (shared/events/toss.ts): one per match. */
+  matchTosses?: MatchToss[];
   /** Whether a result needs both sides (default) or one entry; admins and local admins change it any time. */
   resultConfirm?: ResultConfirm;
   /** A draft shown ahead (PLAN.md 18): players see it and may say they are interested. */
@@ -150,6 +152,16 @@ export interface MatchReport {
   side: 0 | 1 | null;
   /** In the match's orientation (a = side 0). */
   sets: SetScore[];
+  at: number;
+}
+
+/** A coin tossed before a match: the side that won chooses the table side or the kick-off. */
+export interface MatchToss {
+  tournamentId: Id;
+  matchId: Id;
+  winner: 0 | 1;
+  /** Who tossed it (a player of the match, or staff): no name kept, the sides' names tell who won. */
+  by: Id;
   at: number;
 }
 

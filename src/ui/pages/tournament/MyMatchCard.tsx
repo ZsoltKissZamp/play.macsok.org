@@ -1,12 +1,30 @@
 // The viewer's own match on top of the tournament's page.
 import type { TournamentRes } from '../../../../shared/api';
 import type { Match, SetScore, Tournament } from '../../../../shared/engine/types';
+import { serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { Card } from '../../components';
 import { PushOffer } from '../../components/Push';
 import { sideName } from '../../tournament';
 
 type Reports = TournamentRes['reports'];
+type Toss = TournamentRes['tosses'][number];
+
+/** A toss this recent is shown with the coin turning: the moment it fell, on every phone. */
+const FRESH_TOSS_MS = 15_000;
+
+/** Who won the coin toss before the match: they choose the table side or the kick-off. */
+export function TossResult({ tn, m, toss }: { tn: Tournament; m: Match; toss: Toss }) {
+  const t = useT();
+  return (
+    <p className="toss" role="status">
+      <span className={serverNow() - toss.at < FRESH_TOSS_MS ? 'coin coin-flip' : 'coin'} aria-hidden="true">
+        🪙
+      </span>{' '}
+      <b>{t('tn_toss_won', { name: sideName(tn, m.sides[toss.winner]) })}</b>
+    </p>
+  );
+}
 
 export const fmtSets = (sets: SetScore[]) => sets.map((s) => `${s.a}:${s.b}`).join(', ');
 export const lastOf = (rs: Reports, matchId: string, side: 0 | 1) => rs.filter((r) => r.matchId === matchId && r.side === side).at(-1);
@@ -17,19 +35,24 @@ export function MyMatchCard({
   m,
   side,
   reports,
+  toss,
   tableName,
   busy,
   onEnter,
   onConfirm,
+  onToss,
 }: {
   t: Tournament;
   m: Match;
   side: 0 | 1;
   reports: Reports;
+  toss?: Toss;
   tableName: (id: string | null) => string;
   busy: boolean;
   onEnter: () => void;
   onConfirm: (sets: SetScore[]) => void;
+  /** The coin toss before the match (once; the server tosses). */
+  onToss: () => void;
 }) {
   const t = useT();
   const mine = lastOf(reports, m.id, side);
@@ -46,6 +69,19 @@ export function MyMatchCard({
         </p>
       )}
       {m.status === 'pending' && !m.tableId && <PushOffer />}
+      {m.status === 'pending' &&
+        !mine &&
+        !theirs &&
+        (toss ? (
+          <TossResult tn={tn} m={m} toss={toss} />
+        ) : (
+          <div className="stack">
+            <button className="btn self-start" disabled={busy} onClick={onToss}>
+              {t('tn_toss_btn')}
+            </button>
+            <p className="muted small">{t('tn_toss_hint')}</p>
+          </div>
+        ))}
       {theirs && !mine ? (
         <>
           <p>{t('tn_other_reported', { name: theirs.name, score: fmtSets(theirs.sets) })}</p>

@@ -271,6 +271,38 @@ describe('events', () => {
     expect(errKey(() => E.tournamentOf(ev, tn.id))).toBe('err_no_tournament');
   });
 
+  it('the coin toss before a match: once, by its players or staff; staff may toss again; not after a result', () => {
+    const d = doc();
+    const ev = published(d, { capacity: null });
+    for (const x of ['a', 'b', 'c', 'd']) E.register(ev, user(x), T0);
+    const tn = E.addTournament(
+      ev,
+      E.parseTournamentInput({ mode: 'swiss', formation: 'single', playerIds: ['a', 'b', 'c', 'd'], tableIds: ['t1', 't2'], options: { seeding: 'order' } }, ev, d),
+      T0,
+    );
+    const m = tn.matches.find((x) => E.sideOf(tn, x.id, 'a') !== null)!;
+    const heads = () => 0 as const;
+    const tails = () => 1 as const;
+    // Only its players (or staff), and a match that is there.
+    expect(errKey(() => E.tossCoin(ev, tn.id, m.id, 'b', false, heads, T0))).toBe('err_not_your_match');
+    expect(errKey(() => E.tossCoin(ev, tn.id, 'nope', 'a', false, heads, T0))).toBe('err_no_match');
+    expect(E.tossCoin(ev, tn.id, m.id, 'a', false, tails, T0)).toEqual({ tournamentId: tn.id, matchId: m.id, winner: 1, by: 'a', at: T0 });
+    // Once for the players, either of them; staff toss again.
+    expect(errKey(() => E.tossCoin(ev, tn.id, m.id, 'c', false, heads, T0))).toBe('err_toss_done');
+    E.tossCoin(ev, tn.id, m.id, 'org', true, heads, T0 + 1);
+    expect(E.tossesOf(ev, tn.id)).toEqual([{ tournamentId: tn.id, matchId: m.id, winner: 0, by: 'org', at: T0 + 1 }]);
+    // After a result was entered: no more.
+    const side = E.sideOf(tn, m.id, 'a')!;
+    E.reportResult(ev, tn.id, m.id, { id: 'a', name: 'A' }, side === 0 ? [{ a: 7, b: 3 }] : [{ a: 3, b: 7 }], false, T0);
+    expect(errKey(() => E.tossCoin(ev, tn.id, m.id, 'org', true, heads, T0))).toBe('err_toss_late');
+    // The other match has its own; the tournament gone, its tosses too.
+    const m2 = tn.matches.find((x) => x.id !== m.id)!;
+    E.tossCoin(ev, tn.id, m2.id, 'b', false, heads, T0);
+    expect(E.tossOf(ev, tn.id, m2.id)?.winner).toBe(0);
+    E.removeTournament(ev, tn.id);
+    expect(ev.matchTosses).toEqual([]);
+  });
+
   it('results (both sides): an entry waits for the other side, which confirms or disputes; staff decide', () => {
     const d = doc();
     const ev = published(d, { capacity: null });

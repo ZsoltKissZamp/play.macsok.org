@@ -144,6 +144,8 @@ export interface TournamentRes {
   reports: Array<Pick<MatchReport, 'matchId' | 'side' | 'name' | 'sets' | 'at'> & { staff: boolean }>;
   /** Matches whose two sides entered different results. */
   disputes: Id[];
+  /** The coin tosses before matches: the side that won chooses the table side or the kick-off. */
+  tosses: Array<{ matchId: Id; winner: 0 | 1; at: number }>;
   /** The event's rule for players' results. */
   resultConfirm: ResultConfirm;
   /** Logged-in viewers, while a tournament runs. */
@@ -163,7 +165,8 @@ export interface ScreenRes {
   endOpen?: true;
   /** Anyone may open the event: its QR code is shown. */
   open: boolean;
-  now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName'> & { tournamentName?: string }>;
+  /** `toss`: the side that won the coin toss (it chooses the table side or the kick-off). */
+  now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName'> & { tournamentName?: string; toss?: 0 | 1 }>;
   next: ScreenRes['now'];
   /** The running ones; when none runs, the finished ones. */
   tournaments: Tournament[];
