@@ -1,0 +1,5 @@
+# The built files' names change with their content: they can be kept for a year. Not so the answer
+# for one that is gone ("not found").
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable" "expr=%{REQUEST_STATUS} in {'200', '206', '304'}"
+</IfModule>
