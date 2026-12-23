@@ -12,6 +12,9 @@ import {
   type ModeId,
   type ModeOptions,
   type Player,
+  TOSS_DECIDES,
+  TOSS_MODES,
+  type TossRule,
 } from '../../../../shared/engine/types';
 import { settingsFor } from '../../../../shared/engine/sports';
 import type { Sport, TeamForm } from '../../../../shared/types';
@@ -84,6 +87,8 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
     setPerMatch(null);
   };
   const [name, setName] = useState('');
+  /** The coin toss before the matches: none, unless the organizer asks for it. */
+  const [toss, setToss] = useState<TossRule>({ mode: 'off', decides: 'choice' });
   /** For the estimate: what the organizer set, else a guess from the rules and the players. */
   const [perMatch, setPerMatch] = useState<number | null>(null);
   const [roundsToPlay, setRoundsToPlay] = useState<number | null>(null);
@@ -164,6 +169,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
           tableIds,
           settings,
           options,
+          toss,
         }),
       )
       .then((r) => r && nav(`/e/${ev.id}/t/${r.tournament.id}`));
@@ -425,6 +431,34 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
             <Card>
               <h2>{t('tn_wiz_rules')}</h2>
               <SettingsForm sport={sport} value={settings} onChange={setSettings} usesPoints={def.usesPoints} allowsDraw={def.allowsDraw} />
+            </Card>
+            <Card>
+              <h2>{t('tn_toss_title')}</h2>
+              <div className="form-row">
+                <label>
+                  {t('tn_toss_mode')}
+                  <select name="tossMode" value={toss.mode} onChange={(e) => setToss({ ...toss, mode: e.target.value as TossRule['mode'] })}>
+                    {TOSS_MODES.map((x) => (
+                      <option key={x} value={x}>
+                        {t(`tn_toss_mode_${x}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {toss.mode !== 'off' && (
+                  <label>
+                    {t('tn_toss_decides')}
+                    <select name="tossDecides" value={toss.decides} onChange={(e) => setToss({ ...toss, decides: e.target.value as TossRule['decides'] })}>
+                      {TOSS_DECIDES.map((x) => (
+                        <option key={x} value={x}>
+                          {t(`tn_toss_dec_${x}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              <p className="muted small">{t(`tn_toss_about_${toss.mode}`)}</p>
             </Card>
           </div>
 

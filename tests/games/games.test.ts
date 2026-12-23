@@ -110,6 +110,34 @@ describe('the game at a booking', () => {
     expect(b.game).toBeUndefined();
   });
 
+  it('the coin toss before a game: its sides chosen, once until its result; the booker may toss again', () => {
+    const d = doc();
+    const b = running();
+    G.joinGame(d, b, user('b'), T0);
+    G.joinGame(d, b, user('c'), T0);
+    const heads = () => 0 as const;
+    const tails = () => 1 as const;
+    const toss = (sides: [string[], string[]], decides?: unknown) => G.parseToss({ sides, decides });
+    expect(errKey(() => G.parseToss({ sides: [['u:a'], ['u:b']], decides: 'sometimes' }))).toBe('err_bad_request');
+    expect(errKey(() => G.tossGame(b, 'b', toss([['u:a'], ['u:a']]), heads, T0))).toBe('err_game_players');
+    expect(errKey(() => G.tossGame(b, 'z', toss([['u:a'], ['u:b']]), heads, T0))).toBe('err_game_not_yours');
+    expect(G.tossGame(b, 'b', toss([['u:a'], ['u:b']], 'kickoff'), tails, T0)).toEqual({ sides: [['u:a'], ['u:b']], winner: 1, decides: 'kickoff', by: 'b', at: T0 });
+    // Once for the players; the booker may toss again (pressed by mistake).
+    expect(errKey(() => G.tossGame(b, 'c', toss([['u:a'], ['u:c']]), heads, T0))).toBe('err_toss_done');
+    expect(G.tossGame(b, 'a', toss([['u:a'], ['u:c']]), heads, T0 + 1)).toMatchObject({ winner: 0, decides: 'choice', by: 'a' });
+    // Its game played: gone; a player of it leaves, or the format changes: gone.
+    G.recordResult(d, b, 'a', { sides: [['u:a'], ['u:c']], score: [10, 7] }, T0 + 2, 'g1');
+    expect(b.game?.toss).toBeUndefined();
+    G.tossGame(b, 'b', toss([['u:b'], ['u:c']]), heads, T0 + 3);
+    G.leaveGame(b, 'a' === b.userId ? 'c' : 'a', T0 + 3);
+    expect(b.game?.toss).toBeUndefined();
+    G.tossGame(b, 'a', toss([['u:a'], ['u:b']]), heads, T0 + 4);
+    G.setGame(b, 'singles', T0 + 4);
+    expect(b.game?.toss).toBeDefined();
+    G.setGame(b, 'doubles', T0 + 4);
+    expect(b.game?.toss).toBeUndefined();
+  });
+
   it('results: the right sizes, players of the booking; a registered opponent confirms', () => {
     const d = doc();
     const b = running();

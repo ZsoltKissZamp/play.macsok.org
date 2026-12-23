@@ -66,6 +66,7 @@ export const ERR_KEYS = [
   'err_result_confirmed',
   'err_disputed',
   'err_toss_done',
+  'err_toss_off',
   'err_toss_late',
   'err_bad_image',
   'err_google',

@@ -1,4 +1,5 @@
 // Games at bookings (PLAN.md 16.).
+import type { TossDecides } from '../engine/types';
 import type { GameFormat, Id } from '../types';
 import type { TournamentSummary } from './events';
 
@@ -41,6 +42,8 @@ export interface GameRes {
   cup?: { eventId: Id; tournaments: TournamentSummary[] };
   /** The booker's unfinished ones from an earlier booking: may go on here. */
   resumable?: { eventId: Id; names: string[] };
+  /** The coin toss before the next game: the players' keys and names on its two sides, the side that won, what it won. */
+  toss?: { sides: [string[], string[]]; names: [string, string]; winner: 0 | 1; decides: TossDecides; at: number };
   serverNow: number;
 }
 

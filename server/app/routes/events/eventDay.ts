@@ -99,6 +99,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
       reports: E.reportsOf(ev, tid).map((r) => ({ matchId: r.matchId, side: r.side, name: r.name, sets: r.sets, at: r.at, staff: r.side === null })),
       disputes: E.disputedMatches(ev, tid),
       tosses: E.tossesOf(ev, tid).map((x) => ({ matchId: x.matchId, winner: x.winner, at: x.at })),
+      toss: E.tossRuleOf(E.tournamentOf(ev, tid)),
       resultConfirm: E.resultConfirmOf(ev),
       queue: u ? Q.queueView(ev, doc, u.id, runsEvent(u, ev, doc), now()) : undefined,
       version: ev.updatedAt,
@@ -118,7 +119,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
         sides: x.sides,
         ...(x.tableName ? { tableName: x.tableName } : {}),
         ...(q!.several ? { tournamentName: x.tournamentName } : {}),
-        ...(toss ? { toss: toss.winner } : {}),
+        ...(toss ? { toss: toss.winner, decides: E.tossRuleOf(E.tournamentOf(ev, x.tournamentId)).decides } : {}),
       };
     };
     const all = ev.tournaments ?? [];
@@ -184,7 +185,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     limit(actionLimit(u.id));
     const { ev, result: t } = await changeEvent(old.id, (ev) => {
       if (ev.booking && !C.cupView(ev, doc, now())!.active) fail('err_no_game');
-      return E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now());
+      return E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now(), Math.random, E.parseTossRule(b.toss));
     });
     await logEvent('event_change', ev, u.id, { change: 'tournament', tournament: t.name });
     return c.json(await tournamentRes(ev.id, t.id, u));

@@ -1,6 +1,6 @@
 // The viewer's own match on top of the tournament's page.
 import type { TournamentRes } from '../../../../shared/api';
-import type { Match, SetScore, Tournament } from '../../../../shared/engine/types';
+import type { Match, SetScore, TossRule, Tournament } from '../../../../shared/engine/types';
 import { serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { Card } from '../../components';
@@ -11,17 +11,17 @@ type Reports = TournamentRes['reports'];
 type Toss = TournamentRes['tosses'][number];
 
 /** A toss this recent is shown with the coin turning: the moment it fell, on every phone. */
-const FRESH_TOSS_MS = 15_000;
+export const FRESH_TOSS_MS = 15_000;
 
-/** Who won the coin toss before the match: they choose the table side or the kick-off. */
-export function TossResult({ tn, m, toss }: { tn: Tournament; m: Match; toss: Toss }) {
+/** Who won the coin toss before the match, and what that won: the side, the kick-off, or the choice. */
+export function TossResult({ tn, m, toss, decides }: { tn: Tournament; m: Match; toss: Toss; decides: TossRule['decides'] }) {
   const t = useT();
   return (
     <p className="toss" role="status">
       <span className={serverNow() - toss.at < FRESH_TOSS_MS ? 'coin coin-flip' : 'coin'} aria-hidden="true">
         🪙
       </span>{' '}
-      <b>{t('tn_toss_won', { name: sideName(tn, m.sides[toss.winner]) })}</b>
+      <b>{t(`tn_toss_won_${decides}`, { name: sideName(tn, m.sides[toss.winner]) })}</b>
     </p>
   );
 }
@@ -36,6 +36,7 @@ export function MyMatchCard({
   side,
   reports,
   toss,
+  rule,
   tableName,
   busy,
   onEnter,
@@ -47,6 +48,8 @@ export function MyMatchCard({
   side: 0 | 1;
   reports: Reports;
   toss?: Toss;
+  /** The tournament's toss: by button the players toss, by the server it comes with the table. */
+  rule: TossRule;
   tableName: (id: string | null) => string;
   busy: boolean;
   onEnter: () => void;
@@ -73,14 +76,16 @@ export function MyMatchCard({
         !mine &&
         !theirs &&
         (toss ? (
-          <TossResult tn={tn} m={m} toss={toss} />
+          <TossResult tn={tn} m={m} toss={toss} decides={rule.decides} />
         ) : (
-          <div className="stack">
-            <button className="btn self-start" disabled={busy} onClick={onToss}>
-              {t('tn_toss_btn')}
-            </button>
-            <p className="muted small">{t('tn_toss_hint')}</p>
-          </div>
+          rule.mode === 'button' && (
+            <div className="stack">
+              <button className="btn self-start" disabled={busy} onClick={onToss}>
+                {t('tn_toss_btn')}
+              </button>
+              <p className="muted small">{t(`tn_toss_hint_${rule.decides}`)}</p>
+            </div>
+          )
         ))}
       {theirs && !mine ? (
         <>

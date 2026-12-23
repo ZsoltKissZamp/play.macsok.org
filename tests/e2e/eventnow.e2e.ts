@@ -1,8 +1,9 @@
 // Events that start now, with no end set: new players sign up and say they are there, a
 // single-player round robin starts, results are entered on the phones and show on everyone's open
 // pages, and closing the event is its end.
-//   - a coin toss before the match, and one entry is enough (the organizer's switch);
-//   - two entries: the other side confirms, or enters another score and the organizer decides.
+//   - a coin toss before the match by button, and one entry is enough (the organizer's switch);
+//   - the coin tossed by the server as the match gets its table; two entries: the other side
+//     confirms, or enters another score and the organizer decides.
 import type { Page } from '@playwright/test';
 import { call, expect, mailedLink, newPerson, sayYes, SLUG, test, type Who } from './fixtures';
 
@@ -61,7 +62,10 @@ async function signUp(as: As, id: string, names: string[]): Promise<Page[]> {
 }
 
 /** The admin starts a single-player round robin of those who are there; everyone opens it. Its page's address. */
-async function roundRobin(admin: Page, players: Page[], id: string, names: string[]): Promise<string> {
+/** The wizard's coin toss: how (its select's values), and what it decides. */
+type Toss = { mode: 'button' | 'auto'; decides: 'choice' | 'side' | 'kickoff' };
+
+async function roundRobin(admin: Page, players: Page[], id: string, names: string[], toss: Toss): Promise<string> {
   await admin.goto(`/#/e/${id}/tournament/new`);
   await expect(admin.locator('.people .chip.on')).toHaveCount(names.length);
   for (const name of names) await expect(admin.locator('.people .chip.on', { hasText: name })).toBeVisible();
@@ -69,6 +73,8 @@ async function roundRobin(admin: Page, players: Page[], id: string, names: strin
   await next.click();
   await admin.locator('.mode', { hasText: 'Körmérkőzés' }).first().click();
   await next.click();
+  await admin.locator('select[name=tossMode]').selectOption(toss.mode);
+  await admin.locator('select[name=tossDecides]').selectOption(toss.decides);
   await admin.getByRole('button', { name: /Verseny indítása/ }).click();
   // Everyone with everyone once: three matches of three.
   await expect(admin.locator('.match')).toHaveCount(3);
@@ -137,7 +143,7 @@ test('an event from now until it is closed: three sign up, a single-player tourn
     await one.click();
     await expect(one).toHaveAttribute('aria-pressed', 'true');
 
-    await roundRobin(admin, players, id, names);
+    await roundRobin(admin, players, id, names, { mode: 'button', decides: 'choice' });
     const [scorer, other] = await playingNow(players);
     // Before the match: one of the two tosses the coin. The other's open page shows the same winner
     // (no button any more), and the admin's match list who chooses.
@@ -168,12 +174,23 @@ test('an event from now: a result confirmed by the other side, and one disputed 
   try {
     const names = ['Negyedik Nóra', 'Ötödik Ödön', 'Hatodik Hanna'];
     const players = await signUp(as, id, names);
-    // As it is set by default: the other side confirms.
-    await roundRobin(admin, players, id, names);
+    // As it is set by default: the other side confirms. The server tosses: its winner kicks off.
+    await roundRobin(admin, players, id, names, { mode: 'auto', decides: 'kickoff' });
     const card = (p: Page) => p.locator('.card-accent', { hasText: 'A meccsed' });
 
-    // The first match: one enters it, it waits for the other, and counts once they confirm.
+    // The first match: tossed as it got its table, the same on both phones, no button to toss.
     const [a, b] = await playingNow(players);
+    const won = a.locator('.toss', { hasText: 'nyerte a sorsolást' });
+    await expect(won).toBeVisible();
+    const winner = (await won.innerText()).match(/(\S.*) nyerte a sorsolást/)![1].replace(/^🪙\s*/, '');
+    expect(names).toContain(winner);
+    for (const p of [a, b]) {
+      await expect(p.locator('.toss')).toContainText(`${winner} nyerte a sorsolást: ő kezd.`);
+      await expect(p.getByRole('button', { name: '🪙 Pénzfeldobás' })).toHaveCount(0);
+    }
+    await expect(admin.locator('.match-note', { hasText: `🪙 ${winner} kezd` })).toBeVisible();
+
+    // One enters it, it waits for the other, and counts once they confirm.
     await enter(a, 3, 'Eredmény beírása');
     await expect(card(a)).toContainText('Beírtad: 7:3. Az ellenfél megerősítésére vár.');
     await expect(admin.locator('main')).toContainText('a másik fél megerősítésére vár');

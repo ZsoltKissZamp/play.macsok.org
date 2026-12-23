@@ -4,7 +4,7 @@ import type { AdminLocationRes, MeRes, PlayEventRes, PlayEventSummary, ScreenRes
 import { anonGet, setup } from './setup';
 
 describe('API: eventDay', () => {
-  it('the coin toss before a match: the same for both players, the organizer and the TV', async () => {
+  it('the coin toss before a match: the same for both players, the organizer and the TV; by button, by the server, or none', async () => {
     const s = setup();
     const boss = await s.player('boss');
     type Res = { location: { id: string; tables: Array<{ id: string }> } };
@@ -24,8 +24,15 @@ describe('API: eventDay', () => {
     }
     await cili('POST', `/api/events/${ev.id}/register`);
     const tn = (
-      await boss<TournamentRes>('POST', `/api/events/${ev.id}/tournaments`, { mode: 'round_robin', formation: 'single', playerIds: ids, tableIds: [tables[0].id] })
+      await boss<TournamentRes>('POST', `/api/events/${ev.id}/tournaments`, {
+        mode: 'round_robin',
+        formation: 'single',
+        playerIds: ids,
+        tableIds: [tables[0].id],
+        toss: { mode: 'button', decides: 'side' },
+      })
     ).json.tournament;
+    expect(tn.toss).toEqual({ mode: 'button', decides: 'side' });
     const m = tn.matches.find((x) => !x.bye)!;
     const url = `/api/events/${ev.id}/tournaments/${tn.id}`;
     // Not someone else's match, and not twice for the players.
@@ -38,13 +45,31 @@ describe('API: eventDay', () => {
     // Bea, the organizer and anyone else see the same; the TV marks the winner on the table.
     for (const p of [bea, boss, cili]) expect((await p<TournamentRes>('GET', url)).json.tosses).toEqual(tossed);
     const tv = (await s.client()<ScreenRes>('GET', `/api/events/${ev.id}/screen`)).json;
-    expect(tv.now).toMatchObject([{ matchId: m.id, toss: tossed[0].winner }]);
+    expect(tv.now).toMatchObject([{ matchId: m.id, toss: tossed[0].winner, decides: 'side' }]);
     // The organizer may toss again (a press by mistake): still one toss for the match.
     const again = (await boss<TournamentRes>('POST', `${url}/toss`, { matchId: m.id })).json.tosses;
     expect(again).toHaveLength(1);
     // After a result is entered: no more.
     await boss('POST', `${url}/result`, { matchId: m.id, sets: [{ a: 7, b: 3 }] });
     expect((await boss<{ error: string }>('POST', `${url}/toss`, { matchId: m.id })).json.error).toBe('err_toss_late');
+
+    const make = (toss?: unknown) =>
+      boss<TournamentRes & { error?: string }>('POST', `/api/events/${ev.id}/tournaments`, { mode: 'round_robin', formation: 'single', playerIds: ids, tableIds: [tables[0].id], toss });
+    expect((await make({ mode: 'sometimes' })).status).toBe(400);
+    // By the server: the match is tossed as it gets the (now free) table; the players cannot toss it.
+    const auto = (await make({ mode: 'auto', decides: 'kickoff' })).json;
+    expect(auto.toss).toEqual({ mode: 'auto', decides: 'kickoff' });
+    const am = auto.tournament.matches.find((x) => !x.bye)!;
+    expect(am.tableId).toBe(tables[0].id);
+    expect(auto.tosses).toEqual([{ matchId: am.id, winner: expect.any(Number), at: expect.any(Number) }]);
+    const aurl = `/api/events/${ev.id}/tournaments/${auto.tournament.id}`;
+    expect((await anna<{ error: string }>('POST', `${aurl}/toss`, { matchId: am.id })).json.error).toBe('err_toss_done');
+    // None asked for: none, not even by the organizer.
+    const off = (await make()).json;
+    expect(off.toss).toEqual({ mode: 'off', decides: 'choice' });
+    const om = off.tournament.matches.find((x) => !x.bye)!;
+    expect((await boss<{ error: string }>('POST', `/api/events/${ev.id}/tournaments/${off.tournament.id}/toss`, { matchId: om.id })).json.error).toBe('err_toss_off');
+    expect((await boss<TournamentRes>('GET', `/api/events/${ev.id}/tournaments/${off.tournament.id}`)).json.tosses).toEqual([]);
   });
 
   it('the day: check-in, walk-in, a tournament run by the organizer', async () => {

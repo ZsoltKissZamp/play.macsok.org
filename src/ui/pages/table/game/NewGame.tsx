@@ -1,19 +1,42 @@
 // Entering the result of a game.
 import { useState } from 'react';
 import type { GameRes } from '../../../../../shared/api';
+import { TOSS_DECIDES, type TossDecides } from '../../../../../shared/engine/types';
 import { drawDyp, targetOf } from '../../../../../shared/games/games';
 import type { GameFormat, Sport } from '../../../../../shared/types';
+import { serverNow } from '../../../../api';
 import { useT } from '../../../../i18n';
+import { FRESH_TOSS_MS } from '../../tournament/MyMatchCard';
 
 const SIZE: Record<GameFormat, number> = { singles: 1, doubles: 2, dyp: 2 };
 
-/** A new result: the two sides (DYP: drawn by the app), and the score. */
-export function NewGame({ g, sport, busy, onSave }: { g: GameRes; sport: Sport; busy: boolean; onSave: (body: { sides: [string[], string[]]; score: [number, number] }) => void }) {
+/** A new result: the two sides (DYP: drawn by the app), the coin toss before it if they want one, and the score. */
+export function NewGame({
+  g,
+  sport,
+  busy,
+  onSave,
+  onToss,
+}: {
+  g: GameRes;
+  sport: Sport;
+  busy: boolean;
+  onSave: (body: { sides: [string[], string[]]; score: [number, number] }) => void;
+  onToss: (body: { sides: [string[], string[]]; decides: TossDecides }) => void;
+}) {
   const t = useT();
   const size = SIZE[g.format];
   const empty = () => Array.from({ length: size }, () => '');
-  const [a, setA] = useState<string[]>(empty);
-  const [b, setB] = useState<string[]>(empty);
+  // The sides of a toss (maybe on another phone) are the sides of the game.
+  const [a, setA] = useState<string[]>(() => g.toss?.sides[0] ?? empty());
+  const [b, setB] = useState<string[]>(() => g.toss?.sides[1] ?? empty());
+  const [decides, setDecides] = useState<TossDecides>('choice');
+  const [tossAt, setTossAt] = useState(g.toss?.at);
+  if (g.toss && g.toss.at !== tossAt) {
+    setTossAt(g.toss.at);
+    setA(g.toss.sides[0]);
+    setB(g.toss.sides[1]);
+  }
   const [sa, setSa] = useState('');
   const [sb, setSb] = useState('');
   // The format changed: the sides start again.
@@ -23,7 +46,11 @@ export function NewGame({ g, sport, busy, onSave }: { g: GameRes; sport: Sport; 
   }
   if (g.players.length < size * 2) return <p className="muted small">{t('gm_need_players', { n: size * 2 })}</p>;
   const chosen = [...a, ...b].filter(Boolean);
-  const ready = chosen.length === size * 2 && new Set(chosen).size === chosen.length && sa !== '' && sb !== '';
+  const sidesSet = chosen.length === size * 2 && new Set(chosen).size === chosen.length;
+  const ready = sidesSet && sa !== '' && sb !== '';
+  const same = (x: string[], y: string[]) => x.length === y.length && x.every((k) => y.includes(k));
+  // The toss is shown while its sides are the ones chosen.
+  const toss = g.toss && same(g.toss.sides[0], a) && same(g.toss.sides[1], b) ? g.toss : undefined;
   const pick = (side: string, list: string[], set: (x: string[]) => void, i: number) => (
     <select key={i} aria-label={size > 1 ? `${side} ${i + 1}` : side} value={list[i]} onChange={(e) => set(list.map((x, j) => (j === i ? e.target.value : x)))}>
       <option value="">{t('gm_choose')}</option>
@@ -80,6 +107,32 @@ export function NewGame({ g, sport, busy, onSave }: { g: GameRes; sport: Sport; 
           {score(t('gm_side_b'), sb, setSb)}
         </fieldset>
       </div>
+      {toss ? (
+        <p className="toss" role="status">
+          <span className={serverNow() - toss.at < FRESH_TOSS_MS ? 'coin coin-flip' : 'coin'} aria-hidden="true">
+            🪙
+          </span>{' '}
+          <b>{t(`tn_toss_won_${toss.decides}`, { name: toss.names[toss.winner] })}</b>
+        </p>
+      ) : (
+        sidesSet && (
+          <div className="form-row">
+            <label>
+              {t('tn_toss_decides')}
+              <select name="tossDecides" value={decides} onChange={(e) => setDecides(e.target.value as TossDecides)}>
+                {TOSS_DECIDES.map((x) => (
+                  <option key={x} value={x}>
+                    {t(`tn_toss_dec_${x}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="btn" disabled={busy || (!!g.toss && !g.isBooker)} onClick={() => onToss({ sides: [a, b], decides })}>
+              {t('tn_toss_btn')}
+            </button>
+          </div>
+        )
+      )}
       <button className="btn btn-primary self-start" disabled={busy || !ready}>
         {t('gm_save')}
       </button>

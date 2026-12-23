@@ -303,6 +303,33 @@ describe('events', () => {
     expect(ev.matchTosses).toEqual([]);
   });
 
+  it('the coin toss rule of a tournament: none, by button, or by the server as a match gets its table', () => {
+    const d = doc();
+    const ev = published(d, { capacity: null });
+    for (const x of ['a', 'b', 'c', 'd']) E.register(ev, user(x), T0);
+    expect(E.parseTossRule(undefined)).toEqual({ mode: 'off', decides: 'choice' });
+    expect(E.parseTossRule({ mode: 'auto' })).toEqual({ mode: 'auto', decides: 'choice' });
+    expect(errKey(() => E.parseTossRule({ mode: 'button', decides: 'everything' }))).toBe('err_bad_request');
+    // Made before the rule could be set: by button, the winner chooses.
+    expect(E.tossRuleOf({})).toEqual({ mode: 'button', decides: 'choice' });
+    const input = () => E.parseTournamentInput({ mode: 'swiss', formation: 'single', playerIds: ['a', 'b', 'c', 'd'], tableIds: ['t1'], options: { seeding: 'order' } }, ev, d);
+    const heads = () => 0 as const;
+    const off = E.addTournament(ev, input(), T0, Math.random, E.parseTossRule(undefined));
+    const om = off.matches.find((x) => E.sideOf(off, x.id, 'a') !== null)!;
+    expect(errKey(() => E.tossCoin(ev, off.id, om.id, 'org', true, heads, T0))).toBe('err_toss_off');
+    expect(E.autoToss(ev, heads, T0)).toBe(0);
+    // By the server: only the match with a table (one table, two matches), once; the players do not toss.
+    const auto = E.addTournament(ev, input(), T0, Math.random, { mode: 'auto', decides: 'side' });
+    expect(E.autoToss(ev, heads, T0)).toBe(1);
+    expect(E.autoToss(ev, heads, T0)).toBe(0);
+    const [withTable] = auto.matches.filter((x) => x.tableId);
+    expect(E.tossesOf(ev, auto.id)).toEqual([{ tournamentId: auto.id, matchId: withTable.id, winner: 0, by: 'system', at: T0 }]);
+    const playerOf = (matchId: string) => ['a', 'b', 'c', 'd'].find((x) => E.sideOf(auto, matchId, x) !== null)!;
+    expect(errKey(() => E.tossCoin(ev, auto.id, withTable.id, playerOf(withTable.id), false, heads, T0))).toBe('err_toss_done');
+    const waiting = auto.matches.find((x) => !x.tableId && !x.bye)!;
+    expect(errKey(() => E.tossCoin(ev, auto.id, waiting.id, playerOf(waiting.id), false, heads, T0))).toBe('err_toss_late');
+  });
+
   it('results (both sides): an entry waits for the other side, which confirms or disputes; staff decide', () => {
     const d = doc();
     const ev = published(d, { capacity: null });

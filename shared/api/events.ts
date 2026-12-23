@@ -1,5 +1,5 @@
 // Events, their tournaments, and the match queue.
-import type { Formation, ModeId, Tournament } from '../engine/types';
+import type { Formation, ModeId, TossDecides, TossRule, Tournament } from '../engine/types';
 import type { EventAccess, EventMode, EventStatus, EventType, Id, MatchReport, ParticipantStatus, ResultConfirm, Sport, TeamForm } from '../types';
 
 /** For the admins: a deleted event, which they may restore. */
@@ -146,6 +146,8 @@ export interface TournamentRes {
   disputes: Id[];
   /** The coin tosses before matches: the side that won chooses the table side or the kick-off. */
   tosses: Array<{ matchId: Id; winner: 0 | 1; at: number }>;
+  /** The tournament's toss: off, by button or by the server, and what it decides. */
+  toss: TossRule;
   /** The event's rule for players' results. */
   resultConfirm: ResultConfirm;
   /** Logged-in viewers, while a tournament runs. */
@@ -165,8 +167,8 @@ export interface ScreenRes {
   endOpen?: true;
   /** Anyone may open the event: its QR code is shown. */
   open: boolean;
-  /** `toss`: the side that won the coin toss (it chooses the table side or the kick-off). */
-  now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName'> & { tournamentName?: string; toss?: 0 | 1 }>;
+  /** `toss`: the side that won the coin toss; `decides`: what it won (the side, the kick-off, or the choice). */
+  now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName'> & { tournamentName?: string; toss?: 0 | 1; decides?: TossDecides }>;
   next: ScreenRes['now'];
   /** The running ones; when none runs, the finished ones. */
   tournaments: Tournament[];

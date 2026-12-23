@@ -9,6 +9,7 @@ import {
   type MatchSettings,
   type ModeId,
   type ModeOptions,
+  type TossRule,
   type Tournament,
 } from '../engine/types';
 import { settingsFor, tournamentSport } from '../engine/sports';
@@ -93,9 +94,10 @@ export function parseTournamentInput(raw: unknown, ev: PlayEvent, loc: LocationD
 
 export const openForPlay = (ev: PlayEvent) => ev.status === 'published' || ev.status === 'finished' || fail('err_event_closed');
 
-export function addTournament(ev: PlayEvent, input: NewTournamentInput, now: number, rng: Rng = Math.random): Tournament {
+/** `toss`: the coin toss before its matches (shared/events/toss.ts). */
+export function addTournament(ev: PlayEvent, input: NewTournamentInput, now: number, rng: Rng = Math.random, toss?: TossRule): Tournament {
   openForPlay(ev);
-  const t = createTournament(input, rng, now);
+  const t = { ...createTournament(input, rng, now), ...(toss ? { toss } : {}) };
   ev.tournaments = [...(ev.tournaments ?? []), t];
   ev.updatedAt = now;
   return t;

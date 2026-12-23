@@ -115,6 +115,7 @@ export const ENDPOINTS: Record<string, Endpoint> = {
   'POST /api/t/:qr/game/cup': { who: ACTIVE, path: '/api/t/qr-mine/game/cup', body: {} },
   'POST /api/t/:qr/game/locals': { who: ACTIVE, path: '/api/t/qr-mine/game/locals', body: { name: 'Béla' } },
   'DELETE /api/t/:qr/game/players/:key': { who: ACTIVE, path: '/api/t/qr-mine/game/players/u:mate', body: {} },
+  'POST /api/t/:qr/game/toss': { who: ACTIVE, path: '/api/t/qr-mine/game/toss', body: (w: World) => ({ sides: [[`u:${w.me}`], ['u:mate']] }) },
   'POST /api/t/:qr/game/results': { who: ACTIVE, path: '/api/t/qr-mine/game/results', body: (w: World) => ({ sides: [[`u:${w.me}`], ['u:mate']], score: [10, 7] }) },
   'POST /api/games/:id/confirm': { who: ACTIVE, path: '/api/games/g-tome/confirm', body: { ok: true } },
   'DELETE /api/games/:id': { who: ACTIVE, path: '/api/games/g-mine', body: {} },
