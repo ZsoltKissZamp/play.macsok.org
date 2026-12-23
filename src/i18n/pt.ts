@@ -310,6 +310,7 @@ export const pt: Record<BaseKey, string> = {
   ev_waitlist_pos: 'em espera n.º {n}',
   ev_reg_until: 'Inscrições até',
   ev_reg_until_hint: 'Vazio: até ao início.',
+  ev_reg_until_hint_open: 'Vazio: até ao encerramento.',
   ev_participants: 'Participantes',
   ev_names_login: 'Entra para ver quem vem.',
   ev_partner: 'O meu parceiro',

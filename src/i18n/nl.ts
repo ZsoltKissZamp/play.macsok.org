@@ -310,6 +310,7 @@ export const nl: Record<BaseKey, string> = {
   ev_waitlist_pos: 'wachtend #{n}',
   ev_reg_until: 'Aanmelden tot',
   ev_reg_until_hint: 'Leeg: tot de start.',
+  ev_reg_until_hint_open: 'Leeg: tot afsluiten.',
   ev_participants: 'Deelnemers',
   ev_names_login: 'Log in om te zien wie er komt.',
   ev_partner: 'Mijn partner',

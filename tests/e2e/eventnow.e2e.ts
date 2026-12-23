@@ -15,7 +15,7 @@ test('an event from now until it is closed: three sign up, a single-player tourn
   const admin = await as('admin');
   const main = admin.locator('main');
 
-  // The admin makes it at the public location: it starts now, no end; signing up is open for an hour.
+  // The admin makes it at the public location: it starts now, with no end; signing up is open until it is closed.
   await admin.goto(`/#/bar/${SLUG}?tab=events`);
   await admin.getByRole('button', { name: 'Új esemény' }).click();
   await admin.locator('input[name=name]').fill('Most induló kupa');
@@ -25,7 +25,7 @@ test('an event from now until it is closed: three sign up, a single-player tourn
   await admin.locator('input[name=startsAt]').fill(await fieldTime(admin, now));
   await expect(admin.locator('input[name=endsAt]')).toHaveValue('');
   await expect(main).toContainText('Üresen hagyva az esemény a lezárásáig tart');
-  await admin.locator('input[name=registrationEndsAt]').fill(await fieldTime(admin, now + 3_600_000));
+  await expect(main).toContainText('Üresen hagyva: a lezárásig.');
   await next.click();
   await admin.getByRole('button', { name: /Létrehozás/ }).click();
   await expect(admin.locator('main h1')).toContainText('Most induló kupa');

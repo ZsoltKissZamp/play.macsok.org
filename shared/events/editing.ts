@@ -50,7 +50,9 @@ export function parseEventInput(raw: unknown, loc: LocationDoc): EventInput {
   const startsAt = int(b.startsAt);
   // Not given: it lasts until it is closed.
   const endsAt = b.endsAt === undefined || b.endsAt === null ? null : int(b.endsAt);
-  const registrationEndsAt = b.registrationEndsAt === undefined || b.registrationEndsAt === null ? startsAt : int(b.registrationEndsAt);
+  // Not given: until the start; with no end either, until it is closed.
+  const registrationEndsAt =
+    b.registrationEndsAt === undefined || b.registrationEndsAt === null ? (endsAt === null ? openEnd(startsAt) : startsAt) : int(b.registrationEndsAt);
   const capacity = b.capacity === null || b.capacity === undefined ? null : int(b.capacity);
   const wrong = checkEventForm({ name, startsAt, endsAt, registrationEndsAt, capacity }, !!loc.public);
   for (const k of EVENT_FIELDS) if (wrong[k]) fail(wrong[k]!);

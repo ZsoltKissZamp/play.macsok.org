@@ -131,7 +131,7 @@ export function EventPage() {
                     {ev.status === 'published' && (
                       <>
                         <dt>{t('ev_reg_until')}</dt>
-                        <dd>{fmtDateTime(t, ev.registrationEndsAt)}</dd>
+                        <dd>{ev.endOpen && ev.registrationEndsAt >= ev.endsAt ? t('ev_until_closed') : fmtDateTime(t, ev.registrationEndsAt)}</dd>
                       </>
                     )}
                   </dl>

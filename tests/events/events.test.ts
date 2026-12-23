@@ -88,7 +88,11 @@ describe('events', () => {
     expect(errKey(() => E.parseEventInput(input({ startsAt: null }), d))).toBe('err_event_start');
     expect(errKey(() => E.parseEventInput(input({ endsAt: 'x' }), d))).toBe('err_event_end');
     // No end given: it lasts until it is closed, OPEN_END_MS at most.
-    for (const endsAt of [null, undefined]) expect(E.parseEventInput(input({ endsAt }), d)).toMatchObject({ endsAt: at + OPEN_END_MS, endOpen: true });
+    // Signing up, when no time is given for it either: until it is closed.
+    for (const endsAt of [null, undefined])
+      expect(E.parseEventInput(input({ endsAt, registrationEndsAt: null }), d)).toMatchObject({ endsAt: at + OPEN_END_MS, endOpen: true, registrationEndsAt: at + OPEN_END_MS });
+    expect(E.parseEventInput(input({ endsAt: null, registrationEndsAt: at + 60 * MIN }), d).registrationEndsAt).toBe(at + 60 * MIN);
+    expect(E.parseEventInput(input({ registrationEndsAt: null }), d).registrationEndsAt).toBe(at);
     expect(E.parseEventInput(input(), d).endOpen).toBeUndefined();
     expect(errKey(() => E.parseEventInput(input({ endsAt: null, registrationEndsAt: at + OPEN_END_MS + 1 }), d))).toBe('err_event_reg');
     expect(errKey(() => E.parseEventInput(input({ registrationEndsAt: at + 1000 * MIN }), d))).toBe('err_event_reg');
@@ -114,6 +118,8 @@ describe('events', () => {
     E.updateEvent(ev, E.parseEventInput(input({ startsAt: at, endsAt: at + 180 * MIN }), d), T0);
     expect(ev.endOpen).toBeUndefined();
     E.updateEvent(ev, E.parseEventInput(input({ endsAt: null }), d), T0);
+    // Started, but signing up is open until it is closed.
+    E.register(ev, user('late'), at + 120 * MIN);
     // Closed three hours in: that is its end, and the tables are free.
     E.setStatus(ev, 'finished', at + 180 * MIN);
     expect(ev.endsAt).toBe(at + 180 * MIN);

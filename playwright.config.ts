@@ -23,6 +23,8 @@ export default defineConfig({
     viewport: { width: 390, height: 850 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // To watch a test with --headed: E2E_SLOWMO=500 waits this many ms before each step.
+    launchOptions: { slowMo: Number(process.env.E2E_SLOWMO ?? 0) },
   },
   projects: [
     { name: 'chromium' },

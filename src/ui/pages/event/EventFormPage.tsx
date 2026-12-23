@@ -67,7 +67,8 @@ function formOf(ev: PlayEventView): Form {
     fee: ev.fee,
     startsAt: toInput(ev.startsAt),
     endsAt: ev.endOpen ? '' : toInput(ev.endsAt),
-    registrationEndsAt: ev.registrationEndsAt === ev.startsAt ? '' : toInput(ev.registrationEndsAt),
+    // The default (the start; with no end, until it is closed) is an empty field.
+    registrationEndsAt: ev.registrationEndsAt === (ev.endOpen ? ev.endsAt : ev.startsAt) ? '' : toInput(ev.registrationEndsAt),
     tableIds: ev.tables.map((x) => x.id),
     setupMin: ev.setupMin,
     capacity: ev.capacity === null ? '' : String(ev.capacity),
@@ -291,7 +292,7 @@ function EventForm({
               {t('ev_reg_until')}
               <input autoComplete="off" name="registrationEndsAt" {...bad('registrationEndsAt')} type="datetime-local" value={f.registrationEndsAt} onChange={(e) => set('registrationEndsAt', e.target.value)} />
               {msg('registrationEndsAt')}
-              <span className="muted small">{t('ev_reg_until_hint')}</span>
+              <span className="muted small">{t(f.endsAt ? 'ev_reg_until_hint' : 'ev_reg_until_hint_open')}</span>
             </label>
           </Card>
           <Card>

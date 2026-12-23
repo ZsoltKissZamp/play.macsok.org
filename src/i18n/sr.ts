@@ -310,6 +310,7 @@ export const sr: Record<BaseKey, string> = {
   ev_waitlist_pos: '{n}. na čekanju',
   ev_reg_until: 'Prijava do',
   ev_reg_until_hint: 'Prazno: do početka.',
+  ev_reg_until_hint_open: 'Prazno: do zatvaranja.',
   ev_participants: 'Učesnici',
   ev_names_login: 'Prijavi se da vidiš ko dolazi.',
   ev_partner: 'Moj partner',

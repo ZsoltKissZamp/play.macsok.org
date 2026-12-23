@@ -310,6 +310,7 @@ export const cs: Record<BaseKey, string> = {
   ev_waitlist_pos: 'čeká jako {n}.',
   ev_reg_until: 'Přihlášky do',
   ev_reg_until_hint: 'Prázdné: do začátku.',
+  ev_reg_until_hint_open: 'Prázdné: do uzavření.',
   ev_participants: 'Účastníci',
   ev_names_login: 'Přihlas se a uvidíš, kdo přijde.',
   ev_partner: 'Můj spoluhráč',
