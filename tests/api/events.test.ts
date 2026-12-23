@@ -99,6 +99,11 @@ describe('API: events', () => {
     expect((await anna('GET', `/api/events/${ev.id}/candidates?q=bea`)).status).toBe(404);
     expect((await boss<Array<{ name: string }>>('GET', `/api/events/${ev.id}/candidates?q=an`)).json.map((u) => u.name)).toEqual(['anna']);
 
+    // Anna switched the notification emails off: the invitation still comes, the rest do not.
+    expect((await anna('PATCH', '/api/me', { mailOn: 'no' })).status).toBe(400);
+    expect((await anna<MeRes>('GET', '/api/me')).json.user?.mailOn).toBe(true);
+    expect((await anna<MeRes>('PATCH', '/api/me', { mailOn: false })).json.user?.mailOn).toBe(false);
+
     // Anna is invited by email; an unknown address is reported back.
     const n = s.mails.length;
     const inv = await boss<PlayEventRes & { invited: number; notFound: string[] }>('POST', `/api/events/${ev.id}/invite`, {
@@ -110,7 +115,14 @@ describe('API: events', () => {
     expect((await anna<PlayEventSummary[]>('GET', '/api/events')).json.map((e) => e.my)).toEqual(['invited']);
     const a = await anna<PlayEventRes>('POST', `/api/events/${ev.id}/register`, {});
     expect(a.json.event.me?.status).toBe('registered');
+    expect(s.mails.at(-1)!.subject).toBe('Meghívó: Zárt kupa – MACSOK Play');
+    // Switched back on, she gets them again.
+    await anna('PATCH', '/api/me', { mailOn: true });
+    await anna('DELETE', `/api/events/${ev.id}/register`);
+    await anna('POST', `/api/events/${ev.id}/register`, {});
     expect(s.mails.at(-1)!.subject).toBe('Jelentkeztél: Zárt kupa – MACSOK Play');
+    await anna('PATCH', '/api/me', { mailOff: true }); // not a field of the API: changes nothing
+    expect((await anna<MeRes>('GET', '/api/me')).json.user?.mailOn).toBe(true);
 
     // Bea comes with the invitation link; without it, nothing.
     const linked = await boss<PlayEventRes>('POST', `/api/events/${ev.id}/invite-link`);

@@ -745,6 +745,9 @@ export const hr: Record<BaseKey, string> = {
   data_deleted: 'Tvoj račun je izbrisan.',
 
   // add to home screen (iOS)
+  mail_title: 'Obavijesti e-poštom',
+  mail_on: 'Šaljite mi e-poštu o mojim događajima',
+  mail_on_text: 'Dobivaš e-poruku kad se prijaviš na događaj, kad uđeš s liste čekanja, kad se tvoj događaj promijeni, otkaže ili se približi te o odobrenju tvoje lokacije. Isključeno, one ne stižu, ali pozivnice za događaje i dalje dobivaš.',
   push_title: 'Obavijesti',
   push_text: 'Javljamo ti kad dođeš na red, kad tvoja rezervacija istječe za 5 minuta, kad je tvoj meč prozvan za stol i kad se promijeni neki tvoj događaj. Postavlja se zasebno na svakom uređaju.',
   push_turn_on: 'Uključi na ovom uređaju',

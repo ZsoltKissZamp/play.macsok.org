@@ -745,6 +745,9 @@ export const nl: Record<BaseKey, string> = {
   data_deleted: 'Je account is verwijderd.',
 
   // add to home screen (iOS)
+  mail_title: 'Meldingen per e-mail',
+  mail_on: 'Stuur me e-mails over mijn evenementen',
+  mail_on_text: 'Je krijgt een e-mail als je je aanmeldt voor een evenement, van de wachtlijst doorschuift, als een van je evenementen verandert, wordt afgelast of eraan komt, en over de goedkeuring van je eigen locatie. Uitgeschakeld komen die niet meer, maar uitnodigingen voor evenementen krijg je nog steeds.',
   push_title: 'Meldingen',
   push_text: 'We laten het je weten als jij aan de beurt bent in de wachtrij, als je reservering over 5 minuten eindigt, als je wedstrijd naar een tafel wordt geroepen en als een van je evenementen verandert. Per apparaat in te stellen.',
   push_turn_on: 'Inschakelen op dit apparaat',

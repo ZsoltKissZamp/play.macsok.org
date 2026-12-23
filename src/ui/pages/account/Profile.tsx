@@ -14,6 +14,7 @@ import { THEMES, type Theme } from '../../../../shared/types';
 import { getTheme, setTheme } from '../../../app/theme';
 import type { Key } from '../../../i18n';
 import { LOG_RETENTION_DAYS } from '../../../../shared/account/legal';
+import type { MeRes } from '../../../../shared/api';
 
 export function ProfilePage() {
   const t = useT();
@@ -93,6 +94,7 @@ export function ProfilePage() {
                   </form>
                 </Card>
                 <RankingSettings />
+                <MailCard />
                 <PushCard />
                 <StatsCard />
               </>
@@ -123,6 +125,31 @@ export function ProfilePage() {
         ]}
       />
     </div>
+  );
+}
+
+/** The notification emails, on or off (an invitation to an event comes either way). */
+function MailCard() {
+  const t = useT();
+  const me = useMe();
+  const act = useAction();
+  if (!me?.user) return null;
+  return (
+    <Card>
+      <h2>{t('mail_title')}</h2>
+      <label className="check">
+        <input
+          name="mailOn"
+          type="checkbox"
+          checked={me.user.mailOn}
+          disabled={act.busy}
+          onChange={(e) => void act.run(() => api<MeRes>('PATCH', '/me', { mailOn: e.target.checked }))}
+        />
+        <b>{t('mail_on')}</b>
+      </label>
+      <p className="muted small">{t('mail_on_text')}</p>
+      <ErrorBox error={act.error} />
+    </Card>
   );
 }
 

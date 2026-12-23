@@ -759,6 +759,9 @@ export const hu = {
   data_deleted: 'A fiókodat töröltük.',
 
   // add to home screen (iOS)
+  mail_title: 'E-mail-értesítések',
+  mail_on: 'Kérek e-mailt az eseményeimről',
+  mail_on_text: 'Levelet kapsz, ha jelentkezel egy eseményre, ha bekerülsz a várólistáról, ha egy eseményed változik, elmarad vagy közeleg, és a saját helyszíned jóváhagyásáról. Kikapcsolva ezek nem jönnek, de az eseményekre szóló meghívókat továbbra is megkapod.',
   push_title: 'Értesítések',
   push_text: 'Szólunk, ha te jössz a sorban, ha 5 perc múlva lejár a foglalásod, ha asztalhoz hívják a meccsedet, és ha változik egy eseményed. Eszközönként külön kapcsolható.',
   push_turn_on: 'Bekapcsolás ezen az eszközön',

@@ -745,6 +745,9 @@ export const ro: Record<BaseKey, string> = {
   data_deleted: 'Contul tău a fost șters.',
 
   // add to home screen (iOS)
+  mail_title: 'Notificări pe e-mail',
+  mail_on: 'Vreau e-mailuri despre evenimentele mele',
+  mail_on_text: 'Primești un e-mail când te înscrii la un eveniment, când intri de pe lista de așteptare, când un eveniment de-al tău se schimbă, se anulează sau se apropie, și despre aprobarea locației tale. Dezactivat, acestea nu mai vin, dar invitațiile la evenimente le primești în continuare.',
   push_title: 'Notificări',
   push_text: 'Te anunțăm când îți vine rândul, când rezervarea ta expiră în 5 minute, când meciul tău este chemat la masă și când se schimbă un eveniment al tău. Se setează separat pe fiecare dispozitiv.',
   push_turn_on: 'Activează pe acest dispozitiv',

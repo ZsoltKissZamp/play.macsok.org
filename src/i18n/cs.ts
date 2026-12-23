@@ -745,6 +745,9 @@ export const cs: Record<BaseKey, string> = {
   data_deleted: 'Tvůj účet byl smazán.',
 
   // add to home screen (iOS)
+  mail_title: 'Upozornění e-mailem',
+  mail_on: 'Posílejte mi e-maily o mých akcích',
+  mail_on_text: 'Dostaneš e-mail, když se přihlásíš na akci, když se dostaneš z čekací listiny, když se tvoje akce změní, zruší nebo blíží, a o schválení tvého místa. Po vypnutí nechodí, ale pozvánky na akce dostáváš dál.',
   push_title: 'Oznámení',
   push_text: 'Dáme ti vědět, když jsi ve frontě na řadě, když tvoje rezervace za 5 minut končí, když je tvůj zápas volán ke stolu a když se změní některá z tvých akcí. Nastavuje se na každém zařízení zvlášť.',
   push_turn_on: 'Zapnout na tomto zařízení',

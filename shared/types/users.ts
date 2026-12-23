@@ -80,6 +80,8 @@ export interface User {
   rankingAt?: number;
   /** They do not want to see the rankings (the home page's tab, the locations' list); on them or not. */
   rankingHidden?: true;
+  /** They want no notification emails (an invitation to an event still comes; the account's own mails too). */
+  mailOff?: true;
   /** The devices where they asked for notifications. */
   pushDevices?: PushDevice[];
   /** The Google account ("sub") the user logs in with, once they used it. */

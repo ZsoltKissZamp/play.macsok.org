@@ -745,6 +745,9 @@ export const en: Record<BaseKey, string> = {
   data_deleted: 'Your account has been deleted.',
 
   // add to home screen (iOS)
+  mail_title: 'Email notifications',
+  mail_on: 'Send me emails about my events',
+  mail_on_text: 'You get an email when you sign up for an event, get in from the waiting list, when one of your events changes, is cancelled or is coming up, and about the approval of your own location. Switched off, these do not come, but you still get the invitations to events.',
   push_title: 'Notifications',
   push_text: 'We tell you when it is your turn in the queue, when your booking ends in 5 minutes, when your match is called to a table, and when one of your events changes. Set separately on each device.',
   push_turn_on: 'Turn on on this device',

@@ -299,7 +299,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const kind = ({ approve: 'location_approve', reject: 'location_reject', revoke: 'location_revoke' } as const)[decision];
     await log({ kind, locationId: doc.id, by: admin.id, data: { name: doc.name, ...(reason ? { reason } : {}), ...(doc.public ? { public: true } : {}) } });
     const owner = doc.createdBy ? await storage.getUser(doc.createdBy) : null;
-    if (owner && owner.status !== 'banned') {
+    if (owner && owner.status !== 'banned' && !owner.mailOff) {
       const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/l/${doc.slug ?? doc.id}?tab=details` });
       try {
         await mailer({ to: owner.email, ...m });

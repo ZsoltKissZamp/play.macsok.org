@@ -38,6 +38,8 @@ export interface MeUser {
   ranking: boolean;
   /** Sees the rankings (unless they hid them). */
   rankingShown: boolean;
+  /** Gets the notification emails (an invitation comes either way). */
+  mailOn: boolean;
 }
 
 export interface MeRes {

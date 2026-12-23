@@ -745,6 +745,9 @@ export const sr: Record<BaseKey, string> = {
   data_deleted: 'Tvoj nalog je obrisan.',
 
   // add to home screen (iOS)
+  mail_title: 'Obaveštenja e-poštom',
+  mail_on: 'Šaljite mi e-poštu o mojim događajima',
+  mail_on_text: 'Dobijaš e-poruku kad se prijaviš na događaj, kad uđeš sa liste čekanja, kad se tvoj događaj promeni, otkaže ili se približi, i o odobrenju tvoje lokacije. Isključeno, one ne stižu, ali pozivnice za događaje i dalje dobijaš.',
   push_title: 'Obaveštenja',
   push_text: 'Javljamo ti kad dođeš na red, kad tvoja rezervacija ističe za 5 minuta, kad je tvoj meč prozvan za sto i kad se promeni neki tvoj događaj. Podešava se posebno na svakom uređaju.',
   push_turn_on: 'Uključi na ovom uređaju',

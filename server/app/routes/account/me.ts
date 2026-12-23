@@ -24,11 +24,12 @@ export function meRoutes(app: Hono, ctx: Ctx) {
 
   app.patch('/api/me', async (c) => {
     const u = await needUser(c);
-    const b = await body<{ name?: string; lang?: string; theme?: unknown; ranking?: unknown; rankingShown?: unknown }>(c);
+    const b = await body<{ name?: string; lang?: string; theme?: unknown; ranking?: unknown; rankingShown?: unknown; mailOn?: unknown }>(c);
     if (b.name !== undefined && !isStr(b.name, 2, 60)) fail('err_bad_name');
     if (b.theme !== undefined && !THEMES.includes(b.theme as Theme)) fail('err_bad_request');
     if (b.ranking !== undefined && typeof b.ranking !== 'boolean') fail('err_bad_request');
     if (b.rankingShown !== undefined && typeof b.rankingShown !== 'boolean') fail('err_bad_request');
+    if (b.mailOn !== undefined && typeof b.mailOn !== 'boolean') fail('err_bad_request');
     // A banned user keeps the language, but not a new name (shown to the bar and to players).
     if (b.name !== undefined && b.name.trim() !== u.name && u.status === 'banned') fail('err_banned', 403);
     const next = await storage.updateUser(u.id, (x) => ({
@@ -38,6 +39,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
       theme: b.theme !== undefined ? (b.theme as Theme) : x.theme,
       rankingAt: b.ranking === undefined ? x.rankingAt : b.ranking ? (x.rankingAt ?? now()) : undefined,
       rankingHidden: b.rankingShown === undefined ? x.rankingHidden : b.rankingShown ? undefined : true,
+      mailOff: b.mailOn === undefined ? x.mailOff : b.mailOn ? undefined : true,
     }));
     if (b.ranking !== undefined || b.name !== undefined) rankingCache.clear();
     return c.json(await me(c, next));
@@ -121,6 +123,7 @@ export function meRoutes(app: Hono, ctx: Ctx) {
         theme: u.theme ?? null,
         onRankingsSince: u.rankingAt ? new Date(u.rankingAt).toISOString() : null,
         rankingsShown: !u.rankingHidden,
+        notificationEmails: !u.mailOff,
         googleLinked: !!u.googleSub,
         notificationDevices: (u.pushDevices ?? []).map((d) => ({ service: new URL(d.endpoint).hostname, since: new Date(d.at).toISOString() })),
         profilePicture: u.avatarId ? `${cfg.publicUrl}/api/img/${u.avatarId}` : null,
