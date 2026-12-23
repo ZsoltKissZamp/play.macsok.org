@@ -31,7 +31,7 @@ export function EventPosterPage() {
         </div>
         <p className="poster-type">{t(evTypeKey(ev.type))}</p>
         <h1 className="poster-name">{ev.name}</h1>
-        <p className="poster-when">{fmtSpan(t, ev.startsAt, ev.endsAt)}</p>
+        <p className="poster-when">{fmtSpan(t, ev.startsAt, ev.endsAt, ev.endOpen)}</p>
         <p className="poster-where">
           {ev.locationName}
           {ev.locationAddress && ` · ${ev.locationAddress}`}

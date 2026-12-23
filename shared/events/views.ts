@@ -41,6 +41,7 @@ export function eventSummary(ev: PlayEvent, loc: LocationDoc, viewerId: Id | nul
     name: ev.name,
     startsAt: ev.startsAt,
     endsAt: ev.endsAt,
+    ...(ev.endOpen ? { endOpen: true as const } : {}),
     status: ev.status,
     access: ev.access,
     capacity: ev.capacity,
@@ -77,6 +78,7 @@ export function eventView(
     fee: ev.fee,
     startsAt: ev.startsAt,
     endsAt: ev.endsAt,
+    ...(ev.endOpen ? { endOpen: true as const } : {}),
     registrationEndsAt: ev.registrationEndsAt,
     tables: ev.tableIds.map((id) => {
       const table = loc.tables.find((t) => t.id === id);

@@ -77,7 +77,7 @@ export function EventPage() {
           {ev.name} <StatusBadge status={ev.status} announced={ev.announced} />
         </h1>
         <p>
-          <b>{fmtSpan(t, ev.startsAt, ev.endsAt)}</b>
+          <b>{fmtSpan(t, ev.startsAt, ev.endsAt, ev.endOpen)}</b>
           {ev.locationAddress && <span className="muted"> · {ev.locationAddress}</span>}
         </p>
       </div>
@@ -131,7 +131,7 @@ export function EventPage() {
                     {ev.status === 'published' && (
                       <>
                         <dt>{t('ev_reg_until')}</dt>
-                        <dd>{fmtDateTime(t, ev.registrationEndsAt)}</dd>
+                        <dd>{ev.endOpen && ev.registrationEndsAt >= ev.endsAt ? t('ev_until_closed') : fmtDateTime(t, ev.registrationEndsAt)}</dd>
                       </>
                     )}
                   </dl>

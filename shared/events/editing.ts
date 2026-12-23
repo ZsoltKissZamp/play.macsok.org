@@ -1,6 +1,6 @@
 // Making and changing an event, and its way from draft to finished.
 import { fail } from '../errors';
-import { checkEventForm, EVENT_FIELDS } from './eventForm';
+import { checkEventForm, EVENT_FIELDS, openEnd } from './eventForm';
 import {
   EVENT_MODES,
   EVENT_TYPES,
@@ -27,6 +27,8 @@ export interface EventInput {
   fee: string;
   startsAt: number;
   endsAt: number;
+  /** No end given: endsAt is the latest one (shared/events/eventForm OPEN_END_MS). */
+  endOpen?: true;
   registrationEndsAt: number;
   tableIds: Id[];
   setupMin: number;
@@ -46,8 +48,11 @@ export function parseEventInput(raw: unknown, loc: LocationDoc): EventInput {
   if (!EVENT_TYPES.includes(b.type as EventType)) bad();
   const name = text(b.name, 100);
   const startsAt = int(b.startsAt);
-  const endsAt = int(b.endsAt);
-  const registrationEndsAt = b.registrationEndsAt === undefined || b.registrationEndsAt === null ? startsAt : int(b.registrationEndsAt);
+  // Not given: it lasts until it is closed.
+  const endsAt = b.endsAt === undefined || b.endsAt === null ? null : int(b.endsAt);
+  // Not given: until the start; with no end either, until it is closed.
+  const registrationEndsAt =
+    b.registrationEndsAt === undefined || b.registrationEndsAt === null ? (endsAt === null ? openEnd(startsAt) : startsAt) : int(b.registrationEndsAt);
   const capacity = b.capacity === null || b.capacity === undefined ? null : int(b.capacity);
   const wrong = checkEventForm({ name, startsAt, endsAt, registrationEndsAt, capacity }, !!loc.public);
   for (const k of EVENT_FIELDS) if (wrong[k]) fail(wrong[k]!);
@@ -65,7 +70,8 @@ export function parseEventInput(raw: unknown, loc: LocationDoc): EventInput {
     prizes: text(b.prizes, 1000),
     fee: text(b.fee, 200),
     startsAt,
-    endsAt,
+    endsAt: endsAt ?? openEnd(startsAt),
+    ...(endsAt === null ? { endOpen: true as const } : {}),
     registrationEndsAt,
     tableIds: [...new Set(b.tableIds as Id[])],
     setupMin,
@@ -88,6 +94,7 @@ export function updateEvent(ev: PlayEvent, input: EventInput, now: number): Part
   // Put off after the reminder went out: there is another one before the new time.
   if (input.startsAt !== ev.startsAt && input.startsAt - now > DAY) delete ev.remindedAt;
   Object.assign(ev, input, { updatedAt: now });
+  if (!input.endOpen) delete ev.endOpen;
   if (ev.teamForm !== 'doubles') for (const p of ev.participants) delete p.partnerId;
   // Invitation only: not shown ahead, nobody to sign up from interest.
   if (ev.access !== 'open') {
@@ -113,7 +120,11 @@ export function setStatus(ev: PlayEvent, status: EventStatus, now: number) {
   if (!NEXT[ev.status].includes(status)) fail('err_event_closed');
   if (status === 'published' && ev.endsAt <= now) fail('err_event_past');
   if (status === 'draft' && ev.participants.some(isActive)) fail('err_event_closed');
-  if (status === 'finished' && now < ev.endsAt) ev.endsAt = Math.max(now, ev.startsAt);
+  if (status === 'finished') {
+    // Closing it is its end (with no end given, this is the time it gets).
+    if (now < ev.endsAt) ev.endsAt = Math.max(now, ev.startsAt);
+    delete ev.endOpen;
+  }
   ev.status = status;
   ev.updatedAt = now;
 }
