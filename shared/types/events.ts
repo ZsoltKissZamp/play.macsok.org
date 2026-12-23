@@ -160,7 +160,7 @@ export interface MatchToss {
   tournamentId: Id;
   matchId: Id;
   winner: 0 | 1;
-  /** Who tossed it (a player of the match, or staff): no name kept, the sides' names tell who won. */
+  /** Who tossed it (a player of the match, staff, or 'system' where the server tosses): no name kept, the sides' names tell who won. */
   by: Id;
   at: number;
 }

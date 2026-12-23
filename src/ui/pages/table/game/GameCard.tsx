@@ -103,7 +103,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
 
           <CupStart qr={qr} g={g} inPlay={info.inPlay} />
 
-          {info.inPlay && <NewGame g={g} sport={table.sport} busy={act.busy} onSave={(body) => send('POST', '/results', body)} />}
+          {info.inPlay && <NewGame g={g} sport={table.sport} busy={act.busy} onSave={(body) => send('POST', '/results', body)} onToss={(body) => send('POST', '/toss', body)} />}
 
           {g.games.length > 0 && (
             <>

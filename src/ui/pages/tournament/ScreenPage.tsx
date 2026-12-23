@@ -46,12 +46,12 @@ export function ScreenPage() {
       <span className="tv-sides">
         <b>
           {x.sides[0]}
-          {x.toss === 0 && <Coin name={x.sides[0]} />}
+          {x.toss === 0 && <Coin name={x.sides[0]} decides={x.decides} />}
         </b>
         <i>–</i>
         <b>
           {x.sides[1]}
-          {x.toss === 1 && <Coin name={x.sides[1]} />}
+          {x.toss === 1 && <Coin name={x.sides[1]} decides={x.decides} />}
         </b>
         {x.tournamentName && <small>{x.tournamentName}</small>}
       </span>
@@ -222,11 +222,12 @@ function useScreen(): boolean {
   return awake;
 }
 
-/** The side that won the coin toss: it chooses the table side or the kick-off. */
-function Coin({ name }: { name: string }) {
+/** The side that won the coin toss: what it won, the side, the kick-off, or the choice. */
+function Coin({ name, decides = 'choice' }: { name: string; decides?: ScreenRes['now'][number]['decides'] }) {
   const t = useT();
+  const label = t(`tn_toss_short_${decides}`, { name });
   return (
-    <span className="tv-toss" role="img" aria-label={t('tn_toss_short', { name })} title={t('tn_toss_short', { name })}>
+    <span className="tv-toss" role="img" aria-label={label} title={label}>
       {' '}🪙
     </span>
   );

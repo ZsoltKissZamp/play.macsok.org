@@ -1,6 +1,6 @@
 // The game at a booking (PLAN.md 16.), and its own tournament.
 import type { Context, Hono } from 'hono';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { GameRes, GameRowView, MyGamesRes } from '../../../../shared/api';
 import * as C from '../../../../shared/games/cup';
 import { fail } from '../../../../shared/errors';
@@ -62,8 +62,15 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
       players: g.players.map((p) => ({ key: p.key, name: p.name, local: !!p.local, joinedPlan: !!p.userId && joinedPlan.has(p.userId), me: p.userId === viewer.id })),
       games: games.map((x) => gameRow(x, viewer.id)),
       maxPlayers: G.MAX_GAME_PLAYERS,
+      ...(g.toss ? { toss: tossView(g) } : {}),
       serverNow: now(),
     };
+  }
+
+  function tossView(g: NonNullable<Booking['game']>): NonNullable<GameRes['toss']> {
+    const x = g.toss!;
+    const name = (ks: string[]) => ks.map((k) => g.players.find((p) => p.key === k)?.name ?? '').join(' & ');
+    return { sides: x.sides, names: [name(x.sides[0]), name(x.sides[1])], winner: x.winner, decides: x.decides, at: x.at };
   }
 
   /** The booker's unfinished tournaments from an earlier booking here, the latest. */
@@ -166,6 +173,13 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
 
   app.delete('/api/t/:qr/game/players/:key', async (c) => {
     const r = await gameAction(c, true, (_d, b, _u, t) => G.removePlayer(b, c.req.param('key'), t));
+    return c.json(await gameRes(r.b!, r.u));
+  });
+
+  // The coin toss before a game: its two sides chosen, the server tosses (the winner gets the side, the kick-off, or the choice).
+  app.post('/api/t/:qr/game/toss', async (c) => {
+    const input = G.parseToss(await body<{ sides?: unknown; decides?: unknown }>(c));
+    const r = await gameAction(c, false, (_d, b, u, t) => G.tossGame(b, u.id, input, () => (randomInt(2) === 0 ? 0 : 1), t));
     return c.json(await gameRes(r.b!, r.u));
   });
 

@@ -65,6 +65,7 @@ export function TournamentPage() {
   const { tournament: tn, event, tables, canManage, reports, disputes, resultConfirm } = res.data;
   const tosses = res.data.tosses ?? [];
   const tossOf = (m: Match) => tosses.find((x) => x.matchId === m.id);
+  const tossRule = res.data.toss ?? { mode: 'button', decides: 'choice' };
   const single = resultConfirm === 'single';
   const mode = modeById(tn.mode);
   const userId = me?.user?.id;
@@ -92,11 +93,11 @@ export function TournamentPage() {
   /** Before the match: who won the coin toss; the organizers toss for a match on a table (or again). */
   const tossNote = (m: Match) => {
     const x = tossOf(m);
-    const canToss = canManage && !!m.tableId;
+    const canToss = canManage && !!m.tableId && tossRule.mode !== 'off';
     if (!x && !canToss) return null;
     return (
       <p className="match-note">
-        {x && t('tn_toss_short', { name: sideName(tn, m.sides[x.winner]) })}{' '}
+        {x && t(`tn_toss_short_${tossRule.decides}`, { name: sideName(tn, m.sides[x.winner]) })}{' '}
         {canToss && (
           <button type="button" className="btn-link" disabled={act.busy} onClick={() => void step('toss', { matchId: m.id })}>
             {x ? t('tn_toss_again') : t('tn_toss_btn')}
@@ -185,6 +186,7 @@ export function TournamentPage() {
           side={sideOf(myMatch)!}
           reports={reports}
           toss={tossOf(myMatch)}
+          rule={tossRule}
           tableName={tableName}
           busy={act.busy}
           onEnter={() => setEditing(myMatch.id)}

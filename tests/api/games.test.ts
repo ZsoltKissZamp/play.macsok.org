@@ -66,9 +66,16 @@ describe('API: games', () => {
     ]);
     const key = (name: string) => g.players.find((p) => p.name === name)!.key;
 
-    // A DYP game: Anna & Feri against Béla & Cili; Béla confirms.
+    // A DYP game: Anna & Feri against Béla & Cili; first the coin toss (Béla's), the same for everyone, once; Béla confirms.
+    const dyp: [string[], string[]] = [[key('anna'), key('Feri')], [key('bela'), key('cili')]];
+    expect((await dani('POST', `/api/t/${qr}/game/toss`, { sides: dyp })).status).toBe(403);
+    const toss = (await bela<GameRes>('POST', `/api/t/${qr}/game/toss`, { sides: dyp, decides: 'side' })).json.toss!;
+    expect(toss).toEqual({ sides: dyp, names: ['anna & Feri', 'bela & cili'], winner: expect.any(Number), decides: 'side', at: expect.any(Number) });
+    expect((await cili<GameRes>('GET', `/api/t/${qr}/game`)).json.toss).toEqual(toss);
+    expect((await cili<{ error: string }>('POST', `/api/t/${qr}/game/toss`, { sides: dyp })).json.error).toBe('err_toss_done');
     expect((await anna('POST', `/api/t/${qr}/game/results`, { sides: [[key('anna')], [key('bela')]], score: [10, 5] })).status).toBe(400);
     g = (await anna<GameRes>('POST', `/api/t/${qr}/game/results`, { sides: [[key('anna'), key('Feri')], [key('bela'), key('cili')]], score: [10, 6] })).json;
+    expect(g.toss).toBeUndefined(); // its game was played
     expect(g.games[0]).toMatchObject({ status: 'pending', canConfirm: false, canDelete: true });
     expect((await dani('POST', `/api/games/${g.games[0].id}/confirm`, { ok: true })).status).toBe(403);
     const mine = (await bela<MyGamesRes>('GET', '/api/me/games')).json;

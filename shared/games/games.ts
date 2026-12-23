@@ -3,6 +3,7 @@
 // server keeps them.
 import { fail } from '../errors';
 import { settingsFor, unitOf } from '../engine/sports';
+import { TOSS_DECIDES, type TossDecides } from '../engine/types';
 import { sportOf } from '../location/tableInfo';
 import { bannedHere, isRunning } from '../logic';
 import {
@@ -12,7 +13,9 @@ import {
   type Game,
   type GameFormat,
   type GamePlayer,
+  type GameSession,
   type GameSidePlayer,
+  type GameToss,
   type Id,
   type Intent,
   type LocationDoc,
@@ -70,6 +73,7 @@ export function setGame(b: Booking, format: GameFormat | null, now: number) {
     return;
   }
   if (!GAME_FORMATS.includes(format)) fail('err_bad_request');
+  if (b.game && b.game.format !== format) delete b.game.toss; // its sides were for the other format
   if (b.game) b.game.format = format;
   else b.game = { format, players: [{ key: userKey(b.userId), userId: b.userId, name: b.userName, at: now }] };
 }
@@ -99,6 +103,7 @@ export function leaveGame(b: Booking | undefined, userId: Id, now: number) {
   const g = session(b, now);
   if (b!.userId === userId) fail('err_bad_request');
   g.players = g.players.filter((p) => p.userId !== userId);
+  dropToss(g, userKey(userId));
 }
 
 /** The booker adds a local player: a nickname, 2–30 characters. */
@@ -117,6 +122,12 @@ export function removePlayer(b: Booking | undefined, key: string, now: number) {
   const g = session(b, now);
   if (key === userKey(b!.userId)) fail('err_bad_request');
   g.players = g.players.filter((p) => p.key !== key);
+  dropToss(g, key);
+}
+
+/** A player of the toss is gone: it was for a game that will not be played. */
+function dropToss(g: GameSession, key: string) {
+  if (g.toss?.sides.some((s) => s.includes(key))) delete g.toss;
 }
 
 // ------------------------------------------------------------------ results
@@ -155,12 +166,9 @@ export function confirmers(g: Pick<Game, 'sides' | 'reportedBy'>): Id[] {
  */
 export function recordResult(doc: LocationDoc, b: Booking | undefined, reporter: Id, input: ResultInput, now: number, id: Id): Game {
   const g = session(b, now);
-  if (b!.userId !== reporter && !g.players.some((p) => p.userId === reporter)) fail('err_game_not_yours', 403);
-  const size = SIZES[g.format];
-  const keys = [...input.sides[0], ...input.sides[1]];
-  if (input.sides.some((s) => s.length !== size) || new Set(keys).size !== keys.length) fail('err_game_players');
+  const keys = checkSides(b!, g, reporter, input.sides);
   const byKey = new Map(g.players.map((p) => [p.key, p]));
-  if (!keys.every((k) => byKey.has(k))) fail('err_game_players');
+  delete g.toss; // its game was played
   const side = (ks: string[]): GameSidePlayer[] =>
     ks.map((k) => {
       const p = byKey.get(k)!;
@@ -184,6 +192,34 @@ export function recordResult(doc: LocationDoc, b: Booking | undefined, reporter:
     winLoss: waitFor.length > 0,
     userIds: [...new Set(keys.map((k) => byKey.get(k)!.userId).filter((x): x is Id => !!x))],
   };
+}
+
+/** One of the game's players (or its booker), and two sides of its players, each once, as many as the format has. */
+function checkSides(b: Booking, g: GameSession, by: Id, sides: [string[], string[]]): string[] {
+  if (b.userId !== by && !g.players.some((p) => p.userId === by)) fail('err_game_not_yours', 403);
+  const size = SIZES[g.format];
+  const keys = [...sides[0], ...sides[1]];
+  if (sides.some((s) => s.length !== size) || new Set(keys).size !== keys.length) fail('err_game_players');
+  if (!keys.every((k) => g.players.some((p) => p.key === k))) fail('err_game_players');
+  return keys;
+}
+
+export function parseToss(b: { sides?: unknown; decides?: unknown }): { sides: [string[], string[]]; decides: TossDecides } {
+  const { sides } = parseResult({ sides: b.sides, score: [0, 0] });
+  const decides = b.decides === undefined ? 'choice' : (TOSS_DECIDES.find((x) => x === b.decides) ?? fail('err_bad_request'));
+  return { sides, decides };
+}
+
+/**
+ * The coin toss before a game: a player of the game (or its booker) chooses the two sides and what
+ * it decides, the server tosses. Once until that game's result: only the booker tosses again.
+ */
+export function tossGame(b: Booking | undefined, by: Id, input: ReturnType<typeof parseToss>, coin: () => 0 | 1, now: number): GameToss {
+  const g = session(b, now);
+  checkSides(b!, g, by, input.sides);
+  if (g.toss && b!.userId !== by) fail('err_toss_done');
+  g.toss = { sides: input.sides, winner: coin(), decides: input.decides, by, at: now };
+  return g.toss;
 }
 
 /** A registered player of the other side agrees, or not (then it does not count). */

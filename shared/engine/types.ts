@@ -112,6 +112,17 @@ export interface ModeOptions {
   lives: number;
 }
 
+/** The coin toss before matches (shared/events/toss.ts). */
+export const TOSS_MODES = ['off', 'button', 'auto'] as const;
+export const TOSS_DECIDES = ['choice', 'side', 'kickoff'] as const;
+export interface TossRule {
+  /** off: none. button: a player of the match (or the organizer) tosses. auto: the server tosses as the match gets its table. */
+  mode: (typeof TOSS_MODES)[number];
+  /** choice: the winner chooses the table side or the kick-off. side: the winner chooses the side. kickoff: the winner kicks off. */
+  decides: (typeof TOSS_DECIDES)[number];
+}
+export type TossDecides = TossRule['decides'];
+
 export interface Tournament {
   id: Id;
   name: string;
@@ -125,6 +136,8 @@ export interface Tournament {
   tableIds: Id[];
   settings: MatchSettings;
   options: ModeOptions;
+  /** Missing: by button, the winner chooses (as before it could be set). */
+  toss?: TossRule;
   matches: Match[];
   /** Highest round generated so far. */
   round: number;

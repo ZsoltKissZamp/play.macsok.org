@@ -47,8 +47,24 @@ test('a game for the stats: chosen at booking, joined, played, confirmed, disput
   await expect(card(other).getByRole('button', { name: 'Kiszállok' })).toBeVisible();
   await expect(card(booker).locator('li', { hasText: 'Felhasználó' })).toBeVisible();
 
+  // Before the game a coin toss: the sides chosen, the server tosses, the other's open page shows the
+  // same (its sides filled in too); once the result is in, it is gone.
+  const sides = card(booker).locator('.gm-sides fieldset');
+  for (const [i, name] of [[0, 'Játékos'], [1, 'Felhasználó']] as const) {
+    const select = sides.nth(i).locator('select').first();
+    await select.selectOption({ label: await select.locator('option', { hasText: name }).innerText() });
+  }
+  await card(booker).locator('select[name=tossDecides]').selectOption('side');
+  await card(booker).getByRole('button', { name: '🪙 Pénzfeldobás' }).click();
+  const won = card(booker).locator('.toss', { hasText: 'nyerte a sorsolást: ő választ oldalt.' });
+  await expect(won).toBeVisible();
+  const winner = (await won.innerText()).match(/(\S.*) nyerte a sorsolást/)![1].replace(/^🪙\s*/, '');
+  expect(['Játékos', 'Felhasználó']).toContain(winner);
+  await expect(card(other).locator('.toss')).toContainText(`${winner} nyerte a sorsolást: ő választ oldalt.`);
+
   // The other side confirms, on the table's page.
   await enter(booker, ['Játékos'], 10, ['Felhasználó'], 7);
+  await expect(card(booker).locator('.toss')).toHaveCount(0);
   await expect(games(booker)).toContainText(['megerősítésre vár']);
   await expect(games(booker).getByRole('button', { name: 'Megerősítem' })).toHaveCount(0);
   await games(other).getByRole('button', { name: 'Megerősítem' }).click();

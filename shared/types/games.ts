@@ -1,4 +1,5 @@
 // Games played at a booking (PLAN.md 16.).
+import type { TossDecides } from '../engine/types';
 import type { Id } from './common';
 import type { Sport } from './tables';
 
@@ -21,6 +22,17 @@ export interface GamePlayer {
 export interface GameSession {
   format: GameFormat;
   players: GamePlayer[];
+  /** The coin toss before the next game: kept until its result is entered (or a player of it leaves). */
+  toss?: GameToss;
+}
+
+/** Players' keys on its two sides, the side that won, and what it won: the side, the kick-off, or the choice. */
+export interface GameToss {
+  sides: [string[], string[]];
+  winner: 0 | 1;
+  decides: TossDecides;
+  by: Id;
+  at: number;
 }
 
 /** One player of a recorded game. */

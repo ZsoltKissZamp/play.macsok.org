@@ -1,4 +1,5 @@
 // Events: who sees and who runs one, changing it, its emails and log.
+import { randomInt } from 'node:crypto';
 import type { Context } from 'hono';
 import type { PlayEventRes } from '../../../shared/api';
 import * as C from '../../../shared/games/cup';
@@ -71,6 +72,7 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
       const tables = Q.tablesNow(ev);
       const result = fn(ev);
       Q.schedule(ev, now(), tables);
+      E.autoToss(ev, () => (randomInt(2) === 0 ? 0 : 1), now()); // where the server tosses: as a match gets its table
       called = Q.calledSince(ev, tables);
       ev.updatedAt = Math.max(now(), before + 1, ev.updatedAt);
       return result;
