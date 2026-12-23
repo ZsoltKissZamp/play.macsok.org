@@ -77,7 +77,7 @@ export function EventPage() {
           {ev.name} <StatusBadge status={ev.status} announced={ev.announced} />
         </h1>
         <p>
-          <b>{fmtSpan(t, ev.startsAt, ev.endsAt)}</b>
+          <b>{fmtSpan(t, ev.startsAt, ev.endsAt, ev.endOpen)}</b>
           {ev.locationAddress && <span className="muted"> · {ev.locationAddress}</span>}
         </p>
       </div>

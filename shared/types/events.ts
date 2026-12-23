@@ -78,7 +78,10 @@ export interface PlayEvent {
   prizes: string;
   fee: string;
   startsAt: number;
+  /** The end; with endOpen, the latest one (OPEN_END_MS after the start) until it is closed. */
   endsAt: number;
+  /** No end was given: the event lasts until it is closed ("finished" sets endsAt), at most OPEN_END_MS. */
+  endOpen?: true;
   /** Signing up (and leaving) closes at this time. */
   registrationEndsAt: number;
   tableIds: Id[];

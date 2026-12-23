@@ -15,8 +15,9 @@ export const teamKey = (x: TeamForm) => `ev_team_${x}` as Key;
 export const modeKey = (x: EventMode) => `ev_mode_${x}` as Key;
 export const statusKey = (x: EventStatus) => `ev_status_${x}` as Key;
 
-/** 12 Dec 19:00–23:00 (the end with its date when it is another day). */
-export function fmtSpan(t: T, from: number, to: number) {
+/** 12 Dec 19:00–23:00 (the end with its date when it is another day); with no end given, 12 Dec 19:00–until closed. */
+export function fmtSpan(t: T, from: number, to: number, open = false) {
+  if (open) return `${fmtDateTime(t, from)}–${t('ev_until_closed')}`;
   const sameDay = new Date(from).toDateString() === new Date(to).toDateString();
   return `${fmtDateTime(t, from)}–${sameDay ? fmtTime(t, to) : fmtDateTime(t, to)}`;
 }

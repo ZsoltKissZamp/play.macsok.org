@@ -3,6 +3,7 @@ import { Fail } from '../../shared/errors';
 import { createTournament, finishTournament, isComplete, recordResult } from '../../shared/engine/tournament';
 import { DEFAULT_OPTIONS, DEFAULT_SETTINGS as TN_SETTINGS, type Player } from '../../shared/engine/types';
 import * as E from '../../shared/events';
+import { OPEN_END_MS } from '../../shared/events/eventForm';
 import * as L from '../../shared/logic';
 import { DEFAULT_SETTINGS, RULES_VERSION, type LocationDoc, type User } from '../../shared/types';
 
@@ -85,7 +86,11 @@ describe('events', () => {
     expect(errKey(() => E.parseEventInput(input({ endsAt: at + 24 * 60 * MIN }), hidden))).toBeNull();
     expect(errKey(() => E.parseEventInput(input({ endsAt: at + 24 * 60 * MIN + 1 }), hidden))).toBe('err_event_long');
     expect(errKey(() => E.parseEventInput(input({ startsAt: null }), d))).toBe('err_event_start');
-    expect(errKey(() => E.parseEventInput(input({ endsAt: null }), d))).toBe('err_event_end');
+    expect(errKey(() => E.parseEventInput(input({ endsAt: 'x' }), d))).toBe('err_event_end');
+    // No end given: it lasts until it is closed, OPEN_END_MS at most.
+    for (const endsAt of [null, undefined]) expect(E.parseEventInput(input({ endsAt }), d)).toMatchObject({ endsAt: at + OPEN_END_MS, endOpen: true });
+    expect(E.parseEventInput(input(), d).endOpen).toBeUndefined();
+    expect(errKey(() => E.parseEventInput(input({ endsAt: null, registrationEndsAt: at + OPEN_END_MS + 1 }), d))).toBe('err_event_reg');
     expect(errKey(() => E.parseEventInput(input({ registrationEndsAt: at + 1000 * MIN }), d))).toBe('err_event_reg');
     expect(errKey(() => E.createEvent(E.parseEventInput(input(), d), d, 'org', at + 1000 * MIN, 'x'))).toBe('err_event_past');
     expect(errKey(() => E.parseEventInput(input({ tableIds: ['nope'] }), d))).toBe('err_event_invalid');
@@ -93,6 +98,26 @@ describe('events', () => {
     expect(E.parseEventInput(input(), d).registrationEndsAt).toBe(T0 + 120 * MIN);
     // A hidden location's events are by invitation.
     expect(E.parseEventInput(input(), { ...d, public: false }).access).toBe('invite');
+  });
+
+  it('with no end given: closing it is its end; an end set later is its end', () => {
+    const d = doc();
+    const ev = published(d, { endsAt: null });
+    const at = ev.startsAt;
+    expect(ev).toMatchObject({ endsAt: at + OPEN_END_MS, endOpen: true });
+    // Its tables are held until it is closed, at most OPEN_END_MS after the start.
+    expect(E.holdOf(ev)?.until).toBe(at + OPEN_END_MS);
+    // Changed, still with none: the latest end moves with the start.
+    E.updateEvent(ev, E.parseEventInput(input({ endsAt: null, startsAt: at + 60 * MIN }), d), T0);
+    expect(ev).toMatchObject({ endsAt: at + 60 * MIN + OPEN_END_MS, endOpen: true });
+    // An end set: an ordinary event.
+    E.updateEvent(ev, E.parseEventInput(input({ startsAt: at, endsAt: at + 180 * MIN }), d), T0);
+    expect(ev.endOpen).toBeUndefined();
+    E.updateEvent(ev, E.parseEventInput(input({ endsAt: null }), d), T0);
+    // Closed three hours in: that is its end, and the tables are free.
+    E.setStatus(ev, 'finished', at + 180 * MIN);
+    expect(ev.endsAt).toBe(at + 180 * MIN);
+    expect(ev.endOpen).toBeUndefined();
   });
 
   it('signs up, fills up, and moves the waiting list up', () => {

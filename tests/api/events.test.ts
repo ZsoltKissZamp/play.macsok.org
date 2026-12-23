@@ -1,6 +1,7 @@
 // Events: sign-up, invitations, drafts.
 import { describe, expect, it } from 'vitest';
 import type { MeRes, PlayEventRes, PlayEventSummary, TableRes } from '../../shared/api';
+import { OPEN_END_MS } from '../../shared/events/eventForm';
 import { setup, TERMS } from './setup';
 
 describe('API: events', () => {
@@ -64,6 +65,30 @@ describe('API: events', () => {
     s.tick(100 * 60_000);
     expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table).toMatchObject({ state: 'locked', eventId: ev.id });
     await bar('PATCH', `/api/events/${ev.id}`, { status: 'cancelled' });
+    expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table.state).toBe('free');
+  });
+
+  it('events: with no end given, closing it is its end', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const bar = await s.player('pult');
+    type Res = { location: { id: string; tables: Array<{ id: string; qrToken: string }> } };
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', barEmail: 'pult@x.hu', public: true })).json.location.id;
+    const tables = (await boss<Res>('POST', `/api/admin/locations/${id}/tables`, { name: 'A1' })).json.location.tables;
+    await bar('POST', `/api/bar/${id}/open`, { open: true });
+    const anna = await s.player('anna');
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const form = { locationId: id, type: 'tournament', name: 'Nyílt', startsAt: t0 + 60 * 60_000, tableIds: [tables[0].id], setupMin: 0, capacity: null, teamForm: 'single', access: 'open' };
+    const ev = (await boss<PlayEventRes>('POST', '/api/events', form)).json.event;
+    expect(ev).toMatchObject({ endOpen: true, endsAt: form.startsAt + OPEN_END_MS });
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    expect((await anna<PlayEventSummary[]>('GET', `/api/events?locationId=${id}`)).json[0]).toMatchObject({ endOpen: true });
+    // Running: the table is the event's; closed: it is free, and the end is when it was closed.
+    s.tick(3 * 60 * 60_000);
+    expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table.state).toBe('locked');
+    const closed = (await boss<PlayEventRes>('PATCH', `/api/events/${ev.id}`, { status: 'finished' })).json.event;
+    expect(closed.endOpen).toBeUndefined();
+    expect(closed.endsAt).toBe(t0 + 3 * 60 * 60_000);
     expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table.state).toBe('free');
   });
 

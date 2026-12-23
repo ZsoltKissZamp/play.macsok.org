@@ -122,6 +122,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
       locationName: doc.name,
       startsAt: ev.startsAt,
       endsAt: ev.endsAt,
+      ...(ev.endOpen ? { endOpen: true as const } : {}),
       open: ev.access === 'open' && doc.public && ev.status === 'published',
       now: q?.now.map(row) ?? [],
       next: q?.next.map(row) ?? [],

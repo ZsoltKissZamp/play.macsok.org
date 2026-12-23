@@ -26,7 +26,7 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
         {tag}
       </div>
       <h3>{e.name}</h3>
-      <p className="small">{fmtSpan(t, e.startsAt, e.endsAt)}</p>
+      <p className="small">{fmtSpan(t, e.startsAt, e.endsAt, e.endOpen)}</p>
       {past ? (
         e.results.length > 0 && <div className="tile-foot tile-foot-stack">
           {e.results.map((r, i) => (

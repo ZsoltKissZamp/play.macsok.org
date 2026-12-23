@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { BarRes, PlayEventRes, PlayEventView } from '../../../../shared/api';
-import { checkEventForm, EVENT_CAPACITY, type EventField, eventMaxMs, isMultiDay } from '../../../../shared/events/eventForm';
+import { checkEventForm, EVENT_CAPACITY, type EventField, eventMaxMs, isMultiDay, OPEN_END_MS } from '../../../../shared/events/eventForm';
 import {
   EVENT_MODES,
   EVENT_TYPES,
@@ -46,7 +46,8 @@ function newForm(): Form {
     prizes: '',
     fee: '',
     startsAt: toInput(d.getTime()),
-    endsAt: toInput(d.getTime() + 4 * 60 * 60_000),
+    // None: it lasts until it is closed (at most OPEN_END_MS).
+    endsAt: '',
     registrationEndsAt: '',
     tableIds: [],
     setupMin: 30,
@@ -65,7 +66,7 @@ function formOf(ev: PlayEventView): Form {
     prizes: ev.prizes,
     fee: ev.fee,
     startsAt: toInput(ev.startsAt),
-    endsAt: toInput(ev.endsAt),
+    endsAt: ev.endOpen ? '' : toInput(ev.endsAt),
     registrationEndsAt: ev.registrationEndsAt === ev.startsAt ? '' : toInput(ev.registrationEndsAt),
     tableIds: ev.tables.map((x) => x.id),
     setupMin: ev.setupMin,
@@ -133,7 +134,7 @@ function EventForm({
           prizes: f.prizes,
           fee: f.fee,
           startsAt: fromInput(f.startsAt),
-          endsAt: fromInput(f.endsAt),
+          endsAt: f.endsAt ? fromInput(f.endsAt) : null,
           registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt) : null,
           tableIds: f.tableIds.filter((x) => tables.some((y) => y.id === x)), // not one switched off since
           setupMin: f.setupMin,
@@ -154,7 +155,7 @@ function EventForm({
     {
       name: f.name,
       startsAt: fromInput(f.startsAt),
-      endsAt: fromInput(f.endsAt),
+      endsAt: f.endsAt ? fromInput(f.endsAt) : null,
       registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt) : null,
       capacity: f.capacity ? Number(f.capacity) : null,
     },
@@ -226,7 +227,7 @@ function EventForm({
       {step > 0 && (
         <p className="muted small">
           <b>{f.name}</b>
-          {step > 1 && ` · ${fmtSpan(t, fromInput(f.startsAt), fromInput(f.endsAt))}`}
+          {step > 1 && ` · ${fmtSpan(t, fromInput(f.startsAt), fromInput(f.endsAt), !f.endsAt)}`}
         </p>
       )}
       {step === 0 && (
@@ -277,6 +278,13 @@ function EventForm({
                 {t('ev_ends')}
                 <input autoComplete="off" name="endsAt" {...bad('endsAt')} type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
                 {msg('endsAt')}
+                {f.endsAt ? (
+                  <button type="button" className="btn btn-sm btn-ghost self-start" onClick={() => set('endsAt', '')}>
+                    {t('ev_ends_none')}
+                  </button>
+                ) : (
+                  <span className="muted small">{t('ev_ends_hint', { hours: OPEN_END_MS / 3_600_000 })}</span>
+                )}
               </label>
             </div>
             <label>

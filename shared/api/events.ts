@@ -20,6 +20,8 @@ export interface PlayEventSummary {
   name: string;
   startsAt: number;
   endsAt: number;
+  /** No end was given: it lasts until it is closed (endsAt is the latest end). */
+  endOpen?: true;
   status: EventStatus;
   access: EventAccess;
   capacity: number | null;
@@ -69,6 +71,8 @@ export interface PlayEventView {
   fee: string;
   startsAt: number;
   endsAt: number;
+  /** No end was given: it lasts until it is closed (endsAt is the latest end). */
+  endOpen?: true;
   registrationEndsAt: number;
   tables: Array<{ id: Id; name: string; sport: Sport }>;
   setupMin: number;
@@ -155,6 +159,8 @@ export interface ScreenRes {
   locationName: string;
   startsAt: number;
   endsAt: number;
+  /** No end was given: it lasts until it is closed (endsAt is the latest end). */
+  endOpen?: true;
   /** Anyone may open the event: its QR code is shown. */
   open: boolean;
   now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName'> & { tournamentName?: string }>;

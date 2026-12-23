@@ -92,7 +92,7 @@ export function ScreenPage() {
         </div>
       ) : (
         <div className="tv-middle">
-          <p className="tv-when">{fmtSpan(t, s.startsAt, s.endsAt)}</p>
+          <p className="tv-when">{fmtSpan(t, s.startsAt, s.endsAt, s.endOpen)}</p>
           <p>{s.locationName}</p>
           {s.open && <Qr value={eventLink(id)} size={360} />}
           {s.open && <p>{t('tv_signup')}</p>}

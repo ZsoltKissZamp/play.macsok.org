@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { finishTournament, recordResult } from '../../shared/engine/tournament';
 import { Fail } from '../../shared/errors';
 import * as E from '../../shared/events';
-import { checkEventForm, isMultiDay } from '../../shared/events/eventForm';
+import { checkEventForm, isMultiDay, OPEN_END_MS } from '../../shared/events/eventForm';
 import { addInterest, interestOpen, MAX_INTERESTED, removeInterest, setAnnounced, signUpInterested } from '../../shared/events/interest';
 import * as Q from '../../shared/events/playQueue';
 import { type Participant, type PlayEvent, RULES_VERSION, type User } from '../../shared/types';
@@ -81,6 +81,9 @@ describe('the form of an event', () => {
     expect(checkEventForm(f, true)).toEqual({});
     expect(checkEventForm({ ...f, endsAt: T + 30 * HOUR }, false, T)).toEqual({ endsAt: 'err_event_long' });
     expect([isMultiDay(T, T + 24 * HOUR), isMultiDay(T, T + 25 * HOUR)]).toEqual([false, true]);
+    // No end given: over OPEN_END_MS after the start; the start is what is wrong then.
+    expect(checkEventForm({ ...f, endsAt: null }, true, T)).toEqual({});
+    expect(checkEventForm({ ...f, endsAt: null, startsAt: T - OPEN_END_MS }, true, T)).toEqual({ startsAt: 'err_event_past' });
   });
 
   it('changed: the pairs go when it is for single players; not after its end', () => {
