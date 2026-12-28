@@ -1,5 +1,5 @@
 // The game on the table's page: who joined, its results, its tournament.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { GameRes, TableRes } from '../../../../../shared/api';
 import type { GameFormat } from '../../../../../shared/types';
@@ -10,7 +10,7 @@ import { Card, ErrorBox, gearKey } from '../../../components';
 import { useAction, usePoll } from '../../../lib/hooks';
 import { GameLine, PlayerName } from './GameLine';
 import { NewGame } from './NewGame';
-import { FORMAT_KEYS, FormatSelect } from './choice';
+import { FORMAT_KEYS, FormatSelect, SIZE } from './choice';
 
 /**
  * The game at the booking on this table: the booker manages the players (registered ones say
@@ -18,13 +18,13 @@ import { FORMAT_KEYS, FormatSelect } from './choice';
  */
 export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['table']; onTable: (r: TableRes) => void }) {
   const t = useT();
-  const ask = useAsk();
   const base = `/t/${encodeURIComponent(qr)}/game`;
   const res = usePoll(() => api<GameRes>('GET', base), [qr], 5000);
   const act = useAction();
-  const [local, setLocal] = useState('');
   const g = res.data;
   const info = table.game!;
+  const toConfirm = g?.games.filter((x) => x.canConfirm) ?? [];
+  const others = g?.games.filter((x) => !x.canConfirm) ?? [];
   const send = (method: 'POST' | 'DELETE', sub: string, body?: unknown) =>
     void act.run(() => api<GameRes>(method, `${base}${sub}`, body)).then((r) => r && res.set(r));
   const setFormat = (format: GameFormat | null) =>
@@ -34,11 +34,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
     <Card className="card-accent">
       <div className="row between">
         <h2>{t('gm_title')}</h2>
-        {info.mine ? (
-          <FormatSelect value={info.format} disabled={act.busy} onChange={setFormat} />
-        ) : (
-          <span className="muted">{t(FORMAT_KEYS[info.format])}</span>
-        )}
+        <span className="muted">{t(FORMAT_KEYS[info.format])}</span>
       </div>
       {!info.mine && <p className="muted small">{t('gm_booker', { name: info.booker })}</p>}
       {!info.inPlay && info.mine && <p className="muted small">{t(gearKey('gm_wait_ball', table.sport))}</p>}
@@ -67,7 +63,75 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
 
       {g && (info.mine || info.joined) && (
         <>
-          <h3>{t('gm_players')}</h3>
+          {/* What waits for the viewer comes before a new one. */}
+          {toConfirm.length > 0 && (
+            <section className="gm-part">
+              <h3>{t('gm_to_confirm')}</h3>
+              <ul className="list">
+                {toConfirm.map((x) => (
+                  <GameLine key={x.id} g={x} onChange={() => void res.reload()} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {info.inPlay && <NewGame g={g} sport={table.sport} busy={act.busy} onSave={(body) => send('POST', '/results', body)} onToss={(body) => send('POST', '/toss', body)} />}
+
+          {others.length > 0 && (
+            <section className="gm-part">
+              <h3>{t('gm_games')}</h3>
+              <ul className="list">
+                {others.map((x) => (
+                  <GameLine key={x.id} g={x} onChange={() => void res.reload()} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <CupStart qr={qr} g={g} inPlay={info.inPlay} />
+          <Players g={g} info={info} busy={act.busy} send={send} setFormat={setFormat} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * Who plays, and how: folded, with the names on it, once there are enough of them for a game. The
+ * booker adds and takes out players here, changes the format, or turns the game off.
+ */
+function Players({
+  g,
+  info,
+  busy,
+  send,
+  setFormat,
+}: {
+  g: GameRes;
+  info: NonNullable<TableRes['table']['game']>;
+  busy: boolean;
+  send: (method: 'POST' | 'DELETE', sub: string, body?: unknown) => void;
+  setFormat: (format: GameFormat | null) => void;
+}) {
+  const t = useT();
+  const ask = useAsk();
+  const [local, setLocal] = useState('');
+  const missing = info.inPlay && g.players.length < SIZE[g.format] * 2;
+  /** As the user left it; until then by whether somebody is still to be added. */
+  const [open, setOpen] = useState<boolean | null>(null);
+  const shown = open ?? (g.isBooker && missing);
+  const id = useId();
+  return (
+    <section className="gm-part">
+      <h3>
+        <button type="button" className="fold" aria-expanded={shown} aria-controls={shown ? id : undefined} onClick={() => setOpen(!shown)}>
+          <span>
+            {t('gm_players')} ({g.players.length})
+            {!shown && <span className="muted small fold-more">{g.players.map((p) => p.name || t('gm_local_player')).join(', ')}</span>}
+          </span>
+        </button>
+      </h3>
+      {shown && (
+        <div id={id} className="stack">
           <ul className="list">
             {g.players.map((p, i) => (
               <li key={p.key} className="row between">
@@ -76,7 +140,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
                   {p.joinedPlan && <span className="badge badge-free"> {t('gm_joined_plan')}</span>}
                 </span>
                 {g.isBooker && i > 0 && (
-                  <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => send('DELETE', `/players/${encodeURIComponent(p.key)}`)}>
+                  <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => send('DELETE', `/players/${encodeURIComponent(p.key)}`)}>
                     {t('admin_remove')}
                   </button>
                 )}
@@ -86,6 +150,8 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
           {g.isBooker && info.inPlay && g.players.length < g.maxPlayers && (
             <form
               className="form-row"
+              // Somebody is being added, maybe another one too: it does not fold under their hand.
+              onFocus={() => setOpen(true)}
               onSubmit={(e) => {
                 e.preventDefault();
                 send('POST', '/locals', { name: local });
@@ -96,35 +162,31 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
                 {t('gm_add_local')}
                 <input autoComplete="off" value={local} maxLength={30} placeholder={t('gm_add_local_ph')} onChange={(e) => setLocal(e.target.value)} />
               </label>
-              <button className="btn" disabled={act.busy || local.trim().length < 2}>
+              <button className="btn" disabled={busy || local.trim().length < 2}>
                 {t('gm_add')}
               </button>
             </form>
           )}
           {g.isBooker && <p className="muted small">{t('gm_local_hint')}</p>}
-
-          <CupStart qr={qr} g={g} inPlay={info.inPlay} />
-
-          {info.inPlay && <NewGame g={g} sport={table.sport} busy={act.busy} onSave={(body) => send('POST', '/results', body)} onToss={(body) => send('POST', '/toss', body)} />}
-
-          {g.games.length > 0 && (
+          {info.mine && (
             <>
-              <h3>{t('gm_games')}</h3>
-              <ul className="list">
-                {g.games.map((x) => (
-                  <GameLine key={x.id} g={x} onChange={() => void res.reload()} />
-                ))}
-              </ul>
+              <label>
+                {t('gm_format')}
+                <FormatSelect value={info.format} disabled={busy} onChange={setFormat} />
+              </label>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost self-start"
+                disabled={busy}
+                onClick={() => ask({ text: t('gm_off_confirm'), yes: t('gm_off'), onYes: () => setFormat(null) })}
+              >
+                {t('gm_off')}
+              </button>
             </>
           )}
-          {g.isBooker && (
-            <button className="btn btn-sm btn-ghost self-start" disabled={act.busy} onClick={() => ask({ text: t('gm_off_confirm'), yes: t('gm_off'), onYes: () => void setFormat(null) })}>
-              {t('gm_off')}
-            </button>
-          )}
-        </>
+        </div>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -138,9 +200,10 @@ function CupStart({ qr, g, inPlay }: { qr: string; g: GameRes; inPlay: boolean }
       .run(() => api<{ eventId: string }>('POST', `/t/${encodeURIComponent(qr)}/game/cup`, { resume }))
       .then((r) => r && nav(resume ? `/e/${r.eventId}` : `/e/${r.eventId}/tournament/new`));
   const start = g.isBooker && inPlay;
-  if (!g.cup?.tournaments.length && !start) return null;
+  // Too few for one yet: the players' part says who is missing.
+  if (!g.cup?.tournaments.length && !(start && (g.players.length > 1 || g.resumable))) return null;
   return (
-    <div className="stack card-inset">
+    <section className="gm-part">
       <h3>{t('ev_tournaments')}</h3>
       {!!g.cup?.tournaments.length && (
         <ul className="list">
@@ -155,13 +218,11 @@ function CupStart({ qr, g, inPlay }: { qr: string; g: GameRes; inPlay: boolean }
         </ul>
       )}
       {start &&
-        (g.players.length < 2 ? (
-          <p className="muted small">{t('gm_need_players', { n: 2 })}</p>
-        ) : (
-          <button type="button" className="btn btn-primary self-start" disabled={act.busy} onClick={() => open(false)}>
+        g.players.length > 1 && (
+          <button type="button" className="btn self-start" disabled={act.busy} onClick={() => open(false)}>
             {t('ev_tournament_new')}
           </button>
-        ))}
+        )}
       {start && g.resumable && (
         <>
           <p className="small">{t('cup_resume_text', { names: g.resumable.names.join(', ') })}</p>
@@ -171,6 +232,6 @@ function CupStart({ qr, g, inPlay }: { qr: string; g: GameRes; inPlay: boolean }
         </>
       )}
       <ErrorBox error={act.error} />
-    </div>
+    </section>
   );
 }

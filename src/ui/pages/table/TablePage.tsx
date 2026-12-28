@@ -52,6 +52,13 @@ export function TablePage() {
   if (!res.data) return <Loading />;
   const { location, table } = res.data;
   const user = me?.user;
+  // With one's own booking the ticket is on top: it says the state, and what the table is like comes after it.
+  const about = (
+    <>
+      <TableDetails table={table} />
+      {table.photos && <Gallery ids={table.photos} alt={table.name} small />}
+    </>
+  );
 
   return (
     <div className="stack narrow">
@@ -63,10 +70,9 @@ export function TablePage() {
           </p>
           <h1>{table.name}</h1>
         </div>
-        <StateBadge state={table.state} />
+        {!table.mine && <StateBadge state={table.state} />}
       </div>
-      <TableDetails table={table} />
-      {table.photos && <Gallery ids={table.photos} alt={table.name} small />}
+      {!table.mine && about}
 
       {table.myRejected && (
         <div className="alert alert-danger">
@@ -162,6 +168,7 @@ export function TablePage() {
       )}
 
       <ErrorBox error={act.error} />
+      {table.mine && about}
       {user && table.state !== 'closed' && <ReportBox path={path} />}
     </div>
   );

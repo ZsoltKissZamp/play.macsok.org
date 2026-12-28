@@ -3,12 +3,11 @@ import { useState } from 'react';
 import type { GameRes } from '../../../../../shared/api';
 import { TOSS_DECIDES, type TossDecides } from '../../../../../shared/engine/types';
 import { drawDyp, targetOf } from '../../../../../shared/games/games';
-import type { GameFormat, Sport } from '../../../../../shared/types';
+import type { Sport } from '../../../../../shared/types';
 import { serverNow } from '../../../../api';
 import { useT } from '../../../../i18n';
 import { FRESH_TOSS_MS } from '../../tournament/MyMatchCard';
-
-const SIZE: Record<GameFormat, number> = { singles: 1, doubles: 2, dyp: 2 };
+import { SIZE } from './choice';
 
 /** A new result: the two sides (DYP: drawn by the app), the coin toss before it if they want one, and the score. */
 export function NewGame({
@@ -75,7 +74,7 @@ export function NewGame({
   );
   return (
     <form
-      className="stack card-inset"
+      className="gm-part"
       onSubmit={(e) => {
         e.preventDefault();
         onSave({ sides: [a, b], score: [Number(sa), Number(sb)] });

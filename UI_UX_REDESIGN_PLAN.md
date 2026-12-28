@@ -1103,7 +1103,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `tournament/TournamentWizardPage.tsx`, `src/ui/tournament/SettingsForm.tsx`
 - **Fő lépések:** 1. piszkozat; 2. rögzített gomb; 3. ajánlott beállítás; 4. ritka szabályok összecsukva.
 
-#### P2-7. Nyugodtabb asztaloldal játék közben
+#### P2-7. Nyugodtabb asztaloldal játék közben (kész)
 - **Probléma:** 25 kezelőelem, kis hátralévő idő, letiltott gombok, egymásba ágyazott kártyák.
 - **Érintett oldal / komponens:** `/t/:qr` / `MyBooking`, `GameCard`, `NewGame`
 - **Megoldás:** a 10.3. fejezet. Az élő óra megmarad.
@@ -1112,6 +1112,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P2-1
 - **Fájlok:** `table/booking.tsx`, `table/game/*`, `table/queue.tsx`
 - **Fő lépések:** 1. idő; 2. hosszabbítás szövege; 3. játék összecsukva; 4. az eredménybeírás a „Verseny indítása” elé.
+- **Megvalósítva:** a jegyen nagyban a hátralévő idő percben, az utolsó 5 percben másodpercre pontosan, alatta kisebb élő óra. A hosszabbítás gombja csak akkor látszik, ha használható, addig egy mondat mondja meg, mikortól. A „Statisztikás játék” összecsukott sor, amíg el nem indítják. Elindítva nyitva van: elöl a megerősítésre váró eredmény és az eredménybeírás, utána a verseny, a játékosok és a formátum összecsukva. Az asztal adatai és képei saját foglalásnál a jegy alatt vannak.
 
 #### P2-8. Profil: eredmények elöl, beállítások együtt
 - **Probléma:** a statisztika 2 képernyővel lejjebb van.

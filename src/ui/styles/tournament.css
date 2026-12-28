@@ -58,6 +58,7 @@ details.round > .match-list { margin-top: 6px; }
 .match.mine { background: var(--offer-soft); }
 .match.mine .table-name { color: var(--text); }
 .bye-row { padding: 4px 12px; color: var(--muted); font-size: 14px; }
+details.card:not([open]) { padding-bottom: 4px; }
 details.card > summary { cursor: pointer; padding: 12px 0; margin: -12px 0; font-weight: 600; }
 details.round > summary { cursor: pointer; padding: 6px 0; display: flex; gap: 8px; align-items: center; }
 

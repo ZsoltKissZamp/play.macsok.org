@@ -200,6 +200,14 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .contents { display: contents; }
 
 /* Games at bookings (PLAN.md 16.). */
+/* The parts of a game under each other: a line between them, no card in a card. */
+.gm-part { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.gm-part > h3 { margin: 0; }
+/* A heading that opens and folds what is under it. */
+.fold { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fold::after { content: ''; flex: none; width: 8px; height: 8px; margin: 0 6px 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.fold[aria-expanded="true"]::after { margin-bottom: -4px; transform: rotate(225deg); }
+.fold-more { display: block; font-weight: 400; overflow-wrap: anywhere; }
 .gm-me { font-weight: 600; }
 .gm-score { margin: 0 0.4rem; }
 .gm-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
