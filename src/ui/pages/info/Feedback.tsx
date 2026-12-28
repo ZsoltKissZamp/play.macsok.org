@@ -10,7 +10,7 @@ import { useT, type Key } from '../../../i18n';
 import { Avatar, BackLink, Card, ErrorBox, Gallery, Loading, PhotoButton } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
-import { type Poll, useAction, useMe } from '../../lib/hooks';
+import { type Poll, useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { toJpeg } from '../../lib/images';
 
 const kindKey = (k: FeedbackKind): Key => `fb_kind_${k}` as Key;
@@ -24,6 +24,7 @@ export function FeedbackPage() {
   const me = useMe();
   const [params] = useSearchParams();
   const from = params.get('from') ?? undefined;
+  usePageTitle(t('fb_title'));
   const [kind, setKind] = useState<FeedbackKind>('bug');
   const [text, setText] = useState('');
   const [images, setImages] = useState<string[]>([]);

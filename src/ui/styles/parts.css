@@ -6,7 +6,9 @@
 .gallery-small { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
 .gallery-item { padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; }
 .gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, 0.92); display: grid; place-items: center; }
+.lightbox { position: fixed; inset: 0; z-index: 100; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(0, 0, 0, 0.92); }
+.lightbox-in { position: absolute; inset: 0; display: grid; place-items: center; }
+.lightbox button:focus-visible { outline-color: #fff; }
 .lightbox img { max-width: 96vw; max-height: 86vh; object-fit: contain; border-radius: 6px; }
 .lightbox button { position: absolute; background: rgba(255, 255, 255, 0.15); color: #fff; border: 0; border-radius: 999px; cursor: pointer; }
 .lightbox-prev, .lightbox-next { top: 50%; transform: translateY(-50%); width: 48px; height: 48px; font-size: 32px; line-height: 1; }
@@ -50,7 +52,7 @@
 .legal p, .legal li { line-height: 1.5; }
 .legal ul { padding-left: 20px; margin: 4px 0; }
 mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border-radius: 4px; padding: 0 3px; }
-.legal-checks .rule { font-size: 14px; padding: 8px; }
+.legal-checks .rule { align-items: center; font-size: 14px; padding: 8px; }
 .notice { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 12px; display: flex; justify-content: center; pointer-events: none; }
 .notice-box { pointer-events: auto; max-width: 640px; width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 24px rgba(0, 0, 0, .25); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .notice-box p { margin: 0; font-size: 14px; }
@@ -77,7 +79,7 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .list li.ev-person { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 12px; }
 .ev-person-name { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .here-toggle { grid-column: 2; flex-direction: row; align-items: center; gap: 8px; font-weight: 550; font-size: 15px; padding: 6px 12px 6px 8px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; user-select: none; }
-.here-toggle input { width: 22px; height: 22px; margin: 0; accent-color: var(--ok); }
+.here-toggle input { accent-color: var(--ok); }
 .here-toggle:has(input:checked) { background: var(--ok-soft); border-color: var(--ok); color: var(--ok-text); }
 .ev-person-remove { grid-column: 3; margin-left: 8px; }
 @media (max-width: 420px) {
@@ -99,8 +101,9 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 /* ---------- the admin's user list: filter chips and sort ---------- */
 .user-tools { align-items: center; gap: 10px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { border: 1px solid var(--line); background: var(--field); color: var(--text); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 550; cursor: pointer; min-height: 36px; }
+.chip { border: 1px solid var(--line-strong); background: var(--field); color: var(--text); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 550; cursor: pointer; min-height: 36px; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (pointer: coarse) { .chip, .seg button { min-height: 44px; } }
 .user-sort { gap: 8px; font-size: 14px; white-space: nowrap; }
 .user-sort select { width: auto; padding: 6px 10px; font-size: 14px; }
 @media (max-width: 640px) {
@@ -129,7 +132,6 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .fb-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
 .fb-thumb-x { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--card, #fff); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
 .check-row { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
-.check-row input { width: 18px; height: 18px; margin: 0; }
 .fb-card { gap: 10px; display: flex; flex-direction: column; }
 .fb-done { opacity: .6; }
 .fb-head { display: flex; align-items: center; gap: 10px; }

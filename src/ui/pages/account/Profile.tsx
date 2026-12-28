@@ -4,7 +4,7 @@ import { api, ApiError } from '../../../api';
 import { LANGS, setLang, useT, type Lang } from '../../../i18n';
 import { Avatar, Card, ErrorBox, PhotoButton } from '../../components';
 import { toJpeg } from '../../lib/images';
-import { useAction, useMe } from '../../lib/hooks';
+import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { MeSwitches } from '../../components/MeSwitches';
 import { PushCard } from '../../components/Push';
 import { Tabs } from '../../components/Tabs';
@@ -25,6 +25,7 @@ export function ProfilePage() {
   const [saved, setSaved] = useState(false);
   const act = useAction();
   const pic = useAction();
+  usePageTitle(t('profile_title'));
   if (!user) return <Navigate to="/login?next=/profile" replace />;
   const changeLang = (l: Lang) => {
     void setLang(l);

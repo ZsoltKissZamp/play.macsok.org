@@ -7,7 +7,7 @@ import { api, serverNow } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { ErrorBox, fromHere, Loading, Tag } from '../../components';
 import { fmtTime } from '../../lib/format';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { useAction, useMe, usePageTitle, usePoll } from '../../lib/hooks';
 import { countLine, evTypeKey, fmtSpan, Podium, statusKey } from './common';
 import { NewEventForm } from './EventFormPage';
 
@@ -229,6 +229,7 @@ function NowCard({ x }: { x: NowView }) {
 /** What the user is playing in now, and their events ahead, when there are more (the header's first button). */
 export function MyEventsPage() {
   const t = useT();
+  usePageTitle(t('nav_my_events'));
   const me = useMe();
   const list = usePoll(() => api<PlayEventSummary[]>('GET', '/events'), [me?.user?.id], 30000);
   if (!me) return <Loading />;

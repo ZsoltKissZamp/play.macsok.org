@@ -5,8 +5,9 @@ import type { TableRes } from '../../../../shared/api';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, TableDetails } from '../../components';
+import { PageError } from '../../components/NotFound';
 import { fmtTime, lockKey } from '../../lib/format';
-import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
+import { useAction, useMe, useNow, usePageTitle, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { BookFlow, MyBooking, PendingTicket } from './booking';
 import { FaultPhoto } from './FaultPhoto';
@@ -24,6 +25,7 @@ export function TablePage() {
     [qr, me?.user?.id],
     3000,
   );
+  usePageTitle(res.data?.table.name, res.data?.location.name);
   const act = useAction();
   const path = `/t/${encodeURIComponent(qr)}`;
   /** Runs an action; its answer is the fresh table, and the user's activity changes too. */
@@ -45,8 +47,7 @@ export function TablePage() {
     if (!first && me?.user) void refreshMe().catch(() => undefined);
   }, [own, me?.user]);
 
-  if (res.error === 'err_not_found') return <div className="alert alert-danger">{t('t_not_found')}</div>;
-  if (res.error && !res.data) return <ErrorBox error={res.error} />;
+  if (res.error && (!res.data || res.error === 'err_not_found')) return <PageError error={res.error} why={t('t_not_found')} />;
   if (!res.data) return <Loading />;
   const { location, table } = res.data;
   const user = me?.user;
@@ -57,7 +58,7 @@ export function TablePage() {
       <div className="row between">
         <div>
           <p className="muted small">
-            <Link to={`/l/${locKey(location.id)}`}>{location.name}</Link>
+            <Link className="link-line" to={`/l/${locKey(location.id)}`}>{location.name}</Link>
           </p>
           <h1>{table.name}</h1>
         </div>

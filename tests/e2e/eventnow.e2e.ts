@@ -88,7 +88,7 @@ async function roundRobin(admin: Page, players: Page[], id: string, names: strin
   return page;
 }
 
-const enterButton = (p: Page) => p.getByRole('button', { name: 'Eredmény beírása' });
+const enterButton = (p: Page) => p.getByRole('button', { name: 'Eredmény beírása', exact: true });
 
 /** The two players of the match being played now (they have the button to enter its result). */
 async function playingNow(players: Page[]): Promise<[Page, Page]> {

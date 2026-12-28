@@ -232,7 +232,7 @@ test('a local admin’s doubles event, where one entry is enough', async ({ as }
   const player = await as('jatekos');
   await player.goto(`/#/e/${id}/t/${tournament.id}`);
   await expect(player.locator('main')).not.toContainText('megerősíti');
-  await player.getByRole('button', { name: 'Eredmény beírása' }).click();
+  await player.getByRole('button', { name: 'Eredmény beírása', exact: true }).click();
   await player.locator('.editor .score-btns').nth(1).getByRole('button', { name: '3', exact: true }).click();
   await player.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
   await expect(player.locator('main')).toContainText('0 meccs hátra');

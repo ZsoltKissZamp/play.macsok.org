@@ -21,8 +21,9 @@ import type { Sport, TeamForm } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Loading, SportLabel, Steps, useSports } from '../../components';
+import { PageError } from '../../components/NotFound';
 import { fmtDateTime, fmtDuration, fmtTime } from '../../lib/format';
-import { useAction, usePoll } from '../../lib/hooks';
+import { useAction, usePageTitle, usePoll } from '../../lib/hooks';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
 import { SettingsForm, settingsSummary, TablePicker } from '../../tournament';
 
@@ -38,15 +39,18 @@ const matchesPerRound = (n: number, f: Formation) => (f === 'rotating' ? Math.fl
 const formationOf = (x: TeamForm): Formation => (x === 'doubles' ? 'fixed_pairs' : x === 'dyp' ? 'draw_pairs' : 'single');
 
 export function TournamentWizardPage() {
+  const t = useT();
   const { id = '' } = useParams();
   const ev = usePoll(() => api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`), [id], 0);
   const locId = ev.data?.event.locationId;
   // A booking's tournament is played on its table; the booker has no access to the bar's page.
   const cup = !!ev.data?.event.cup;
   const bar = usePoll(() => (locId && !cup ? api<BarRes>('GET', `/bar/${locId}`) : Promise.resolve(null)), [locId, cup], 0);
-  if (ev.error || bar.error) return <ErrorBox error={ev.error ?? bar.error} />;
+  usePageTitle(t('tn_new_tournament'), ev.data?.event.name);
+  const failed = ev.error ?? bar.error;
+  if (failed) return <PageError error={failed} why={t('ev_not_found')} />;
   if (!ev.data || (!bar.data && !cup)) return <Loading />;
-  if (!ev.data.event.canManage) return <ErrorBox error="err_forbidden" />;
+  if (!ev.data.event.canManage) return <PageError error="err_forbidden" />;
   const tables = cup ? ev.data.event.tables : bar.data!.location.tables.filter((x) => x.active);
   return <Wizard res={ev.data} tablesAll={tables} />;
 }
@@ -201,7 +205,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
       <BackLink to={`/e/${ev.id}`} />
       <div>
         <p className="muted small">
-          <Link to={`/e/${ev.id}`}>{ev.name}</Link>
+          <Link className="link-line" to={`/e/${ev.id}`}>{ev.name}</Link>
         </p>
         <h1>{t('tn_new_tournament')}</h1>
       </div>

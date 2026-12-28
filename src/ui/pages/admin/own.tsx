@@ -6,13 +6,14 @@ import { OWN_MAX_TABLES } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox } from '../../components';
-import { useAction, useMe } from '../../lib/hooks';
+import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
 
 /** A user's own location: name, address, tables; they are its local admin at once. */
 export function NewOwnLocationPage() {
   const t = useT();
+  usePageTitle(t('own_create'));
   const me = useMe();
   const nav = useNavigate();
   const act = useAction();

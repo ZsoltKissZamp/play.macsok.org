@@ -3,7 +3,7 @@
 - **Alkalmazás:** https://play.macsok.org
 - **Vizsgált forráskód:** `06fe9fc` (main ág)
 - **Dátum:** 2026. december 28.
-- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők, valamint a P1-1, P1-2 és P1-5 elkészült, a többi még hátravan. A dokumentum elemző része az átalakítás előtti állapotot írja le.
+- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők, valamint a P1-1, P1-2, P1-5, P1-8, P1-9, P1-10 és P1-13 elkészült, a többi még hátravan. A dokumentum elemző része az átalakítás előtti állapotot írja le.
 
 ## Hogyan olvasd ezt a dokumentumot
 
@@ -264,7 +264,7 @@ Ezeket meg kell őrizni, a megvalósítás egyik lépése sem ronthatja el őket
 
 **Becsült eredmény:** az első foglalásig kb. 5 felesleges koppintás marad el, és nincs elutasítás. A becslést a tesztelésnek igazolnia kell (16. fejezet).
 
-**Nyitott kérdés:** a szabályzat elfogadása ma kétszer szerepel, a regisztrációnál és utána pontonként. Hogy az egyik elhagyható-e, az jogi kérdés. A terv ezért mindkettőt meghagyja.
+**Eldöntve (kész):** a szabályzat elfogadása eddig kétszer szerepelt, a regisztrációnál és utána pontonként. A pontonkénti marad, a regisztrációnál már csak a felhasználási feltételeket, az adatkezelést és a korhatárt kell elfogadni.
 
 ### 6.2 Visszatérő játékos
 
@@ -970,7 +970,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `src/app/App.tsx`, `ui/pages/Home.tsx`, `src/ui/styles/base.css`
 - **Fő lépések:** 1. felirat és nyelv; 2. vázlat és próba; 3. sáv; 4. kezdőlapi fülek kiváltása; 5. 16 nyelv ellenőrzése 320 px-en.
 
-#### P1-8. Közös, akadálymentes ablak
+#### P1-8. Közös, akadálymentes ablak (kész)
 - **Probléma:** U8
 - **Érintett oldal:** pult, asztal, verseny, beolvasó
 - **Érintett komponens:** `ConfirmDialog`, `CodeDialog`, `RejectDialog`, `LockDialog`, `Scanner`, `ResultEditor`
@@ -981,7 +981,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `bar/dialogs.tsx`, `components/Scanner.tsx`, `src/ui/tournament/ResultEditor.tsx`, `admin/UserDialog.tsx`, `pages.css:30`
 - **Fő lépések:** 1. komponens; 2. ablakonkénti csere; 3. Esc, fókusz és visszaadás tesztje; 4. kamera leállítása minden bezárási módnál.
 
-#### P1-9. Meccsek billentyűzettel
+#### P1-9. Meccsek billentyűzettel (kész)
 - **Probléma:** U9
 - **Érintett oldal:** `/e/:id/t/:tid`
 - **Érintett komponens:** `MatchRow`, `Bracket`
@@ -992,7 +992,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `src/ui/tournament/matches.tsx`, `Bracket.tsx`, `tournament.css`
 - **Fő lépések:** 1. elemcsere; 2. stílus visszaállítása; 3. billentyűzetes teszt.
 
-#### P1-10. Oldalcím, címsor, görgetés, nem található oldal
+#### P1-10. Oldalcím, címsor, görgetés, nem található oldal (kész)
 - **Probléma:** N4–N7
 - **Érintett oldal:** minden oldal
 - **Érintett komponens:** `Gate`, `HomePage`, `LocationPage`, `TablePage`, új `usePageTitle`, `NotFound`
@@ -1025,7 +1025,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `tournament/TournamentPage.tsx`, `tournament/MyMatchCard.tsx`, `components/PlayQueue.tsx`, `event/EventPage.tsx`
 - **Fő lépések:** 1. ismétlések kivétele; 2. váltó; 3. kártya az eseményoldalon; 4. próba élő versenyen.
 
-#### P1-13. Látható mezőkeret, fókusz és megfelelő célméret
+#### P1-13. Látható mezőkeret, fókusz és megfelelő célméret (kész)
 - **Probléma:** 1.4.11, 2.4.7, 2.5.8 (13. fejezet)
 - **Érintett oldal:** minden oldal
 - **Érintett komponens:** mezők, gombok, jelölőnégyzetek, lábléc
@@ -1392,7 +1392,7 @@ Az „alapérték” oszlopban csak az szerepel, amit az audit során megmértem
 |---|---|---|---|
 | K1 | Szándékos, hogy az élő oldalon nincs nyilvános helyszín? | Kezdőlap, P2-9 | **Igen, szándékos.** Az üres állapot akkor is segítsen |
 | K2 | Lehet az „Asztalok” az első fül a „Ki jön?” helyett? | P1-2 | **Igen** |
-| K3 | Elhagyható-e a szabályzat kétszeri elfogadása? | 6.1. folyamat, P1-3 | **Igen.** Hogy melyik marad, a P1-3 előtt dől el |
+| K3 | Elhagyható-e a szabályzat kétszeri elfogadása? | 6.1. folyamat, P1-3 | **Igen.** A pontonkénti marad, a regisztrációnál lévő kikerült (kész) |
 | K4 | Elfogadhat-e a pult kérést megerősítés előtt, például személyesen ellenőrizve? | 6.1. folyamat | Nyitott. Addig a mostani szabály marad |
 | K5 | Milyen eszközt használ a pult? | P1-4 elrendezése | **Telefont és gépet.** Telefonra tervezve, széles képernyőn két hasáb |
 | K6 | Jöhet-e állandó alsó navigáció? | P1-7 | **Igen** |

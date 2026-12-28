@@ -26,6 +26,11 @@ export interface MatchProps {
 export const isMine = (tn: Tournament, m: Match, userId?: string) =>
   !!userId && m.sides.some((s) => s.participantIds.some((id) => tn.participants.find((p) => p.id === id)?.playerIds.includes(userId)));
 
+/** After what a match's button shows (who plays, where it stands), said aloud only: what it does. */
+export function OpensResult() {
+  return <span className="sr-only">{useT()('tn_enter_result')}</span>;
+}
+
 export function MatchRow({ t: tn, m, tableName, editable: canEditThis, note, mineId, editingId, setEditing, onSave, onClear }: MatchProps & { m: Match }) {
   const t = useT();
   if (m.bye) {
@@ -35,21 +40,32 @@ export function MatchRow({ t: tn, m, tableName, editable: canEditThis, note, min
   const editable = canEditThis(m) && canEditMatch(tn, m);
   const cls = (i: 0 | 1) => (m.status === 'done' && m.winner !== 'draw' ? (m.winner === i ? 'winner' : 'loser') : '');
   const playing = m.status === 'pending' && !!m.tableId;
+  const place = m.status === 'done' ? t('tn_m_done') : m.tableId ? tableName(m.tableId) : t('tn_m_waiting');
+  const score = m.status === 'done' ? formatScore(m, tn.settings, { bye: t('tn_bye'), draw: t('tn_draw') }) : undefined;
+  const cells = (
+    <>
+      <span className={`table-name ${playing ? 'on' : ''}`}>{place}</span>
+      <span className={`side-a ${cls(0)}`}>{sideName(tn, m.sides[0])}</span>
+      <span className="score">{score ?? (editable ? '– : –' : '–')}</span>
+      <span className={`side-b ${cls(1)}`}>{sideName(tn, m.sides[1])}</span>
+    </>
+  );
+  const look = `match ${playing ? 'playing' : ''} ${isMine(tn, m, mineId) ? 'mine' : ''}`;
   return (
     <>
-      <div
-        className={`match ${editable ? 'clickable' : ''} ${playing ? 'playing' : ''} ${isMine(tn, m, mineId) ? 'mine' : ''}`}
-        onClick={() => editable && setEditing(editingId === m.id ? null : m.id)}
-      >
-        <span className={`table-name ${playing ? 'on' : ''}`}>
-          {m.status === 'done' ? t('tn_m_done') : m.tableId ? tableName(m.tableId) : t('tn_m_waiting')}
-        </span>
-        <span className={`side-a ${cls(0)}`}>{sideName(tn, m.sides[0])}</span>
-        <span className="score">
-          {m.status === 'done' ? formatScore(m, tn.settings, { bye: t('tn_bye'), draw: t('tn_draw') }) : editable ? '– : –' : '–'}
-        </span>
-        <span className={`side-b ${cls(1)}`}>{sideName(tn, m.sides[1])}</span>
-      </div>
+      {editable ? (
+        <button
+          type="button"
+          className={`${look} clickable`}
+          aria-expanded={editingId === m.id}
+          onClick={() => setEditing(editingId === m.id ? null : m.id)}
+        >
+          {cells}
+          <OpensResult />
+        </button>
+      ) : (
+        <div className={look}>{cells}</div>
+      )}
       {note?.(m)}
       {editingId === m.id && (
         <ResultEditor

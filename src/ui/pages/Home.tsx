@@ -10,7 +10,7 @@ import { OwnLocationCta } from '../components/OwnLocationCta';
 import { ScanTableButton } from '../components/ScanTable';
 import { type Tab, Tabs } from '../components/Tabs';
 import { fmtLength, fmtTime } from '../lib/format';
-import { useMe, usePoll } from '../lib/hooks';
+import { useMe, usePageTitle, usePoll } from '../lib/hooks';
 import { smallImgUrl } from '../lib/images';
 import { locKey } from '../lib/where';
 import { EventList } from './event';
@@ -22,6 +22,7 @@ const { AdminHomeTabs } = staffPages(() => import('./admin'));
 
 export function HomePage() {
   const t = useT();
+  usePageTitle();
   const me = useMe();
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [me?.user?.id], 15000);
   const act = me?.activity;
@@ -47,6 +48,7 @@ export function HomePage() {
       label: t('nav_locations'),
       content: (
         <>
+          <h2 className="sr-only">{t('nav_locations')}</h2>
           <ErrorBox error={locs.error} />
           {!locs.data && !locs.error && <Loading />}
           {locs.data?.length === 0 && <p className="muted">{t('home_no_locations')}</p>}

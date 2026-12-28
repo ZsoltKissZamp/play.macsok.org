@@ -7,8 +7,9 @@ import { useT } from '../../../i18n';
 import { PlayQueue } from '../../components/PlayQueue';
 import { Tabs } from '../../components/Tabs';
 import { BackLink, Card, ErrorBox, Loading, Qr, UnofficialTag } from '../../components';
+import { NotFound, PageError } from '../../components/NotFound';
 import { fmtDateTime } from '../../lib/format';
-import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
+import { useAction, useMe, useNow, usePageTitle, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { countLine, eventLink, evTypeKey, fmtSpan, modeKey, PastLogin, StatusBadge, teamKey } from './common';
 import { EditEventForm } from './EventFormPage';
@@ -30,6 +31,7 @@ export function EventPage() {
     [id, invite, me?.user?.id],
     15000,
   );
+  usePageTitle(res.data?.event.cup ? t('cup_title', { table: res.data.event.cup.tableName }) : res.data?.event.name, res.data?.event.locationName);
   const act = useAction();
   const path = `/e/${encodeURIComponent(id)}${invite ? `?i=${encodeURIComponent(invite)}` : ''}`;
   const send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) =>
@@ -53,9 +55,9 @@ export function EventPage() {
     if (runningIds !== undefined && userId) refreshMe().catch(() => undefined);
   }, [runningIds, userId]);
 
-  if (res.error === 'err_not_found') return <div className="alert alert-danger">{t('ev_not_found')}</div>;
+  if (res.error === 'err_not_found') return <NotFound why={t('ev_not_found')} />;
   if (res.error === 'err_login_required' && !res.data) return <PastLogin next={path} />;
-  if (res.error && !res.data) return <ErrorBox error={res.error} />;
+  if (res.error && !res.data) return <PageError error={res.error} />;
   if (!res.data) return <Loading />;
   const ev = res.data.event;
   if (ev.cup) return <CupPage ev={ev} onChange={res.set} />;
@@ -71,7 +73,7 @@ export function EventPage() {
       {!fromMenu && <BackLink to={`/l/${locKey(ev.locationId)}`} />}
       <div>
         <p className="muted small">
-          {t(evTypeKey(ev.type))} · <Link to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link> <UnofficialTag official={ev.locationOfficial} />
+          {t(evTypeKey(ev.type))} · <Link className="link-line" to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link> <UnofficialTag official={ev.locationOfficial} />
         </p>
         <h1>
           {ev.name} <StatusBadge status={ev.status} announced={ev.announced} />

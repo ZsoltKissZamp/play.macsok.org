@@ -12,7 +12,8 @@ import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { PlayQueue } from '../../components/PlayQueue';
 import { BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { PageError } from '../../components/NotFound';
+import { useAction, useMe, usePageTitle, usePoll } from '../../lib/hooks';
 import { Bracket, RoundList, sideName, StandingsTable, TablePicker, tournamentSummary } from '../../tournament';
 import { CupOver, PastLogin } from '../event';
 import { fmtSets, lastOf, MyMatchCard } from './MyMatchCard';
@@ -36,6 +37,7 @@ export function TournamentPage() {
     [base, me?.user?.id],
     4000,
   );
+  usePageTitle(res.data?.tournament.name, res.data?.event.name);
   const act = useAction();
   const [editingId, setEditing] = useState<string | null>(null);
   const [showTables, setShowTables] = useState(false);
@@ -60,7 +62,7 @@ export function TournamentPage() {
   }, [state, viewer]);
 
   if (res.error === 'err_login_required' && !res.data) return <PastLogin next={`/e/${id}/t/${tid}`} />;
-  if (res.error && !res.data) return <ErrorBox error={res.error} />;
+  if (res.error && !res.data) return <PageError error={res.error} />;
   if (!res.data) return <Loading />;
   const { tournament: tn, event, tables, canManage, reports, disputes, resultConfirm } = res.data;
   const tosses = res.data.tosses ?? [];
@@ -157,7 +159,7 @@ export function TournamentPage() {
       <div className="row between">
         <div>
           <p className="muted small">
-            <Link to={`/e/${event.id}`}>{event.name}</Link>
+            <Link className="link-line" to={`/e/${event.id}`}>{event.name}</Link>
           </p>
           <h1>{tn.name}</h1>
           <p className="muted small">

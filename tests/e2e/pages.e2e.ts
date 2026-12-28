@@ -174,7 +174,10 @@ test('a location’s page: the bar’s and the setup’s tabs for who may use th
 test('a location that does not exist is said so', async ({ as }) => {
   const page = await as('guest');
   await page.goto('/#/l/nincs-ilyen');
-  await expect(page.locator('main')).toContainText('Nem található');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ez az oldal nem található');
+  await expect(page.locator('main')).toContainText('Ilyen helyszín nincs, vagy nem nyilvános.');
+  await expect(page).toHaveTitle('Ez az oldal nem található – MACSOK Play');
+  await expect(page.getByRole('button', { name: 'QR-kód beolvasása' })).toBeVisible();
 });
 
 test('logging in on the login page', async ({ as }) => {

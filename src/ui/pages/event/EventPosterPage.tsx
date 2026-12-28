@@ -3,8 +3,9 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import type { PlayEventRes } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, ErrorBox, Loading, Qr } from '../../components';
-import { usePoll } from '../../lib/hooks';
+import { BackLink, Loading, Qr } from '../../components';
+import { PageError } from '../../components/NotFound';
+import { usePageTitle, usePoll } from '../../lib/hooks';
 import { eventLink, evTypeKey, fmtSpan } from './common';
 
 export function EventPosterPage() {
@@ -12,7 +13,8 @@ export function EventPosterPage() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const res = usePoll(() => api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`), [id], 0);
-  if (res.error) return <ErrorBox error={res.error} />;
+  usePageTitle(res.data?.event.name);
+  if (res.error) return <PageError error={res.error} why={t('ev_not_found')} />;
   if (!res.data) return <Loading />;
   const ev = res.data.event;
   // The invitation poster (organizers only): its QR code lets anyone with it sign up.

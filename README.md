@@ -7,7 +7,7 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 ## Állapot: 1. fázis kész
 
 - Regisztráció, e-mail-megerősítés, belépés, elfelejtett jelszó (scrypt-tel hash-elt jelszó, aláírt sütik).
-- Szabályzat-kapu: pontonként kipipálandó, verziózott (`RULES_VERSION` a [shared/types/common.ts](shared/types/common.ts)-ben, a szöveg az `src/i18n/*` `rules_*` kulcsaiban).
+- Szabályzat-kapu: a regisztráció után, az első használat előtt pontonként kipipálandó (a regisztráció űrlapja nem kéri), verziózott (`RULES_VERSION` a [shared/types/common.ts](shared/types/common.ts)-ben, a szöveg az `src/i18n/*` `rules_*` kulcsaiban).
 - Asztal-oldal (`/?t=<token>`): státusz (szabad, jóváhagyásra vár, foglalt, felajánlva, zárolt, zárva), állapot-ellenőrzés hibajelzéssel, foglalási kérés 30/60 percre, hosszabbítás, befejezés.
 - Pult-jóváhagyás: a kérés után a játékos telefonján QR-kód (`/?c=<token>`) és 4 jegyű kód jelenik meg, élő órával. A pult beolvassa és jóváhagyja: ekkor indul az óra, és ezzel a labda is kiadva. Vagy indokkal elutasítja. A kérés a helyszín beállításában megadott ideig (`confirmMin`, alapból 10 perc) él.
 - Sor: csak QR-ról lehet beállni. Felszabaduláskor a sorban álló sorra kap néhány percet a foglalásra, és amíg valaki sorban áll, nem lehet hosszabbítani.
@@ -79,7 +79,7 @@ A kód felépítése (egy mappa `index.ts`-e mondja meg, mit ad ki magából):
 - `server/storage/`: az adattárolás, `mysql.ts` élesben, `memory.ts` fejlesztéskor és a tesztekben.
 - `shared/`: a szerver és a felület közös szabályai; `shared/types/` az adatok, `shared/api/` az API válaszai, `shared/logic/` a foglalás, a sor és a pult, `shared/location/` a helyszín és az asztalok (nyitvatartás, név a címben, típusok), `shared/account/` a fiók (feltételek, törlés, statisztika), `shared/games/` a közös játék, `shared/events/` az események, `shared/engine/` a versenyek (`modes/`: lebonyolítási rendszerenként egy fájl).
 - `src/app/`: az app indulása és váza (útvonalak, menü, téma, kívülről jövő linkek), `src/api/`: kapcsolat a szerverrel.
-- `src/ui/pages/`: az oldalak mappánként (`account`, `location`, `table`, `event`, `tournament`, `bar`, `admin`, `info`). `src/ui/components/` a közös elemek, `src/ui/lib/` a közös segédek, `src/ui/tournament/` a versenynézetek, `src/ui/styles/` a stílusok (a sorrendjük számít, lásd `index.css`).
+- `src/ui/pages/`: az oldalak mappánként (`account`, `location`, `table`, `event`, `tournament`, `bar`, `admin`, `info`). `src/ui/components/` a közös elemek (minden felugró ablak a `Dialog.tsx`, a hiányzó oldal a `NotFound.tsx`), az oldalcímet a `usePageTitle` adja (`src/ui/lib/hooks.ts`), az új oldal elejét és a visszalépés helyét a `src/app/pageStart.ts`, `src/ui/lib/` a közös segédek, `src/ui/tournament/` a versenynézetek, `src/ui/styles/` a stílusok (a sorrendjük számít, lásd `index.css`).
 
 Minden teszt a `tests/` mappában van, csoportonként: `api/` (a szerver végpontjai), a közös szabályok a `shared/` mappáival azonos néven (`logic/`, `location/`, `account/`, `games/`, `events/`, `engine/`), `storage/`, `ui/` (nyelvek, linkek, telepítés), `e2e/` (böngészős), `helpers/` (közös segédek). Egy csoport külön: `npx vitest run tests/api`.
 

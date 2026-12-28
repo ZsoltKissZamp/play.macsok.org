@@ -13,8 +13,9 @@ import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../../components';
+import { PageError } from '../../components/NotFound';
 import { fmtLength, fmtTime, lockKey } from '../../lib/format';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { useAction, useMe, usePageTitle, usePoll } from '../../lib/hooks';
 import { EventList } from '../event';
 import { RankingCard } from './Ranking';
 
@@ -45,6 +46,7 @@ export function LocationPage() {
   const act = useAction();
   const [params] = useSearchParams();
   const loc = res.data?.location;
+  usePageTitle(loc?.name);
   // An admin may do both anywhere; a local admin both, a bar user the bar, at their own locations.
   const admin = me?.user?.role === 'admin';
   // Deleted: only the admins see it, to restore it.
@@ -55,7 +57,7 @@ export function LocationPage() {
       </Suspense>
     );
   // A lost connection leaves what is there (a half-filled form too); a location that is gone goes.
-  if (res.error && (!loc || res.error === 'err_not_found')) return <ErrorBox error={res.error} />;
+  if (res.error && (!loc || res.error === 'err_not_found')) return <PageError error={res.error} why={t('nf_location')} />;
   if (!loc) return <Loading />;
   const mine = loc.intents.find((i) => i.mine);
   const canEdit = admin || !!me?.manageOf.includes(loc.id);
@@ -71,6 +73,7 @@ export function LocationPage() {
     count: bar?.count,
     content: (
       <>
+        <h2 className="sr-only">{t('loc_tables')}</h2>
         {bar?.top}
         {/* The cards lead nowhere: how to get a table. */}
         {!bar && loc.barOpen && (
@@ -123,6 +126,7 @@ export function LocationPage() {
       count: loc.intents.length,
       content: (
         <>
+          <h2 className="sr-only">{t('loc_intents')}</h2>
           {!me?.user ? (
             <Card>
               <p className="muted">{t('loc_intents_login')}</p>
@@ -202,7 +206,7 @@ export function LocationPage() {
       <Gallery ids={loc.photos} alt={loc.name} />
       {loc.photosHidden && !me?.user && (
         <p className="muted small">
-          {t('photos_login')} <Link to={`/login?next=/l/${locKey(id)}`}>{t('auth_login')}</Link>
+          {t('photos_login')} <Link className="link-line" to={`/login?next=/l/${locKey(id)}`}>{t('auth_login')}</Link>
         </p>
       )}
       <BarAlert loc={loc} />

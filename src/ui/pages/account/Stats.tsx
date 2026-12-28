@@ -8,7 +8,7 @@ import { api } from '../../../api';
 import { useT, type T } from '../../../i18n';
 import { BackLink, fromHere, Card, ErrorBox, Loading } from '../../components';
 import { fmtHours as hours } from '../../lib/format';
-import { useMe, usePoll } from '../../lib/hooks';
+import { useMe, usePageTitle, usePoll } from '../../lib/hooks';
 
 type Period = 'all' | 'year' | '30d';
 const DAY = 24 * 60 * 60_000;
@@ -111,6 +111,7 @@ export function StatsPage() {
   const me = useMe();
   const [period, setPeriod] = useState<Period>('all');
   const res = useStats(period);
+  usePageTitle(t('st_title'));
   if (me && !me.user) return <Navigate to="/login?next=/me/stats" replace />;
   const s = res.data?.stats;
   const periods: Array<[Period, string]> = [

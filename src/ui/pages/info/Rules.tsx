@@ -3,13 +3,14 @@ import { RULES_VERSION } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT, type Key } from '../../../i18n';
 import { BackLink, Card, ErrorBox } from '../../components';
-import { useAction, useMe } from '../../lib/hooks';
+import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 
 const RULES: Key[] = ['rules_1', 'rules_2', 'rules_3', 'rules_4', 'rules_5', 'rules_6', 'rules_7', 'rules_8'];
 const ICONS = ['🦾', '🦵', '🍺', '🔧', '🔁', '🔍', '📍', '📝'];
 
 export function RulesPage() {
   const t = useT();
+  usePageTitle(t('rules_title'));
   const me = useMe();
   const user = me?.user;
   const accepted = !!user && user.rulesVersion >= RULES_VERSION;

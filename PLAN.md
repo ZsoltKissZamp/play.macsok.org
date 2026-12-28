@@ -27,7 +27,7 @@ A rendszer lényege, hogy minden percről és minden labdáról tudjuk, kinél v
 | **Foglalás** (booking) | Játékos + asztal + kezdés + vége. 30 vagy 60 perc, hosszabbítható. Ide kötjük a labdát is. |
 | **Szándék** (intent) | „Ekkor körül jövök ide (esetleg erre az asztalra).” Nem foglal; mások látják. |
 | **Sor** (queue) | A helyszínen lévő játékosok, akik egy asztalra várnak. Csak QR-szkenneléssel lehet beállni – így biztos, hogy ott vannak. |
-| **Szabályzat** (rules) | Verziózott használati szabályzat; regisztrációnál kötelező elfogadni, új verziónál újra. |
+| **Szabályzat** (rules) | Verziózott használati szabályzat; regisztráció után, az első használat előtt pontonként kötelező elfogadni, új verziónál újra. |
 | **Hibajelentés** (report) | Fotó + leírás egy asztalról; foglalás elején és bármikor beküldhető. |
 
 ### Asztal státuszai

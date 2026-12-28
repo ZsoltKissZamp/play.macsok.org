@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { imgUrl, smallImgUrl } from '../lib/images';
+import { Dialog } from './Dialog';
 
 /** A whole character: an emoji is more than one code unit, or even a few characters joined. */
 const firstLetter = (w: string) =>
@@ -54,7 +55,6 @@ function Lightbox(p: { ids: string[]; at: number; alt: string; onMove: (i: numbe
   const touch = useRef<number | null>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') p.onClose();
       if (e.key === 'ArrowRight') step(1);
       if (e.key === 'ArrowLeft') step(-1);
     };
@@ -62,36 +62,36 @@ function Lightbox(p: { ids: string[]; at: number; alt: string; onMove: (i: numbe
     return () => window.removeEventListener('keydown', key);
   });
   return (
-    <div
-      className="lightbox"
-      role="dialog"
-      aria-modal
-      onClick={p.onClose}
-      onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
-      onTouchEnd={(e) => {
-        const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX);
-        if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
-        touch.current = null;
-      }}
-    >
-      <img src={imgUrl(p.ids[p.at])} alt={p.alt} onClick={(e) => (e.stopPropagation(), n > 1 && step(1))} />
-      {n > 1 && (
-        <>
-          <button type="button" className="lightbox-prev" aria-label="‹" onClick={(e) => (e.stopPropagation(), step(-1))}>
-            ‹
-          </button>
-          <button type="button" className="lightbox-next" aria-label="›" onClick={(e) => (e.stopPropagation(), step(1))}>
-            ›
-          </button>
-          <span className="lightbox-count">
-            {p.at + 1}/{n}
-          </span>
-        </>
-      )}
-      <button type="button" className="lightbox-close" onClick={p.onClose}>
-        {t('close')}
-      </button>
-    </div>
+    <Dialog className="lightbox" label={p.alt} onClose={p.onClose}>
+      <div
+        className="lightbox-in"
+        onClick={p.onClose}
+        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX);
+          if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
+          touch.current = null;
+        }}
+      >
+        <img src={imgUrl(p.ids[p.at])} alt={p.alt} onClick={(e) => (e.stopPropagation(), n > 1 && step(1))} />
+        {n > 1 && (
+          <>
+            <button type="button" className="lightbox-prev" aria-label="‹" onClick={(e) => (e.stopPropagation(), step(-1))}>
+              ‹
+            </button>
+            <button type="button" className="lightbox-next" aria-label="›" onClick={(e) => (e.stopPropagation(), step(1))}>
+              ›
+            </button>
+            <span className="lightbox-count">
+              {p.at + 1}/{n}
+            </span>
+          </>
+        )}
+        <button type="button" className="lightbox-close" onClick={p.onClose}>
+          {t('close')}
+        </button>
+      </div>
+    </Dialog>
   );
 }
 

@@ -7,8 +7,10 @@ import { RULES_VERSION } from '../../shared/types';
 import { api, getMe, refreshMe, serverNow } from '../api';
 import { LANGS, setLang, useT, type Lang } from '../i18n';
 import { Avatar, Loading } from '../ui/components';
+import { NotFound } from '../ui/components/NotFound';
 import { pages, staffPages } from './lazyPages';
 import { keepPush } from './push';
+import { usePageStart } from './pageStart';
 import { meDelay } from './status';
 import { StatusStrip } from './StatusStrip';
 import { pollDelay, useAction, useMe } from '../ui/lib/hooks';
@@ -75,6 +77,7 @@ function Crashed() {
 
 function SafeGate() {
   const { pathname } = useLocation();
+  usePageStart();
   return (
     <Boundary key={pathname}>
       <Gate />
@@ -226,7 +229,7 @@ function Gate() {
           <Route path="/admin/users" element={<Moved to="/" tab="users" />} />
           <Route path="/admin/l/:id" element={<Moved to="/l/:id" tab="details" />} />
           <Route path="/admin/l/:id/qr" element={<Moved to="/l/:id" tab="qr" />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </>

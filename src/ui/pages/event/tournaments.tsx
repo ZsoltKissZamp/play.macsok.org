@@ -82,7 +82,7 @@ export function CupPage({ ev, onChange }: { ev: PlayEventView; onChange: (r: Pla
       <BackLink to={table} />
       <div>
         <p className="muted small">
-          <Link to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
+          <Link className="link-line" to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
         </p>
         <h1>{t('cup_title', { table: cup.tableName })}</h1>
         {cup.active && <p className="muted">{t('cup_until', { time: fmtTime(t, cup.until!) })}</p>}

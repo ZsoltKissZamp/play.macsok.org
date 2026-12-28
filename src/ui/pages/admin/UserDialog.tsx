@@ -1,10 +1,11 @@
 // One user: their role, ban, picture, log.
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { AdminUserView, LocationSummary } from '../../../../shared/api';
 import { type Role, ROLES } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Avatar, ErrorBox } from '../../components';
+import { Dialog } from '../../components/Dialog';
 import { useAction } from '../../lib/hooks';
 
 /** Changing one user, in a window of its own: role, profile picture, ban. Closes once saved. */
@@ -24,13 +25,7 @@ export function UserDialog({
 }) {
   const t = useT();
   const act = useAction();
-  const ref = useRef<HTMLDialogElement>(null);
   const [note, setNote] = useState('');
-  // The native dialog: keeps the focus inside, and Escape closes it.
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-  }, []);
   const save = (method: 'POST' | 'DELETE', sub: string, body?: unknown) =>
     act
       .run(async () => {
@@ -43,11 +38,11 @@ export function UserDialog({
         onClose();
       });
   return (
-    <dialog ref={ref} className="card stack user-dialog" aria-labelledby="user-dialog-title" onClose={onClose}>
+    <Dialog className="modal card user-dialog" label={user.name} onClose={onClose}>
       <div className="user-head">
         <Avatar id={user.avatarId} name={user.name} size={48} />
         <div className="user-id">
-          <h2 id="user-dialog-title">{user.name}</h2>
+          <h2>{user.name}</h2>
           <div className="muted small user-email">{user.email}</div>
         </div>
         <button type="button" className="btn btn-sm btn-ghost user-dialog-close" aria-label={t('close')} onClick={onClose}>
@@ -103,7 +98,7 @@ export function UserDialog({
           )}
         </section>
       )}
-    </dialog>
+    </Dialog>
   );
 }
 

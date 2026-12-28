@@ -1,7 +1,35 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ApiError, getMe, serverNow, subscribeMe } from '../../api';
+import { useT } from '../../i18n';
 
 export const useMe = () => useSyncExternalStore(subscribeMe, getMe);
+
+/** Whether the screen is like this now (a media query). */
+export function useMedia(query: string): boolean {
+  const watch = useCallback(
+    (on: () => void) => {
+      const m = matchMedia(query);
+      m.addEventListener('change', on);
+      return () => m.removeEventListener('change', on);
+    },
+    [query],
+  );
+  return useSyncExternalStore(watch, () => matchMedia(query).matches);
+}
+
+/**
+ * The name of the page in the browser's tab and history: "Asztal 1 – Teszt Klub – MACSOK Play".
+ * What is not known yet is left out; until something is, the title stays. With no parts at all it is
+ * the app's name alone (the home page).
+ */
+export function usePageTitle(...parts: Array<string | false | null | undefined>) {
+  const t = useT();
+  const known = !parts.length || parts.some(Boolean);
+  const title = known ? [...parts, t('app_name')].filter(Boolean).join(' – ') : '';
+  useEffect(() => {
+    if (title) document.title = title;
+  }, [title]);
+}
 
 /** The server's time, ticking every `ms`. */
 export function useNow(ms = 1000): number {

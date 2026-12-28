@@ -9,8 +9,9 @@ import { HoursForm } from '../../components/Hours';
 import { ExceptionsForm } from '../../components/HoursExceptions';
 import type { Tab } from '../../components/Tabs';
 import { BackLink, Card, ErrorBox, Loading } from '../../components';
+import { PageError } from '../../components/NotFound';
 import { fmtDateTime } from '../../lib/format';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { useAction, useMe, usePoll, usePageTitle } from '../../lib/hooks';
 import { FeaturesCard } from './Features';
 import { LocationUsers } from './LocationUsers';
 import { OfficialBox } from './OfficialBox';
@@ -343,10 +344,11 @@ export function DeletedLocation({ id, onRestored }: { id: string; onRestored: ()
   const t = useT();
   const act = useAction();
   const res = usePoll(() => api<AdminLocationRes>('GET', `/admin/locations/${id}`), [id], 0);
-  if (res.error) return <ErrorBox error={res.error} />;
+  usePageTitle(res.data?.location.name);
+  if (res.error) return <PageError error={res.error} why={t('nf_location')} />;
   if (!res.data) return <Loading />;
   const { location: loc, deletedAt } = res.data;
-  if (!deletedAt) return <ErrorBox error="err_not_found" />;
+  if (!deletedAt) return <PageError error="err_not_found" why={t('nf_location')} />;
   return (
     <div className="stack">
       <h1>
