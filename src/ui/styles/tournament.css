@@ -22,6 +22,22 @@
 .mode.on { border-color: var(--accent); background: var(--accent-soft); }
 .mode:disabled { opacity: .5; cursor: not-allowed; }
 .mode p { margin: 0; font-size: 13px; color: var(--muted); }
+/* On a phone a line each: what it is like opens with the chosen one. */
+@media (max-width: 640px) { .mode:not(.on) .mode-desc { display: none; } }
+
+/* The wizard's buttons: on a phone always in reach. */
+.wizard-facts { gap: 12px 16px; }
+.wizard-facts dd { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .wizard-facts { grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 10px 12px; } .wizard-facts dt { font-size: 14px; overflow-wrap: anywhere; hyphens: auto; } }
+@media (max-width: 720px) {
+  .wizard-bar { position: sticky; bottom: var(--nav, 0px); z-index: 9; margin: 0 -12px; padding: 8px 12px; background: var(--card); border-top: 1px solid var(--line-strong); flex-wrap: nowrap; }
+  .wizard-bar > .btn-primary { flex: 1 1 auto; }
+  /* The same way as "Back" on top of the page. */
+  .wizard-bar > .wizard-cancel { display: none; }
+  :root:has(.wizard-bar) { scroll-padding-bottom: calc(76px + var(--nav, 0px)); }
+}
+.fold-now { font-weight: 400; margin-left: 6px; }
+.more-rules > summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
 
 .tn-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
 /* minmax(0, …): a wide bracket scrolls in its own box, it does not widen the page. */

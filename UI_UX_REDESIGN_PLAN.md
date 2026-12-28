@@ -1093,7 +1093,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `admin/logs.tsx`, `parts.css:202`, `pages.css:33`
 - **Fő lépések:** 1. listanézet; 2. szűrő; 3. hosszú nevek próbája.
 
-#### P2-6. Gyors versenyindítás és megmaradó piszkozat
+#### P2-6. Gyors versenyindítás és megmaradó piszkozat (kész, az ajánlás szabálya nyitott)
 - **Probléma:** 5,5 képernyőnyi beállítás, elvesző félkész állapot.
 - **Érintett oldal / komponens:** `/e/:id/tournament/new` / `TournamentWizardPage`
 - **Megoldás:** a 10.10. fejezet.
@@ -1102,6 +1102,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** az ajánlás szabályának egyeztetése
 - **Fájlok:** `tournament/TournamentWizardPage.tsx`, `src/ui/tournament/SettingsForm.tsx`
 - **Fő lépések:** 1. piszkozat; 2. rögzített gomb; 3. ajánlott beállítás; 4. ritka szabályok összecsukva.
+- **Megvalósítva:** a játékosok után összefoglaló jön: játékosok, lebonyolítás, asztalok, szabályok, becsült idő. Innen a verseny azonnal indítható, a „Módosítom” a teljes beállítást nyitja. A félkész verseny 24 óráig megmarad a böngészőben (csak azonosítókkal, nevek nélkül), és elölről is kezdhető. Aki közben megérkezett, bekerül a játékosok közé, aki elment, kikerül. Telefonon a gombok alul rögzítettek. A ritka szabályok, a kezdő sorrend és a pénzfeldobás összecsukva. **Nyitott (K8):** a rendszer nem ajánl formátumot, az összefoglaló az esemény beállítását vagy a svájci rendszert mutatja, a sportág szokásos szabályaival, ahogy eddig is.
 
 #### P2-7. Nyugodtabb asztaloldal játék közben (kész)
 - **Probléma:** 25 kezelőelem, kis hátralévő idő, letiltott gombok, egymásba ágyazott kártyák.

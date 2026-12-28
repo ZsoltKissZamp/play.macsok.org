@@ -154,6 +154,7 @@ test('a tournament at the booking: started at the table, found again there', asy
   await expect(booker.locator('.people .chip.on')).toHaveCount(3);
   const next = booker.getByRole('button', { name: /Tovább/ });
   await next.click();
+  await booker.getByRole('button', { name: 'Módosítom' }).click();
   await booker.locator('.mode', { hasText: 'Körmérkőzés' }).first().click();
   await next.click();
   await booker.getByRole('button', { name: /Verseny indítása/ }).click();

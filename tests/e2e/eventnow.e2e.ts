@@ -71,8 +71,10 @@ async function roundRobin(admin: Page, players: Page[], id: string, names: strin
   for (const name of names) await expect(admin.locator('.people .chip.on', { hasText: name })).toBeVisible();
   const next = admin.getByRole('button', { name: /Tovább/ });
   await next.click();
+  await admin.getByRole('button', { name: 'Módosítom' }).click();
   await admin.locator('.mode', { hasText: 'Körmérkőzés' }).first().click();
   await next.click();
+  await admin.locator('summary', { hasText: 'Pénzfeldobás' }).click();
   await admin.locator('select[name=tossMode]').selectOption(toss.mode);
   await admin.locator('select[name=tossDecides]').selectOption(toss.decides);
   await admin.getByRole('button', { name: /Verseny indítása/ }).click();
