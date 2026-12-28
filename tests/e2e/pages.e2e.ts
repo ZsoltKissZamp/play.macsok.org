@@ -77,11 +77,11 @@ test('the pages that became tabs: their old addresses, and only the stickers are
     [`/admin/l/${SLUG}`, 'Adatok'],
     [`/admin/l/${SLUG}?tab=tables`, 'Asztalok'],
     [`/admin/l/${SLUG}?tab=log`, 'Napló'],
-    [`/admin/l/${SLUG}/qr`, 'Ki jön?'],
+    [`/admin/l/${SLUG}/qr`, 'Asztalok'],
     [`/l/${SLUG}/photos`, 'Képek'],
     [`/bar/${SLUG}`, 'Asztalok'],
     [`/bar/${SLUG}?tab=reports`, 'Hibajelzések'],
-    [`/bar/${SLUG}/qr`, 'Ki jön?'],
+    [`/bar/${SLUG}/qr`, 'Asztalok'],
   ]) {
     await page.goto(`/#${path}`);
     await expect(tab).toContainText(name);
@@ -154,15 +154,15 @@ test('a location’s page: the bar’s and the setup’s tabs for who may use th
     await expect(page.locator('header nav').getByRole('link', { name: /^(Helyszínek|Pult|Admin)$/ })).toHaveCount(0);
     // Beside the name, the bar's buttons; on the tables, their controls: for who works the bar.
     const works = who === 'jatekos' ? 0 : 1;
-    await expect(page.locator('.loc-head').getByRole('button', { name: /^Pult (nyitása|zárása)$/ })).toHaveCount(works);
+    await expect(page.locator('.loc-head').getByRole('switch', { name: 'Pult nyitva' })).toHaveCount(works);
     const controls = main.locator('.bar-table').getByRole('button', { name: /Asztal zárolása|Feloldás/ });
     if (works) await expect(controls.first()).toBeVisible();
     else await expect(controls).toHaveCount(0);
     return main.getByRole('tab');
   };
-  // Who is coming first, then the events, the tables, the reports, then the rest.
-  await expect(await tabsOf('jatekos')).toHaveText([/^Ki jön\?/, 'Események', 'Asztalok']);
-  const bar = [/^Ki jön\?/, 'Események', /^Asztalok/, /^Hibajelzések/];
+  // The tables first, who is coming, then the events, the reports, then the rest.
+  await expect(await tabsOf('jatekos')).toHaveText(['Asztalok', /^Ki jön\?/, 'Események']);
+  const bar = [/^Asztalok/, /^Ki jön\?/, 'Események', /^Hibajelzések/];
   await expect(await tabsOf('pult')).toHaveText([...bar, 'Képek']);
   // The switches last: what is on there, which tabs are shown.
   const setup = ['Képek', 'Adatok', 'Munkatársak', 'Nyitvatartás', 'Szabályok', 'Kihasználtság', 'Látogatók', 'Napló', 'Funkciók'];

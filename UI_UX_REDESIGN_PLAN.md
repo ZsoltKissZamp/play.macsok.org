@@ -3,7 +3,7 @@
 - **Alkalmazás:** https://play.macsok.org
 - **Vizsgált forráskód:** `06fe9fc` (main ág)
 - **Dátum:** 2026. december 28.
-- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők elkészültek, a többi még hátravan. A dokumentum elemző része a P0 előtti állapotot írja le.
+- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők, valamint a P1-1, P1-2 és P1-5 elkészült, a többi még hátravan. A dokumentum elemző része az átalakítás előtti állapotot írja le.
 
 ## Hogyan olvasd ezt a dokumentumot
 
@@ -893,7 +893,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 
 ### P1 – Magas
 
-#### P1-1. Ellentmondásmentes szövegek zárt pultnál
+#### P1-1. Ellentmondásmentes szövegek zárt pultnál (kész)
 - **Probléma:** U12
 - **Érintett oldal:** `/t/:qr`, `/l/:id?tab=tables`
 - **Érintett komponens:** `TablePage`, asztalkártya
@@ -904,7 +904,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `table/TablePage.tsx:72`, `bar/parts.tsx`, `src/i18n/*`
 - **Fő lépések:** 1. feltétel; 2. rövid szövegváltozat; 3. teszt zárt pultra.
 
-#### P1-2. A helyszín az asztalokkal nyílik
+#### P1-2. A helyszín az asztalokkal nyílik (kész)
 - **Probléma:** U5
 - **Érintett oldal:** `/l/:id`
 - **Érintett komponens:** `LocationPage`, `LocationStaffTabs`
@@ -937,7 +937,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `bar/parts.tsx`, `location/Location.tsx`, `src/ui/styles/parts.css`
 - **Fő lépések:** 1. kérés egyszer; 2. QR-kód és nyomtatás menübe; 3. 44 px-es gombok; 4. próba egy pultossal.
 
-#### P1-5. A pult nyitása és zárása feliratos, külön kapcsoló
+#### P1-5. A pult nyitása és zárása feliratos, külön kapcsoló (kész)
 - **Probléma:** U6. A bezárás a beolvasás mellett áll, felirat nélkül.
 - **Érintett oldal:** `/l/:id`
 - **Érintett komponens:** `LocationStaffTabs` fejléce

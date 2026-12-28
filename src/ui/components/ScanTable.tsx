@@ -1,0 +1,35 @@
+// "Scan the QR code": the camera for a table's sticker (or an event's code), where one may book.
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { scannedRoute } from '../../app/links';
+import { useT } from '../../i18n';
+import { Scanner } from './Scanner';
+
+export function ScanTableButton({ className = '' }: { className?: string }) {
+  const t = useT();
+  const nav = useNavigate();
+  const [scanning, setScanning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** One of ours opens its page (a table, an event…), anything else is said so. */
+  const scanned = (text: string) => {
+    const route = scannedRoute(text);
+    if (!route) return setError('home_scan_not_ours');
+    setScanning(false);
+    nav(route);
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className={`btn btn-primary ${className}`}
+        onClick={() => {
+          setError(null);
+          setScanning(true);
+        }}
+      >
+        <span aria-hidden>▣</span> {t('home_scan_button')}
+      </button>
+      {scanning && <Scanner title={t('home_scan_camera')} noCameraText={t('home_scan_no_camera')} error={error} onText={scanned} onClose={() => setScanning(false)} />}
+    </>
+  );
+}

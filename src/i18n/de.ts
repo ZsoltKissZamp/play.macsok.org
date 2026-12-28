@@ -293,6 +293,7 @@ export const de: Record<BaseKey, string> = {
   err_event_joined: 'Du bist für diese Veranstaltung schon angemeldet.',
   err_partner: 'Dieser Partner kann nicht gewählt werden.',
   t_event_soon: 'Ab {time} Veranstaltung: {name}. Bis dahin kannst du buchen.',
+  t_event_soon_closed: 'Ab {time} Veranstaltung: {name}.',
   t_event_soon_short: 'Veranstaltung ab {time}',
   t_event_open: 'Zur Veranstaltung',
   ev_title: 'Veranstaltungen',

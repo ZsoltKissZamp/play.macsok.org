@@ -293,6 +293,7 @@ export const sl: Record<BaseKey, string> = {
   err_event_joined: 'Prijavo na ta dogodek že imaš.',
   err_partner: 'Tega partnerja ni mogoče izbrati.',
   t_event_soon: 'Dogodek od {time}: {name}. Do takrat lahko rezerviraš.',
+  t_event_soon_closed: 'Dogodek od {time}: {name}.',
   t_event_soon_short: 'dogodek od {time}',
   t_event_open: 'Dogodek',
   ev_title: 'Dogodki',

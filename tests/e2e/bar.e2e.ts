@@ -1,7 +1,7 @@
 // The bar's screen: a request turned down, a scanned code, a lost ball, a locked table, closing.
 import type { Page } from '@playwright/test';
 import type { TableRes } from '../../shared/api';
-import { call, expect, giveBack, LOCATION, playing, sayYes, seedTable, type SeedTable, SLUG, test } from './fixtures';
+import { call, expect, giveBack, inHours, LOCATION, playing, sayYes, seedTable, SLUG, test, tournamentEvent, type SeedTable } from './fixtures';
 
 const ask = async (player: Page, table: SeedTable, extra = {}) =>
   (await call<TableRes>(player, 'POST', `/t/${table.qrToken}/book`, { minutes: 30, conditionOk: true, ...extra })).table.mine!.pending!;
@@ -93,7 +93,7 @@ test('a table locked for half an hour, then unlocked; the bar closed and opened'
   const player = await as('jatekos');
   await player.goto(`/#/t/${table.qrToken}`);
   const bar = await as('pult');
-  sayYes(bar);
+  const asked = sayYes(bar);
   await bar.goto(`/#/bar/${SLUG}`);
   await tile(bar, table.name).getByRole('button', { name: /Asztal zárolása/ }).click();
   await dialog(bar).locator('select[name=reason]').selectOption({ label: 'Takarítás' });
@@ -106,11 +106,30 @@ test('a table locked for half an hour, then unlocked; the bar closed and opened'
   await tile(bar, table.name).getByRole('button', { name: 'Feloldás' }).click();
   await expect(player.getByRole('button', { name: 'Igen, rendben van' })).toBeVisible();
 
-  await bar.getByRole('button', { name: 'Pult zárása' }).click();
+  const open = bar.getByRole('switch', { name: 'Pult nyitva' });
+  await expect(open).toBeChecked();
+  await open.click();
+  await expect(open).not.toBeChecked();
+  expect(asked.at(-1)).toBe('Zárásnál minden futó foglalás véget ér és a sorok kiürülnek. Biztosan?');
   await expect(player.locator('main')).toContainText('Zárva');
+  // An event ahead: closed, nobody is told that they may book until then.
+  const event = await tournamentEvent(admin, 'Esti kupa', inHours(2), [table.id]);
+  for (const page of [player, bar]) {
+    await expect(page.locator('main')).toContainText('esemény: Esti kupa.');
+    await expect(page.locator('main')).not.toContainText('Addig foglalhatsz');
+  }
+  // The visitors see no way to a table either.
+  const guest = await as('guest');
+  await guest.goto(`/#/l/${SLUG}`);
+  await expect(guest.getByRole('tab', { name: 'Asztalok' })).toHaveAttribute('aria-selected', 'true');
+  await expect(guest.getByRole('button', { name: /QR-kód beolvasása/ })).toHaveCount(0);
   await expect(bar.getByRole('button', { name: /QR beolvasása/ })).toHaveCount(0);
-  await bar.getByRole('button', { name: 'Pult nyitása' }).click();
+  await open.click();
   await expect(player.getByRole('button', { name: 'Igen, rendben van' })).toBeVisible();
+  await expect(player.locator('main')).toContainText('Addig foglalhatsz');
+  await guest.reload();
+  await expect(guest.getByRole('button', { name: /QR-kód beolvasása/ })).toBeVisible();
+  await call(admin, 'PATCH', `/events/${event}`, { status: 'cancelled' });
 });
 
 test('without a camera the scanner says how to go on; no right to a bar', async ({ as }) => {

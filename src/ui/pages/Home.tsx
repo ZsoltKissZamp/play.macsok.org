@@ -1,14 +1,13 @@
-import { Suspense, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Suspense } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
 import { staffPages } from '../../app/lazyPages';
-import { scannedRoute } from '../../app/links';
 import { useT } from '../../i18n';
 import { BarStatus, Card, ErrorBox, fromHere, HiddenTag, Loading, SportCounts, SportLabel, useSports } from '../components';
 import { InstallHint } from '../components/InstallHint';
 import { OwnLocationCta } from '../components/OwnLocationCta';
-import { Scanner } from '../components/Scanner';
+import { ScanTableButton } from '../components/ScanTable';
 import { type Tab, Tabs } from '../components/Tabs';
 import { fmtLength, fmtTime } from '../lib/format';
 import { useMe, usePoll } from '../lib/hooks';
@@ -26,7 +25,6 @@ export function HomePage() {
   const me = useMe();
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [me?.user?.id], 15000);
   const act = me?.activity;
-  const nav = useNavigate();
   // In the address: "← Back" from a location, and a reload, keep it.
   const [query, setQuery] = useSearchParams();
   const sports = useSports().ids.filter((s) => locs.data?.some((l) => l.sports.some((x) => x.sport === s)));
@@ -43,15 +41,6 @@ export function HomePage() {
   // Those who work some of them (local admins, bar users) find theirs first.
   const works = (id: string) => !!me?.barOf.includes(id) || !!me?.manageOf.includes(id);
   const shown = locs.data?.filter((l) => !sport || l.sports.some((x) => x.sport === sport)).sort((a, b) => Number(works(b.id)) - Number(works(a.id)));
-  const [scanning, setScanning] = useState(false);
-  const [scanError, setScanError] = useState<string | null>(null);
-  /** A scanned code: one of ours opens its page (a table, an event…), anything else is said so. */
-  const scanned = (text: string) => {
-    const route = scannedRoute(text);
-    if (!route) return setScanError('home_scan_not_ours');
-    setScanning(false);
-    nav(route);
-  };
   const tabs = ([
     {
       id: 'locations',
@@ -119,7 +108,7 @@ export function HomePage() {
         <Card>
           <h2>{t('home_my_intent')}</h2>
           <p>
-            <Link to={`/l/${locKey(act.intent.locationId)}`}>{act.intent.locationName}</Link> ·{' '}
+            <Link to={`/l/${locKey(act.intent.locationId)}?tab=intents`}>{act.intent.locationName}</Link> ·{' '}
             {t('loc_intent_row', { time: fmtTime(t, act.intent.at), length: fmtLength(t, act.intent.minutes) })}
           </p>
         </Card>
@@ -135,16 +124,7 @@ export function HomePage() {
           <div>
             <h2>{t('home_scan_title')}</h2>
             <p className="muted">{t('home_scan_text')}</p>
-            <button
-              type="button"
-              className="btn btn-primary scan-btn"
-              onClick={() => {
-                setScanError(null);
-                setScanning(true);
-              }}
-            >
-              <span aria-hidden>▣</span> {t('home_scan_button')}
-            </button>
+            <ScanTableButton className="scan-btn" />
             {!me?.user && (
               <p>
                 {t('home_welcome')}{' '}
@@ -153,16 +133,6 @@ export function HomePage() {
             )}
           </div>
         </Card>
-      )}
-
-      {scanning && (
-        <Scanner
-          title={t('home_scan_camera')}
-          noCameraText={t('home_scan_no_camera')}
-          error={scanError}
-          onText={scanned}
-          onClose={() => setScanning(false)}
-        />
       )}
 
       {me?.user?.role === 'admin' ? (

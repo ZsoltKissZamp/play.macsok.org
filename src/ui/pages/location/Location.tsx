@@ -2,6 +2,7 @@
 // bar's controls and the setup's tabs too (staff.tsx).
 import { staffPages } from '../../../app/lazyPages';
 import { BarAlert, HoursCard } from '../../components/Hours';
+import { ScanTableButton } from '../../components/ScanTable';
 import { type Tab, Tabs } from '../../components/Tabs';
 import { locKey, useLocId } from '../../lib/where';
 import { Suspense, useState, type ReactNode } from 'react';
@@ -71,6 +72,13 @@ export function LocationPage() {
     content: (
       <>
         {bar?.top}
+        {/* The cards lead nowhere: how to get a table. */}
+        {!bar && loc.barOpen && (
+          <div className="scan-hint">
+            <p className="muted small">{t('home_scan_text')}</p>
+            <ScanTableButton />
+          </div>
+        )}
         <div className="grid">
           {(bar?.tables ?? loc.tables).map((tb) => {
             const ours = bar?.table(tb.id);
@@ -106,8 +114,9 @@ export function LocationPage() {
     ),
   });
 
-  // The visitors' tabs: who is coming first, then the events, then the tables.
+  // The visitors' tabs: the tables first (what most come to look at), who is coming, then the events.
   const tabs: Tab[] = [
+    tablesTab(),
     {
       id: 'intents',
       label: t('loc_intents'),
@@ -177,7 +186,6 @@ export function LocationPage() {
       ),
     },
     { id: 'events', label: t('ev_title'), content: <EventList locationId={loc.id} /> },
-    tablesTab(),
   ];
 
   // The name; beside it, for who works the bar, its buttons (staff.tsx).

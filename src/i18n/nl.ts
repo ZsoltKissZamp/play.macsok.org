@@ -293,6 +293,7 @@ export const nl: Record<BaseKey, string> = {
   err_event_joined: 'Je bent al aangemeld voor dit evenement.',
   err_partner: 'Deze partner kan niet gekozen worden.',
   t_event_soon: 'Evenement vanaf {time}: {name}. Je kunt tot dan reserveren.',
+  t_event_soon_closed: 'Evenement vanaf {time}: {name}.',
   t_event_soon_short: 'evenement vanaf {time}',
   t_event_open: 'Het evenement',
   ev_title: 'Evenementen',

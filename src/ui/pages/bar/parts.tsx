@@ -1,5 +1,5 @@
-// The bar's part of a location's page, for its bar users, local admins and the admins: opening and
-// closing, the scanner and printing the stickers beside its name; the requests on the tables' tab,
+// The bar's part of a location's page, for its bar users, local admins and the admins: a switch
+// for open or closed beside its name, under it the scanner and printing the stickers; the requests on the tables' tab,
 // and on each table's card its controls, its balls out and its QR code; the reports' tab.
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -18,7 +18,9 @@ import { CodeDialog, ConfirmDialog, LockDialog, type Post, RejectDialog } from '
 /** What the bar adds to a location's page. */
 export interface BarParts {
   data: BarRes | null;
-  /** Beside the location's name: opening or closing the bar, the scanner. */
+  /** Beside the location's name: the bar is open or closed. */
+  openSwitch: ReactNode;
+  /** Under it: the scanner, printing the stickers. */
   actions: ReactNode;
   /** On top of the tables' tab: the requests to approve, a failed action, balls of tables not shown. */
   top: ReactNode;
@@ -34,7 +36,7 @@ export interface BarParts {
   reload: () => void;
 }
 
-const NONE: Omit<BarParts, 'reload'> = { data: null, actions: null, top: null, count: 0, table: () => null, dialogs: null, tabs: {} };
+const NONE: Omit<BarParts, 'reload'> = { data: null, openSwitch: null, actions: null, top: null, count: 0, table: () => null, dialogs: null, tabs: {} };
 
 /**
  * The bar's data (looked at every few seconds) and its parts of the page.
@@ -83,8 +85,38 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
   };
   const error = <ErrorBox error={act.error ?? res.error} />;
 
+  const running = tables.filter((tb) => tb.state === 'busy').length;
+  /** Its words stay ("open"), the switch says yes or no. Closing ends bookings: asked first. */
+  const openSwitch = (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={loc.barOpen}
+      className="switch no-print"
+      disabled={act.busy}
+      onClick={() =>
+        (!loc.barOpen || confirm([...(running ? [t('bar_running', { n: running })] : []), t('bar_close_confirm')].join(' '))) && post('/open', { open: !loc.barOpen })
+      }
+    >
+      {t('bar_switch')}
+      <span className="switch-track" aria-hidden />
+    </button>
+  );
+
   const actions = (
     <>
+      {loc.barOpen && (
+        <button
+          type="button"
+          className="btn btn-primary btn-big bar-scan"
+          onClick={() => {
+            setScanError(null);
+            setScanning(true);
+          }}
+        >
+          <span aria-hidden>▣</span> {t('bar_scan')}
+        </button>
+      )}
       {tables.some((tb) => tb.qrToken) && (
         <button
           type="button"
@@ -94,43 +126,6 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
           onClick={() => setPrinting(tables)}
         >
           <span aria-hidden>🖨</span>
-        </button>
-      )}
-      {loc.barOpen && (
-        <button
-          type="button"
-          className="btn btn-primary btn-icon bar-scan"
-          aria-label={t('bar_scan')}
-          title={t('bar_scan')}
-          onClick={() => {
-            setScanError(null);
-            setScanning(true);
-          }}
-        >
-          <span aria-hidden>▣</span>
-        </button>
-      )}
-      {loc.barOpen ? (
-        <button
-          type="button"
-          className="btn btn-danger btn-icon"
-          aria-label={t('bar_close_btn')}
-          title={t('bar_close_btn')}
-          disabled={act.busy}
-          onClick={() => confirm(t('bar_close_confirm')) && post('/open', { open: false })}
-        >
-          <span aria-hidden>⏻</span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="btn btn-primary btn-icon"
-          aria-label={t('bar_open_btn')}
-          title={t('bar_open_btn')}
-          disabled={act.busy}
-          onClick={() => post('/open', { open: true })}
-        >
-          <span aria-hidden>⏻</span>
         </button>
       )}
     </>
@@ -235,7 +230,7 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
               {tb.lockUntil && <span className="muted"> · {t('bar_locked_until', { time: fmtTime(t, tb.lockUntil) })}</span>}
             </p>
           )}
-          {tb.state !== 'locked' && tb.eventSoon && <p className="muted small">{t('t_event_soon', { time: fmtTime(t, tb.eventSoon.at), name: tb.eventSoon.name })}</p>}
+          {tb.state !== 'locked' && tb.eventSoon && <p className="muted small">{t(tb.state === 'closed' ? 't_event_soon_closed' : 't_event_soon', { time: fmtTime(t, tb.eventSoon.at), name: tb.eventSoon.name })}</p>}
           {tb.waiting && tb.waiting.length > 0 && <p className="muted small">{t('bar_waiting', { names: tb.waiting.join(', ') })}</p>}
           <div className="row table-actions">
             {tb.state === 'busy' && tb.bookingId && (
@@ -349,5 +344,5 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
     ),
   };
 
-  return { data, actions, top, count: pending.length + data.ballsOut.length, table, dialogs, tabs: { reports }, reload };
+  return { data, openSwitch, actions, top, count: pending.length + data.ballsOut.length, table, dialogs, tabs: { reports }, reload };
 }

@@ -293,6 +293,7 @@ export const uk: Record<BaseKey, string> = {
   err_event_joined: 'Ти вже в списку цієї події.',
   err_partner: 'Цього партнера вибрати не можна.',
   t_event_soon: 'Подія з {time}: {name}. До того часу можна бронювати.',
+  t_event_soon_closed: 'Подія з {time}: {name}.',
   t_event_soon_short: 'подія з {time}',
   t_event_open: 'Подія',
   ev_title: 'Події',

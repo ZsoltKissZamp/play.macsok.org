@@ -1,10 +1,9 @@
-// A location's page for those who work it: beside its name the bar's buttons (open or close, the
-// scanner, the stickers), on the tables' tab the requests, on each table's card its controls, balls
+// A location's page for those who work it: beside its name whether the bar is open (a switch), under
+// it the scanner and the stickers, on the tables' tab the requests, on each table's card its controls, balls
 // out, QR code and setup, a new table under them; and the bar's and the
 // setup's tabs beside the visitors' ones, as far as the viewer may (bar users the bar, local admins
 // and the admins all). Downloaded only by them.
 import type { ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { TAB_FEATURES, tabShown, type Features } from '../../../../shared/location/features';
 import { useT } from '../../../i18n';
 import { type Tab, Tabs } from '../../components/Tabs';
@@ -18,7 +17,7 @@ import { Photos } from './Photos';
 export { DeletedLocation } from '../admin/locationTabs';
 
 /** The order of all the tabs; the visitors' ones are first in their own order too. */
-const ORDER = ['intents', 'events', 'tables', 'reports', 'photos', 'details', 'staff', 'hours', 'rules', 'usage', 'guests', 'log', 'features'];
+const ORDER = ['tables', 'intents', 'events', 'reports', 'photos', 'details', 'staff', 'hours', 'rules', 'usage', 'guests', 'log', 'features'];
 
 /**
  * `head`: the location's name; `below`: what is under it (photos, the bar's state). `tabs`: the
@@ -47,9 +46,6 @@ export function LocationStaffTabs({
   onChange: () => void;
 }) {
   const t = useT();
-  // A link to the bar (an old one, ?tab=bar: no such tab) opens the tables, with the bar's controls.
-  const [params] = useSearchParams();
-  const first = params.get('tab') === 'bar' ? 'tables' : undefined;
   const bar = useBarParts(id, canBar, onChange);
   // A table changed in the setup: the bar's view of it too.
   const admin = useAdminParts(id, canEdit, () => {
@@ -87,11 +83,12 @@ export function LocationStaffTabs({
     <>
       <div className="row between loc-head">
         {head}
-        {bar.actions && <div className="row no-print">{bar.actions}</div>}
+        {bar.openSwitch}
       </div>
+      {bar.actions && <div className="row no-print bar-actions">{bar.actions}</div>}
       {below}
       {admin.top}
-      <Tabs key={id} first={first} tabs={shown.sort((a, b) => rank(a.id) - rank(b.id))} />
+      <Tabs key={id} tabs={shown.sort((a, b) => rank(a.id) - rank(b.id))} />
       {bar.dialogs}
     </>
   );

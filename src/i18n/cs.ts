@@ -293,6 +293,7 @@ export const cs: Record<BaseKey, string> = {
   err_event_joined: 'Na tuto akci už jsi přihlášen.',
   err_partner: 'Tohoto spoluhráče nelze zvolit.',
   t_event_soon: 'Akce od {time}: {name}. Do té doby můžeš rezervovat.',
+  t_event_soon_closed: 'Akce od {time}: {name}.',
   t_event_soon_short: 'akce od {time}',
   t_event_open: 'Akce',
   ev_title: 'Akce',

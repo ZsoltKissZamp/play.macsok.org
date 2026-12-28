@@ -293,6 +293,7 @@ export const ro: Record<BaseKey, string> = {
   err_event_joined: 'Te-ai înscris deja la acest eveniment.',
   err_partner: 'Acest partener nu poate fi ales.',
   t_event_soon: 'De la {time} eveniment: {name}. Poți rezerva până atunci.',
+  t_event_soon_closed: 'De la {time} eveniment: {name}.',
   t_event_soon_short: 'eveniment de la {time}',
   t_event_open: 'Evenimentul',
   ev_title: 'Evenimente',

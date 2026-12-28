@@ -307,6 +307,7 @@ export const hu = {
   err_event_joined: 'Már jelentkeztél erre az eseményre.',
   err_partner: 'Ezt a párt nem lehet megadni.',
   t_event_soon: '{time}-tól esemény: {name}. Addig foglalhatsz.',
+  t_event_soon_closed: '{time}-tól esemény: {name}.',
   t_event_soon_short: 'esemény {time}-tól',
   t_event_open: 'Az esemény',
   ev_title: 'Események',

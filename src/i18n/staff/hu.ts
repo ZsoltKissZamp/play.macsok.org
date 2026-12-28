@@ -13,8 +13,8 @@ export const hu = {
   confirm_link_staff: 'Pultos vagy?',
 
   // bar
-  bar_open_btn: 'Pult nyitása',
-  bar_close_btn: 'Pult zárása',
+  bar_switch: 'Pult nyitva',
+  bar_running: 'Futó foglalások: {n}.',
   bar_close_confirm: 'Zárásnál minden futó foglalás véget ér és a sorok kiürülnek. Biztosan?',
   bar_ball_lost: 'Elveszett',
   bar_end: 'Foglalás lezárása',

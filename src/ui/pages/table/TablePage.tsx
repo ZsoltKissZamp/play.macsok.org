@@ -80,7 +80,7 @@ export function TablePage() {
 
       {table.eventSoon && table.state !== 'locked' && (
         <div className="alert alert-warn">
-          {t('t_event_soon', { time: fmtTime(t, table.eventSoon.at), name: table.eventSoon.name })}{' '}
+          {t(table.state === 'closed' ? 't_event_soon_closed' : 't_event_soon', { time: fmtTime(t, table.eventSoon.at), name: table.eventSoon.name })}{' '}
           <Link to={`/e/${table.eventSoon.eventId}`}>{t('t_event_open')}</Link>
         </div>
       )}

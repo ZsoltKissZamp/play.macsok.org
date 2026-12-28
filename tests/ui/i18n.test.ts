@@ -26,10 +26,10 @@ describe('translations', () => {
 
   it('the staff’s texts come with their pages, in the language in use and in the one switched to', async () => {
     await loadLang('it');
-    expect(translate('it', 'bar_open_btn')).toBe('bar_open_btn');
+    expect(translate('it', 'bar_switch')).toBe('bar_switch');
     await loadStaffTexts(); // in the language in use (here: the browser's, or English)
     await loadLang('it');
-    expect(translate('it', 'bar_open_btn')).not.toBe('bar_open_btn');
+    expect(translate('it', 'bar_switch')).not.toBe('bar_switch');
     expect(translate('it', 'ev_title')).not.toBe('ev_title');
   });
 

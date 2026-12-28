@@ -293,6 +293,7 @@ export const fr: Record<BaseKey, string> = {
   err_event_joined: 'Tu es déjà inscrit à cet événement.',
   err_partner: 'Ce partenaire ne peut pas être choisi.',
   t_event_soon: 'Événement à partir de {time} : {name}. Tu peux réserver jusque-là.',
+  t_event_soon_closed: 'Événement à partir de {time} : {name}.',
   t_event_soon_short: 'événement à partir de {time}',
   t_event_open: 'L’événement',
   ev_title: 'Événements',

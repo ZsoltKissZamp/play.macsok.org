@@ -243,7 +243,7 @@ test('a half-filled form on the location’s admin page survives a look at anoth
   const page = await as('admin');
   await page.goto(`/#/admin/l/${SLUG}?tab=tables`);
   await page.locator('input[name=newTable]').fill('Asztal 4');
-  await page.getByRole('tab').first().click();
+  await page.getByRole('tab', { name: /^Ki jön\?/ }).click();
   await expect(page.locator('input[name=newTable]')).toBeHidden();
   await page.getByRole('tab', { name: 'Asztalok' }).click();
   await expect(page.locator('input[name=newTable]')).toHaveValue('Asztal 4');
