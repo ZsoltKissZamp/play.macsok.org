@@ -3,7 +3,7 @@
 - **Alkalmazás:** https://play.macsok.org
 - **Vizsgált forráskód:** `06fe9fc` (main ág)
 - **Dátum:** 2026. december 28.
-- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők, valamint a P1-1, P1-2, P1-5, P1-8, P1-9, P1-10 és P1-13 elkészült, a többi még hátravan. A dokumentum elemző része az átalakítás előtti állapotot írja le.
+- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők, valamint a P1-1, P1-2, P1-4, P1-5, P1-6, P1-8, P1-9, P1-10 és P1-13 elkészült, a többi még hátravan. A dokumentum elemző része az átalakítás előtti állapotot írja le.
 
 ## Hogyan olvasd ezt a dokumentumot
 
@@ -926,7 +926,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `account/Auth.tsx`, `table/TablePage.tsx`, `event/signup.tsx`, `info/Legal.tsx`
 - **Fő lépések:** 1. gombok; 2. váltó közös e-mail-mezővel; 3. értesítő sávként, a jogi szöveg változatlan tartalmával.
 
-#### P1-4. Tömör pult
+#### P1-4. Tömör pult (kész)
 - **Probléma:** U6
 - **Érintett oldal:** `/l/:id?tab=tables`
 - **Érintett komponens:** `useBarParts`, asztalkártya, új `Menu`
@@ -936,6 +936,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P1-2, P1-8
 - **Fájlok:** `bar/parts.tsx`, `location/Location.tsx`, `src/ui/styles/parts.css`
 - **Fő lépések:** 1. kérés egyszer; 2. QR-kód és nyomtatás menübe; 3. 44 px-es gombok; 4. próba egy pultossal.
+- **Hátravan:** a próba egy valódi pultossal.
 
 #### P1-5. A pult nyitása és zárása feliratos, külön kapcsoló (kész)
 - **Probléma:** U6. A bezárás a beolvasás mellett áll, felirat nélkül.
@@ -948,7 +949,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `location/staff.tsx`, `bar/parts.tsx`
 - **Fő lépések:** 1. felirat; 2. szétválasztás; 3. megerősítés a futó foglalások számával.
 
-#### P1-6. Kezelés oldal a 13 fül helyett
+#### P1-6. Kezelés oldal a 13 fül helyett (kész)
 - **Probléma:** U7, N3
 - **Érintett oldal:** `/l/:id`, minden kezelői füllel
 - **Érintett komponens:** `LocationStaffTabs`, `useAdminParts`, `Tabs`

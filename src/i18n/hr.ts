@@ -194,8 +194,6 @@ export const hr: Record<BaseKey, string> = {
   bar_ball_back_gear: 'Oprema vraćena',
   bar_ball_lost_confirm: 'Označiti lopticu kao izgubljenu? Upisuje se igraču.',
   bar_ball_lost_confirm_gear: 'Označiti opremu kao izgubljenu? Upisuje se igraču.',
-  bar_balls: 'Izdane loptice',
-  bar_balls_gear: 'Izdana oprema',
   bar_not_staff: 'Nemaš pristup šanku ove lokacije. Može ti ga dati admin ili lokalni admin.',
   bar_scan_title: 'Stavi QR kod igrača pred kameru',
   bar_scan_no_camera: 'Kamera nije dostupna. Odobri zahtjev s popisa četveroznamenkastim kodom igrača.',

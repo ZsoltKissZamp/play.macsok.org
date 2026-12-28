@@ -131,6 +131,11 @@ export async function bookingAt(staff: Page, table: SeedTable): Promise<string> 
   const { location } = await call<BarRes>(staff, 'GET', `/bar/${LOCATION}`);
   return location.tables.find((x) => x.id === table.id)!.bookingId!;
 }
+/** Picks an action from a "⋯" menu; `of`: whose menu it is. */
+export async function pick(page: Page, of: string, action: string | RegExp) {
+  await page.getByRole('button', { name: `További műveletek: ${of}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: action }).click();
+}
 /** Given back, with the ball. */
 export async function giveBack(player: Page, staff: Page, table: SeedTable) {
   const id = await bookingAt(staff, table);

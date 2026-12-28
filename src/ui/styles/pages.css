@@ -23,11 +23,51 @@
 .rule-icon { font-size: 20px; flex: none; }
 
 /* ---------- bar ---------- */
-.bar-table.state-busy { border-top: 5px solid var(--danger); }
-.bar-table.state-free { border-top: 5px solid var(--ok); }
-.bar-table.state-offered { border-top: 5px solid var(--offer-line); }
-.bar-table.state-pending { border-top: 5px solid var(--warn); }
-.bar-table.state-locked, .bar-table.state-closed { border-top: 5px solid var(--muted); }
+/* What is to be done, then the tables, a line each; on a wide screen side by side. */
+.bar-work { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 900px) { .bar-work { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.bar-todo .list li.bar-ball { flex-direction: row; align-items: center; gap: 8px; }
+.bar-ball > :first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.bar-todo .btn { padding: 10px 12px; }
+.bar-tables > .row { margin: -8px 0; }
+.bar-tables ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bar-table { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 0 4px 10px; border-left: 5px solid var(--muted); }
+.bar-table + .bar-table { box-shadow: 0 -1px 0 var(--line); }
+.bar-table-what { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.bar-table-what .row { gap: 4px 8px; }
+.bar-table.state-busy { border-left-color: var(--danger); }
+.bar-table.state-free { border-left-color: var(--ok); }
+.bar-table.state-offered { border-left-color: var(--offer-line); }
+.bar-table.state-pending { border-left-color: var(--warn); }
+.nowrap-row { flex-wrap: nowrap; }
+/* "⋯" (Menu.tsx) */
+.menu { position: relative; flex: none; }
+.menu-btn { width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; }
+.menu-btn:hover, .menu-btn[aria-expanded="true"] { background: var(--neutral-soft); }
+.menu-list { position: absolute; right: 0; top: 100%; z-index: 8; min-width: 210px; max-width: calc(100vw - 48px); padding: 6px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+.menu-list.up { top: auto; bottom: 100%; }
+.menu-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font-weight: 550; text-align: left; cursor: pointer; }
+.menu-list button:hover, .menu-list button:focus { background: var(--neutral-soft); }
+.menu-list button:focus-visible { outline-offset: -2px; }
+.menu-list button:disabled { opacity: .45; cursor: default; }
+.menu-list .danger { color: var(--danger); }
+/* A location's management (Manage.tsx): the list, then one part; on a wide screen the list beside it. */
+.manage { scroll-margin-top: 72px; }
+.manage-nav { display: grid; gap: 14px; }
+.manage-nav ul { list-style: none; margin: 0; padding: 0; }
+.manage-nav a { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 8px 10px; margin: 0 -10px; border-radius: 8px; color: var(--text); text-decoration: none; }
+.manage-nav a:hover { background: var(--field-soft); }
+.manage-nav a[aria-current] { background: var(--accent-soft); }
+.manage-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.manage-part:focus { outline: none; }
+@media (max-width: 900px) { .manage-open .manage-nav { display: none; } }
+@media (min-width: 901px) {
+  .manage-nav { grid-template-columns: 1fr 1fr; align-items: start; }
+  .manage-open { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .manage-open .manage-nav { grid-template-columns: 1fr; }
+  .manage-open .manage-text, .manage-back { display: none; }
+  .manage-open .manage-nav a { min-height: 40px; }
+}
 /* A window over the page (Dialog.tsx). */
 .modal { position: fixed; inset: 0; z-index: 20; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; border: 0; overflow: auto; overscroll-behavior: contain; color: var(--text); }
 dialog::backdrop { background: rgba(0, 0, 0, .4); }
@@ -36,6 +76,18 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 /* ---------- admin ---------- */
 table.log { border-collapse: collapse; width: 100%; font-size: 14px; }
 table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+/* On a phone: when, where and what, and under it who. */
+.log-filter { display: none; }
+@media (max-width: 640px) {
+  .log-filter { display: flex; flex-wrap: wrap; justify-content: flex-start; text-align: left; }
+  .log-filters:not(.on) { display: none; }
+  table.log-of-place, .log-of-place tbody { display: block; }
+  .log-of-place tr { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  table.log-of-place td { padding: 0; border: 0; }
+  table.log-of-place td:empty { display: none; }
+  .log-of-place .log-what { flex: 1 1 40%; }
+  .log-of-place .log-who { flex: 1 0 100%; }
+}
 .qr { display: block; }
 
 .stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 340px)); gap: 16px; }
@@ -52,10 +104,10 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
 .sticker-rules { font-size: 18px; letter-spacing: 4px; }
 /* The stickers to print (QrStickers.tsx): only on paper. */
 .stickers.print-sheet { display: none; }
-/* A table's own code on its card, for who works the bar. */
-.table-qr { justify-content: space-between; }
+/* A table's own code, for who works the bar. */
+.table-qr { display: flex; justify-content: center; }
 .table-qr svg { border-radius: 6px; }
-.table-balls, .table-setup { border-top: 1px solid var(--line); padding-top: 8px; }
+.table-setup { border-top: 1px solid var(--line); padding-top: 8px; }
 
 @media print {
   .no-print { display: none !important; }
@@ -84,7 +136,6 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
 /* A location's name, and beside it the bar's buttons for who works it. */
 .loc-head { align-items: flex-start; }
 .bar-actions .bar-scan { flex: 1 1 auto; max-width: 420px; justify-content: center; }
-.bar-actions .btn-icon { min-height: 56px; min-width: 56px; }
 
 /* On or off, saved at once: the words, then the track with its knob. */
 .switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }

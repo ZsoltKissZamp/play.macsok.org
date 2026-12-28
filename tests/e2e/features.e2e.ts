@@ -1,6 +1,12 @@
 // What a location's admin switches: the ranking, the special hours, the utilisation.
+import type { Page } from '@playwright/test';
 import { call, expect, LOCATION, SLUG, test } from './fixtures';
 
+/** To a part of the management, by its list. */
+const part = async (page: Page, name: string) => {
+  await page.getByRole('tab', { name: /^Kezelés/ }).click();
+  await page.locator('.manage-nav').getByRole('link', { name: new RegExp(`^${name}`) }).click();
+};
 const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 test('the switches of a location, and what they bring', async ({ as }) => {
@@ -13,16 +19,18 @@ test('the switches of a location, and what they bring', async ({ as }) => {
   await admin.goto(`/#/l/${SLUG}?tab=features`);
   await admin.getByLabel('Ranglista').click();
   await expect(admin.getByLabel('Ranglista')).toBeChecked();
-  // The utilisation's tab comes and goes with its switch.
-  await expect(admin.getByRole('tab', { name: 'Kihasználtság' })).toBeVisible();
+  // The utilisation comes and goes in the management's list with its switch.
+  const usage = admin.locator('.manage-nav a', { hasText: 'Kihasználtság' });
+  await expect(usage).toHaveCount(1);
   await admin.getByLabel('Kihasználtság').click();
-  await expect(admin.getByRole('tab', { name: 'Kihasználtság' })).toHaveCount(0);
+  await expect(usage).toHaveCount(0);
   await admin.getByLabel('Kihasználtság').click();
-  await admin.getByRole('tab', { name: 'Kihasználtság' }).click();
+  await expect(usage).toHaveCount(1);
+  await part(admin, 'Kihasználtság');
   await expect(admin.getByRole('heading', { name: 'Kihasználtság' })).toBeVisible();
 
   // A tab hidden: nobody sees it, the local admin neither; switched on, it is back.
-  await admin.getByRole('tab', { name: 'Funkciók' }).click();
+  await part(admin, 'Funkciók');
   const intents = admin.locator('input[name=feat_intents]');
   await intents.click();
   await expect(admin.getByRole('tab', { name: /^Ki jön\?/ })).toHaveCount(0);
@@ -53,7 +61,7 @@ test('the switches of a location, and what they bring', async ({ as }) => {
   await expect(player.getByRole('heading', { name: 'Ranglista' })).toBeVisible();
 
   // A holiday: only once there are usual hours (the bar does not follow them here).
-  await admin.getByRole('tab', { name: 'Nyitvatartás' }).click();
+  await part(admin, 'Nyitvatartás');
   await expect(admin.getByText('Előbb add meg a szokásos nyitvatartást')).toBeVisible();
   const hours = { tz: 'Europe/Budapest', auto: false, days: Array.from({ length: 7 }, () => ({ open: 600, close: 1320 })) };
   await call(admin, 'PATCH', `/admin/locations/${LOCATION}`, { hours });

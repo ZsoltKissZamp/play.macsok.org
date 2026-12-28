@@ -66,8 +66,8 @@ test('at a darts board the texts are about the equipment, not a ball', async ({ 
   await bar.getByRole('button', { name: 'Jóváhagyom – felszerelés kiadva' }).click();
   await expect(player.locator('.ticket-ball')).toContainText('Nálad a felszerelés');
   await expect(player.locator('main')).not.toContainText(/labd/i);
-  // On the table's card: the gear out, to take back.
-  const out = bar.locator('.bar-table', { has: bar.getByRole('heading', { name, exact: true }) }).locator('.table-balls li');
+  // Among what is to be done: the gear out, to take back.
+  const out = bar.locator('.bar-todo li', { hasText: name });
   await expect(out).toBeVisible();
   await out.getByRole('button', { name: 'Felszerelés visszaadva' }).click();
   await expect(player.locator('.ticket-ball')).toHaveCount(0);

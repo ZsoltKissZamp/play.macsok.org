@@ -194,8 +194,6 @@ export const sk: Record<BaseKey, string> = {
   bar_ball_back_gear: 'Vybavenie vrátené',
   bar_ball_lost_confirm: 'Označiť loptičku ako stratenú? Zapíše sa to hráčovi do histórie.',
   bar_ball_lost_confirm_gear: 'Označiť vybavenie ako stratené? Zapíše sa to hráčovi do histórie.',
-  bar_balls: 'Vydané loptičky',
-  bar_balls_gear: 'Vydané vybavenie',
   bar_not_staff: 'K baru tohto miesta nemáš prístup. Môže ho udeliť admin alebo miestny správca.',
   bar_scan_title: 'Podrž QR kód hráča pred kamerou',
   bar_scan_no_camera: 'Kamera nie je dostupná. Schváľ žiadosť zo zoznamu 4-miestnym kódom hráča.',

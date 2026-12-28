@@ -152,7 +152,8 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await expect(main.locator('a.tile').first()).toContainText('A saját helyszíned');
   await main.locator('a.tile').first().click();
   await expect(owner).toHaveURL(/\/l\/klara-klubja/);
-  await main.getByRole('tab', { name: 'Adatok' }).click();
+  await main.getByRole('tab', { name: 'Kezelés' }).click();
+  await main.getByRole('link', { name: /^Adatok/ }).click();
   await main.getByRole('button', { name: 'Helyszín törlése' }).click();
   await main.getByRole('tab', { name: 'Helyszínek' }).click();
   await expect(main.getByRole('link', { name: /Saját helyszín létrehozása/ })).toBeVisible();
@@ -204,9 +205,13 @@ test('a location’s tables and their details, its staff and settings', async ({
   const admin = await as('admin');
   const { location } = await call<AdminLocationRes>(admin, 'POST', '/admin/locations', { name: 'Próba Terem', address: 'Próba tér 1.', public: false, sports: [{ sport: 'foosball', count: 1 }] });
   answer(admin, 'Bal szélső');
-  await admin.goto(`/#/admin/l/${location.id}?tab=tables`);
-  const panel = admin.locator('.tab-panel:visible');
+  await admin.goto(`/#/admin/l/${location.id}?tab=setup`);
+  const panel = admin.locator('.manage-part:visible');
   const tables = panel.locator('.grid > .card');
+  const part = async (name: string) => {
+    await admin.locator('.manage-back:visible').click();
+    await admin.locator('.manage-nav').getByRole('link', { name: new RegExp(`^${name}`) }).click();
+  };
   await panel.locator('input[name=newTable]').fill('Pingpong');
   await panel.locator('form.form-row select[name=sport]').selectOption('table_tennis');
   await panel.getByRole('button', { name: 'Asztal hozzáadása' }).click();
@@ -245,7 +250,7 @@ test('a location’s tables and their details, its staff and settings', async ({
   await form.getByRole('button', { name: 'Mégse' }).click();
   await expect(one).toContainText(model);
 
-  await admin.getByRole('tab', { name: 'Munkatársak' }).click();
+  await part('Munkatársak');
   const bar = panel.locator('.card', { has: admin.getByRole('heading', { name: 'Pultosok' }) });
   await expect(bar).toContainText('Ennek a helyszínnek nincs pultosa.');
   await bar.locator('input[name=barEmail]').fill('nincs-ilyen@example.com');
@@ -263,7 +268,7 @@ test('a location’s tables and their details, its staff and settings', async ({
   await managers.locator('li').getByRole('button', { name: 'Eltávolítás' }).click();
   await expect(managers.locator('li')).toHaveCount(0);
 
-  await admin.getByRole('tab', { name: 'Szabályok' }).or(admin.locator('[role=tab]', { hasText: /^Beállítások/ })).first().click();
+  await part('Szabályok');
   await panel.locator('input[name=confirmMin]').fill('7');
   await panel.getByRole('button', { name: 'Mentés' }).click();
   await expect.poll(async () => (await call<AdminLocationRes>(admin, 'GET', `/admin/locations/${location.id}`)).location.settings.confirmMin).toBe(7);
@@ -279,6 +284,7 @@ test('the log and the utilisation show what was booked; where the users came fro
   await admin.goto(`/#/admin/l/${SLUG}?tab=log`);
   const panel = admin.locator('.tab-panel:visible');
   await expect(panel.locator('tr', { hasText: 'Felhasználó' }).first()).toContainText(table.name);
+  await panel.getByRole('button', { name: /^Szűrés/ }).click();
   await panel.locator('select[name=tableId]').selectOption({ label: 'Asztal 3' });
   await expect(panel.locator('tr', { hasText: 'Asztal 2' })).toHaveCount(0);
   await panel.locator('input[name=from]').fill('2020-01-01');

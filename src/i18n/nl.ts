@@ -194,8 +194,6 @@ export const nl: Record<BaseKey, string> = {
   bar_ball_back_gear: 'Materiaal terug',
   bar_ball_lost_confirm: 'De bal als kwijt markeren? Dit komt in het dossier van de speler.',
   bar_ball_lost_confirm_gear: 'Het materiaal als kwijt markeren? Dit komt in het dossier van de speler.',
-  bar_balls: 'Uitgegeven ballen',
-  bar_balls_gear: 'Uitgegeven materiaal',
   bar_not_staff: 'Je hebt geen bartoegang voor deze locatie. Een admin of de lokale beheerder kan die geven.',
   bar_scan_title: 'Houd de QR-code van de speler voor de camera',
   bar_scan_no_camera: 'De camera is niet beschikbaar. Keur het verzoek goed in de lijst met de 4-cijferige code van de speler.',

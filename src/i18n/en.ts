@@ -194,8 +194,6 @@ export const en: Record<BaseKey, string> = {
   bar_ball_back_gear: 'Equipment returned',
   bar_ball_lost_confirm: 'Mark the ball as lost? This goes on the player’s record.',
   bar_ball_lost_confirm_gear: 'Mark the equipment as lost? This goes on the player’s record.',
-  bar_balls: 'Balls out',
-  bar_balls_gear: 'Equipment out',
   bar_not_staff: 'You have no bar access for this location. An admin or the local admin can give it.',
   bar_scan_title: 'Hold the player’s QR code in front of the camera',
   bar_scan_no_camera: 'The camera is not available. Approve the request from the list with the player’s 4-digit code.',

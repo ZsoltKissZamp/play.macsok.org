@@ -241,11 +241,18 @@ test('a local admin’s doubles event, where one entry is enough', async ({ as }
 
 test('a half-filled form on the location’s admin page survives a look at another tab', async ({ as }) => {
   const page = await as('admin');
-  await page.goto(`/#/admin/l/${SLUG}?tab=tables`);
+  await page.goto(`/#/admin/l/${SLUG}?tab=manage`);
+  const part = (name: RegExp) => page.locator('.manage-nav').getByRole('link', { name }).click();
+  await part(/^Asztalok beállítása/);
   await page.locator('input[name=newTable]').fill('Asztal 4');
   await page.getByRole('tab', { name: /^Ki jön\?/ }).click();
   await expect(page.locator('input[name=newTable]')).toBeHidden();
-  await page.getByRole('tab', { name: 'Asztalok' }).click();
+  await page.getByRole('tab', { name: /^Kezelés/ }).click();
+  await part(/^Nyitvatartás/);
+  // Back, by the browser too, is the list, at the part one was in.
+  await page.goBack();
+  await expect(page.locator('[data-part=hours]')).toBeFocused();
+  await part(/^Asztalok beállítása/);
   await expect(page.locator('input[name=newTable]')).toHaveValue('Asztal 4');
 });
 

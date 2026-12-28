@@ -1,7 +1,7 @@
 // The bar's screen: a request turned down, a scanned code, a lost ball, a locked table, closing.
 import type { Page } from '@playwright/test';
 import type { TableRes } from '../../shared/api';
-import { call, expect, giveBack, inHours, LOCATION, playing, sayYes, seedTable, SLUG, test, tournamentEvent, type SeedTable } from './fixtures';
+import { call, expect, giveBack, inHours, LOCATION, pick, playing, sayYes, seedTable, SLUG, test, tournamentEvent, type SeedTable } from './fixtures';
 
 const ask = async (player: Page, table: SeedTable, extra = {}) =>
   (await call<TableRes>(player, 'POST', `/t/${table.qrToken}/book`, { minutes: 30, conditionOk: true, ...extra })).table.mine!.pending!;
@@ -64,8 +64,8 @@ test('the player’s code, opened with a phone’s own camera: the bar approves,
   await dialog(bar).getByRole('button', { name: 'Elutasítom' }).click();
   await dialog(bar).getByRole('button', { name: 'Elutasítom' }).click();
   await expect(dialog(bar)).toHaveCount(0);
-  await expect(tile(bar, table.name).getByRole('button', { name: /Asztal zárolása/ })).toBeVisible();
-  await expect(bar.locator('main')).not.toContainText('Jóváhagyásra vár');
+  await expect(tile(bar, table.name)).toContainText('Szabad');
+  await expect(bar.locator('.bar-todo')).not.toContainText('Játékos');
 });
 
 test('a booking ended by the bar, its ball lost', async ({ as }) => {
@@ -76,13 +76,15 @@ test('a booking ended by the bar, its ball lost', async ({ as }) => {
   const bar = await as('pult');
   const asked = sayYes(bar);
   await bar.goto(`/#/bar/${SLUG}`);
-  await tile(bar, table.name).getByRole('button', { name: 'Foglalás lezárása' }).click();
+  await pick(bar, table.name, 'Foglalás lezárása');
   expect(asked).toEqual(['Lezárod Felhasználó foglalását?']);
-  await expect(tile(bar, table.name).getByRole('button', { name: 'Foglalás lezárása' })).toHaveCount(0);
-  // The ball is still out: on the table's card.
-  const out = tile(bar, table.name).locator('.table-balls li', { hasText: 'Felhasználó' });
+  await expect(tile(bar, table.name)).toContainText('Szabad');
+  // The ball is still out: among what is to be done. Lost is not beside "back", but in its menu.
+  const out = bar.locator('.bar-todo li', { hasText: 'Felhasználó' });
   await expect(out).toContainText('kint');
-  await out.getByRole('button', { name: 'Elveszett' }).click();
+  await expect(out.getByRole('button', { name: 'Labda visszaadva' })).toBeVisible();
+  await expect(out.getByText('Elveszett')).toHaveCount(0);
+  await pick(bar, `Felhasználó, ${table.name}`, 'Elveszett');
   await expect(out).toHaveCount(0);
   expect(asked.at(-1)).toContain('Biztosan elveszettnek jelölöd');
 });
@@ -95,7 +97,7 @@ test('a table locked for half an hour, then unlocked; the bar closed and opened'
   const bar = await as('pult');
   const asked = sayYes(bar);
   await bar.goto(`/#/bar/${SLUG}`);
-  await tile(bar, table.name).getByRole('button', { name: /Asztal zárolása/ }).click();
+  await pick(bar, table.name, /Asztal zárolása/);
   await dialog(bar).locator('select[name=reason]').selectOption({ label: 'Takarítás' });
   await dialog(bar).locator('select[name=minutes]').selectOption('30');
   await dialog(bar).locator('input[name=note]').fill('Kiömlött az ital');
@@ -143,4 +145,36 @@ test('without a camera the scanner says how to go on; no right to a bar', async 
   const guest = await as('guest');
   await guest.goto(`/#/bar/${SLUG}`);
   await expect(guest.locator('main')).toContainText('Pult belépés');
+});
+
+test('on a phone the work and the three tables fit on the screen; the menus from the keyboard', async ({ as }) => {
+  const admin = await as('admin');
+  const [one, two] = [await seedTable(admin, 'dev-t1'), await seedTable(admin, 'dev-t2')];
+  const [plays, asks] = [await as('jatekos'), await as('user')];
+  await playing(plays, admin, one);
+  await ask(asks, two);
+  const bar = await as('pult');
+  await bar.setViewportSize({ width: 390, height: 844 });
+  await bar.goto(`/#/l/${SLUG}`);
+  await expect(bar.locator('.bar-todo li')).toHaveCount(2);
+  await expect(bar.locator('.bar-table')).toHaveCount(3);
+  expect(await bar.locator('.bar-table').last().evaluate((x) => x.getBoundingClientRect().bottom + scrollY)).toBeLessThanOrEqual(844);
+
+  const button = bar.getByRole('button', { name: `További műveletek: ${one.name}`, exact: true });
+  const item = (name: string) => bar.getByRole('menuitem', { name });
+  await button.focus();
+  await bar.keyboard.press('Enter');
+  await expect(item('Asztal zárolása')).toBeFocused();
+  await bar.keyboard.press('ArrowUp');
+  await expect(item('Foglalás lezárása')).toBeFocused();
+  await bar.keyboard.press('Escape');
+  await expect(bar.getByRole('menu')).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await bar.keyboard.press('Enter');
+  await bar.keyboard.press('Enter');
+  await expect(dialog(bar)).toHaveAccessibleName(`Asztal zárolása – ${one.name}`);
+  await bar.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+  await call(asks, 'DELETE', `/t/${two.qrToken}/book`);
+  await giveBack(plays, admin, one);
 });

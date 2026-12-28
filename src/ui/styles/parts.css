@@ -96,7 +96,6 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .loc-user-who { min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; overflow-wrap: anywhere; }
 .loc-user-ban { margin-top: 2px; }
 /* An admin's location card: the name alone on top (room left for the arrow), the states together at the bottom. */
-.table-actions { justify-content: flex-end; }
 
 /* ---------- the admin's user list: filter chips and sort ---------- */
 .user-tools { align-items: center; gap: 10px; }
@@ -195,7 +194,12 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 /* tabs (Tabs.tsx) */
 .tabs { position: relative; display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
+/* There are more that way. */
+.tabs.more-right { mask-image: linear-gradient(to left, transparent, #000 40px); }
+.tabs.more-left { mask-image: linear-gradient(to right, transparent, #000 40px); }
+.tabs.more-left.more-right { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 .tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 600; cursor: pointer; }
+@media (max-width: 520px) { .tabs { gap: 0; } .tabs button { gap: 4px; padding: 8px; font-size: 15px; } }
 .tabs button:hover { color: var(--text); }
 .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 8px; }

@@ -194,8 +194,6 @@ export const ro: Record<BaseKey, string> = {
   bar_ball_back_gear: 'Echipament returnat',
   bar_ball_lost_confirm: 'Marchezi mingea ca pierdută? Se trece pe numele jucătorului.',
   bar_ball_lost_confirm_gear: 'Marchezi echipamentul ca pierdut? Se trece pe numele jucătorului.',
-  bar_balls: 'Mingi date',
-  bar_balls_gear: 'Echipament dat',
   bar_not_staff: 'Nu ai acces la barul acestei locații. Ți-l poate da un admin sau administratorul local.',
   bar_scan_title: 'Ține codul QR al jucătorului în fața camerei',
   bar_scan_no_camera: 'Camera nu este disponibilă. Aprobă cererea din listă cu codul de 4 cifre al jucătorului.',

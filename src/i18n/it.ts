@@ -194,8 +194,6 @@ export const it: Record<BaseKey, string> = {
   bar_ball_back_gear: 'Attrezzatura restituita',
   bar_ball_lost_confirm: 'Segnare la pallina come persa? Finisce nello storico del giocatore.',
   bar_ball_lost_confirm_gear: 'Segnare l’attrezzatura come persa? Finisce nello storico del giocatore.',
-  bar_balls: 'Palline fuori',
-  bar_balls_gear: 'Attrezzatura fuori',
   bar_not_staff: 'Non hai accesso al bancone di questo locale. Può dartelo un amministratore o l\'amministratore locale.',
   bar_scan_title: 'Inquadra il codice QR del giocatore con la fotocamera',
   bar_scan_no_camera: 'La fotocamera non è disponibile. Approva la richiesta dall’elenco con il codice a 4 cifre del giocatore.',

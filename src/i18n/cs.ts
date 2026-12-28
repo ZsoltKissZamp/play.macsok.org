@@ -194,8 +194,6 @@ export const cs: Record<BaseKey, string> = {
   bar_ball_back_gear: 'Vybavení vráceno',
   bar_ball_lost_confirm: 'Označit míček jako ztracený? Zapíše se to hráči do historie.',
   bar_ball_lost_confirm_gear: 'Označit vybavení jako ztracené? Zapíše se to hráči do historie.',
-  bar_balls: 'Vydané míčky',
-  bar_balls_gear: 'Vydané vybavení',
   bar_not_staff: 'K baru tohoto místa nemáš přístup. Může ho udělit admin nebo místní správce.',
   bar_scan_title: 'Podrž QR kód hráče před kamerou',
   bar_scan_no_camera: 'Kamera není dostupná. Schval žádost ze seznamu 4místným kódem hráče.',

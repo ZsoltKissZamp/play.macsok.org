@@ -206,8 +206,6 @@ export const hu = {
   bar_ball_back_gear: 'Felszerelés visszaadva',
   bar_ball_lost_confirm: 'Biztosan elveszettnek jelölöd a labdát? Ez a játékos nevéhez kerül.',
   bar_ball_lost_confirm_gear: 'Biztosan elveszettnek jelölöd a felszerelést? Ez a játékos nevéhez kerül.',
-  bar_balls: 'Kint lévő labdák',
-  bar_balls_gear: 'Kint lévő felszerelés',
   bar_not_staff: 'Ehhez a helyszínhez nincs pult-jogod. Az admin vagy a helyszín-admin adhatja meg.',
   bar_scan_title: 'Tartsd a kamera elé a játékos QR-kódját',
   bar_scan_no_camera: 'A kamera nem érhető el. Hagyd jóvá a kérést a listából, a játékos 4 jegyű kódjával.',

@@ -1,6 +1,6 @@
 // Every page opens for the people it is for: no "not found", no crash, nothing wider than the phone.
 import type { TournamentRes } from '../../shared/api';
-import { call, expect, LOCATION, SLUG, inHours, test, tournamentEvent, type Who } from './fixtures';
+import { call, expect, LOCATION, pick, SLUG, inHours, test, tournamentEvent, type Who } from './fixtures';
 
 const PAGES: Record<Who, string[]> = {
   guest: ['/', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/login', '/register', '/forgot', '/terms', '/privacy', '/rules', '/?tab=locations'],
@@ -25,6 +25,10 @@ const PAGES: Record<Who, string[]> = {
     '/?tab=types',
     '/?tab=signups',
     `/l/${SLUG}`,
+    `/l/${SLUG}?tab=manage`,
+    `/l/${SLUG}?tab=setup`,
+    `/l/${SLUG}?tab=usage`,
+    `/l/${SLUG}?tab=reports`,
     `/l/${SLUG}?tab=details`,
     `/l/${SLUG}?tab=staff`,
     `/l/${SLUG}?tab=hours`,
@@ -68,30 +72,34 @@ for (const who of Object.keys(PAGES) as Who[])
 test('the pages that became tabs: their old addresses, and only the stickers are printed', async ({ as }) => {
   const page = await as('admin');
   const tab = page.locator('[role=tab][aria-selected=true]');
-  for (const [path, name] of [
+  for (const [path, name, part] of [
     ['/admin', 'Helyszínek'],
     ['/admin?tab=types', 'Sportágak'],
     ['/admin/users', 'Felhasználók'],
     ['/admin/feedback', 'Visszajelzések'],
     ['/manage', 'Helyszínek'],
-    [`/admin/l/${SLUG}`, 'Adatok'],
+    [`/admin/l/${SLUG}`, 'Kezelés', 'Adatok'],
     [`/admin/l/${SLUG}?tab=tables`, 'Asztalok'],
-    [`/admin/l/${SLUG}?tab=log`, 'Napló'],
+    [`/admin/l/${SLUG}?tab=log`, 'Kezelés', 'Napló'],
     [`/admin/l/${SLUG}/qr`, 'Asztalok'],
-    [`/l/${SLUG}/photos`, 'Képek'],
+    [`/l/${SLUG}/photos`, 'Kezelés', 'Képek'],
     [`/bar/${SLUG}`, 'Asztalok'],
-    [`/bar/${SLUG}?tab=reports`, 'Hibajelzések'],
+    [`/bar/${SLUG}?tab=reports`, 'Kezelés', 'Hibajelzések'],
     [`/bar/${SLUG}/qr`, 'Asztalok'],
   ]) {
     await page.goto(`/#${path}`);
     await expect(tab).toContainText(name);
+    // A part of the management, by the address it had as a tab.
+    if (part) await expect(page.locator('.manage-part:visible')).toHaveAccessibleName(new RegExp(`^${part}`));
   }
-  // Each table's code on its card; printed, one sticker or all of them, and nothing else.
+  // Each table's code from its menu; printed, one sticker or all of them, and nothing else.
   await page.getByRole('tab', { name: /^Asztalok/ }).click();
-  await expect(page.locator('.bar-table .table-qr .qr').first()).toBeVisible();
   await page.evaluate(() => (window.print = () => undefined));
   await expect(page.locator('.sticker')).toHaveCount(0);
-  await page.locator('.bar-table').first().locator('.table-qr').getByRole('button', { name: /^Nyomtatás/ }).click();
+  await pick(page, 'Asztal 1', 'QR-kód és adatok');
+  const code = page.getByRole('dialog', { name: 'Asztal 1' });
+  await expect(code.locator('.qr')).toBeVisible();
+  await code.getByRole('button', { name: /^Nyomtatás/ }).click();
   await expect(page.locator('.print-sheet .sticker')).toHaveCount(1);
   await expect(page.locator('.print-sheet')).toBeHidden(); // on the screen
   await page.emulateMedia({ media: 'print' });
@@ -100,7 +108,8 @@ test('the pages that became tabs: their old addresses, and only the stickers are
   await page.emulateMedia({ media: 'screen' });
   await page.evaluate(() => dispatchEvent(new Event('afterprint')));
   await expect(page.locator('.print-sheet')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Nyomtatás: QR-matricák' }).click();
+  await code.getByRole('button', { name: 'Bezár' }).click();
+  await pick(page, 'Asztalok', 'Nyomtatás: QR-matricák');
   expect(await page.locator('.print-sheet .sticker').count()).toBeGreaterThan(1);
 });
 
@@ -155,7 +164,7 @@ test('a location’s page: the bar’s and the setup’s tabs for who may use th
     // Beside the name, the bar's buttons; on the tables, their controls: for who works the bar.
     const works = who === 'jatekos' ? 0 : 1;
     await expect(page.locator('.loc-head').getByRole('switch', { name: 'Pult nyitva' })).toHaveCount(works);
-    const controls = main.locator('.bar-table').getByRole('button', { name: /Asztal zárolása|Feloldás/ });
+    const controls = main.locator('.bar-table').getByRole('button', { name: /^További műveletek/ });
     if (works) await expect(controls.first()).toBeVisible();
     else await expect(controls).toHaveCount(0);
     return main.getByRole('tab');
@@ -164,11 +173,19 @@ test('a location’s page: the bar’s and the setup’s tabs for who may use th
   await expect(await tabsOf('jatekos')).toHaveText(['Asztalok', /^Ki jön\?/, 'Események']);
   const bar = [/^Asztalok/, /^Ki jön\?/, 'Események', /^Hibajelzések/];
   await expect(await tabsOf('pult')).toHaveText([...bar, 'Képek']);
-  // The switches last: what is on there, which tabs are shown.
-  const setup = ['Képek', 'Adatok', 'Munkatársak', 'Nyitvatartás', 'Szabályok', 'Kihasználtság', 'Látogatók', 'Napló', 'Funkciók'];
+  // The setup's addresses open nothing for the bar: it lands on the tables.
+  const pult = await as('pult');
+  await pult.goto(`/#/l/${SLUG}?tab=hours`);
+  await expect(pult.getByRole('tab', { name: /^Asztalok/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(pult.locator('.manage')).toHaveCount(0);
+  // Who manages it: all the rest in one tab, a list with a word on each.
   const admin = await tabsOf('admin');
-  await expect(admin).toContainText([...bar, ...setup]);
-  await expect(admin.last()).toHaveText('Funkciók');
+  await expect(admin).toHaveText([/^Asztalok/, /^Ki jön\?/, 'Események', /^Kezelés/]);
+  await admin.last().click();
+  await expect(admin.page().locator('.manage-nav a .manage-name')).toHaveText([
+    /^Hibajelzések/, 'Napló', 'Látogatók', 'Kihasználtság',
+    'Adatok', 'Nyitvatartás', 'Szabályok', 'Asztalok beállítása', 'Képek', 'Munkatársak', 'Funkciók',
+  ]);
 });
 
 test('a location that does not exist is said so', async ({ as }) => {

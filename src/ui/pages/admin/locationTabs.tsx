@@ -1,4 +1,4 @@
-// One location's setup on its page: on its tables' cards and in tabs. For its local admin, and for the
+// One location's setup on its page: the parts of its management (../location/Manage.tsx). For its local admin, and for the
 // admins with their own parts.
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -26,7 +26,7 @@ export interface AdminParts {
   data: AdminLocationRes | null;
   /** Above the tabs: its official state, a failed change. */
   top: ReactNode;
-  /** On a table's card: its details, renaming, switching off, a new QR code. */
+  /** On a table's card in the setup: its details, renaming, switching off, a new QR code. */
   table: (id: string) => ReactNode;
   /** Under the tables: a new one; the sports asked for. */
   tablesEnd: ReactNode;
@@ -83,11 +83,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
     if (!tb) return null;
     return (
       <div className="stack table-setup">
-        <div className="row">
-          {!tb.active && <span className="badge">{t('admin_inactive')}</span>}
-          {tb.model && <span className="muted small">{tb.model}</span>}
-          {tb.equipment && <span className="muted small">{tb.equipment.map((x) => `${x.count}× ${x.name}`).join(', ')}</span>}
-        </div>
+        {!tb.active && <span className="badge self-start">{t('admin_inactive')}</span>}
         <div className="row">
           <button className="btn btn-sm btn-ghost" aria-expanded={editing === tb.id} onClick={() => setEditing(editing === tb.id ? null : tb.id)}>
             {t('tbl_details')}

@@ -194,8 +194,6 @@ export const sl: Record<BaseKey, string> = {
   bar_ball_back_gear: 'Oprema vrnjena',
   bar_ball_lost_confirm: 'Želiš žogico označiti kot izgubljeno? Zapiše se igralcu.',
   bar_ball_lost_confirm_gear: 'Želiš opremo označiti kot izgubljeno? Zapiše se igralcu.',
-  bar_balls: 'Izdane žogice',
-  bar_balls_gear: 'Izdana oprema',
   bar_not_staff: 'Nimaš dostopa do šanka te lokacije. Lahko ti ga da admin ali lokalni admin.',
   bar_scan_title: 'Kodo QR igralca podrži pred kamero',
   bar_scan_no_camera: 'Kamera ni na voljo. Zahtevo odobri s seznama s štirimestno kodo igralca.',

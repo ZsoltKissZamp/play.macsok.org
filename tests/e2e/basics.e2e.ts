@@ -148,4 +148,6 @@ test('a result entered from the keyboard alone, in the list and on the bracket; 
   await expect(editor).toHaveCount(0);
   await expect(box).toBeFocused();
   await page.goto(`/#/l/${SLUG}`);
+  // No match left to play: the strip of the tests after this one would show it.
+  await call(page, 'DELETE', `/events/${id}/tournaments/${cup}`);
 });

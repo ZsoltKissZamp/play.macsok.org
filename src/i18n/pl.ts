@@ -194,8 +194,6 @@ export const pl: Record<BaseKey, string> = {
   bar_ball_back_gear: 'Sprzęt zwrócony',
   bar_ball_lost_confirm: 'Oznaczyć piłkę jako zgubioną? Trafi to do historii gracza.',
   bar_ball_lost_confirm_gear: 'Oznaczyć sprzęt jako zgubiony? Trafi to do historii gracza.',
-  bar_balls: 'Wydane piłki',
-  bar_balls_gear: 'Wydany sprzęt',
   bar_not_staff: 'Nie masz dostępu do baru w tym lokalu. Może go nadać administrator lub lokalny administrator.',
   bar_scan_title: 'Przytrzymaj kod QR gracza przed kamerą',
   bar_scan_no_camera: 'Kamera jest niedostępna. Zatwierdź prośbę z listy 4-cyfrowym kodem gracza.',

@@ -24,10 +24,12 @@ function fmtWhen(t: T, at: number, tz: string, now: number) {
 }
 
 /** Whether the bar is open, and what comes next by the opening hours. */
-export function BarAlert({ loc }: { loc: LocationView }) {
+export function BarAlert({ loc, bySwitch = false }: { loc: LocationView; bySwitch?: boolean }) {
   const t = useT();
   const now = useNow(60_000);
   const next = loc.hours?.next;
+  // Beside the bar's own switch "open" is said already; when it closes is not.
+  if (bySwitch && loc.barOpen && (!next || next.open)) return null;
   return (
     <div className={`alert ${loc.barOpen ? 'alert-ok' : 'alert-warn'}`}>
       {loc.barOpen ? t('bar_open') : t('bar_closed')}
