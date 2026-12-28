@@ -24,7 +24,7 @@ import { BackLink, Card, ErrorBox, Loading, SportLabel, Steps, useSports } from 
 import { fmtDateTime, fmtDuration, fmtTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
-import { SettingsForm, settingsSummary } from '../../tournament';
+import { SettingsForm, settingsSummary, TablePicker } from '../../tournament';
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -411,17 +411,11 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
           <div className="tn-cols">
             {!ev.cup && (<Card>
               <h2>{t('tn_wiz_tables')}</h2>
-              <div className="people">
-                {tablesAll.filter((x) => x.sport === sport).map((x) => (
-                  <button
-                    key={x.id}
-                    className={`chip ${tableIds.includes(x.id) ? 'on' : ''}`}
-                    onClick={() => setTableIds((ids) => (ids.includes(x.id) ? ids.filter((y) => y !== x.id) : [...ids, x.id]))}
-                  >
-                    {x.name}
-                  </button>
-                ))}
-              </div>
+              <TablePicker
+                tables={tablesAll.filter((x) => x.sport === sport).map((x) => ({ ...x, held: ev.tables.some((y) => y.id === x.id) }))}
+                value={tableIds}
+                onChange={setTableIds}
+              />
               <p className="muted small">
                 {t('tn_tables_hint', { matches: perRound, tables: tableIds.length })}
                 {waiting > 0 ? ` ${t('tn_tables_wait', { n: waiting })}` : ''}

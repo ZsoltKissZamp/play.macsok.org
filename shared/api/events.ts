@@ -137,8 +137,8 @@ export interface TournamentSummary {
 export interface TournamentRes {
   tournament: Tournament;
   event: { id: Id; name: string; locationId: Id; status: EventStatus; cup?: CupView };
-  /** Names of the location's tables (the matches name them). */
-  tables: Array<{ id: Id; name: string; sport: Sport; active: boolean }>;
+  /** The location's tables (the matches name them). `held`: one of the event's own. */
+  tables: Array<{ id: Id; name: string; sport: Sport; active: boolean; held: boolean }>;
   canManage: boolean;
   /** Who entered what (shown at the matches). */
   reports: Array<Pick<MatchReport, 'matchId' | 'side' | 'name' | 'sets' | 'at'> & { staff: boolean }>;

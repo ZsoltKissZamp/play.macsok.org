@@ -13,7 +13,7 @@ import { useT } from '../../../i18n';
 import { PlayQueue } from '../../components/PlayQueue';
 import { BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
-import { Bracket, RoundList, sideName, StandingsTable, tournamentSummary } from '../../tournament';
+import { Bracket, RoundList, sideName, StandingsTable, TablePicker, tournamentSummary } from '../../tournament';
 import { CupOver, PastLogin } from '../event';
 import { fmtSets, lastOf, MyMatchCard } from './MyMatchCard';
 
@@ -256,23 +256,12 @@ export function TournamentPage() {
         </div>
       )}
       {showTables && canManage && running && (
-        <div className="people">
-          {tables
-            .filter((x) => x.active && (x.sport === (tn.sport ?? 'foosball') || tn.tableIds.includes(x.id)))
-            .map((x) => {
-              const on = tn.tableIds.includes(x.id);
-              return (
-                <button
-                  key={x.id}
-                  className={`chip ${on ? 'on' : ''}`}
-                  disabled={act.busy}
-                  onClick={() => step('tables', { tableIds: on ? tn.tableIds.filter((y) => y !== x.id) : [...tn.tableIds, x.id] })}
-                >
-                  {x.name}
-                </button>
-              );
-            })}
-        </div>
+        <TablePicker
+          tables={tables.filter((x) => x.active && (x.sport === (tn.sport ?? 'foosball') || tn.tableIds.includes(x.id)))}
+          value={tn.tableIds}
+          disabled={act.busy}
+          onChange={(tableIds) => step('tables', { tableIds })}
+        />
       )}
 
       <ErrorBox error={act.error} params={act.params} />

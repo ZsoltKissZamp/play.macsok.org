@@ -50,15 +50,15 @@ export async function call<T = unknown>(page: Page, method: 'GET' | 'POST' | 'PA
 /** A start an hour or more ahead, on a whole hour; events of different tests do not meet. */
 export const inHours = (n: number) => (Math.floor(Date.now() / 3_600_000) + n) * 3_600_000;
 
-/** A published tournament event with the four seeded people signed up. */
-export async function tournamentEvent(admin: Page, name: string, startsAt: number): Promise<string> {
+/** A published tournament event with the four seeded people signed up; it holds `tableIds`. */
+export async function tournamentEvent(admin: Page, name: string, startsAt: number, tableIds: string[] = []): Promise<string> {
   const { event } = await call<{ event: { id: string } }>(admin, 'POST', '/events', {
     locationId: LOCATION,
     type: 'tournament',
     name,
     startsAt,
     endsAt: startsAt + 3 * 3_600_000,
-    tableIds: [],
+    tableIds,
     setupMin: 0,
     capacity: null,
     teamForm: 'single',

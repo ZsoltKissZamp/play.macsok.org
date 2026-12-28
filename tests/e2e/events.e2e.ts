@@ -66,6 +66,34 @@ test('a table tennis tournament: its own tables, rules and sets two points ahead
   await call(page, 'PATCH', `/admin/locations/${LOCATION}/tables/${table}`, { active: false });
 });
 
+test('the tournament’s tables: the event’s own first, the others apart, in the wizard and while it runs', async ({ as }) => {
+  const page = await as('admin');
+  const id = await tournamentEvent(page, 'Asztalos kupa', inHours(68), ['dev-t1', 'dev-t2']);
+  await page.goto(`/#/e/${id}/tournament/new`);
+  const next = page.getByRole('button', { name: /Tovább/ });
+  await next.click();
+  await page.locator('.mode', { hasText: 'Körmérkőzés' }).first().click();
+  await next.click();
+  const held = page.getByRole('group', { name: 'Az eseményhez lefoglalva' });
+  const others = page.getByRole('group', { name: 'Többi asztal' });
+  // The event's own are chosen; the other one is there, with what to know about it.
+  await expect(held.locator('.chip.on')).toHaveText(['Asztal 1', 'Asztal 2']);
+  await expect(others.locator('.chip')).toHaveText(['Asztal 3']);
+  await expect(others.locator('.chip.on')).toHaveCount(0);
+  await expect(others).toContainText('az esemény nem foglalja le');
+  await held.getByRole('button', { name: 'Asztal 2' }).click();
+  await page.getByRole('button', { name: /Verseny indítása/ }).click();
+
+  await page.getByRole('button', { name: 'Asztalok (1)' }).click();
+  await expect(held.locator('.chip')).toHaveText(['Asztal 1', 'Asztal 2']);
+  await expect(held.locator('.chip.on')).toHaveText(['Asztal 1']);
+  await others.getByRole('button', { name: 'Asztal 3' }).click();
+  await expect(page.getByRole('button', { name: 'Asztalok (2)' })).toBeVisible();
+  await expect(others.locator('.chip.on')).toHaveText(['Asztal 3']);
+  // Its tables are not held any more: not in the way of the other tests.
+  await call(page, 'PATCH', `/events/${id}`, { status: 'cancelled' });
+});
+
 test('a tournament from the wizard to its first result', async ({ as }) => {
   const page = await as('admin');
   const id = await tournamentEvent(page, 'Lépéses kupa', inHours(20));

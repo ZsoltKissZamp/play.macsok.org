@@ -94,7 +94,13 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
       tournament: E.tournamentOf(ev, tid),
       event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status, cup: C.cupView(ev, doc, now()) },
       // A booking's tournament has the booked table only.
-      tables: doc.tables.map((t) => ({ id: t.id, name: t.name, sport: sportOf(t), active: t.active && (!ev.booking || t.id === ev.booking.tableId) })),
+      tables: doc.tables.map((t) => ({
+        id: t.id,
+        name: t.name,
+        sport: sportOf(t),
+        active: t.active && (!ev.booking || t.id === ev.booking.tableId),
+        held: ev.tableIds.includes(t.id),
+      })),
       canManage: runsEvent(u, ev, doc),
       reports: E.reportsOf(ev, tid).map((r) => ({ matchId: r.matchId, side: r.side, name: r.name, sets: r.sets, at: r.at, staff: r.side === null })),
       disputes: E.disputedMatches(ev, tid),
