@@ -1,6 +1,6 @@
-// The lists of events: on the home, location, bar and admin pages (ahead, past, a new one), and one's own.
+// The lists of events: on their own page and on a location's (ahead, one's own, past, a new one).
 import { type ReactNode, useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { NowView, PlayEventSummary } from '../../../../shared/api';
 import { ARCHIVE_PAGE } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
@@ -82,12 +82,12 @@ function NewEvent({ locations }: { locations: Array<{ id: string; name?: string 
   );
 }
 
-const VIEWS = { upcoming: 'ev_upcoming', past: 'ev_past', new: 'ev_new' } as const satisfies Record<string, Key>;
+const VIEWS = { upcoming: 'ev_upcoming', mine: 'nav_my_events', past: 'ev_past', new: 'ev_new' } as const satisfies Record<string, Key>;
 type View = keyof typeof VIEWS;
 
 /**
- * The events everywhere, or of one location, by what one looks for: the ones ahead, the past ones
- * (logged in), and a new one, for the organizers of the location (`manage`) or the admins at any of
+ * The events everywhere, or of one location, by what one looks for: the ones ahead, one's own (from
+ * everywhere only) and the past ones (logged in), and a new one, for the organizers of the location (`manage`) or the admins at any of
  * `locations`. Which one is open is in the address (?ev=), like the tab it is on. `pastExtra`: under the past ones.
  */
 export function EventList({ locationId, manage = false, locations, pastExtra }: { locationId?: string; manage?: boolean; locations?: Array<{ id: string; name: string }>; pastExtra?: ReactNode }) {
@@ -96,7 +96,7 @@ export function EventList({ locationId, manage = false, locations, pastExtra }: 
   const { state } = useLocation();
   const [params, setParams] = useSearchParams();
   const at = locations ?? (manage && locationId ? [{ id: locationId }] : null);
-  const views: View[] = ['upcoming', ...(me?.user ? (['past'] as const) : []), ...(at ? (['new'] as const) : [])];
+  const views: View[] = ['upcoming', ...(me?.user && !locationId ? (['mine'] as const) : []), ...(me?.user ? (['past'] as const) : []), ...(at ? (['new'] as const) : [])];
   const view = views.find((x) => x === params.get('ev')) ?? 'upcoming';
   // Once opened it stays: a half-filled form is still there after a look at the others.
   const [made, setMade] = useState(view === 'new');
@@ -123,6 +123,7 @@ export function EventList({ locationId, manage = false, locations, pastExtra }: 
         </div>
       )}
       {view === 'upcoming' && <Upcoming locationId={locationId} />}
+      {view === 'mine' && <Mine />}
       {view === 'past' && (
         <>
           <Past key={locationId ?? ''} locationId={locationId} />
@@ -204,7 +205,7 @@ function NowCard({ x }: { x: NowView }) {
   const t = useT();
   const match = x.kind === 'tournament' ? x.match : undefined;
   return (
-    <Link to={nowPath(x)} state={fromHere('/my-events')} className="card card-link card-accent tile">
+    <Link to={nowPath(x)} state={fromHere('/events?ev=mine')} className="card card-link card-accent tile">
       <p className="tile-kicker">
         {t(NOW_KEYS[x.kind])} · {x.locationName}
       </p>
@@ -226,27 +227,25 @@ function NowCard({ x }: { x: NowView }) {
   );
 }
 
-/** What the user is playing in now, and their events ahead, when there are more (the header's first button). */
-export function MyEventsPage() {
+/** What the user is playing in now, and their events ahead. */
+function Mine() {
   const t = useT();
   const me = useMe();
   const list = usePoll(() => api<PlayEventSummary[]>('GET', '/events'), [me?.user?.id], 30000);
-  if (!me) return <Loading />;
-  if (!me.user) return <Navigate to={`/login?next=${encodeURIComponent('/my-events')}`} replace />;
-  const mine = list.data?.filter((e) => me.myEvents.includes(e.id));
+  const mine = list.data?.filter((e) => me?.myEvents.includes(e.id));
   return (
-    <div className="stack">
-      {me.myNow.length > 0 && (
+    <>
+      {!!me?.myNow.length && (
         <>
-          <h1>{t('nav_my_now')}</h1>
+          <h2>{t('nav_my_now')}</h2>
           <div className="grid">
             {me.myNow.map((x) => (
               <NowCard key={nowPath(x)} x={x} />
             ))}
           </div>
+          <h2>{t('nav_my_events')}</h2>
         </>
       )}
-      {me.myNow.length ? <h2>{t('nav_my_events')}</h2> : <h1>{t('nav_my_events')}</h1>}
       <ErrorBox error={list.error} />
       {!mine && !list.error && <Loading />}
       {mine?.length === 0 && <p className="muted">{t('ev_none')}</p>}
@@ -255,13 +254,6 @@ export function MyEventsPage() {
           <EventCard key={e.id} e={e} showLocation />
         ))}
       </div>
-    </div>
+    </>
   );
-}
-
-/** The past events' own page before: now a part of the lists (old links). */
-export function OldArchiveLink() {
-  const [params] = useSearchParams();
-  const l = params.get('l');
-  return <Navigate to={`${l ? `/l/${encodeURIComponent(l)}` : '/'}?tab=events&ev=past`} replace />;
 }

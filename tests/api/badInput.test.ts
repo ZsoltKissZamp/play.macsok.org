@@ -56,5 +56,6 @@ describe('API: broken requests', () => {
         for (const v of ['', 'x', '-1', '1e400', 'NaN', '__proto__', '%00', LONG.slice(0, 300)]) await check(await world('admin'), { [k]: v }, method, `${plain}?${k}=${v}`);
       errors.mockRestore();
       expect(wrong).toEqual([]);
-    });
+      // Longer than usual: the registration hashes a password for each of its many requests.
+    }, 20_000);
 });

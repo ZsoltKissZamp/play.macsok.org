@@ -2,9 +2,11 @@
 import { useState } from 'react';
 import { GAME_FORMATS, type GameFormat } from '../../../../../shared/types';
 import { type Key, useT } from '../../../../i18n';
-import { Card } from '../../../components';
 
 export const FORMAT_KEYS: Record<GameFormat, Key> = { singles: 'gm_singles', doubles: 'gm_doubles', dyp: 'gm_dyp' };
+
+/** Players on a side. */
+export const SIZE: Record<GameFormat, number> = { singles: 1, doubles: 2, dyp: 2 };
 
 export function FormatSelect({ value, onChange, disabled }: { value: GameFormat; onChange: (f: GameFormat) => void; disabled?: boolean }) {
   const t = useT();
@@ -38,13 +40,13 @@ export function GameChoice({ format, onChange }: { format: GameFormat | null; on
   );
 }
 
-/** The booker's running booking without a game: they can still start one. */
+/** The booker's running booking without a game: a line, and in it they can still start one. */
 export function GameStarter({ onStart, busy }: { onStart: (f: GameFormat) => void; busy: boolean }) {
   const t = useT();
   const [format, setFormat] = useState<GameFormat>('singles');
   return (
-    <Card>
-      <h2>{t('gm_title')}</h2>
+    <details className="card">
+      <summary>{t('gm_title')}</summary>
       <div className="form-row">
         <label>
           {t('gm_format')}
@@ -54,6 +56,6 @@ export function GameStarter({ onStart, busy }: { onStart: (f: GameFormat) => voi
           {t('gm_start')}
         </button>
       </div>
-    </Card>
+    </details>
   );
 }

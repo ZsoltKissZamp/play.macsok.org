@@ -1,5 +1,5 @@
 // The wizard that starts a tournament from the players who are here.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { BarRes, PlayEventRes, TournamentRes } from '../../../../shared/api';
 import { endless, endsLate, estimate, matchMinutes, usualRounds } from '../../../../shared/engine/estimate';
@@ -21,10 +21,12 @@ import type { Sport, TeamForm } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Loading, SportLabel, Steps, useSports } from '../../components';
+import { PageError } from '../../components/NotFound';
 import { fmtDateTime, fmtDuration, fmtTime } from '../../lib/format';
-import { useAction, usePoll } from '../../lib/hooks';
+import { useAction, usePageTitle, usePoll } from '../../lib/hooks';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
 import { SettingsForm, settingsSummary, TablePicker } from '../../tournament';
+import { type Choices, dropDraft, playersNow, readDraft, saveDraft } from './draft';
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -38,32 +40,46 @@ const matchesPerRound = (n: number, f: Formation) => (f === 'rotating' ? Math.fl
 const formationOf = (x: TeamForm): Formation => (x === 'doubles' ? 'fixed_pairs' : x === 'dyp' ? 'draw_pairs' : 'single');
 
 export function TournamentWizardPage() {
+  const t = useT();
   const { id = '' } = useParams();
   const ev = usePoll(() => api<PlayEventRes>('GET', `/events/${encodeURIComponent(id)}`), [id], 0);
   const locId = ev.data?.event.locationId;
   // A booking's tournament is played on its table; the booker has no access to the bar's page.
   const cup = !!ev.data?.event.cup;
   const bar = usePoll(() => (locId && !cup ? api<BarRes>('GET', `/bar/${locId}`) : Promise.resolve(null)), [locId, cup], 0);
-  if (ev.error || bar.error) return <ErrorBox error={ev.error ?? bar.error} />;
+  usePageTitle(t('tn_new_tournament'), ev.data?.event.name);
+  /** Started over: how many times. */
+  const [again, setAgain] = useState(0);
+  const failed = ev.error ?? bar.error;
+  if (failed) return <PageError error={failed} why={t('ev_not_found')} />;
   if (!ev.data || (!bar.data && !cup)) return <Loading />;
-  if (!ev.data.event.canManage) return <ErrorBox error="err_forbidden" />;
+  if (!ev.data.event.canManage) return <PageError error="err_forbidden" />;
   const tables = cup ? ev.data.event.tables : bar.data!.location.tables.filter((x) => x.active);
-  return <Wizard res={ev.data} tablesAll={tables} />;
+  return <Wizard key={`${id} ${again}`} res={ev.data} tablesAll={tables} onAgain={() => setAgain(again + 1)} />;
 }
 
-function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: string; name: string; sport: Sport }> }) {
+/**
+ * Who plays, then a summary of what it starts with: enough for the usual tournament. "Change" leads
+ * through all of it: the system, the tables and the rules.
+ */
+function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Array<{ id: string; name: string; sport: Sport }>; onAgain: () => void }) {
   const t = useT();
   const nav = useNavigate();
   const act = useAction();
   const ev = res.event;
   const people = (ev.participants ?? []).filter((p) => p.status === 'registered' || p.status === 'waitlist');
   const here = people.filter((p) => p.checkedIn);
-  const [selected, setSelected] = useState<string[]>(() => here.map((p) => p.userId));
-  const [mode, setMode] = useState<ModeId>(ev.mode ?? 'swiss');
-  const [formation, setFormation] = useState<Formation>(formationOf(ev.teamForm));
-  const [options, setOptions] = useState<ModeOptions>(DEFAULT_OPTIONS);
+  const hereIds = here.map((p) => p.userId);
+  /** Left half-done in this browser: goes on from there. */
+  const [draft] = useState(() => readDraft(ev.id));
+  const [resumed, setResumed] = useState(!!draft);
+  const [selected, setSelected] = useState<string[]>(() => (draft ? playersNow(draft, people.map((p) => p.userId), hereIds) : hereIds));
+  const [mode, setMode] = useState<ModeId>(draft?.mode ?? ev.mode ?? 'swiss');
+  const [formation, setFormation] = useState<Formation>(draft?.formation ?? formationOf(ev.teamForm));
+  const [options, setOptions] = useState<ModeOptions>({ ...DEFAULT_OPTIONS, ...draft?.options });
   // Pairs that named each other at sign-up.
   const [pairs, setPairs] = useState<Array<[string, string]>>(() => {
+    if (draft) return draft.pairs;
     const out: Array<[string, string]> = [];
     for (const p of here)
       if (p.partnerConfirmed && p.partnerId && p.userId < p.partnerId && here.some((x) => x.userId === p.partnerId))
@@ -76,9 +92,11 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
   const tablesOf = (x: Sport) => (offered.some((y) => y.sport === x) ? offered : tablesAll).filter((y) => y.sport === x).map((y) => y.id);
   const sportList = useSports().ids;
   const sports = sportList.filter((x) => tablesAll.some((y) => y.sport === x));
-  const [sport, setSport] = useState<Sport>(() => [...sportList].sort((a, b) => offered.filter((x) => x.sport === b).length - offered.filter((x) => x.sport === a).length)[0]);
-  const [tableIds, setTableIds] = useState<string[]>(() => tablesOf(sport));
-  const [settings, setSettings] = useState<MatchSettings>(() => settingsFor(sport));
+  const [sport, setSport] = useState<Sport>(() => (draft && sports.includes(draft.sport) ? draft.sport : [...sportList].sort((a, b) => offered.filter((x) => x.sport === b).length - offered.filter((x) => x.sport === a).length)[0]));
+  const [tableIds, setTableIds] = useState<string[]>(() =>
+    draft?.sport === sport ? draft.tableIds.filter((x) => tablesAll.some((y) => y.id === x && y.sport === sport)) : tablesOf(sport),
+  );
+  const [settings, setSettings] = useState<MatchSettings>(() => ({ ...settingsFor(sport), ...(draft?.sport === sport ? draft.settings : {}) }));
   const chooseSport = (x: Sport) => {
     if (x === sport) return;
     setSport(x);
@@ -86,16 +104,29 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
     setSettings(settingsFor(x));
     setPerMatch(null);
   };
-  const [name, setName] = useState('');
+  const [name, setName] = useState(draft?.name ?? '');
   /** The coin toss before the matches: none, unless the organizer asks for it. */
-  const [toss, setToss] = useState<TossRule>({ mode: 'off', decides: 'choice' });
+  const [toss, setToss] = useState<TossRule>(draft?.toss ?? { mode: 'off', decides: 'choice' });
   /** For the estimate: what the organizer set, else a guess from the rules and the players. */
-  const [perMatch, setPerMatch] = useState<number | null>(null);
-  const [roundsToPlay, setRoundsToPlay] = useState<number | null>(null);
-  const [step, setStep] = useState(0);
+  const [perMatch, setPerMatch] = useState<number | null>(draft?.perMatch ?? null);
+  const [roundsToPlay, setRoundsToPlay] = useState<number | null>(draft?.rounds ?? null);
+  /** All the steps, not only the summary. */
+  const [full, setFull] = useState(draft?.full ?? false);
+  const [step, setStep] = useState(draft?.step ?? 0);
   /** The steps one could not go on from: what is wrong shows there. */
   const [tried, setTried] = useState<number[]>([]);
   const top = useRef<HTMLHeadingElement>(null);
+
+  // Kept as it is changed; what is only looked at is not worth going back to.
+  const choices = JSON.stringify({ selected, mode, formation, options, pairs, sport, tableIds, settings, name, toss, perMatch, rounds: roundsToPlay } satisfies Choices);
+  const untouched = useRef(draft ? null : choices);
+  const started = useRef(false);
+  const wasHere = hereIds.join();
+  useEffect(() => {
+    if (started.current) return;
+    if (choices === untouched.current) dropDraft(ev.id);
+    else saveDraft(ev.id, { ...(JSON.parse(choices) as Choices), here: wasHere ? wasHere.split(',') : [], full, step });
+  }, [ev.id, choices, wasHere, full, step]);
 
   const byId = useMemo(() => new Map(people.map((p) => [p.userId, p])), [people]);
   const def = modeById(mode);
@@ -149,16 +180,21 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
   const minutes = perMatch ?? matchMinutes(settings, sport);
   const rounds = roundsToPlay ?? usualRounds(mode, unitsFor(n, fm));
   // Only on the step that shows it, and not on every poll or key press in the name.
+  const steps = full ? (['players', 'system', 'rules'] as const) : (['players', 'summary'] as const);
+  const view = steps[Math.min(step, steps.length - 1)];
+  const last = step >= steps.length - 1;
   const est = useMemo(
-    () => (step === 2 ? estimate(input, rounds) : null),
+    () => (last ? estimate(input, rounds) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [step, rounds, mode, fm, selected, pairs, tableIds, settings, options],
+    [last, rounds, mode, fm, selected, pairs, tableIds, settings, options],
   );
   const late = est && endsLate(est.turns * minutes, ev, serverNow());
   const clock = (at: number) => (new Date(at).toDateString() === new Date(late || at).toDateString() ? fmtTime(t, at) : fmtDateTime(t, at));
   const waiting = Math.max(0, perRound - tableIds.length);
-  const start = () =>
-    act
+  const start = () => {
+    // Until the tournament's page is drawn the button is still here: a second tap is not a second tournament.
+    if (started.current) return;
+    return act
       .run(() =>
         api<TournamentRes>('POST', `/events/${ev.id}/tournaments`, {
           name: finalName,
@@ -172,21 +208,33 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
           toss,
         }),
       )
-      .then((r) => r && nav(`/e/${ev.id}/t/${r.tournament.id}`));
+      .then((r) => {
+        if (!r) return;
+        started.current = true;
+        dropDraft(ev.id);
+        nav(`/e/${ev.id}/t/${r.tournament.id}`);
+      });
+  };
 
   // The steps: who plays, how, and on what with what rules. One goes on only over good ones.
-  const titles = [t('tn_step_players'), t('tn_step_system'), t(ev.cup ? 'tn_wiz_rules' : 'tn_step_rules')];
+  const titleOf = { players: t('tn_step_players'), summary: t('tn_step_summary'), system: t('tn_step_system'), rules: t(ev.cup ? 'tn_wiz_rules' : 'tn_step_rules') };
   const least = Math.min(...MODES.map((m) => m.minParticipants));
-  const problems = [
-    n < least ? { key: 'err_min_players' as const, params: { n: least } } : null,
-    problem && problem.key !== 'err_no_table' ? problem : null,
-    problem,
-  ];
+  const problemOf = {
+    players: n < least ? { key: 'err_min_players' as const, params: { n: least } } : null,
+    system: problem && problem.key !== 'err_no_table' ? problem : null,
+    summary: problem,
+    rules: problem,
+  };
+  const problems = steps.map((x) => problemOf[x]);
   const go = (i: number) => {
     const first = problems.findIndex((x, k) => k < i && x);
     const to = first < 0 ? i : first;
     if (first >= 0) setTried((x) => [...new Set([...x, first])]);
     if (to === step) return;
+    show(to);
+  };
+  const show = (to: number) => {
+    setResumed(false);
     setStep(to);
     // After the new step is drawn: from its top.
     requestAnimationFrame(() => {
@@ -194,23 +242,43 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
       window.scrollTo({ top: 0 });
     });
   };
-  const shown = tried.includes(step) || step === 2 ? problems[step] : null;
+  const change = () => {
+    setFull(true);
+    show(1);
+  };
+  const shown = tried.includes(step) || last ? problems[step] : null;
 
   return (
     <div className="stack">
       <BackLink to={`/e/${ev.id}`} />
       <div>
         <p className="muted small">
-          <Link to={`/e/${ev.id}`}>{ev.name}</Link>
+          <Link className="link-line" to={`/e/${ev.id}`}>{ev.name}</Link>
         </p>
         <h1>{t('tn_new_tournament')}</h1>
       </div>
-      <Steps titles={titles} step={step} bad={(i) => tried.includes(i) && !!problems[i]} onGo={go} />
+      <Steps titles={steps.map((x) => titleOf[x])} step={step} bad={(i) => tried.includes(i) && !!problems[i]} onGo={go} />
       <h2 ref={top} tabIndex={-1} className="step-title">
-        {titles[step]}
+        {titleOf[view]}
       </h2>
+      {resumed && (
+        <div className="alert alert-ok row between" role="status">
+          <span>{t('tn_draft_on')}</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              started.current = true; // not saved again on the way out
+              dropDraft(ev.id);
+              onAgain();
+            }}
+          >
+            {t('tn_draft_drop')}
+          </button>
+        </div>
+      )}
 
-      {step === 0 && (
+      {view === 'players' && (
         <>
           {sports.length > 1 && (
             <Card>
@@ -247,8 +315,10 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
               </div>
               <p className="muted small">{t(ev.cup ? 'cup_players_hint' : 'tn_wiz_add_hint')}</p>
             </Card>
-            <Card>
-              <h2>{t('tn_wiz_order')}</h2>
+            <details className="card">
+              <summary>
+                {t('tn_wiz_order')} <span className="muted fold-now">{t(options.seeding === 'order' ? 'tn_order_strength' : 'tn_order_random')}</span>
+              </summary>
               <div className="seg">
                 <button className={options.seeding === 'random' ? 'on' : ''} onClick={() => setOptions({ ...options, seeding: 'random' })}>
                   {t('tn_order_random')}
@@ -279,11 +349,59 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
               ) : (
                 <p className="muted small">{t('tn_wiz_order_hint')}</p>
               )}
-            </Card>
+            </details>
           </div>
         </>
       )}
-      {step === 1 && (
+      {view === 'summary' && (
+        <Card>
+          <h3>{finalName}</h3>
+          <dl className="facts wizard-facts">
+            <dt>{t('tn_step_players')}</dt>
+            <dd>
+              <b>{n}</b>
+              <br />
+              <span className="muted small">
+                {fm === 'fixed_pairs' && validPairs.length ? validPairs.map(([a, b]) => `${byId.get(a)?.name} / ${byId.get(b)?.name}`).join(', ') : chosen.map((p) => p.name).join(', ')}
+              </span>
+            </dd>
+            <dt>{t('tn_step_system')}</dt>
+            <dd>
+              <b>{modeLabel(t, mode)}</b> · {formationLabel(t, fm)}
+              <br />
+              <span className="muted small">{modeDesc(t, mode)}</span>
+            </dd>
+            <dt>{t('tn_wiz_tables')}</dt>
+            <dd>{tablesAll.filter((x) => tableIds.includes(x.id)).map((x) => x.name).join(', ') || '–'}</dd>
+            <dt>{t('tn_wiz_rules')}</dt>
+            <dd>
+              {settingsSummary(t, settings, sport)}
+              {toss.mode !== 'off' && ` · ${t('tn_toss_title')}`}
+            </dd>
+            {est && (
+              <>
+                <dt>{t('tn_est_title')}</dt>
+                <dd>
+                  <b>{t('tn_est_about', { time: fmtDuration(t, est.turns * minutes) })}</b>
+                  {endless(input) && (
+                    <>
+                      <br />
+                      <span className="muted small">
+                        {t('tn_est_rounds')}: {rounds}
+                      </span>
+                    </>
+                  )}
+                </dd>
+              </>
+            )}
+          </dl>
+          {late && <div className="alert alert-warn">{t('tn_est_late', { end: clock(late), until: clock(ev.endsAt) })}</div>}
+          <button type="button" className={`btn self-start ${problem ? 'btn-primary' : ''}`} onClick={change}>
+            {t('tn_change')}
+          </button>
+        </Card>
+      )}
+      {view === 'system' && (
         <>
           <div className="mode-grid">
             {MODES.map((m) => {
@@ -292,9 +410,9 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
               const sizeProblem = units >= m.minParticipants ? m.sizeProblem?.(units) : null;
               const ok = units >= m.minParticipants && !sizeProblem;
               return (
-                <button key={m.id} className={`mode ${mode === m.id ? 'on' : ''}`} disabled={!ok} onClick={() => setMode(m.id)}>
+                <button key={m.id} className={`mode ${mode === m.id ? 'on' : ''}`} aria-pressed={mode === m.id} disabled={!ok} onClick={() => setMode(m.id)}>
                   <h3>{modeLabel(t, m.id)}</h3>
-                  <p>{modeDesc(t, m.id)}</p>
+                  <p className="mode-desc">{modeDesc(t, m.id)}</p>
                   <p>
                     {ok ? (
                       <span className="badge badge-ok">{t(f === 'single' || f === 'rotating' ? 'tn_n_players' : 'tn_n_pairs', { n: units })}</span>
@@ -406,7 +524,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
           </div>
         </>
       )}
-      {step === 2 && (
+      {view === 'rules' && (
         <>
           <div className="tn-cols">
             {!ev.cup && (<Card>
@@ -426,8 +544,10 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
               <h2>{t('tn_wiz_rules')}</h2>
               <SettingsForm sport={sport} value={settings} onChange={setSettings} usesPoints={def.usesPoints} allowsDraw={def.allowsDraw} />
             </Card>
-            <Card>
-              <h2>{t('tn_toss_title')}</h2>
+            <details className="card">
+              <summary>
+                {t('tn_toss_title')} <span className="muted fold-now">{t(`tn_toss_mode_${toss.mode}`)}</span>
+              </summary>
               <div className="form-row">
                 <label>
                   {t('tn_toss_mode')}
@@ -453,7 +573,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
                 )}
               </div>
               <p className="muted small">{t(`tn_toss_about_${toss.mode}`)}</p>
-            </Card>
+            </details>
           </div>
 
           {est && (
@@ -514,14 +634,15 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
         </div>
       )}
       <ErrorBox error={act.error} params={act.params} />
-      <div className="row">
+      {/* On a phone it stays at the bottom: the way on is in reach from anywhere on a long step. */}
+      <div className="row wizard-bar">
         {step > 0 && (
           <button type="button" className="btn" onClick={() => go(step - 1)}>
             ← {t('back')}
           </button>
         )}
         {/* Keyed: a double tap on "Next" must not land on "Start". */}
-        {step < 2 ? (
+        {!last ? (
           <button key="next" type="button" className="btn btn-primary" onClick={() => go(step + 1)}>
             {t('ev_next')} →
           </button>
@@ -530,7 +651,7 @@ function Wizard({ res, tablesAll }: { res: PlayEventRes; tablesAll: Array<{ id: 
             {t('tn_start_tournament')}
           </button>
         )}
-        <Link className="btn btn-ghost" to={`/e/${ev.id}`}>
+        <Link className="btn btn-ghost wizard-cancel" to={`/e/${ev.id}`}>
           {t('cancel')}
         </Link>
       </div>

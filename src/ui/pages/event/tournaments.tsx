@@ -1,6 +1,8 @@
 // An event's tournaments on its page, and the page of a booking's own tournaments.
+import { Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import type { CupView, PlayEventRes, PlayEventView } from '../../../../shared/api';
+import { pages } from '../../../app/lazyPages';
 import { useT } from '../../../i18n';
 import { PlayQueue } from '../../components/PlayQueue';
 import { BackLink, Card, SportLabel } from '../../components';
@@ -9,7 +11,10 @@ import { modeLabel } from '../../tournament/labels';
 import { locKey } from '../../lib/where';
 import { Podium } from './common';
 
-/** The viewer's match at the event now, with the way to it. */
+// With the rules of the matches, which only who plays downloads.
+export const { MyMatchHere } = pages(() => import('../tournament'));
+
+/** The viewer's match at the event now, as the event tells it: until the tournament is here (MyMatchHere). */
 export function MyMatch({ ev }: { ev: PlayEventView }) {
   const t = useT();
   if (!ev.myMatch) return null;
@@ -82,14 +87,18 @@ export function CupPage({ ev, onChange }: { ev: PlayEventView; onChange: (r: Pla
       <BackLink to={table} />
       <div>
         <p className="muted small">
-          <Link to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
+          <Link className="link-line" to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
         </p>
         <h1>{t('cup_title', { table: cup.tableName })}</h1>
         {cup.active && <p className="muted">{t('cup_until', { time: fmtTime(t, cup.until!) })}</p>}
       </div>
       <CupOver cup={cup} running={ev.tournaments.some((x) => x.status === 'running')} />
-      <MyMatch ev={ev} />
-      {ev.queue && <PlayQueue eventId={ev.id} q={ev.queue} canManage={ev.canManage} onChange={onChange} />}
+      {ev.myMatch && (
+        <Suspense fallback={<MyMatch ev={ev} />}>
+          <MyMatchHere key={ev.myMatch.tournamentId} eventId={ev.id} tid={ev.myMatch.tournamentId} wait={<MyMatch ev={ev} />} />
+        </Suspense>
+      )}
+      {ev.queue && <PlayQueue eventId={ev.id} q={ev.queue} canManage={ev.canManage} ownBreak={!ev.myMatch} onChange={onChange} />}
       <TournamentList ev={ev} canStart={ev.canManage && cup.active} />
       <Card>
         <h2>{t('gm_players')}</h2>

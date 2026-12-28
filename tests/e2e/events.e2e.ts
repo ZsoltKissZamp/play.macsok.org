@@ -1,7 +1,7 @@
 // Events and tournaments: made by the bar, published, edited; the wizard, and a result entered.
 import type { Page } from '@playwright/test';
 import type { TournamentRes } from '../../shared/api';
-import { call, expect, inHours, LOCATION, SLUG, test, tournamentEvent } from './fixtures';
+import { agree, call, expect, inHours, LOCATION, pick, SLUG, test, tournamentEvent, type Who } from './fixtures';
 
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
   const page = await as('pult');
@@ -17,8 +17,17 @@ test('the bar makes an event, publishes it and changes its name', async ({ as })
   await expect(page.getByRole('button', { name: 'Közzététel' })).toHaveCount(0);
   const id = page.url().match(/#\/e\/([^/?]+)/)![1];
 
-  // Changed on its own tab; saved, the first one shows it.
-  await page.getByRole('tab', { name: 'Szerkesztés' }).click();
+  // Changed from the organizer's tab; a look elsewhere loses nothing typed, and Back is that tab.
+  await page.getByRole('link', { name: 'Szerkesztés' }).click();
+  await page.locator('input[name=name]').fill('Félkész');
+  await page.getByRole('tab', { name: 'Adatok' }).click();
+  await page.getByRole('tab', { name: 'Szervezés' }).click();
+  await page.getByRole('link', { name: 'Szerkesztés' }).click();
+  await expect(page.locator('input[name=name]')).toHaveValue('Félkész');
+  await page.goBack();
+  await expect(page.getByRole('link', { name: 'Szerkesztés' })).toBeFocused();
+  await page.reload();
+  await page.getByRole('link', { name: 'Szerkesztés' }).click();
   await expect(page.locator('input[name=name]')).toHaveValue('E2E kupa');
   await page.locator('input[name=name]').fill('E2E kupa 2');
   await page.getByRole('button', { name: 'Mentés' }).click();
@@ -42,6 +51,7 @@ test('a table tennis tournament: its own tables, rules and sets two points ahead
   await page.getByRole('group', { name: 'Sportág' }).getByRole('button', { name: 'Ping-pong' }).click();
   const next = page.getByRole('button', { name: /Tovább/ });
   await next.click();
+  await page.getByRole('button', { name: 'Módosítom' }).click();
   await page.locator('.mode', { hasText: 'Körmérkőzés' }).first().click();
   await next.click();
   await expect(page.locator('select[name=goalsToWin]')).toHaveValue('11');
@@ -61,6 +71,7 @@ test('a table tennis tournament: its own tables, rules and sets two points ahead
   await expect(page.locator('.score-row').nth(2).locator('.mid')).toContainText('13:11');
   await page.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
   await expect(page.locator('.editor')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Tabella' }).click();
   await expect(page.locator('main')).toContainText('Szett +/−');
   // Not in the way of the other tests.
   await call(page, 'PATCH', `/admin/locations/${LOCATION}/tables/${table}`, { active: false });
@@ -72,6 +83,7 @@ test('the tournament’s tables: the event’s own first, the others apart, in t
   await page.goto(`/#/e/${id}/tournament/new`);
   const next = page.getByRole('button', { name: /Tovább/ });
   await next.click();
+  await page.getByRole('button', { name: 'Módosítom' }).click();
   await page.locator('.mode', { hasText: 'Körmérkőzés' }).first().click();
   await next.click();
   const held = page.getByRole('group', { name: 'Az eseményhez lefoglalva' });
@@ -110,6 +122,8 @@ test('a tournament from the wizard to its first result', async ({ as }) => {
   await expect(page.locator('main .alert-warn')).toBeVisible();
   for (const name of ['Játékos', 'Pultos', 'Felhasználó', 'Admin']) await page.locator('.people .chip', { hasText: name }).first().click();
   await next.click();
+  await expect(on).toContainText('Összefoglaló');
+  await page.getByRole('button', { name: 'Módosítom' }).click();
   await expect(on).toContainText('Lebonyolítás');
   await page.locator('.mode', { hasText: 'Körmérkőzés' }).first().click();
   await page.locator('input[name=doubleRound]').check();
@@ -137,13 +151,75 @@ test('a tournament from the wizard to its first result', async ({ as }) => {
 
   await expect(page.locator('main h1')).toHaveText('Oda-vissza');
   // Four players, everyone with everyone twice.
+  await page.getByRole('button', { name: /^További \d+ meccs$/ }).click();
   await expect(page.locator('.match')).toHaveCount(12);
   await page.locator('.match.playing').first().click();
   await page.locator('.editor .score-btns').first().getByRole('button', { name: '3', exact: true }).click();
   await expect(page.locator('.editor .mid')).toContainText('3:7');
   await page.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+  await page.getByText('Lejátszott').click();
   await expect(page.locator('.match .score', { hasText: '3' }).first()).toBeVisible();
   await expect(page.locator('.badge', { hasText: '11' }).first()).toBeVisible();
+});
+
+test('a tournament in two steps: who plays, and a summary to start with; left half-done it goes on from there', async ({ as }) => {
+  const page = await as('admin');
+  const id = await tournamentEvent(page, 'Gyors indítás', inHours(24), ['dev-t1', 'dev-t2']);
+  const wizard = `/#/e/${id}/tournament/new`;
+  const main = page.locator('main');
+  const next = page.getByRole('button', { name: /Tovább/ });
+  const chosen = page.locator('.people .chip.on');
+  const resumed = main.getByText('Onnan folytatod, ahol abbahagytad.');
+  await page.goto(wizard);
+  await expect(chosen).toHaveCount(4);
+  // Only looked at: nothing to go on with.
+  await page.reload();
+  await expect(chosen).toHaveCount(4);
+  await expect(resumed).toHaveCount(0);
+  // The way on is in sight without scrolling, the page being longer than the screen.
+  await page.setViewportSize({ width: 390, height: 500 });
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await next.click();
+  const facts = main.locator('.wizard-facts');
+  await expect(facts).toContainText('Svájci rendszer');
+  await expect(facts).toContainText('Asztal 1, Asztal 2');
+  await expect(facts).toContainText('kb. ');
+
+  // Changed, left, somebody gone and come back meanwhile: it is all there, and so is who came.
+  await page.getByRole('button', { name: 'Módosítom' }).click();
+  await page.locator('.mode', { hasText: 'Körmérkőzés' }).first().click();
+  await page.getByRole('button', { name: /Vissza/ }).last().click();
+  await page.locator('.people .chip', { hasText: 'Pultos' }).click();
+  await expect(chosen).toHaveCount(3);
+  await call(page, 'POST', `/events/${id}/participants/dev-user/checkin`, { checkedIn: false });
+  await page.goto(`/#/e/${id}`);
+  await page.goto(wizard);
+  await expect(resumed).toBeVisible();
+  await expect(chosen).toHaveCount(2); // without the one who left, and the one taken out
+  await call(page, 'POST', `/events/${id}/participants/dev-user/checkin`, { checkedIn: true });
+  await page.reload();
+  await expect(chosen).toHaveCount(3);
+  await next.click();
+  await expect(resumed).toHaveCount(0);
+  await expect(page.locator('.mode.on')).toContainText('Körmérkőzés');
+
+  // Started over: as at first.
+  await page.reload();
+  await expect(page.locator('.mode.on')).toContainText('Körmérkőzés');
+  await main.getByRole('button', { name: 'Elölről kezdem' }).click();
+  await expect(chosen).toHaveCount(4);
+  await expect(page.locator('.steps li')).toHaveCount(2);
+  await next.click();
+  await page.getByRole('button', { name: /Verseny indítása/ }).click();
+  await expect(page).toHaveURL(/\/t\/[^/]+$/);
+  await expect(page.locator('.wizard-bar')).toHaveCount(0);
+  await expect(main).toContainText('Svájci rendszer');
+  // What has started is no draft any more.
+  await page.goto(wizard);
+  await expect(chosen).toHaveCount(4);
+  await expect(resumed).toHaveCount(0);
+  await call(page, 'PATCH', `/events/${id}`, { status: 'cancelled' });
 });
 
 test('a knockout of three on the phone: from the bracket to the podium', async ({ as }) => {
@@ -153,12 +229,16 @@ test('a knockout of three on the phone: from the bracket to the podium', async (
   const next = page.getByRole('button', { name: /Tovább/ });
   await page.locator('.people .chip', { hasText: 'Pultos' }).first().click();
   await next.click();
+  await page.getByRole('button', { name: 'Módosítom' }).click();
   await page.locator('.mode', { hasText: 'Egyenes kiesés' }).first().click();
   // Nobody to play for the third place with.
   await expect(page.locator('input[name=thirdPlace]')).toHaveCount(0);
   await expect(page.locator('.card', { hasText: 'Egyenes kiesés – beállítások' }).locator('p')).toBeVisible();
   await next.click();
   await page.getByRole('button', { name: /Verseny indítása/ }).click();
+  // On a phone the matches come first; the final is not among them until it is known who plays it.
+  await expect(page.locator('.match')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Ágrajz' }).click();
   for (let i = 0; i < 2; i++) {
     await page.locator('.bm:not(.locked)', { has: page.locator('.meta', { hasText: /^Asztal/ }) }).click();
     await page.locator('.editor .score-btns').last().getByRole('button', { name: '4', exact: true }).click();
@@ -171,6 +251,47 @@ test('a knockout of three on the phone: from the bracket to the podium', async (
   await expect(page.locator('.badge-ok')).toBeVisible();
   await page.goto(`/#/e/${id}?tab=play`);
   await expect(page.locator('.podium > span')).toHaveCount(3);
+});
+
+test('the result entered on the event’s page; a break asked for there; the organizer moves the matches', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await tournamentEvent(admin, 'Rövid út kupa', inHours(62));
+  const { tournament } = await call<TournamentRes>(admin, 'POST', `/events/${id}/tournaments`, {
+    name: 'Mindenki', mode: 'round_robin', formation: 'single', playerIds: ['dev-player', 'dev-user', 'dev-bar', 'dev-admin'], tableIds: ['dev-t1'], options: { seeding: 'order' },
+  });
+  const first = tournament.matches.find((m) => m.tableId)!;
+  const playing = first.sides.map((x) => tournament.participants.find((p) => p.id === x.participantIds[0])!.playerIds[0]);
+  const who = { 'dev-player': 'jatekos', 'dev-user': 'user', 'dev-bar': 'pult', 'dev-admin': 'admin' } as Record<string, Who>;
+  const a = await as(who[playing.find((x) => x !== 'dev-admin')!]);
+  await a.goto(`/#/e/${id}`);
+  const card = a.locator('.card-accent', { hasText: 'A meccsed' });
+  await expect(card).toContainText('most játszol');
+  // In the place of the sign-up, which is further down now.
+  await expect(a.locator('main')).not.toContainText('Jelentkeztél – várunk!');
+  await card.getByRole('button', { name: 'Eredmény beírása' }).click();
+  await a.locator('.editor .score-btns').nth(1).getByRole('button', { name: '3', exact: true }).click();
+  await a.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+  await expect(a.locator('.editor')).toHaveCount(0);
+  await expect(a).toHaveURL(new RegExp(`/e/${id}$`));
+
+  const box = a.locator('.pq-break');
+  await box.getByRole('button', { name: 'Szünetet kérek' }).click();
+  await box.getByRole('button', { name: '5 perc', exact: true }).click();
+  await expect(box).toContainText('Szüneten vagy eddig');
+  await box.getByRole('button', { name: 'Visszajöttem' }).click();
+  await expect(box.getByRole('button', { name: 'Szünetet kérek' })).toHaveAttribute('aria-expanded', 'false');
+
+  // On the tournament's page: the one waiting last is called next, from its menu.
+  await admin.goto(`/#/e/${id}/t/${tournament.id}`);
+  const waiting = admin.locator('.match-line', { has: admin.locator('.table-name', { hasText: /^\d\.$/ }) });
+  const last = waiting.last();
+  const names = `${await last.locator('.side-a').innerText()} – ${await last.locator('.side-b').innerText()}`;
+  await pick(admin, names, 'Most ez jön');
+  await expect(waiting.first().locator('.side-a')).toHaveText(names.split(' – ')[0]);
+  await expect(waiting.first().locator('.side-b')).toHaveText(names.split(' – ')[1]);
+  await admin.getByRole('tab', { name: 'Tabella' }).click();
+  await expect(admin.locator('.tn-table tbody tr')).toHaveCount(4);
+  await call(admin, 'DELETE', `/events/${id}/tournaments/${tournament.id}`);
 });
 
 test('two players enter their result: corrected, confirmed, disputed and settled', async ({ as }) => {
@@ -218,12 +339,12 @@ test('a local admin’s doubles event, where one entry is enough', async ({ as }
   const admin = await as('admin');
   const page = await as('user');
   await call(admin, 'POST', `/admin/locations/${LOCATION}/managers`, { email: 'user@example.com' });
-  page.on('dialog', (d) => void d.accept());
   const id = await tournamentEvent(page, 'Páros kupa', inHours(70));
   await page.goto(`/#/e/${id}?tab=manage`);
   await page.getByRole('tab', { name: 'Szervezés' }).click();
   const one = page.getByRole('button', { name: 'Egy beírás elég' });
   await one.click();
+  await agree(page, 'Átállítod?', 'Egy beírás elég');
   await expect(one).toHaveAttribute('aria-pressed', 'true');
   const { tournament } = await call<TournamentRes>(page, 'POST', `/events/${id}/tournaments`, {
     name: 'Párosok', mode: 'round_robin', formation: 'fixed_pairs', playerIds: ['dev-player', 'dev-bar', 'dev-user', 'dev-admin'],
@@ -232,7 +353,7 @@ test('a local admin’s doubles event, where one entry is enough', async ({ as }
   const player = await as('jatekos');
   await player.goto(`/#/e/${id}/t/${tournament.id}`);
   await expect(player.locator('main')).not.toContainText('megerősíti');
-  await player.getByRole('button', { name: 'Eredmény beírása' }).click();
+  await player.getByRole('button', { name: 'Eredmény beírása', exact: true }).click();
   await player.locator('.editor .score-btns').nth(1).getByRole('button', { name: '3', exact: true }).click();
   await player.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
   await expect(player.locator('main')).toContainText('0 meccs hátra');
@@ -241,11 +362,18 @@ test('a local admin’s doubles event, where one entry is enough', async ({ as }
 
 test('a half-filled form on the location’s admin page survives a look at another tab', async ({ as }) => {
   const page = await as('admin');
-  await page.goto(`/#/admin/l/${SLUG}?tab=tables`);
+  await page.goto(`/#/admin/l/${SLUG}?tab=manage`);
+  const part = (name: RegExp) => page.locator('.manage-nav').getByRole('link', { name }).click();
+  await part(/^Asztalok beállítása/);
   await page.locator('input[name=newTable]').fill('Asztal 4');
-  await page.getByRole('tab').first().click();
+  await page.getByRole('tab', { name: /^Ki jön\?/ }).click();
   await expect(page.locator('input[name=newTable]')).toBeHidden();
-  await page.getByRole('tab', { name: 'Asztalok' }).click();
+  await page.getByRole('tab', { name: /^Kezelés/ }).click();
+  await part(/^Nyitvatartás/);
+  // Back, by the browser too, is the list, at the part one was in.
+  await page.goBack();
+  await expect(page.locator('[data-part=hours]')).toBeFocused();
+  await part(/^Asztalok beállítása/);
   await expect(page.locator('input[name=newTable]')).toHaveValue('Asztal 4');
 });
 
@@ -255,6 +383,7 @@ test('only the winner is entered, though more sets were chosen before', async ({
   await page.goto(`/#/e/${id}/tournament/new`);
   const next = page.getByRole('button', { name: /Tovább/ });
   await next.click();
+  await page.getByRole('button', { name: 'Módosítom' }).click();
   await next.click();
   await page.locator('select[name=winningSets]').selectOption('3');
   await page.getByRole('button', { name: 'Csak győztes' }).click();
@@ -265,11 +394,11 @@ test('only the winner is entered, though more sets were chosen before', async ({
   await expect(page.locator('.match .score', { hasText: '1 : 0' })).toHaveCount(1);
 });
 
-test('"My event" in the header opens it without "Back"; from a list "Back" leads to the list', async ({ as }) => {
+test('one’s own events: their number in the navigation, a list of them; "Back" from one leads to the list it was opened from', async ({ as }) => {
   const admin = await as('admin');
   const player = await as('user');
   const id = await tournamentEvent(admin, 'Egyetlen kupa', inHours(90));
-  // The other tests' events and running tournaments would be in the header too: only this one.
+  // The other tests' events and running tournaments would be there too: only this one.
   await player.route('**/api/me', async (r) => {
     const headers = r.request().headers();
     delete headers['if-none-match']; // the whole answer, to change it
@@ -278,9 +407,15 @@ test('"My event" in the header opens it without "Back"; from a list "Back" leads
     await r.fulfill({ response: res, json: { ...me, myNow: [], myEvents: me.myEvents.filter((x) => x === id) } });
   });
   await player.goto('/');
-  await player.getByRole('link', { name: 'Eseményem' }).click();
+  await player.locator('.nav-bar').getByRole('link', { name: 'Eseményeim: 1' }).click();
+  await player.getByRole('button', { name: 'Eseményeim' }).click();
+  await expect(player.locator('main a.tile')).toHaveCount(1);
+  await player.locator('main a.tile').click();
   await expect(player.locator('main h1')).toContainText('Egyetlen kupa');
-  await expect(player.locator('.back-link')).toHaveCount(0);
+  await player.locator('.back-link').click();
+  await expect(player.getByRole('button', { name: 'Eseményeim' })).toHaveAttribute('aria-pressed', 'true');
+  await player.goto('/#/my-events'); // its own page before
+  await expect(player).toHaveURL(/#\/events\?ev=mine$/);
 
   await player.goto(`/#/l/${SLUG}`);
   await player.getByRole('tab', { name: 'Események' }).click();
@@ -300,9 +435,8 @@ test('a new event from the admin pages: for a chosen location, or on the locatio
   const page = await as('admin');
   // A second location, so that there is one to choose.
   const { location } = await call<{ location: { id: string } }>(page, 'POST', '/admin/locations', { name: 'Másik klub', public: false });
-  await page.goto('/#/admin');
-  await page.getByRole('tab', { name: 'Események' }).click();
-  const view = (name: string) => page.locator('.tab-panel:visible').getByRole('button', { name });
+  await page.goto('/#/events');
+  const view = (name: string) => page.locator('main').getByRole('button', { name });
   await expect(view('Közelgő')).toHaveAttribute('aria-pressed', 'true');
   await view('Új esemény').click();
   await expect(page.locator('.ev-form')).toHaveCount(0); // where?
@@ -335,9 +469,9 @@ test('an admin deletes an event and restores it; the bar only calls it off', asy
   await expect(bar.getByRole('button', { name: 'Lemondás' })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Esemény törlése' })).toHaveCount(0);
 
-  page.on('dialog', (d) => void d.accept());
   await page.goto(`/#/e/${id}?tab=manage`);
   await page.getByRole('button', { name: 'Esemény törlése' }).click();
+  await agree(page, 'Törlöd: Törlendő kupa?', 'Esemény törlése');
   await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('main')).not.toContainText('Törlendő kupa');
 
@@ -353,9 +487,9 @@ test('the local admin deletes an event of their location and restores it there',
   const page = await as('user');
   await call(admin, 'POST', `/admin/locations/${LOCATION}/managers`, { email: 'user@example.com' });
   const id = await tournamentEvent(page, 'Helyi törlendő', inHours(80));
-  page.on('dialog', (d) => void d.accept());
   await page.goto(`/#/e/${id}?tab=manage`);
   await page.getByRole('button', { name: 'Esemény törlése' }).click();
+  await agree(page, 'Törlöd: Helyi törlendő?', 'Esemény törlése');
   await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
   await page.goto(`/#/admin/l/${SLUG}?tab=events&ev=past`);
   await page.getByText(/Törölt események/).click();
@@ -366,7 +500,6 @@ test('the local admin deletes an event of their location and restores it there',
 
 test('the admins’ sports: a new one with its table type, chosen for a table; a type renamed and taken out', async ({ as }) => {
   const admin = await as('admin');
-  admin.on('dialog', (d) => void d.accept());
   await admin.goto('/#/admin?tab=types');
   await admin.getByRole('button', { name: 'Új sportág' }).click();
   await admin.getByLabel('A sportág neve').fill('csocsó');
@@ -385,7 +518,7 @@ test('the admins’ sports: a new one with its table type, chosen for a table; a
 
   // It can be chosen for a table.
   await admin.goto('/#/admin');
-  await expect(admin.getByRole('tab')).toHaveText([/^Helyszínek/, /^Események/, /^Ranglista/, /^Felhasználók/, /^Visszajelzések/, /^Sportágak/, /^Regisztrációk/]);
+  await admin.locator('main').getByRole('link', { name: /^Helyszínek/ }).click();
   await admin.getByRole('button', { name: '+ Új helyszín' }).click();
   await expect(admin.getByRole('group', { name: 'Bowling' })).toBeVisible();
   await admin.getByRole('button', { name: 'Mégse' }).click();
@@ -393,9 +526,11 @@ test('the admins’ sports: a new one with its table type, chosen for a table; a
 
   await admin.goto('/#/admin?tab=types');
   await card.getByRole('button', { name: 'Eltávolítás: Brunswick' }).click();
+  await agree(admin, 'Kiveszed a katalógusból: Brunswick?', 'Eltávolítás');
   await expect(card).not.toContainText('Brunswick');
   await card.getByRole('button', { name: 'Szerkesztés' }).click();
   await admin.getByRole('button', { name: 'Törlés' }).click();
+  await agree(admin, 'Törlöd ezt a sportágat: Bowling?', 'Törlés');
   await expect(admin.getByText('Bowling')).toHaveCount(0);
 });
 

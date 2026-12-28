@@ -13,6 +13,10 @@ test('a booking from the QR code to the returned ball', async ({ as }) => {
   await player.getByRole('button', { name: 'Igen, rendben van' }).click();
   await player.getByRole('button', { name: /^Foglalás:/ }).first().click();
   await expect(player.locator('.ticket-pending')).toBeVisible();
+  // On the other pages the strip says how it stands, there too as soon as the bar approves.
+  const elsewhere = await player.context().newPage();
+  await elsewhere.goto('/#/');
+  await expect(elsewhere.locator('header .strip')).toContainText('jóváhagyásra vár a pultnál');
   const code = (await player.locator('.ticket-code').innerText()).match(/\d{4}/)![0];
 
   const bar = await as('pult');
@@ -27,6 +31,8 @@ test('a booking from the QR code to the returned ball', async ({ as }) => {
   await expect(bar.locator('.modal')).toHaveCount(0);
 
   await expect(player.locator('.ticket-ball')).toContainText('Játékos');
+  await expect(elsewhere.locator('header .strip-running')).toContainText(table.name, { timeout: 12_000 });
+  await elsewhere.close();
 
   // Somebody else sees it taken.
   const other = await as('user');
@@ -60,8 +66,8 @@ test('at a darts board the texts are about the equipment, not a ball', async ({ 
   await bar.getByRole('button', { name: 'Jóváhagyom – felszerelés kiadva' }).click();
   await expect(player.locator('.ticket-ball')).toContainText('Nálad a felszerelés');
   await expect(player.locator('main')).not.toContainText(/labd/i);
-  // On the table's card: the gear out, to take back.
-  const out = bar.locator('.bar-table', { has: bar.getByRole('heading', { name, exact: true }) }).locator('.table-balls li');
+  // Among what is to be done: the gear out, to take back.
+  const out = bar.locator('.bar-todo li', { hasText: name });
   await expect(out).toBeVisible();
   await out.getByRole('button', { name: 'Felszerelés visszaadva' }).click();
   await expect(player.locator('.ticket-ball')).toHaveCount(0);

@@ -29,6 +29,8 @@ async function open(browser: Browser, who: Who, problems: string[]): Promise<Pag
   await context.addInitScript(() => void (location.protocol === 'http:' && localStorage.setItem('play_notice', '99')));
   const page = await context.newPage();
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+  // The browser's own windows are not used: the app asks itself (agree).
+  page.on('dialog', (d) => (problems.push(`${who}: ${d.type()}: ${d.message()}`), void d.dismiss()));
   page.on('pageerror', (e) => problems.push(`${who}: ${e.message}`));
   page.on('console', (m) => m.text().startsWith('play: page failed') && problems.push(`${who}: ${m.text()}`));
   page.on('response', (r) => r.status() >= 500 && problems.push(`${who}: ${r.status()} ${r.url()}`));
@@ -131,6 +133,11 @@ export async function bookingAt(staff: Page, table: SeedTable): Promise<string> 
   const { location } = await call<BarRes>(staff, 'GET', `/bar/${LOCATION}`);
   return location.tables.find((x) => x.id === table.id)!.bookingId!;
 }
+/** Picks an action from a "⋯" menu; `of`: whose menu it is. */
+export async function pick(page: Page, of: string, action: string | RegExp) {
+  await page.getByRole('button', { name: `További műveletek: ${of}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: action }).click();
+}
 /** Given back, with the ball. */
 export async function giveBack(player: Page, staff: Page, table: SeedTable) {
   const id = await bookingAt(staff, table);
@@ -138,14 +145,16 @@ export async function giveBack(player: Page, staff: Page, table: SeedTable) {
   await call(staff, 'POST', `/bar/${LOCATION}/bookings/${id}/ball`, { ball: 'back' });
 }
 
-/** "Yes" to every question of the page from now on; what it asked is in the list. */
-export function sayYes(page: Page): string[] {
-  const asked: string[] = [];
-  page.on('dialog', (d) => {
-    asked.push(d.message());
-    void d.accept();
-  });
-  return asked;
+/**
+ * The app's question before something is done: what it says, and yes by the button that names the
+ * action. `answer`: what is written into its field.
+ */
+export async function agree(page: Page, question: string, yes: string, answer?: string) {
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText(question);
+  if (answer !== undefined) await ask.locator('textarea').fill(answer);
+  await ask.getByRole('button', { name: yes, exact: true }).click();
+  await expect(ask).toHaveCount(0);
 }
 
 let people = 0;

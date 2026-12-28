@@ -1,24 +1,32 @@
 import { AtLocation } from '../ui/lib/where';
-import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { HashRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import type { MeRes } from '../../shared/api';
 import { TERMS_VERSION } from '../../shared/account/legal';
 import { RULES_VERSION } from '../../shared/types';
-import { api, refreshMe } from '../api';
-import { LANGS, setLang, useT, type Key, type Lang } from '../i18n';
-import { Avatar, Loading } from '../ui/components';
+import { api, getMe, refreshMe, serverNow } from '../api';
+import { LANGS, setLang, useT, type Lang } from '../i18n';
+import { Loading } from '../ui/components';
+import { AskProvider } from '../ui/components/Ask';
+import { NotFound } from '../ui/components/NotFound';
 import { pages, staffPages } from './lazyPages';
+import { NavBar } from './NavBar';
 import { keepPush } from './push';
-import { useAction, useMe } from '../ui/lib/hooks';
+import { usePageStart } from './pageStart';
+import { meDelay } from './status';
+import { StatusStrip } from './StatusStrip';
+import { pollDelay, useAction, useMe } from '../ui/lib/hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../ui/pages/account/Auth';
-import { OldArchiveLink, MyEventsPage, NOW_KEYS, nowPath, EventPage, EventPosterPage } from '../ui/pages/event';
+import { OldArchiveLink, OldMineLink, EventsPage, EventPage, EventPosterPage } from '../ui/pages/event';
 import { HomePage } from '../ui/pages/Home';
 import { LocationPage } from '../ui/pages/location/Location';
+import { RankingPage } from '../ui/pages/location/Ranking';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from '../ui/pages/info/Legal';
 import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
 
 // What players rarely (or never) open is downloaded when it is first opened.
-const { NewOwnLocationPage } = staffPages(() => import('../ui/pages/admin'));
+const { AdminPage, NewOwnLocationPage } = staffPages(() => import('../ui/pages/admin'));
 const { ConfirmLinkPage } = staffPages(() => import('../ui/pages/bar'));
 const { FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));
 const { ScreenPage, TournamentPage, TournamentWizardPage } = pages(() => import('../ui/pages/tournament'));
@@ -33,10 +41,12 @@ export function App({ me }: { me: Promise<unknown> }) {
   }, [me]);
   return (
     <HashRouter>
-      <Header />
-      <main className="main">{ready ? <SafeGate /> : null}</main>
-      <Footer />
-      <FirstVisitNotice />
+      <AskProvider>
+        <Header />
+        <main className="main">{ready ? <SafeGate /> : null}</main>
+        <Footer />
+        <FirstVisitNotice />
+      </AskProvider>
     </HashRouter>
   );
 }
@@ -72,6 +82,7 @@ function Crashed() {
 
 function SafeGate() {
   const { pathname } = useLocation();
+  usePageStart();
   return (
     <Boundary key={pathname}>
       <Gate />
@@ -82,52 +93,62 @@ function SafeGate() {
 function Header() {
   const t = useT();
   const me = useMe();
-  const user = me?.user;
-  // No menu for locations, their bars and setup, nor the admins' parts: those are tabs of the home
-  // page (the icon) and of a location's page, for who may see them.
-  const { pathname } = useLocation();
-  // First what they are playing in now, else the events ahead: straight to the only one, or a choice.
-  const myNow = me?.myNow ?? [];
-  const myEvents = me?.myEvents ?? [];
-  const mine: Array<{ to: string; label: Key }> = myNow.length
-    ? myNow.map((x) => ({ to: nowPath(x), label: NOW_KEYS[x.kind] }))
-    : myEvents.map((id) => ({ to: `/e/${id}`, label: 'nav_my_event' }));
-  const onMine = mine.some((x) => pathname === x.to || pathname.startsWith(`${x.to}/`));
-  // An organizer may add or remove them, tournaments start, bookings end: looked up again now and then.
-  const userId = user?.id;
-  useEffect(() => {
-    if (!userId) return;
-    void keepPush(userId).catch(() => undefined);
-    const refresh = () => void (document.visibilityState === 'visible' && refreshMe().catch(() => undefined));
-    const timer = setInterval(refresh, 60_000);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, [userId]);
+  useFreshMe(me?.user?.id, me);
   return (
-    <header className="top no-print">
-      <Link to="/" className="brand" aria-label={t('app_name')} title={t('app_name')}>
-        <BrandIcon />
-      </Link>
-      <nav>
-        {mine.length > 0 && (
-          <NavLink to={mine.length === 1 ? mine[0].to : '/my-events'} className={({ isActive }) => (isActive || onMine ? 'active' : undefined)}>
-            {t(mine.length === 1 ? mine[0].label : myNow.length ? 'nav_my_now' : 'nav_my_events')}
-          </NavLink>
-        )}
-        {user ? (
-          <NavLink to="/profile" className="nav-me" title={t('nav_profile_of', { name: user.name })} aria-label={t('nav_profile_of', { name: user.name })}>
-            {user.avatarId && <Avatar id={user.avatarId} name={user.name} size={24} />}
-            {user.name}
-          </NavLink>
-        ) : (
-          <NavLink to="/login">{t('nav_login')}</NavLink>
-        )}
-      </nav>
+    <header className="top-bar no-print">
+      <div className="top">
+        <Link to="/" className="brand">
+          <BrandIcon />
+          {t('app_name')}
+        </Link>
+        <NavBar />
+      </div>
+      <StatusStrip />
     </header>
   );
+}
+
+/**
+ * Who is logged in and what goes on with them: looked up again on every page they go to, when the
+ * app is looked at again, and now and then (the bar approves, a table frees up, a tournament starts).
+ */
+function useFreshMe(userId: string | undefined, me: MeRes | null) {
+  const { pathname } = useLocation();
+  const last = useRef(pathname);
+  useEffect(() => {
+    if (last.current === pathname) return;
+    last.current = pathname;
+    if (userId) void refreshMe().catch(() => undefined);
+  }, [pathname, userId]);
+  // Changes the moment the user begins to wait for somebody: not only after the long pause.
+  const delay = meDelay(me, serverNow());
+  useEffect(() => {
+    if (!userId) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let over = false;
+    let failures = 0;
+    const look = async () => {
+      if (document.visibilityState !== 'visible') return;
+      await refreshMe().then(
+        () => (failures = 0),
+        () => failures++,
+      );
+    };
+    const wait = () => {
+      timer = setTimeout(() => void look().then(() => void (over || wait())), pollDelay(Math.min(delay, meDelay(getMe(), serverNow())), failures));
+    };
+    wait();
+    const now = () => void look();
+    document.addEventListener('visibilitychange', now);
+    return () => {
+      over = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', now);
+    };
+  }, [userId, delay]);
+  useEffect(() => {
+    if (userId) void keepPush(userId).catch(() => undefined);
+  }, [userId]);
 }
 
 /**
@@ -144,6 +165,20 @@ function Moved({ to, tab }: { to: string; tab?: string }) {
   return <Navigate to={`${to.replace(':id', encodeURIComponent(id))}${rest ? `?${rest}` : ''}`} state={state} replace />;
 }
 
+/** What were tabs of the home page (and of the admins' own page before): the pages they are now. */
+const PAGE_OF_TAB: Record<string, string> = { events: '/events', ranking: '/ranking', users: '/admin', feedback: '/admin', types: '/admin', signups: '/admin' };
+
+/** The home page, or the admins': an old link with a tab that is elsewhere now leads there. */
+function Tabbed({ children }: { children: ReactNode }) {
+  const { pathname, search, state } = useLocation();
+  const q = new URLSearchParams(search);
+  const page = PAGE_OF_TAB[q.get('tab') ?? ''] ?? pathname;
+  if (page === pathname) return children;
+  if (page !== '/admin') q.delete('tab');
+  const rest = q.toString();
+  return <Navigate to={page + (rest && `?${rest}`)} state={state} replace />;
+}
+
 /** Banners about the account, and the terms and rules gates before anything a player does. */
 function Gate() {
   const me = useMe();
@@ -157,12 +192,14 @@ function Gate() {
       <Banners />
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<Tabbed><HomePage /></Tabbed>} />
           <Route path="/l/:id" element={<AtLocation><LocationPage /></AtLocation>} />
           <Route path="/l/:id/photos" element={<Moved to="/l/:id" tab="photos" />} />
           <Route path="/t/:qr" element={<TablePage />} />
+          <Route path="/events" element={<EventsPage />} />
+          <Route path="/ranking" element={<RankingPage />} />
           <Route path="/events/past" element={<OldArchiveLink />} />
-          <Route path="/my-events" element={<MyEventsPage />} />
+          <Route path="/my-events" element={<OldMineLink />} />
           <Route path="/e/:id" element={<EventPage />} />
           <Route path="/e/:id/poster" element={<EventPosterPage />} />
           <Route path="/e/:id/tv" element={<ScreenPage />} />
@@ -180,7 +217,7 @@ function Gate() {
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/feedback" element={<FeedbackPage />} />
-          <Route path="/admin/feedback" element={<Moved to="/" tab="feedback" />} />
+          <Route path="/admin/feedback" element={<Moved to="/admin" tab="feedback" />} />
           <Route path="/me/stats" element={<StatsPage />} />
           <Route path="/bar" element={<Moved to="/" tab="locations" />} />
           <Route path="/bar/:id" element={<Moved to="/l/:id" tab="bar" />} />
@@ -188,11 +225,11 @@ function Gate() {
           <Route path="/c/:token" element={<ConfirmLinkPage />} />
           <Route path="/manage" element={<Moved to="/" tab="locations" />} />
           <Route path="/new-location" element={<NewOwnLocationPage />} />
-          <Route path="/admin" element={<Moved to="/" />} />
-          <Route path="/admin/users" element={<Moved to="/" tab="users" />} />
+          <Route path="/admin" element={<Tabbed><AdminPage /></Tabbed>} />
+          <Route path="/admin/users" element={<Moved to="/admin" tab="users" />} />
           <Route path="/admin/l/:id" element={<Moved to="/l/:id" tab="details" />} />
           <Route path="/admin/l/:id/qr" element={<Moved to="/l/:id" tab="qr" />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </>
@@ -204,12 +241,14 @@ function Banners() {
   const me = useMe();
   const { busy, run } = useAction();
   const [sent, setSent] = useState(false);
+  const { pathname } = useLocation();
   const user = me?.user;
   if (!user) return null;
   return (
     <div className="no-print">
       {user.banned && <div className="alert alert-danger">{t('banned_banner')}</div>}
-      {!user.verified && (
+      {/* The table's page says it itself, in the place of the booking. */}
+      {!user.verified && !pathname.startsWith('/t/') && (
         <div className="alert alert-warn row">
           <span>{t('verify_banner', { email: user.email })}</span>
           {sent ? (
@@ -237,21 +276,22 @@ function FeedbackLink() {
 function Footer() {
   const t = useT();
   const me = useMe();
-  // The same links for everyone (here only, not repeated on the pages); the language for
-  // logged-in users is on their profile page.
+  // The same links for everyone (here only, not repeated on the pages). The language of who is
+  // logged in goes into their account too, as on their profile page.
+  const pick = (l: Lang) => {
+    void setLang(l);
+    if (me?.user) void api('PATCH', '/me', { lang: l }).catch(() => undefined);
+  };
   return (
     <footer className="foot no-print">
-      {me?.user ? (
-        <FeedbackLink />
-      ) : (
-        <select name="lang" aria-label={t('profile_lang')} value={t.lang} onChange={(e) => void setLang(e.target.value as Lang)}>
-          {LANGS.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-      )}
+      <select name="lang" aria-label={t('profile_lang')} value={t.lang} onChange={(e) => pick(e.target.value as Lang)}>
+        {LANGS.map((l) => (
+          <option key={l.code} value={l.code}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+      {me?.user && <FeedbackLink />}
       <Link to="/rules">{t('rules_title')}</Link>
       <LegalLinks />
       <a href="https://macsok.org">macsok.org</a>

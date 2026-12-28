@@ -14,6 +14,7 @@ test('the TV page follows the tournament by itself', async ({ as }) => {
   await tv.setViewportSize({ width: 1920, height: 1080 });
   await tv.goto(`/#/e/${id}/tv`);
   await expect(tv.locator('.tv-middle .qr')).toBeVisible();
+  await expect(tv.locator('.nav-bar')).toHaveCount(0);
 
   const { tournament } = await call<TournamentRes>(admin, 'POST', `/events/${id}/tournaments`, {
     name: 'Esti kör',

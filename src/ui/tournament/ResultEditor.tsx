@@ -1,8 +1,10 @@
-// Entering a match's result.
-import { useEffect, useMemo, useState } from 'react';
+// Entering a match's result: under the match on a wide screen, a sheet from the bottom on a phone.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { endsByTwo, evaluateSets } from '../../../shared/engine/result';
 import type { Match, SetScore, Tournament } from '../../../shared/engine/types';
 import { useT } from '../../i18n';
+import { Dialog } from '../components/Dialog';
+import { useMedia } from '../lib/hooks';
 import { sideName } from './words';
 
 interface EditorProps {
@@ -11,6 +13,42 @@ interface EditorProps {
   onSave(sets: SetScore[]): void;
   onClear?(): void;
   onCancel(): void;
+}
+
+/** Enter saves, wherever one is in it; on a button it does what the button does. */
+function Editor({ name, onCancel, onEnter, children }: { name: string; onCancel(): void; onEnter?(): boolean; children: ReactNode }) {
+  // As wide as the styles make it a sheet (tournament.css).
+  const sheet = useMedia('(max-width: 720px)');
+  const box = useRef<HTMLDivElement>(null);
+  // The dialog looks after the focus itself; beside the match we do.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (sheet || !el) return;
+    const opener = document.activeElement as HTMLElement | null;
+    el.focus();
+    return () => {
+      if (el.contains(document.activeElement)) opener?.focus({ preventScroll: true });
+    };
+  }, [sheet]);
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && !sheet) return onCancel();
+    if (e.key !== 'Enter' || e.repeat) return;
+    const button = (e.target as HTMLElement).closest('button');
+    // On the score picked already, Enter goes on to the saving.
+    if (button && button.getAttribute('aria-pressed') !== 'true') return;
+    if (onEnter?.()) e.preventDefault();
+  };
+  if (sheet)
+    return (
+      <Dialog className="editor" label={name} closeOutside onClose={onCancel}>
+        <div onKeyDown={onKey}>{children}</div>
+      </Dialog>
+    );
+  return (
+    <div ref={box} className="editor" role="group" aria-label={name} tabIndex={-1} onKeyDown={onKey}>
+      {children}
+    </div>
+  );
 }
 
 type Partial = { a: number | null; b: number | null };
@@ -56,7 +94,11 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
         return next;
       }),
     );
-  const save = () => check.ok && onSave(complete);
+  const save = () => {
+    if (check.ok) onSave(complete);
+    return check.ok;
+  };
+  const name = `${nameA} – ${nameB}, ${t('tn_enter_result')}`;
   const foot = (
     <>
       {onClear && match.status === 'done' && (
@@ -72,77 +114,71 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
 
   if (settings.scoring === 'quick')
     return (
-      <>
-        <div className="sheet-backdrop" onClick={onCancel} />
-        <div className="editor">
-          <div className="row quick-btns center">
-            <button className="btn btn-big btn-primary" onClick={() => onSave([{ a: 1, b: 0 }])}>
-              {t('tn_won', { name: nameA })}
+      <Editor name={name} onCancel={onCancel}>
+        <div className="row quick-btns center">
+          <button className="btn btn-big btn-primary" onClick={() => onSave([{ a: 1, b: 0 }])}>
+            {t('tn_won', { name: nameA })}
+          </button>
+          {settings.allowDraw && (
+            <button className="btn btn-big" onClick={() => onSave([{ a: 0, b: 0 }])}>
+              {t('tn_draw_btn')}
             </button>
-            {settings.allowDraw && (
-              <button className="btn btn-big" onClick={() => onSave([{ a: 0, b: 0 }])}>
-                {t('tn_draw_btn')}
-              </button>
-            )}
-            <button className="btn btn-big btn-primary" onClick={() => onSave([{ a: 0, b: 1 }])}>
-              {t('tn_won', { name: nameB })}
-            </button>
-          </div>
-          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
-            {foot}
-          </div>
+          )}
+          <button className="btn btn-big btn-primary" onClick={() => onSave([{ a: 0, b: 1 }])}>
+            {t('tn_won', { name: nameB })}
+          </button>
         </div>
-      </>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
+          {foot}
+        </div>
+      </Editor>
     );
 
   // Two ahead: past the target as far as the set has gone, and one step on.
   const top = (s: Partial) => (settings.winBy === 2 ? Math.max(settings.goalsToWin, s.a ?? 0, s.b ?? 0) + 2 : settings.goalsToWin);
   const scores = (s: Partial) => Array.from({ length: top(s) + 1 }, (_, i) => i);
   return (
-    <>
-      <div className="sheet-backdrop" onClick={onCancel} />
-      <div className="editor" onKeyDown={(e) => e.key === 'Enter' && save()} tabIndex={-1}>
-        <div className="who">
-          <span>{nameA}</span>
-          <span className="muted small">{t('tn_vs')}</span>
-          <span className="b">{nameB}</span>
-        </div>
-        {sets.map((s, i) => (
-          <div key={i} className="score-row">
-            <div>
-              <div className="score-name">{nameA}</div>
-              <div className="score-btns">
-                {scores(s).map((v) => (
-                  <button key={v} className={s.a === v ? 'on' : ''} onClick={() => pick(i, 'a', v)}>
-                    {v}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="mid">
-              {s.a ?? '–'}:{s.b ?? '–'}
-              {maxSets > 1 && <div className="muted small">{t('tn_set_n', { n: i + 1 })}</div>}
-            </div>
-            <div>
-              <div className="score-name">{nameB}</div>
-              <div className="score-btns b">
-                {scores(s).map((v) => (
-                  <button key={v} className={s.b === v ? 'on' : ''} onClick={() => pick(i, 'b', v)}>
-                    {v}
-                  </button>
-                ))}
-              </div>
+    <Editor name={name} onCancel={onCancel} onEnter={save}>
+      <div className="who">
+        <span>{nameA}</span>
+        <span className="muted small">{t('tn_vs')}</span>
+        <span className="b">{nameB}</span>
+      </div>
+      {sets.map((s, i) => (
+        <div key={i} className="score-row">
+          <div>
+            <div className="score-name">{nameA}</div>
+            <div className="score-btns" role="group" aria-label={nameA}>
+              {scores(s).map((v) => (
+                <button key={v} type="button" className={s.a === v ? 'on' : ''} aria-pressed={s.a === v} onClick={() => pick(i, 'a', v)}>
+                  {v}
+                </button>
+              ))}
             </div>
           </div>
-        ))}
-        <div className="row" style={{ marginTop: 10 }}>
-          <span className="err grow">{complete.length > 0 && !check.ok && check.error ? t(check.error.key, check.error.params) : ''}</span>
-          {foot}
-          <button className="btn btn-primary" disabled={!check.ok} onClick={save}>
-            {t('save')}
-          </button>
+          <div className="mid">
+            {s.a ?? '–'}:{s.b ?? '–'}
+            {maxSets > 1 && <div className="muted small">{t('tn_set_n', { n: i + 1 })}</div>}
+          </div>
+          <div>
+            <div className="score-name">{nameB}</div>
+            <div className="score-btns b" role="group" aria-label={nameB}>
+              {scores(s).map((v) => (
+                <button key={v} type="button" className={s.b === v ? 'on' : ''} aria-pressed={s.b === v} onClick={() => pick(i, 'b', v)}>
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
+      ))}
+      <div className="row" style={{ marginTop: 10 }}>
+        <span className="err grow">{complete.length > 0 && !check.ok && check.error ? t(check.error.key, check.error.params) : ''}</span>
+        {foot}
+        <button className="btn btn-primary" disabled={!check.ok} onClick={save}>
+          {t('save')}
+        </button>
       </div>
-    </>
+    </Editor>
   );
 }

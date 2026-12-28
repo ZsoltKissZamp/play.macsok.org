@@ -1,23 +1,25 @@
-// One location's setup on its page: on its tables' cards and in tabs. For its local admin, and for the
+// One location's setup on its page: the parts of its management (../location/Manage.tsx). For its local admin, and for the
 // admins with their own parts.
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { AdminLocationRes, TableTypesRes } from '../../../../shared/api';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { HoursForm } from '../../components/Hours';
 import { ExceptionsForm } from '../../components/HoursExceptions';
 import type { Tab } from '../../components/Tabs';
 import { BackLink, Card, ErrorBox, Loading } from '../../components';
+import { PageError } from '../../components/NotFound';
 import { fmtDateTime } from '../../lib/format';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { useAction, useMe, usePoll, usePageTitle } from '../../lib/hooks';
 import { FeaturesCard } from './Features';
 import { LocationUsers } from './LocationUsers';
 import { OfficialBox } from './OfficialBox';
 import { DetailsForm, EmailAdd, SettingsForm } from './locationForms';
 import { EventLog } from './logs';
 import { TypeRequestList } from './tableTypes';
-import { AddTableForm, TableInfoForm } from './tables';
+import { AddTableForm, RenameTable, TableInfoForm } from './tables';
 import { Usage } from './Usage';
 
 /** A location's setup on its page. */
@@ -25,7 +27,7 @@ export interface AdminParts {
   data: AdminLocationRes | null;
   /** Above the tabs: its official state, a failed change. */
   top: ReactNode;
-  /** On a table's card: its details, renaming, switching off, a new QR code. */
+  /** On a table's card in the setup: its details, renaming, switching off, a new QR code. */
   table: (id: string) => ReactNode;
   /** Under the tables: a new one; the sports asked for. */
   tablesEnd: ReactNode;
@@ -44,10 +46,12 @@ const NONE: AdminParts = { data: null, top: null, table: () => null, tablesEnd: 
  */
 export function useAdminParts(id: string, on: boolean, onChange?: () => void): AdminParts {
   const t = useT();
+  const ask = useAsk();
   const res = usePoll(() => (on ? api<AdminLocationRes>('GET', `/admin/locations/${id}`) : Promise.resolve(null)), [id, on], 0);
   const types = usePoll(() => (on ? api<TableTypesRes>('GET', '/table-types') : Promise.resolve(null)), [id, on], 0);
   const act = useAction();
   const [editing, setEditing] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const me = useMe();
   const nav = useNavigate();
   // A local admin sees the same page, without the parts that are the admins' only.
@@ -82,31 +86,29 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
     if (!tb) return null;
     return (
       <div className="stack table-setup">
-        <div className="row">
-          {!tb.active && <span className="badge">{t('admin_inactive')}</span>}
-          {tb.model && <span className="muted small">{tb.model}</span>}
-          {tb.equipment && <span className="muted small">{tb.equipment.map((x) => `${x.count}× ${x.name}`).join(', ')}</span>}
-        </div>
+        {!tb.active && <span className="badge self-start">{t('admin_inactive')}</span>}
         <div className="row">
           <button className="btn btn-sm btn-ghost" aria-expanded={editing === tb.id} onClick={() => setEditing(editing === tb.id ? null : tb.id)}>
             {t('tbl_details')}
           </button>
-          <button
-            className="btn btn-sm btn-ghost"
-            onClick={() => {
-              const name = prompt(t('admin_table_name'), tb.name);
-              if (name?.trim()) void change('PATCH', `/tables/${tb.id}`, { name: name.trim() });
-            }}
-          >
+          <button className="btn btn-sm btn-ghost" aria-expanded={renaming === tb.id} onClick={() => setRenaming(renaming === tb.id ? null : tb.id)}>
             {t('admin_rename')}
           </button>
           <button className="btn btn-sm btn-ghost" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
             {tb.active ? t('admin_deactivate') : t('admin_activate')}
           </button>
-          <button className="btn btn-sm btn-ghost" onClick={() => confirm(t('admin_new_qr_confirm')) && change('POST', `/tables/${tb.id}/qr`)}>
+          <button className="btn btn-sm btn-ghost" onClick={() => ask({ text: t('admin_new_qr_confirm'), yes: t('admin_new_qr'), danger: true, onYes: () => void change('POST', `/tables/${tb.id}/qr`) })}>
             {t('admin_new_qr')}
           </button>
         </div>
+        {renaming === tb.id && (
+          <RenameTable
+            name={tb.name}
+            busy={act.busy}
+            onCancel={() => setRenaming(null)}
+            onSave={(name) => change('PATCH', `/tables/${tb.id}`, { name }).then((r) => r && setRenaming(null))}
+          />
+        )}
         {editing === tb.id && (
           <TableInfoForm
             table={tb}
@@ -189,13 +191,18 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
                 className="btn btn-danger self-start"
                 disabled={act.busy}
                 onClick={() =>
-                  confirm(t('admin_delete_confirm', { name: loc.name })) &&
-                  change('POST', '/delete').then(async (r) => {
-                    // Their own location: gone for them; back to the start, where a new one can be made.
-                    if (r && !admin) {
-                      await refreshMe().catch(() => undefined);
-                      nav('/');
-                    }
+                  ask({
+                    text: t('admin_delete_confirm', { name: loc.name }),
+                    yes: t('admin_delete'),
+                    danger: true,
+                    onYes: () =>
+                      void change('POST', '/delete').then(async (r) => {
+                        // Their own location: gone for them; back to the start, where a new one can be made.
+                        if (r && !admin) {
+                          await refreshMe().catch(() => undefined);
+                          nav('/');
+                        }
+                      }),
                   })
                 }
               >
@@ -226,7 +233,14 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
                       <button
                         className="btn btn-sm btn-ghost"
                         disabled={act.busy}
-                        onClick={() => confirm(t('admin_bar_remove_confirm', { name: u.name })) && change('DELETE', `/bar-users/${u.id}`)}
+                        onClick={() =>
+                          ask({
+                            text: t('admin_bar_remove_confirm', { name: u.name }),
+                            yes: t('admin_remove'),
+                            danger: true,
+                            onYes: () => void change('DELETE', `/bar-users/${u.id}`),
+                          })
+                        }
                       >
                         {t('admin_remove')}
                       </button>
@@ -241,7 +255,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
               <p className="muted small">{t('off_bar_hint')}</p>
             )}
             {admin && (
-              <Link className="btn btn-sm self-start" to="/?tab=users">
+              <Link className="btn btn-sm self-start" to="/admin?tab=users">
                 {t('admin_users')}
               </Link>
             )}
@@ -263,7 +277,14 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
                       <button
                         className="btn btn-sm btn-ghost"
                         disabled={act.busy}
-                        onClick={() => confirm(t('admin_manager_remove_confirm', { name: u.name })) && change('DELETE', `/managers/${u.id}`)}
+                        onClick={() =>
+                          ask({
+                            text: t('admin_manager_remove_confirm', { name: u.name }),
+                            yes: t('admin_remove'),
+                            danger: true,
+                            onYes: () => void change('DELETE', `/managers/${u.id}`),
+                          })
+                        }
                       >
                         {t('admin_remove')}
                       </button>
@@ -343,10 +364,11 @@ export function DeletedLocation({ id, onRestored }: { id: string; onRestored: ()
   const t = useT();
   const act = useAction();
   const res = usePoll(() => api<AdminLocationRes>('GET', `/admin/locations/${id}`), [id], 0);
-  if (res.error) return <ErrorBox error={res.error} />;
+  usePageTitle(res.data?.location.name);
+  if (res.error) return <PageError error={res.error} why={t('nf_location')} />;
   if (!res.data) return <Loading />;
   const { location: loc, deletedAt } = res.data;
-  if (!deletedAt) return <ErrorBox error="err_not_found" />;
+  if (!deletedAt) return <PageError error="err_not_found" why={t('nf_location')} />;
   return (
     <div className="stack">
       <h1>
@@ -362,7 +384,7 @@ export function DeletedLocation({ id, onRestored }: { id: string; onRestored: ()
         >
           {t('admin_restore')}
         </button>
-        <BackLink to="/?tab=locations" />
+        <BackLink to="/admin?tab=locations" />
       </div>
       <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
     </div>

@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../../api';
 import { useT } from '../../../i18n';
-import { Card, ErrorBox, Loading } from '../../components';
-import { useMe } from '../../lib/hooks';
+import { Card, Loading } from '../../components';
+import { PageError } from '../../components/NotFound';
+import { useMe, usePageTitle } from '../../lib/hooks';
 import { barTab } from '../../lib/where';
 
 /**
@@ -14,6 +15,7 @@ import { barTab } from '../../lib/where';
  */
 export function ConfirmLinkPage() {
   const t = useT();
+  usePageTitle(t('confirm_link_title'));
   const me = useMe();
   const { token = '' } = useParams();
   const nav = useNavigate();
@@ -25,7 +27,7 @@ export function ConfirmLinkPage() {
       .catch((e) => setError(e instanceof ApiError ? e.key : 'err_network'));
   }, [token, nav]);
   if (!error) return <Loading />;
-  if (error !== 'err_forbidden' && error !== 'err_login_required') return <ErrorBox error={error} />;
+  if (error !== 'err_forbidden' && error !== 'err_login_required') return <PageError error={error} />;
   return (
     <Card className="narrow">
       <h1>{t('confirm_link_title')}</h1>

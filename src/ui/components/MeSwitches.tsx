@@ -1,4 +1,5 @@
 // The profile's on/off settings: a card of checkboxes, each saved at once (PATCH /api/me).
+import { useState } from 'react';
 import type { MeRes } from '../../../shared/api';
 import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
@@ -12,6 +13,7 @@ export function MeSwitches({ title, items }: { title: Key; items: Array<{ name: 
   const t = useT();
   const me = useMe();
   const act = useAction();
+  const [saved, setSaved] = useState<MeSwitch | null>(null);
   const user = me?.user;
   if (!user) return null;
   return (
@@ -26,10 +28,18 @@ export function MeSwitches({ title, items }: { title: Key; items: Array<{ name: 
                 type="checkbox"
                 checked={user[name]}
                 disabled={act.busy}
-                onChange={(e) => void act.run(() => api<MeRes>('PATCH', '/me', { [name]: e.target.checked }))}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  setSaved(null);
+                  void act.run(() => api<MeRes>('PATCH', '/me', { [name]: on })).then((r) => r && setSaved(name));
+                }}
               />
               <b>{t(label)}</b>
             </label>
+            {/* Saved at the tap, there is no button for it: said so. */}
+            <span className="small switch-saved" role="status">
+              {saved === name && `✓ ${t('profile_saved')}`}
+            </span>
             <p className="muted small">{t(text)}</p>
           </li>
         ))}

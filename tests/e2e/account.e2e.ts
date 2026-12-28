@@ -1,6 +1,6 @@
 // An account from signing up to deleting it, with the links in the emails; feedback with a picture.
 import { readFileSync } from 'node:fs';
-import { call, expect, mailedLink, newPerson, sayYes, SLUG, test } from './fixtures';
+import { agree, call, expect, mailedLink, newPerson, seedTable, SLUG, test } from './fixtures';
 
 test('signing up: what must be accepted, the link in the email, once', async ({ as }) => {
   const page = await as('guest');
@@ -33,10 +33,80 @@ test('signing up: what must be accepted, the link in the email, once', async ({ 
   await expect(main.locator('.alert-warn').getByRole('button')).toHaveCount(0);
   await page.goto(first);
   await expect(main).toContainText('Az e-mail-címed megerősítve.');
+  await expect(main.getByRole('link', { name: 'Folytatás' })).toHaveAttribute('href', `#/l/${SLUG}`);
   await main.getByRole('link', { name: 'Helyszínek' }).click();
   await expect(main.locator('.alert-warn')).toHaveCount(0);
   await page.goto('/?verify=rossz');
   await expect(main.locator('.alert-danger')).toHaveText('A link lejárt vagy már felhasználták.');
+});
+
+test('from the table’s QR code: the email first, then back to the table', async ({ as }) => {
+  const admin = await as('admin');
+  const table = await seedTable(admin, 'dev-t2');
+  const page = await as('guest');
+  const main = page.locator('main');
+  const email = await newPerson(page, 'Bori');
+  await page.goto(`/#/t/${table.qrToken}`);
+  // No questions that would lead nowhere, and it is said once.
+  await expect(main).toContainText('erősítsd meg az e-mail-címed');
+  await expect(main).toContainText(email);
+  await expect(main.getByRole('button', { name: 'Igen, rendben van' })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Újraküldés' })).toHaveCount(1);
+  await main.getByRole('button', { name: 'Megerősítettem' }).click();
+  await expect(main).toContainText('Még nem látjuk a megerősítést.');
+
+  await page.goto(await mailedLink(email, 'verify'));
+  await main.getByRole('link', { name: `Vissza ide: ${table.name}` }).click();
+  await expect(main.locator('h1')).toHaveText(table.name);
+  await expect(main.getByRole('button', { name: 'Igen, rendben van' })).toBeVisible();
+});
+
+test('new at the table’s QR code: straight to signing up, and through the email back to the table', async ({ as }) => {
+  const admin = await as('admin');
+  const table = await seedTable(admin, 'dev-t2');
+  const page = await as('guest');
+  await page.context().setExtraHTTPHeaders({ 'x-forwarded-for': '10.3.0.3' });
+  const main = page.locator('main');
+  const email = `ujonc${Date.now()}@example.com`;
+  await page.goto(`/?t=${table.qrToken}`);
+  await expect(main).toContainText('A foglaláshoz fiók kell.');
+  await main.getByRole('link', { name: 'Van fiókom' }).click();
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Belépés');
+  await expect(main).toContainText(`Utána visszaviszünk ide: ${table.name}`);
+  // The wrong one of the two: the other is a tap away, with the email typed already.
+  await main.getByLabel('E-mail').fill(email);
+  await main.getByRole('link', { name: 'Regisztráció' }).click();
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Regisztráció');
+  await expect(main.getByRole('link', { name: 'Regisztráció' })).toHaveAttribute('aria-current', 'page');
+  await expect(main.getByLabel('E-mail')).toHaveValue(email);
+  await expect(main).toContainText(`Utána visszaviszünk ide: ${table.name}`);
+  // Back is the table, not the other form.
+  await page.goBack();
+  await expect(main.locator('h1')).toHaveText(table.name);
+  await main.getByRole('link', { name: 'Új vagyok, regisztrálok' }).click();
+  await main.getByLabel('Név').fill('Újonc Ubul');
+  await main.getByLabel('E-mail').fill(email);
+  await main.getByLabel('Jelszó').fill('jelszo123');
+  for (const box of await main.locator('.legal-checks input').all()) await box.check();
+  await main.getByRole('button', { name: 'Regisztráció' }).click();
+  await expect(main.getByRole('heading', { name: 'Használati szabályzat' })).toBeVisible();
+  for (const box of await main.locator('.rules input').all()) await box.check();
+  await main.getByRole('button', { name: 'Elfogadom' }).click();
+  await expect(main.locator('h1')).toHaveText(table.name);
+  await expect(main).toContainText('erősítsd meg az e-mail-címed');
+  await page.goto(await mailedLink(email, 'verify'));
+  await main.getByRole('link', { name: `Vissza ide: ${table.name}` }).click();
+  await expect(main.getByRole('button', { name: 'Igen, rendben van' })).toBeVisible();
+});
+
+test('the header’s login leads back to the page one was on', async ({ as }) => {
+  const page = await as('guest');
+  await page.goto(`/#/l/${SLUG}?tab=events`);
+  await page.locator('header').getByRole('link', { name: 'Belépés' }).click();
+  await expect(page).toHaveURL(new RegExp(`next=${encodeURIComponent(`/l/${SLUG}?tab=events`)}$`));
+  // Once more there: the same.
+  await page.locator('header').getByRole('link', { name: 'Belépés' }).click();
+  await expect(page).toHaveURL(new RegExp(`next=${encodeURIComponent(`/l/${SLUG}?tab=events`)}$`));
 });
 
 test('a forgotten password: a new one with the link, which works once', async ({ as }) => {
@@ -69,15 +139,26 @@ test('a forgotten password: a new one with the link, which works once', async ({
   await expect(main.locator('.alert-danger')).toHaveText('Hibás e-mail vagy jelszó.');
   await main.getByLabel('Jelszó').fill('masik-jelszo');
   await main.getByRole('button', { name: 'Belépés' }).click();
-  await expect(main.locator('h1')).toHaveText('Profil');
+  await expect(main.getByRole('tab', { name: 'Eredményeim' })).toBeVisible();
 });
 
 test('the profile: name, picture, look, language; the data downloaded, the account deleted', async ({ as }) => {
   const page = await as('guest');
   const email = await newPerson(page, 'Távozó Tamás');
-  const asked = sayYes(page);
   const main = page.locator('main');
   await page.goto('/#/profile');
+  // The results are first; before the first game they say what will be there, not zeros.
+  await expect(main.locator('h1')).toHaveText('Távozó Tamás');
+  await expect(main.getByRole('tab')).toHaveText(['Eredményeim', 'Beállítások', 'Adataid']);
+  await expect(main).toContainText('Az első játékod után itt látod az eredményeidet.');
+  await expect(main.locator('.stat')).toHaveCount(0);
+  await main.getByRole('tab', { name: 'Beállítások' }).click();
+  // A switch is saved at the tap, and says so.
+  await main.getByLabel('Kérek e-mailt az eseményeimről').click();
+  await expect(main.locator('li').getByRole('status')).toHaveText('✓ Mentve.');
+  await page.goto('/#/rules');
+  await page.goto('/#/profile?tab=look'); // the look's old tab
+  await expect(main.getByLabel('Kérek e-mailt az eseményeimről')).not.toBeChecked();
   await main.getByLabel('Név').fill('Távozó Tomi');
   await main.getByRole('button', { name: 'Mentés' }).click();
   await expect(main).toContainText('Mentve.');
@@ -92,13 +173,12 @@ test('the profile: name, picture, look, language; the data downloaded, the accou
   await main.getByRole('button', { name: 'Profilkép törlése' }).click();
   await expect(page.locator('header img')).toHaveCount(0);
 
-  await main.getByRole('tab', { name: 'Megjelenés' }).click();
   await main.getByRole('radio', { name: 'Sötét' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await main.getByRole('radio', { name: 'Garlando' }).click();
   await expect(main.getByRole('radio', { name: 'Garlando' })).toBeChecked();
   await main.locator('select[name=lang]').selectOption('de');
-  await expect(main.locator('h1')).toHaveText('Profil');
+  await expect(main.getByRole('tab', { selected: true })).toHaveText('Einstellungen');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await main.locator('select[name=lang]').selectOption('hu');
 
@@ -113,11 +193,13 @@ test('the profile: name, picture, look, language; the data downloaded, the accou
   await main.getByRole('button', { name: 'Fiók törlése' }).click();
   await main.getByLabel('Jelszavad a megerősítéshez').fill('nem-ez-az');
   await main.getByRole('button', { name: 'Fiók törlése' }).click();
+  await agree(page, 'Biztosan véglegesen törlöd a fiókodat?', 'Fiók törlése');
   await expect(main.locator('.alert-danger')).toBeVisible();
   await main.getByLabel('Jelszavad a megerősítéshez').fill('jelszo123');
   await main.getByRole('button', { name: 'Fiók törlése' }).click();
+  await agree(page, 'Biztosan véglegesen törlöd a fiókodat?', 'Fiók törlése');
+  await agree(page, 'A fiókodat töröltük.', 'Rendben');
   await expect(page.locator('header')).toContainText('Belépés');
-  expect(asked.at(-1)).toBe('A fiókodat töröltük.');
   expect((await page.request.post('/api/auth/login', { data: { email, password: 'jelszo123' } })).status()).toBe(401);
 });
 
@@ -144,7 +226,6 @@ test('feedback with a picture; the admin closes it, opens it again and deletes i
   await expect(main.getByLabel('Üzenet')).toHaveValue('');
 
   const admin = await as('admin');
-  const asked = sayYes(admin);
   await admin.goto('/#/admin?tab=feedback');
   const card = admin.locator('.fb-card', { hasText: 'Legyen biliárd is' });
   await expect(card).toContainText('Felhasználó');
@@ -156,8 +237,8 @@ test('feedback with a picture; the admin closes it, opens it again and deletes i
   await card.getByRole('button', { name: 'Újranyitás' }).click();
   await expect(card.getByRole('button', { name: /Kész/ })).toBeVisible();
   await card.getByRole('button', { name: 'Törlés' }).click();
+  await agree(admin, 'Törlöd ezt a visszajelzést a képeivel együtt?', 'Törlés');
   await expect(card).toHaveCount(0);
-  expect(asked).toEqual(['Törlöd ezt a visszajelzést a képeivel együtt?']);
 });
 
 test('the first visit’s notice, and the legal pages in three languages', async ({ as }) => {
@@ -167,7 +248,13 @@ test('the first visit’s notice, and the legal pages in three languages', async
   // The fixtures mark it as seen before each page: not on this one.
   await page.addInitScript(() => localStorage.removeItem('play_notice'));
   await page.reload();
-  const notice = page.getByRole('dialog', { name: 'Üdv a MACSOK Play-ben!' });
+  const notice = page.getByRole('region', { name: 'Üdv a MACSOK Play-ben!' });
+  // Beside it the page can be used: it takes no focus, and the end of the page is above it.
+  await expect(notice).toBeVisible();
+  expect(await notice.evaluate((x) => x.contains(document.activeElement))).toBe(false);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const foot = (await page.locator('footer a').last().boundingBox())!;
+  expect(foot.y + foot.height).toBeLessThanOrEqual((await notice.boundingBox())!.y + 1);
   await notice.getByRole('button', { name: 'Rendben' }).click();
   await expect(notice).toHaveCount(0);
   const main = page.locator('main');

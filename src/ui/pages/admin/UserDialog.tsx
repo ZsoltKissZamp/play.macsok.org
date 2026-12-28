@@ -1,10 +1,12 @@
 // One user: their role, ban, picture, log.
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { AdminUserView, LocationSummary } from '../../../../shared/api';
 import { type Role, ROLES } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Avatar, ErrorBox } from '../../components';
+import { Dialog } from '../../components/Dialog';
 import { useAction } from '../../lib/hooks';
 
 /** Changing one user, in a window of its own: role, profile picture, ban. Closes once saved. */
@@ -23,14 +25,9 @@ export function UserDialog({
   onClose: () => void;
 }) {
   const t = useT();
+  const ask = useAsk();
   const act = useAction();
-  const ref = useRef<HTMLDialogElement>(null);
   const [note, setNote] = useState('');
-  // The native dialog: keeps the focus inside, and Escape closes it.
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-  }, []);
   const save = (method: 'POST' | 'DELETE', sub: string, body?: unknown) =>
     act
       .run(async () => {
@@ -43,11 +40,11 @@ export function UserDialog({
         onClose();
       });
   return (
-    <dialog ref={ref} className="card stack user-dialog" aria-labelledby="user-dialog-title" onClose={onClose}>
+    <Dialog className="modal card user-dialog" label={user.name} onClose={onClose}>
       <div className="user-head">
         <Avatar id={user.avatarId} name={user.name} size={48} />
         <div className="user-id">
-          <h2 id="user-dialog-title">{user.name}</h2>
+          <h2>{user.name}</h2>
           <div className="muted small user-email">{user.email}</div>
         </div>
         <button type="button" className="btn btn-sm btn-ghost user-dialog-close" aria-label={t('close')} onClick={onClose}>
@@ -67,7 +64,14 @@ export function UserDialog({
             type="button"
             className="btn btn-sm"
             disabled={act.busy}
-            onClick={() => confirm(t('admin_avatar_remove_confirm', { name: user.name })) && void save('DELETE', 'avatar')}
+            onClick={() =>
+              ask({
+                text: t('admin_avatar_remove_confirm', { name: user.name }),
+                yes: t('admin_avatar_remove'),
+                danger: true,
+                onYes: () => void save('DELETE', 'avatar'),
+              })
+            }
           >
             {t('admin_avatar_remove')}
           </button>
@@ -103,7 +107,7 @@ export function UserDialog({
           )}
         </section>
       )}
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -120,6 +124,7 @@ function RoleEditor({
   onSave: (role: Role, barOf: string[]) => void;
 }) {
   const t = useT();
+  const ask = useAsk();
   const [role, setRole] = useState<Role>(user.role);
   const [barOf, setBarOf] = useState<string[]>(() => user.barOf.filter((id) => locations.some((l) => l.id === id)));
   const changed = role !== user.role || (role === 'bar' && barOf.slice().sort().join() !== user.barOf.slice().sort().join());
@@ -152,7 +157,11 @@ function RoleEditor({
         type="button"
         className="btn btn-primary"
         disabled={!changed || busy || (role === 'bar' && barOf.length === 0)}
-        onClick={() => (role !== 'admin' || confirm(t('admin_make_admin_confirm', { name: user.name }))) && onSave(role, role === 'bar' ? barOf : [])}
+        onClick={() =>
+          role === 'admin'
+            ? ask({ text: t('admin_make_admin_confirm', { name: user.name }), yes: t('admin_make_admin'), onYes: () => onSave('admin', []) })
+            : onSave(role, role === 'bar' ? barOf : [])
+        }
       >
         {t('save')}
       </button>

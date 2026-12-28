@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { TableRes } from '../../../../shared/api';
 import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../../shared/types';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Card, confirmLink, gearKey, Qr } from '../../components';
 import { fmtLeft, fmtLength, fmtTime } from '../../lib/format';
 import { PushOffer } from '../../components/Push';
@@ -83,6 +84,7 @@ export function BookFlow({
 /** The request waiting for the bar: the QR code the bar scans, with a live clock against screenshots. */
 export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: boolean; onAction: OnAction }) {
   const t = useT();
+  const ask = useAsk();
   const me = useMe();
   const now = useNow();
   const p = res.table.mine!.pending!;
@@ -102,7 +104,7 @@ export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: bo
         <p className="ticket-left">{t('t_pending_expires', { time: fmtLeft(p.expiresAt - now) })}</p>
       </Card>
       <p className="muted small">{t(gearKey('t_pending_text', res.table.sport))}</p>
-      <button className="btn btn-ghost" disabled={busy} onClick={() => confirm(t('t_pending_cancel_confirm')) && onAction('DELETE', 'book')}>
+      <button className="btn btn-ghost" disabled={busy} onClick={() => ask({ text: t('t_pending_cancel_confirm'), yes: t('t_pending_cancel'), danger: true, onYes: () => void onAction('DELETE', 'book') })}>
         {t('t_pending_cancel')}
       </button>
     </>
@@ -111,12 +113,17 @@ export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: bo
 
 export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolean; onAction: OnAction }) {
   const t = useT();
+  const ask = useAsk();
   const me = useMe();
   const now = useNow();
   const mine = res.table.mine!;
+  const { sport, queue } = res.table;
   const left = mine.endsAt - now;
   const soon = left < 5 * 60_000;
-  const canExtendNow = now >= mine.extendFrom && res.table.queue === 0;
+  const fits = BOOKING_MINUTES.filter((m) => mine.endsAt + m * 60_000 <= mine.maxEndsAt);
+  /** Why it cannot be made longer now; else the lengths that can be had. */
+  const notNow =
+    queue > 0 ? t('t_extend_queue') : !fits.length ? t('t_extend_max') : now < mine.extendFrom ? t('t_extend_from', { time: fmtTime(t, mine.extendFrom) }) : null;
   return (
     <>
       {/* The card shown at the bar: a live clock, so a screenshot does not pass. */}
@@ -124,45 +131,42 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
         <p className="ticket-label">{t('t_mine_title')}</p>
         <p className="ticket-name">{me?.user?.name}</p>
         <p className="ticket-table">{res.table.name}</p>
-        <p className="ticket-clock">{new Date(now).toLocaleTimeString(t.locale)}</p>
-        <p className={`ticket-left ${soon ? 'warn' : ''}`}>{t('remaining', { time: fmtLeft(left) })}</p>
+        {/* In minutes, for a glance; to the second when it is about to end. */}
+        <p className={`ticket-time ${soon ? 'warn' : ''}`}>{t('remaining', { time: soon ? fmtLeft(left) : fmtLength(t, Math.ceil(left / 60_000)) })}</p>
+        <p className="ticket-clock small">{new Date(now).toLocaleTimeString(t.locale)}</p>
         <p className="ticket-ball-state">
-          {t(gearKey(mine.ball === 'none' ? 't_show_bar' : mine.ball === 'out' ? 't_ball_out' : 't_ball_back', res.table.sport))}
+          {t(gearKey(mine.ball === 'none' ? 't_show_bar' : mine.ball === 'back' ? 't_ball_back' : soon ? 't_ending_soon' : 't_ball_out', sport))}
         </p>
       </Card>
-      {soon && mine.ball === 'out' && <div className="alert alert-warn">{t(gearKey('t_ending_soon', res.table.sport))}</div>}
-      <PushOffer />
 
-      <Card>
-        <div className="row">
-          {BOOKING_MINUTES.map((m) => (
-            <button
-              key={m}
-              className="btn"
-              disabled={busy || !canExtendNow || mine.endsAt + m * 60_000 > mine.maxEndsAt}
-              onClick={() => onAction('POST', 'extend', { minutes: m })}
-            >
-              {t('t_extend', { length: fmtLength(t, m) })}
-            </button>
-          ))}
-        </div>
-        <p className="muted small">
-          {res.table.queue > 0
-            ? t('t_extend_queue')
-            : mine.endsAt + 30 * 60_000 > mine.maxEndsAt
-              ? t('t_extend_max')
-              : now < mine.extendFrom
-                ? t('t_extend_from', { time: fmtTime(t, mine.extendFrom) })
-                : ''}
-        </p>
+      <div className="row between booking-actions">
+        {notNow ? (
+          <p className="muted small">{notNow}</p>
+        ) : (
+          <div className="row">
+            {fits.map((m, i) => (
+              <button key={m} className={`btn ${i ? '' : 'btn-primary'}`} disabled={busy} onClick={() => onAction('POST', 'extend', { minutes: m })}>
+                {t('t_extend', { length: fmtLength(t, m) })}
+              </button>
+            ))}
+          </div>
+        )}
         <button
-          className="btn btn-ghost"
+          className="btn"
           disabled={busy}
-          onClick={() => confirm(t('t_end_confirm')) && onAction('POST', 'end')}
+          onClick={() =>
+            ask({
+              text: [t('t_end_confirm'), ...(mine.ball === 'out' ? [t(gearKey('ball_due', sport))] : [])].join(' '),
+              yes: t('t_end'),
+              danger: true,
+              onYes: () => void onAction('POST', 'end'),
+            })
+          }
         >
           {t('t_end')}
         </button>
-      </Card>
+      </div>
+      <PushOffer />
     </>
   );
 }

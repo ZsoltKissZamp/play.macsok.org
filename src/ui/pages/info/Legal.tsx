@@ -8,7 +8,7 @@ import { api } from '../../../api';
 import { useT, type Lang } from '../../../i18n';
 import type { LegalSource, LegalTexts } from '../../../legal/types';
 import { BackLink, Card, ErrorBox } from '../../components';
-import { useAction, useMe } from '../../lib/hooks';
+import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 
 const SOURCES: Partial<Record<Lang, () => Promise<{ default: LegalSource }>>> = {
   hu: () => import('../../../legal/hu'),
@@ -40,12 +40,8 @@ function Filled({ s }: { s: string }) {
 export function LegalPage({ doc }: { doc: 'terms' | 'privacy' }) {
   const t = useT();
   const { texts, fallback } = useLegal(t.lang);
-  // A block, not an arrow's value: whatever scrollTo returns (extensions replace it) must not
-  // become the effect's cleanup, which React would call as a function when the page closes.
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [doc]);
   const d = texts?.[doc];
+  usePageTitle(t(doc === 'terms' ? 'legal_terms' : 'legal_privacy'));
   return (
     <div className="stack narrow">
       <BackLink />
@@ -85,8 +81,8 @@ export function LegalLinks() {
   const t = useT();
   return (
     <>
-      <Link to="/terms">{t('legal_terms')}</Link>
-      <Link to="/privacy">{t('legal_privacy')}</Link>
+      <Link className="link-line" to="/terms">{t('legal_terms')}</Link>
+      <Link className="link-line" to="/privacy">{t('legal_privacy')}</Link>
     </>
   );
 }
@@ -103,7 +99,11 @@ export function noticeSeen(): boolean {
   }
 }
 
-/** Once per browser (and again when it changes): what the app is, what it keeps, where to read more. */
+/**
+ * Once per browser (and again when it changes): what the app is, what it keeps, where to read more.
+ * A strip at the bottom that takes nobody's focus: the page can be used beside it, and all of it
+ * can be scrolled above it.
+ */
 export function FirstVisitNotice() {
   const t = useT();
   const [open, setOpen] = useState(() => !noticeSeen());
@@ -117,20 +117,21 @@ export function FirstVisitNotice() {
     setOpen(false);
   };
   return (
-    <div className="notice no-print" role="dialog" aria-labelledby="notice-title">
+    <section className="notice no-print" aria-labelledby="notice-title">
       <div className="notice-box">
-        <strong id="notice-title">{t('notice_title')}</strong>
-        <p>{t('notice_text', { age: MIN_AGE })}</p>
+        <p>
+          <strong id="notice-title">{t('notice_title')}</strong> {t('notice_text', { age: MIN_AGE })}
+        </p>
         <div className="row">
           <span className="row notice-links" onClick={close}>
             <LegalLinks />
           </span>
-          <button className="btn btn-primary" onClick={close} autoFocus>
+          <button className="btn btn-sm" onClick={close}>
             {t('notice_ok')}
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -144,7 +145,7 @@ export interface LegalChoice {
 export const NO_CHOICE: LegalChoice = { terms: false, privacy: false, age: false };
 export const allChosen = (c: LegalChoice) => c.terms && c.privacy && c.age;
 
-/** The three boxes to tick: the terms (with the house rules), the privacy notice, the age. */
+/** The three boxes to tick: the terms, the privacy notice, the age. (The rules of use are accepted point by point after it: RulesPage.) */
 export function LegalChecks({ value, onChange }: { value: LegalChoice; onChange: (c: LegalChoice) => void }) {
   const t = useT();
   const box = (k: keyof LegalChoice, label: string) => (
@@ -158,7 +159,6 @@ export function LegalChecks({ value, onChange }: { value: LegalChoice; onChange:
       <p className="row small">
         <span className="muted">{t('terms_read')}</span>
         <LegalLinks />
-        <Link to="/rules">{t('rules_title')}</Link>
       </p>
       {box('terms', t('terms_agree'))}
       {box('privacy', t('terms_privacy'))}
@@ -174,6 +174,7 @@ export function TermsGate() {
   const [c, setC] = useState(NO_CHOICE);
   const act = useAction();
   const user = me?.user;
+  usePageTitle(t('legal_terms'));
   if (!user) return null;
   return (
     <Card className="narrow">

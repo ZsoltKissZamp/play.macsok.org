@@ -7,9 +7,10 @@ import { modeById } from '../../../../shared/engine/modes';
 import type { Tournament } from '../../../../shared/engine/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { ErrorBox, Loading, Qr } from '../../components';
+import { Loading, Qr } from '../../components';
+import { PageError } from '../../components/NotFound';
 import { fmtTime } from '../../lib/format';
-import { useNow, usePoll } from '../../lib/hooks';
+import { useNow, usePageTitle, usePoll } from '../../lib/hooks';
 import { Bracket, StandingsTable } from '../../tournament';
 import { eventLink, fmtSpan, PastLogin, Podium } from '../event';
 
@@ -35,8 +36,9 @@ export function ScreenPage() {
   );
   const now = useNow(1000);
   const awake = useScreen();
+  usePageTitle(res.data?.name);
   if (res.error === 'err_login_required' && !res.data) return <PastLogin next={`/e/${id}/tv`} />;
-  if (res.error && !res.data) return <ErrorBox error={res.error} />;
+  if (res.error && !res.data) return <PageError error={res.error} why={t('ev_not_found')} />;
   if (!res.data) return <Loading />;
   const s = res.data;
   const playing = s.tournaments.some((x) => x.status === 'running');

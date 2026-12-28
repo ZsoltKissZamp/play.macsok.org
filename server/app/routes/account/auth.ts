@@ -113,11 +113,17 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     const g = cfg.google ?? fail('err_not_found', 404);
     const p = signer.verify(getCookie(c, GOOGLE_COOKIE));
     deleteCookie(c, GOOGLE_COOKIE, { path: '/api/auth/google' });
-    const failed = () => c.redirect('/#/login?error=err_google', 302);
+    // Back to the login, which still knows where they were going (the table of the QR code).
+    const goal = p?.[0] === 'g' && p.length === 8 ? safeNext(Buffer.from(p[4], 'base64url').toString('utf8')) : '/';
+    const again = (error?: string) => {
+      const q = [error && `error=${error}`, goal !== '/' && `next=${encodeURIComponent(goal)}`].filter(Boolean).join('&');
+      return c.redirect(`/#/login${q && `?${q}`}`, 302);
+    };
+    const failed = () => again('err_google');
     // Cancelled at Google: simply back to the login.
-    if (c.req.query('error')) return c.redirect('/#/login', 302);
+    if (c.req.query('error')) return again();
     if (!p || p.length !== 8 || p[0] !== 'g' || Number(p[7]) < now()) return failed();
-    const [, state, nonce, verifier, next, lang, src] = p;
+    const [, state, nonce, verifier, , lang, src] = p;
     const code = c.req.query('code');
     if (c.req.query('state') !== state || !isStr(code, 1, 2000)) return failed();
     const flow: GoogleFlow = { state, nonce, verifier };
@@ -126,7 +132,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     const user = await googleUser(id, lang === '-' ? undefined : lang, src === '-' ? undefined : Buffer.from(src, 'base64url').toString('utf8'));
     if (!user) return failed();
     login(c, user);
-    return c.redirect(`/#${safeNext(Buffer.from(next, 'base64url').toString('utf8'))}`, 302);
+    return c.redirect(`/#${goal}`, 302);
   });
 
   /** The user of a Google account: found by it, or by its (verified) address, or new. */

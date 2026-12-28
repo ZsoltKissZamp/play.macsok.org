@@ -1,24 +1,24 @@
-// A location's page for those who work it: beside its name the bar's buttons (open or close, the
-// scanner, the stickers), on the tables' tab the requests, on each table's card its controls, balls
-// out, QR code and setup, a new table under them; and the bar's and the
-// setup's tabs beside the visitors' ones, as far as the viewer may (bar users the bar, local admins
-// and the admins all). Downloaded only by them.
+// A location's page for those who work it: beside its name whether the bar is open (a switch), under
+// it the scanner, on the tables' tab what is to be done and the tables. Beside the visitors' tabs, a
+// bar user has the reports and the photos; the local admin and the admins one tab, the management,
+// with those and the whole setup in it (Manage.tsx). Downloaded only by them.
 import type { ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { TAB_FEATURES, tabShown, type Features } from '../../../../shared/location/features';
 import { useT } from '../../../i18n';
 import { type Tab, Tabs } from '../../components/Tabs';
+import { Card, TableDetails } from '../../components';
 import { DeletedEvents } from '../admin/DeletedEvents';
 import { useAdminParts } from '../admin/locationTabs';
 import { useBarParts } from '../bar';
 import { EventList } from '../event';
 import type { TablesOfStaff } from './Location';
+import { Manage, MANAGE_PARTS } from './Manage';
 import { Photos } from './Photos';
 
 export { DeletedLocation } from '../admin/locationTabs';
 
-/** The order of all the tabs; the visitors' ones are first in their own order too. */
-const ORDER = ['intents', 'events', 'tables', 'reports', 'photos', 'details', 'staff', 'hours', 'rules', 'usage', 'guests', 'log', 'features'];
+/** The order of the tabs. */
+const ORDER = ['tables', 'intents', 'events', 'reports', 'photos', 'manage'];
 
 /**
  * `head`: the location's name; `below`: what is under it (photos, the bar's state). `tabs`: the
@@ -47,9 +47,6 @@ export function LocationStaffTabs({
   onChange: () => void;
 }) {
   const t = useT();
-  // A link to the bar (an old one, ?tab=bar: no such tab) opens the tables, with the bar's controls.
-  const [params] = useSearchParams();
-  const first = params.get('tab') === 'bar' ? 'tables' : undefined;
   const bar = useBarParts(id, canBar, onChange);
   // A table changed in the setup: the bar's view of it too.
   const admin = useAdminParts(id, canEdit, () => {
@@ -59,15 +56,7 @@ export function LocationStaffTabs({
   const all: Record<string, Tab> = {};
   for (const x of tabs) all[x.id] = x;
   Object.assign(all, bar.tabs, admin.tabs);
-  // The bar's view of the tables is the fresher one; the switched-off ones are in the setup's only.
-  const fresh = new Map(bar.data?.location.tables.map((x) => [x.id, x]));
-  const tables = admin.data ? admin.data.location.tables.map((x) => fresh.get(x.id) ?? x) : bar.data?.location.tables.filter((x) => x.active);
-  const table = (tableId: string) => {
-    const ofBar = bar.table(tableId);
-    const setup = admin.table(tableId);
-    return ofBar || setup ? { className: ofBar?.className ?? '', content: <>{ofBar?.content}{setup}</> } : null;
-  };
-  all.tables = tablesTab({ tables, top: bar.top, count: bar.count, table, end: admin.tablesEnd });
+  all.tables = tablesTab(canBar ? { top: bar.top, work: bar.work, count: bar.count } : undefined);
   // The organizers' list: a new event too, and for the local admin the deleted ones.
   all.events = {
     id: 'events',
@@ -80,18 +69,51 @@ export function LocationStaffTabs({
   const labels: Record<string, string> = {};
   for (const f of TAB_FEATURES) if (all[f]) labels[f] = all[f].label;
   const on = admin.data?.location.features ?? features;
+  if (admin.features) all.features = admin.features(labels);
+  if (admin.data)
+    all.setup = {
+      id: 'setup',
+      label: t('manage_tables'),
+      content: (
+        <>
+          <button type="button" className="btn self-start" onClick={() => bar.print(bar.data?.location.tables.filter((x) => x.active) ?? [])}>
+            <span aria-hidden>🖨</span> {t('print')}: {t('tab_qr')}
+          </button>
+          <div className="grid">
+            {admin.data.location.tables.map((x) => (
+              <Card key={x.id}>
+                <h3>{x.name}</h3>
+                <TableDetails table={x} />
+                {admin.table(x.id)}
+              </Card>
+            ))}
+          </div>
+          {admin.tablesEnd}
+        </>
+      ),
+    };
   const shown = Object.values(all).filter((x) => tabShown(on, x.id));
-  if (admin.features) shown.push(admin.features(labels));
-  const rank = (x: string) => (ORDER.includes(x) ? ORDER.indexOf(x) : ORDER.length);
+  const inManage = (x: Tab) => canEdit && MANAGE_PARTS.includes(x.id);
+  const parts = Object.fromEntries(shown.filter(inManage).map((x) => [x.id, x]));
+  const list = shown.filter((x) => !inManage(x));
+  if (canEdit)
+    list.push({
+      id: 'manage',
+      label: t('manage_title'),
+      also: MANAGE_PARTS,
+      count: parts.reports?.count,
+      content: <Manage parts={parts} wait={admin.data ? undefined : admin.tabs.details.content} />,
+    });
   return (
     <>
       <div className="row between loc-head">
         {head}
-        {bar.actions && <div className="row no-print">{bar.actions}</div>}
+        {bar.openSwitch}
       </div>
+      {bar.actions && <div className="row no-print bar-actions">{bar.actions}</div>}
       {below}
       {admin.top}
-      <Tabs key={id} first={first} tabs={shown.sort((a, b) => rank(a.id) - rank(b.id))} />
+      <Tabs key={id} tabs={list.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id))} />
       {bar.dialogs}
     </>
   );

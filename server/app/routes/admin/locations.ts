@@ -262,7 +262,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const note = O.officialText((await body<{ note?: unknown }>(c)).note);
     const { doc } = await update(doc0.id, (d) => O.requestOfficial(d, by.id, note, now()));
     await log({ kind: 'location_request', locationId: doc.id, by: by.id, data: note ? { note } : undefined });
-    const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/?tab=locations`);
+    const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/admin?tab=locations`);
     await mailAdmins({ replyTo: by.email, ...m });
     return c.json(await adminRes(doc, by));
   });

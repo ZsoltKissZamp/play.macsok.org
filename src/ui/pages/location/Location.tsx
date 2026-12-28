@@ -1,36 +1,35 @@
 // A location's page: who is coming, its events and its tables, in tabs; for those who work it, the
 // bar's controls and the setup's tabs too (staff.tsx).
 import { staffPages } from '../../../app/lazyPages';
+import { EnterButtons } from '../../components/Enter';
 import { BarAlert, HoursCard } from '../../components/Hours';
+import { ScanTableButton } from '../../components/ScanTable';
 import { type Tab, Tabs } from '../../components/Tabs';
 import { locKey, useLocId } from '../../lib/where';
 import { Suspense, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { LocationView, TableView } from '../../../../shared/api';
+import type { LocationView } from '../../../../shared/api';
 import { tabShown } from '../../../../shared/location/features';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../../components';
+import { PageError } from '../../components/NotFound';
 import { fmtLength, fmtTime, lockKey } from '../../lib/format';
-import { useAction, useMe, usePoll } from '../../lib/hooks';
+import { useAction, useMe, usePageTitle, usePoll } from '../../lib/hooks';
 import { EventList } from '../event';
 import { RankingCard } from './Ranking';
 
 type Res = { location: LocationView; serverNow: number };
 
-/**
- * What those who work the location put on the tables' tab: their own view of the tables (the
- * switched-off ones too), the requests on top, each table's controls, a new table at the end.
- */
+/** The tables' tab for who works the bar (from staff.tsx). */
 export interface TablesOfStaff {
-  /** Until it has come, the visitors' view. */
-  tables?: TableView[];
+  /** A failed action. */
   top: ReactNode;
+  /** What is to be done and the tables; until it has come (null), the visitors' cards. */
+  work: ReactNode;
   /** What waits for the bar there. */
   count: number;
-  table: (id: string) => { className: string; content: ReactNode } | null;
-  end: ReactNode;
 }
 
 // Downloaded by those who work the location only.
@@ -44,6 +43,7 @@ export function LocationPage() {
   const act = useAction();
   const [params] = useSearchParams();
   const loc = res.data?.location;
+  usePageTitle(loc?.name);
   // An admin may do both anywhere; a local admin both, a bar user the bar, at their own locations.
   const admin = me?.user?.role === 'admin';
   // Deleted: only the admins see it, to restore it.
@@ -54,7 +54,7 @@ export function LocationPage() {
       </Suspense>
     );
   // A lost connection leaves what is there (a half-filled form too); a location that is gone goes.
-  if (res.error && (!loc || res.error === 'err_not_found')) return <ErrorBox error={res.error} />;
+  if (res.error && (!loc || res.error === 'err_not_found')) return <PageError error={res.error} why={t('nf_location')} />;
   if (!loc) return <Loading />;
   const mine = loc.intents.find((i) => i.mine);
   const canEdit = admin || !!me?.manageOf.includes(loc.id);
@@ -70,35 +70,36 @@ export function LocationPage() {
     count: bar?.count,
     content: (
       <>
+        <h2 className="sr-only">{t('loc_tables')}</h2>
         {bar?.top}
-        <div className="grid">
-          {(bar?.tables ?? loc.tables).map((tb) => {
-            const ours = bar?.table(tb.id);
-            return (
-              <Card key={tb.id} className={ours?.className}>
+        {/* The cards lead nowhere: how to get a table. */}
+        {!bar && loc.barOpen && (
+          <div className="scan-hint">
+            <p className="muted small">{t('home_scan_text')}</p>
+            <ScanTableButton />
+          </div>
+        )}
+        {bar?.work ?? (
+          <div className="grid">
+            {loc.tables.map((tb) => (
+              <Card key={tb.id}>
                 <div className="row between">
                   <h3>{tb.name}</h3>
                   <StateBadge state={tb.state} />
                 </div>
-                {/* The bar has its own, fuller line. */}
-                {!ours && (
-                  <p className="muted small">
-                    {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt) })}
-                    {tb.state === 'locked' && tb.lockReason && t(lockKey(tb.lockReason))}
-                    {tb.lockNote && tb.eventId && ` – ${tb.lockNote}`}
-                    {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
-                    {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
-                  </p>
-                )}
+                <p className="muted small">
+                  {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt) })}
+                  {tb.state === 'locked' && tb.lockReason && t(lockKey(tb.lockReason))}
+                  {tb.lockNote && tb.eventId && ` – ${tb.lockNote}`}
+                  {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
+                  {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
+                </p>
                 <TableDetails table={tb} />
                 {tb.photos && <Gallery ids={tb.photos} alt={tb.name} small />}
-                {ours?.content}
               </Card>
-            );
-          })}
-        </div>
-        {bar?.end}
-
+            ))}
+          </div>
+        )}
         {loc.hours && <HoursCard hours={loc.hours} />}
 
         {me?.user?.rankingShown && loc.features.ranking && <RankingCard id={loc.id} />}
@@ -106,20 +107,20 @@ export function LocationPage() {
     ),
   });
 
-  // The visitors' tabs: who is coming first, then the events, then the tables.
+  // The visitors' tabs: the tables first (what most come to look at), who is coming, then the events.
   const tabs: Tab[] = [
+    tablesTab(),
     {
       id: 'intents',
       label: t('loc_intents'),
       count: loc.intents.length,
       content: (
         <>
+          <h2 className="sr-only">{t('loc_intents')}</h2>
           {!me?.user ? (
             <Card>
               <p className="muted">{t('loc_intents_login')}</p>
-              <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent(`/l/${locKey(id)}?tab=intents`)}`}>
-                {t('auth_login')}
-              </Link>
+              <EnterButtons next={`/l/${locKey(id)}?tab=intents`} goal={loc.name} />
             </Card>
           ) : (
           <Card>
@@ -177,7 +178,6 @@ export function LocationPage() {
       ),
     },
     { id: 'events', label: t('ev_title'), content: <EventList locationId={loc.id} /> },
-    tablesTab(),
   ];
 
   // The name; beside it, for who works the bar, its buttons (staff.tsx).
@@ -194,10 +194,10 @@ export function LocationPage() {
       <Gallery ids={loc.photos} alt={loc.name} />
       {loc.photosHidden && !me?.user && (
         <p className="muted small">
-          {t('photos_login')} <Link to={`/login?next=/l/${locKey(id)}`}>{t('auth_login')}</Link>
+          {t('photos_login')} <Link className="link-line" to={`/login?next=/l/${locKey(id)}`}>{t('auth_login')}</Link>
         </p>
       )}
-      <BarAlert loc={loc} />
+      <BarAlert loc={loc} bySwitch={canBar} />
       {notBar &&
         (me?.user ? (
           <p className="alert alert-warn">{t('bar_not_staff')}</p>

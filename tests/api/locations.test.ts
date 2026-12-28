@@ -339,12 +339,22 @@ describe('API: locations', () => {
     expect(await err(pali('POST', `/api/admin/locations/${id}/official-request`, {}))).toBe('err_official_state');
     const listed = (await boss<AdminLocationSummary[]>('GET', '/api/admin/locations')).json.find((l) => l.id === id);
     expect(listed).toMatchObject({ official: 'pending', note: 'Csütörtökönként DYP', owner: { name: 'pali', email: 'pali@x.hu' } });
+    // How much waits is told to the admins only: this one, and a feedback until it is done.
+    const todo = async (who = boss) => (await who<MeRes>('GET', '/api/me')).json.adminTodo;
+    expect(await todo()).toBe(1);
+    await pali('POST', '/api/feedback', { kind: 'idea', text: 'Legyen darts is' });
+    expect(await todo()).toBe(2);
+    const [fb] = (await boss<Array<{ id: string }>>('GET', '/api/admin/feedback')).json;
+    await boss('PATCH', `/api/admin/feedback/${fb.id}`, { done: true });
+    expect(await todo()).toBe(1);
+    expect(await todo(pali)).toBeUndefined();
 
     // Only an admin decides; a refusal needs a reason and goes to the owner.
     expect((await pali('POST', `/api/admin/locations/${id}/official`, { decision: 'approve' })).status).toBe(403);
     expect(await err(boss('POST', `/api/admin/locations/${id}/official`, { decision: 'reject' }))).toBe('err_reason_required');
     expect(await err(boss('POST', `/api/admin/locations/${id}/official`, { decision: 'maybe' }))).toBe('err_bad_request');
     await boss('POST', `/api/admin/locations/${id}/official`, { decision: 'reject', reason: 'Kérlek, pontos címet.' });
+    expect(await todo()).toBe(0);
     expect(s.mails.at(-1)).toMatchObject({ to: 'pali@x.hu', text: expect.stringContaining('Kérlek, pontos címet.') });
     const rejected = (await pali<Res>('GET', `/api/admin/locations/${id}`)).json.official;
     expect(rejected).toMatchObject({ state: 'rejected', reason: 'Kérlek, pontos címet.' });

@@ -188,6 +188,10 @@ export function activityOf(docs: LocationDoc[], userId: Id, now: number): Activi
     for (const b of doc.bookings) {
       if (b.userId !== userId) continue;
       if (ballOverdue(doc, b, now)) a.overdueBalls++;
+      else if (b.ball === 'out' && !isRunning(b, now)) {
+        const t = tableOf(doc, b.tableId);
+        a.ballDue = { locationName: doc.name, tableName: t.name, sport: sportOf(t) };
+      }
       if (isRunning(b, now) || isPending(b, now)) {
         const t = tableOf(doc, b.tableId);
         a.booking = {
@@ -204,7 +208,14 @@ export function activityOf(docs: LocationDoc[], userId: Id, now: number): Activi
     for (const t of doc.tables) {
       const v = tableView(doc, t, now, userId);
       if (v.myQueue)
-        a.queue = { locationId: doc.id, locationName: doc.name, tableName: t.name, qrToken: t.qrToken, ...v.myQueue };
+        a.queue = {
+          locationId: doc.id,
+          locationName: doc.name,
+          tableName: t.name,
+          qrToken: t.qrToken,
+          ...v.myQueue,
+          ...(v.myQueue.offered ? { offerUntil: v.offerUntil } : {}),
+        };
     }
     const i = doc.intents.find((x) => x.userId === userId && intentEnd(x) > now);
     if (i) a.intent = { locationId: doc.id, locationName: doc.name, id: i.id, at: i.at, minutes: i.minutes };

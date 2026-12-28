@@ -240,6 +240,8 @@ describe('queue', () => {
     // b missed it: c's turn
     expect(L.offerState(d, t1, free + 4 * MIN).offer?.entry.userId).toBe('c');
     expect(L.tableView(d, t1, free + 4 * MIN, 'c').myQueue).toEqual({ position: 1, offered: true });
+    expect(act(d, 'c', free + 4 * MIN).queue).toMatchObject({ offered: true, offerUntil: L.tableView(d, t1, free + 4 * MIN, null).offerUntil });
+    expect(act(d, 'c', free + MIN).queue).not.toHaveProperty('offerUntil');
     take(d, 't1', user('c'), act(d, 'c', free), 30, free + 4 * MIN);
     // b's lapsed place is gone with it
     expect(d.queue).toHaveLength(0);
@@ -278,8 +280,13 @@ describe('ball', () => {
     const b = take(d, 't1', user('a'), act(d, 'a', T0), 30, T0);
     expect(b.ball).toBe('out');
     expect(b.ballOutAt).toBe(T0);
+    // While it runs there is nothing to say; after it the ball is due, then overdue.
+    expect(act(d, 'a', T0 + 10 * MIN).ballDue).toBeUndefined();
+    const over = act(d, 'a', T0 + 31 * MIN);
+    expect(over).toMatchObject({ overdueBalls: 0, ballDue: { tableName: d.tables[0].name, sport: 'foosball' } });
     const late = T0 + 30 * MIN + 16 * MIN;
     expect(act(d, 'a', late).overdueBalls).toBe(1);
+    expect(act(d, 'a', late).ballDue).toBeUndefined();
     expect(errKey(() => take(d, 't2', user('a'), act(d, 'a', late), 30, late))).toBe('err_ball_overdue');
     // pruning keeps a booking while its ball is out
     L.prune(d, T0 + 24 * 60 * MIN);

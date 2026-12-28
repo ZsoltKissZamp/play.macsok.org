@@ -7,6 +7,8 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 export interface Tab {
   id: string;
   label: string;
+  /** Other addresses (?tab=) that open it: its parts', which it shows itself. */
+  also?: string[];
   /** Something waits there: how many. */
   count?: number;
   content: ReactNode;
@@ -19,20 +21,35 @@ export function Tabs({ tabs: all, first }: { tabs: Array<Tab | false | null | un
   const { state } = useLocation();
   // Decided once: what happens meanwhile does not take the reader to another tab.
   const [start] = useState(first);
-  const has = (id: string | null | undefined) => tabs.some((x) => x.id === id);
   const asked = params.get('tab');
-  const open = has(asked) ? asked! : has(start) ? start! : tabs[0]?.id;
+  const open = (tabs.find((x) => x.id === asked || (asked && x.also?.includes(asked))) ?? tabs.find((x) => x.id === start) ?? tabs[0])?.id;
   const seen = useRef(new Set<string>());
   seen.current.add(open);
   const uid = useId();
   const bar = useRef<HTMLDivElement>(null);
 
-  // On a phone the bar scrolls sideways: the open tab is in sight.
+  // More of them than fits: the edge fades where the bar goes on.
+  const [more, setMore] = useState('');
+  const names = tabs.map((x) => x.label + (x.count ?? '')).join();
+  // On a phone the bar scrolls sideways: the open tab is in sight (a count come later moves it too).
   useEffect(() => {
     const b = bar.current;
     const el = b?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (b && el) b.scrollLeft = el.offsetLeft - (b.clientWidth - el.offsetWidth) / 2;
-  }, [open]);
+  }, [open, names]);
+  useEffect(() => {
+    const b = bar.current;
+    if (!b) return;
+    const look = () => setMore([b.scrollLeft > 4 && 'more-left', b.scrollLeft + b.clientWidth < b.scrollWidth - 4 && 'more-right'].filter(Boolean).join(' '));
+    look();
+    b.addEventListener('scroll', look, { passive: true });
+    const size = new ResizeObserver(look);
+    size.observe(b);
+    return () => {
+      b.removeEventListener('scroll', look);
+      size.disconnect();
+    };
+  }, [names]);
 
   const go = (id: string) =>
     setParams(
@@ -55,7 +72,7 @@ export function Tabs({ tabs: all, first }: { tabs: Array<Tab | false | null | un
   if (tabs.length < 2) return <>{tabs[0]?.content}</>;
   return (
     <>
-      <div className="tabs no-print" role="tablist" ref={bar} onKeyDown={onKey}>
+      <div className={`tabs no-print ${more}`} role="tablist" ref={bar} onKeyDown={onKey}>
         {tabs.map((x) => (
           <button
             key={x.id}

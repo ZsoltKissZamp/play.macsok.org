@@ -1,10 +1,13 @@
+// The user's own page: their results first, then the settings and their data.
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import type { MeRes } from '../../../../shared/api';
 import { api, ApiError } from '../../../api';
 import { LANGS, setLang, useT, type Lang } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Avatar, Card, ErrorBox, PhotoButton } from '../../components';
 import { toJpeg } from '../../lib/images';
-import { useAction, useMe } from '../../lib/hooks';
+import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { MeSwitches } from '../../components/MeSwitches';
 import { PushCard } from '../../components/Push';
 import { Tabs } from '../../components/Tabs';
@@ -16,108 +19,66 @@ import { getTheme, setTheme } from '../../../app/theme';
 import type { Key } from '../../../i18n';
 import { LOG_RETENTION_DAYS } from '../../../../shared/account/legal';
 
+/** Who they are, then what they come for: their results; what is set rarely, and their data, on tabs. */
 export function ProfilePage() {
   const t = useT();
   const me = useMe();
   const nav = useNavigate();
   const user = me?.user;
-  const [name, setName] = useState(user?.name ?? '');
-  const [saved, setSaved] = useState(false);
   const act = useAction();
-  const pic = useAction();
+  usePageTitle(t('profile_title'));
   if (!user) return <Navigate to="/login?next=/profile" replace />;
-  const changeLang = (l: Lang) => {
-    void setLang(l);
-    void api('PATCH', '/me', { lang: l });
-  };
   return (
     <div className="stack narrow">
-      <div className="row between">
-        <div>
-          <h1>{t('profile_title')}</h1>
-          <p className="muted">{user.email}</p>
+      <div className="profile-head">
+        <Avatar id={user.avatarId} name={user.name} size={56} />
+        <div className="profile-who">
+          <h1>{user.name}</h1>
+          <p className="muted small">{user.email}</p>
         </div>
-        <button className="btn btn-ghost" onClick={() => act.run(async () => (await disablePush().catch(() => undefined), api('POST', '/auth/logout'))).then(() => nav('/'))}>
+        <button
+          className="btn btn-ghost btn-sm"
+          disabled={act.busy}
+          onClick={() => act.run(async () => (await disablePush().catch(() => undefined), api('POST', '/auth/logout'))).then(() => nav('/'))}
+        >
           {t('auth_logout')}
         </button>
       </div>
+      {user.role === 'admin' && (
+        <Link className="card card-link" to="/admin">
+          <span className="row">
+            <b>{t('role_admin')}</b>
+            {!!me.adminTodo && <span className="tab-count">{me.adminTodo}</span>}
+            <span className="push-right" aria-hidden>
+              →
+            </span>
+          </span>
+        </Link>
+      )}
       <Tabs
         tabs={[
           {
-            id: 'me',
-            label: t('profile_title'),
+            id: 'results',
+            label: t('profile_results'),
             content: (
               <>
-                <Card>
-                  <div className="row">
-                    <Avatar id={user.avatarId} name={user.name} size={96} />
-                    <div className="stack">
-                      <PhotoButton
-                        label={user.avatarId ? t('profile_photo_change') : t('profile_photo_add')}
-                        busy={pic.busy}
-                        onFile={(f) =>
-                          void pic.run(async () => {
-                            const data = await toJpeg(f, 512, true).catch(() => {
-                              throw new ApiError('err_bad_image', 400);
-                            });
-                            return api('POST', '/me/avatar', { data });
-                          })
-                        }
-                      />
-                      {user.avatarId && (
-                        <button type="button" className="btn btn-sm btn-ghost" disabled={pic.busy} onClick={() => void pic.run(() => api('DELETE', '/me/avatar'))}>
-                          {t('profile_photo_remove')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <p className="muted small">{t('profile_photo_hint')}</p>
-                  <ErrorBox error={pic.error} />
-                  <form
-                    className="stack"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void act.run(() => api('PATCH', '/me', { name })).then((r) => r && setSaved(true));
-                    }}
-                  >
-                    <label>
-                      {t('auth_name')}
-                      <input name="name" autoComplete="name" value={name} minLength={2} maxLength={60} onChange={(e) => (setName(e.target.value), setSaved(false))} />
-                    </label>
-                    <ErrorBox error={act.error} />
-                    <div className="row">
-                      <button className="btn btn-primary" disabled={act.busy}>
-                        {t('save')}
-                      </button>
-                      {saved && <span className="muted">{t('profile_saved')}</span>}
-                    </div>
-                  </form>
-                </Card>
-                <RankingSettings />
-                <MailCard />
-                <PushCard />
                 <StatsCard />
+                <RankingSettings />
               </>
             ),
           },
           {
-            id: 'look',
-            label: t('theme_title'),
+            id: 'settings',
+            label: t('profile_settings'),
+            // The look had a tab of its own.
+            also: ['look'],
             content: (
               <>
+                <MeCard user={user} />
+                <PushCard />
+                <MailCard />
+                <LangCard />
                 <ThemeCard />
-                <Card>
-                  <label>
-                    {t('profile_lang')}
-                    <select name="lang" value={t.lang} onChange={(e) => changeLang(e.target.value as Lang)}>
-                      {LANGS.map((l) => (
-                        <option key={l.code} value={l.code}>
-                          {l.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </Card>
               </>
             ),
           },
@@ -125,6 +86,87 @@ export function ProfilePage() {
         ]}
       />
     </div>
+  );
+}
+
+/** Their picture and name, as the bar and the others see them. */
+function MeCard({ user }: { user: NonNullable<MeRes['user']> }) {
+  const t = useT();
+  const [name, setName] = useState(user.name);
+  const [saved, setSaved] = useState(false);
+  const act = useAction();
+  const pic = useAction();
+  return (
+    <Card>
+      <div className="row">
+        <Avatar id={user.avatarId} name={user.name} size={64} />
+        <div className="stack">
+          <PhotoButton
+            label={user.avatarId ? t('profile_photo_change') : t('profile_photo_add')}
+            busy={pic.busy}
+            onFile={(f) =>
+              void pic.run(async () => {
+                const data = await toJpeg(f, 512, true).catch(() => {
+                  throw new ApiError('err_bad_image', 400);
+                });
+                return api('POST', '/me/avatar', { data });
+              })
+            }
+          />
+          {user.avatarId && (
+            <button type="button" className="btn btn-sm btn-ghost" disabled={pic.busy} onClick={() => void pic.run(() => api('DELETE', '/me/avatar'))}>
+              {t('profile_photo_remove')}
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="muted small">{t('profile_photo_hint')}</p>
+      <ErrorBox error={pic.error} />
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void act.run(() => api('PATCH', '/me', { name })).then((r) => r && setSaved(true));
+        }}
+      >
+        <label>
+          {t('auth_name')}
+          <input name="name" autoComplete="name" value={name} minLength={2} maxLength={60} onChange={(e) => (setName(e.target.value), setSaved(false))} />
+        </label>
+        <ErrorBox error={act.error} />
+        <div className="row">
+          <button className="btn btn-primary" disabled={act.busy}>
+            {t('save')}
+          </button>
+          <span className="muted" role="status">
+            {saved && t('profile_saved')}
+          </span>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+/** The language, in the account too: their emails come in it. */
+function LangCard() {
+  const t = useT();
+  const change = (l: Lang) => {
+    void setLang(l);
+    void api('PATCH', '/me', { lang: l }).catch(() => undefined);
+  };
+  return (
+    <Card>
+      <label>
+        {t('profile_lang')}
+        <select name="lang" value={t.lang} onChange={(e) => change(e.target.value as Lang)}>
+          {LANGS.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </Card>
   );
 }
 
@@ -186,6 +228,7 @@ function ThemeCard() {
 /** The user's data: download all of it, or delete the account (GDPR art. 15, 17, 20). */
 function DataCard() {
   const t = useT();
+  const ask = useAsk();
   const me = useMe();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
@@ -193,16 +236,14 @@ function DataCard() {
   const act = useAction();
   const user = me?.user;
   if (!user) return null;
-  const submit = () => {
-    if (!confirm(t('data_delete_confirm'))) return;
+  const remove = () =>
     void act
       .run(() => api('DELETE', '/me', user.hasPassword ? { password: secret } : { email: secret }))
       .then((r) => {
         if (!r) return;
-        alert(t('data_deleted'));
         nav('/', { replace: true });
+        ask({ text: t('data_deleted') });
       });
-  };
   return (
     <Card>
       <h2>{t('data_title')}</h2>
@@ -222,7 +263,7 @@ function DataCard() {
           className="stack"
           onSubmit={(e) => {
             e.preventDefault();
-            submit();
+            ask({ text: t('data_delete_confirm'), yes: t('data_delete'), danger: true, onYes: remove });
           }}
         >
           <p className="small">{t('data_delete_text', { years: Math.round(LOG_RETENTION_DAYS / 365) })}</p>

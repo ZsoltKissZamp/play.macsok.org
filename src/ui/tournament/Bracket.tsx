@@ -4,7 +4,7 @@ import type { Match, Tournament } from '../../../shared/engine/types';
 import { type T, useT } from '../../i18n';
 import { ResultEditor } from './ResultEditor';
 import { modeLabel } from './labels';
-import { isMine, type MatchProps } from './matches';
+import { isMine, type MatchProps, OpensResult } from './matches';
 import { sideName } from './words';
 
 interface Column {
@@ -72,24 +72,34 @@ export function Bracket(props: MatchProps) {
       const win = m.status === 'done' && m.winner === i;
       const score = m.status === 'done' && !m.bye && tn.settings.scoring === 'goals' ? m.sets.map((s) => (i === 0 ? s.a : s.b)).join(' ') : '';
       return (
-        <div className={`line ${win ? 'win' : ''}`}>
+        <span className={`line ${win ? 'win' : ''}`}>
           {ids.length ? <span>{sideName(tn, m.sides[i])}</span> : <span className="tbd">{m.bye ? t('tn_bye') : '–'}</span>}
           <span>{score}</span>
-        </div>
+        </span>
       );
     };
-    return (
-      <div
-        key={m.id}
-        className={`bm ${editable ? '' : 'locked'} ${isMine(tn, m, mineId) ? 'mine' : ''}`}
-        onClick={() => editable && setEditing(editingId === m.id ? null : m.id)}
-      >
+    const place = m.status === 'done' ? t('tn_m_done') : m.tableId ? tableName(m.tableId) : canEditMatch(tn, m) ? t('tn_m_waiting') : t('tn_m_not_ready');
+    const lines = (
+      <>
         {line(0)}
         {line(1)}
-        {!m.bye && (
-          <div className="meta">
-            {m.status === 'done' ? t('tn_m_done') : m.tableId ? tableName(m.tableId) : canEditMatch(tn, m) ? t('tn_m_waiting') : t('tn_m_not_ready')}
-          </div>
+        {!m.bye && <span className="meta">{place}</span>}
+      </>
+    );
+    return (
+      <div key={m.id} className={`bm ${editable ? '' : 'locked'} ${isMine(tn, m, mineId) ? 'mine' : ''}`}>
+        {editable ? (
+          <button
+            type="button"
+            className="bm-open"
+            aria-expanded={editingId === m.id}
+            onClick={() => setEditing(editingId === m.id ? null : m.id)}
+          >
+            {lines}
+            <OpensResult />
+          </button>
+        ) : (
+          lines
         )}
         {note?.(m)}
       </div>

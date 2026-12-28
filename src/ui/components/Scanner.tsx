@@ -1,8 +1,8 @@
-// The QR scanner (the bar's, and the players' on the home page): the back camera, read with the browser's own BarcodeDetector where
+// The QR scanner (the bar's, and the players', from every page): the back camera, read with the browser's own BarcodeDetector where
 // there is one (Chrome on Android), otherwise with jsQR (loaded only when needed, e.g. Safari).
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
-import { Card } from '.';
+import { Dialog } from './Dialog';
 
 interface Detector {
   detect(source: CanvasImageSource): Promise<Array<{ rawValue: string }>>;
@@ -93,23 +93,20 @@ export function Scanner({
   }, []);
 
   return (
-    <div className="modal scanner" role="dialog" aria-modal>
-      <Card className="narrow">
-        <h2>{title ?? t('bar_scan_title')}</h2>
-        {noCamera ? (
-          <div className="alert alert-warn">{noCameraText ?? t('bar_scan_no_camera')}</div>
-        ) : (
-          <div className="scanner-view">
-            <video ref={video} playsInline muted />
-            <div className="scanner-frame" aria-hidden />
-          </div>
-        )}
-        <canvas ref={canvas} hidden />
-        {error && <div className="alert alert-danger">{t(error as never)}</div>}
-        <button className="btn" onClick={onClose}>
-          {t('close')}
-        </button>
-      </Card>
-    </div>
+    <Dialog title={title ?? t('bar_scan_title')} className="modal card scanner" onClose={onClose}>
+      {noCamera ? (
+        <div className="alert alert-warn">{noCameraText ?? t('bar_scan_no_camera')}</div>
+      ) : (
+        <div className="scanner-view">
+          <video ref={video} playsInline muted />
+          <div className="scanner-frame" aria-hidden />
+        </div>
+      )}
+      <canvas ref={canvas} hidden />
+      {error && <div className="alert alert-danger">{t(error as never)}</div>}
+      <button className="btn" onClick={onClose}>
+        {t('close')}
+      </button>
+    </Dialog>
   );
 }

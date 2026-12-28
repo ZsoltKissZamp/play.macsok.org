@@ -54,6 +54,34 @@ export function AddTableForm({ locationId, count, max, onAdded }: { locationId: 
   );
 }
 
+/** A table's new name, where its buttons are. */
+export function RenameTable({ name: old, busy, onSave, onCancel }: { name: string; busy: boolean; onSave: (name: string) => void; onCancel: () => void }) {
+  const t = useT();
+  const [name, setName] = useState(old);
+  return (
+    <form
+      className="stack card-inset"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(name.trim());
+      }}
+    >
+      <label>
+        {t('admin_table_name')}
+        <input autoComplete="off" name="tableName" value={name} autoFocus onChange={(e) => setName(e.target.value)} />
+      </label>
+      <div className="row">
+        <button className="btn btn-primary" disabled={busy || !name.trim() || name.trim() === old}>
+          {t('save')}
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+          {t('cancel')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /** How many tables of each sport a new location has: 2 ping-pong, 1 foosball… */
 export function SportCountsField({ label, max, value, onChange }: { label: string; max: number; value: CountBySport; onChange: (c: CountBySport) => void }) {
   const sports = useSports();

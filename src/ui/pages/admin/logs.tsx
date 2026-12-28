@@ -14,6 +14,7 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
   const [tableId, setTableId] = useState('');
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
+  const [filtering, setFiltering] = useState(false);
   const paging = usePaging(25);
   const log = usePoll(() => {
     const p = new URLSearchParams();
@@ -25,7 +26,11 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
   return (
     <Card>
       <h2>{t('admin_log')}</h2>
-      <div className="form-row">
+      {/* On a phone the filters are behind a button that says what they are set to. */}
+      <button type="button" className="btn log-filter" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
+        <b>{t('log_filter')}:</b> {[tables.find((x) => x.id === tableId)?.name ?? t('admin_log_all'), [...new Set([from, to])].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')}
+      </button>
+      <div className={`form-row log-filters ${filtering ? 'on' : ''}`}>
         <label>
           {t('admin_log_table')}
           <select name="tableId" value={tableId} onChange={(e) => setTableId(e.target.value)}>
@@ -51,17 +56,18 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
       </div>
       <ErrorBox error={log.error} />
       {log.data?.length === 0 && <p className="muted">{t('admin_log_empty')}</p>}
-      <table className="log">
+      <table className="log log-of-place">
         <tbody>
           {pageOf(log.data ?? [], paging).map((e, i) => (
             <tr key={i}>
               <td className="nowrap">{fmtDateTime(t, e.at)}</td>
-              <td>{e.tableName ?? ''}</td>
-              <td>
+              <td className="nowrap">{e.tableName ?? ''}</td>
+              <td className="log-what">
                 <LogText e={e} />
               </td>
-              <td>{e.userName ?? ''}</td>
-              <td className="muted small">{e.by === 'bar' ? t('nav_bar') : e.byName && e.byName !== e.userName ? t('admin_log_by', { name: e.byName }) : ''}</td>
+              <td className="log-who">
+                {e.userName} <span className="muted small">{e.by === 'bar' ? t('nav_bar') : e.byName && e.byName !== e.userName ? t('admin_log_by', { name: e.byName }) : ''}</span>
+              </td>
             </tr>
           ))}
         </tbody>

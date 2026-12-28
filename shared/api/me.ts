@@ -1,11 +1,13 @@
 // The user's own state.
-import type { BallState, CustomSport, Id, IntentMinutes, Role, Theme } from '../types';
+import type { BallState, CustomSport, Id, IntentMinutes, Role, Sport, Theme } from '../types';
 
 export interface Activity {
   /** The running booking, or the request waiting for the bar (pending). */
   booking?: { locationId: Id; locationName: string; tableName: string; qrToken: string; endsAt: number; ball: BallState; pending: boolean };
-  queue?: { locationId: Id; locationName: string; tableName: string; qrToken: string; position: number; offered: boolean };
+  queue?: { locationId: Id; locationName: string; tableName: string; qrToken: string; position: number; offered: boolean; /** Offered: until then. */ offerUntil?: number };
   intent?: { locationId: Id; locationName: string; id: Id; at: number; minutes: IntentMinutes };
+  /** A booking is over and its ball (or equipment) is still out, within the grace time. */
+  ballDue?: { locationName: string; tableName: string; sport: Sport };
   /** Balls the user has not brought back, past the grace time: no new booking until settled. */
   overdueBalls: number;
 }
@@ -56,6 +58,8 @@ export interface MeRes {
   /** The user's own location (PLAN.md 13.), and whether they may make one. */
   ownLocationId?: Id;
   canCreateLocation: boolean;
+  /** For an admin: how much waits for them (locations and sports' types to approve, feedback). */
+  adminTodo?: number;
   /** The sports the admins added, the deleted ones too: what was played in them keeps its name. */
   sports: Array<Pick<CustomSport, 'id' | 'name' | 'icon' | 'deletedAt'>>;
   /** "Continue with Google" is set up on this server. */

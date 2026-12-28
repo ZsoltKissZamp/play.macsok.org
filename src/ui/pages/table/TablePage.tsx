@@ -1,17 +1,20 @@
 // The page a table's QR code opens: the most used screen of the app.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { TableRes } from '../../../../shared/api';
-import { api } from '../../../api';
+import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, TableDetails } from '../../components';
+import { EnterButtons } from '../../components/Enter';
+import { PageError } from '../../components/NotFound';
 import { fmtTime, lockKey } from '../../lib/format';
-import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
+import { useAction, useMe, useNow, usePageTitle, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { BookFlow, MyBooking, PendingTicket } from './booking';
 import { FaultPhoto } from './FaultPhoto';
 import { GameCard, GameStarter } from './game';
 import { QueueBox, Status } from './queue';
+import { VerifyFirst } from './VerifyFirst';
 
 export function TablePage() {
   const t = useT();
@@ -23,6 +26,7 @@ export function TablePage() {
     [qr, me?.user?.id],
     3000,
   );
+  usePageTitle(res.data?.table.name, res.data?.location.name);
   const act = useAction();
   const path = `/t/${encodeURIComponent(qr)}`;
   /** Runs an action; its answer is the fresh table, and the user's activity changes too. */
@@ -34,11 +38,27 @@ export function TablePage() {
       return r;
     });
 
-  if (res.error === 'err_not_found') return <div className="alert alert-danger">{t('t_not_found')}</div>;
-  if (res.error && !res.data) return <ErrorBox error={res.error} />;
+  // The bar approved, the queue moved…: the strip on the other pages must not say the old state.
+  const own = res.data && JSON.stringify([res.data.table.mine?.endsAt, !!res.data.table.mine?.pending, res.data.table.mine?.ball, res.data.table.myQueue]);
+  const seen = useRef(own);
+  useEffect(() => {
+    if (own === seen.current) return;
+    const first = seen.current === null;
+    seen.current = own;
+    if (!first && me?.user) void refreshMe().catch(() => undefined);
+  }, [own, me?.user]);
+
+  if (res.error && (!res.data || res.error === 'err_not_found')) return <PageError error={res.error} why={t('t_not_found')} />;
   if (!res.data) return <Loading />;
   const { location, table } = res.data;
   const user = me?.user;
+  // With one's own booking the ticket is on top: it says the state, and what the table is like comes after it.
+  const about = (
+    <>
+      <TableDetails table={table} />
+      {table.photos && <Gallery ids={table.photos} alt={table.name} small />}
+    </>
+  );
 
   return (
     <div className="stack narrow">
@@ -46,14 +66,13 @@ export function TablePage() {
       <div className="row between">
         <div>
           <p className="muted small">
-            <Link to={`/l/${locKey(location.id)}`}>{location.name}</Link>
+            <Link className="link-line" to={`/l/${locKey(location.id)}`}>{location.name}</Link>
           </p>
           <h1>{table.name}</h1>
         </div>
-        <StateBadge state={table.state} />
+        {!table.mine && <StateBadge state={table.state} />}
       </div>
-      <TableDetails table={table} />
-      {table.photos && <Gallery ids={table.photos} alt={table.name} small />}
+      {!table.mine && about}
 
       {table.myRejected && (
         <div className="alert alert-danger">
@@ -69,7 +88,7 @@ export function TablePage() {
 
       {table.eventSoon && table.state !== 'locked' && (
         <div className="alert alert-warn">
-          {t('t_event_soon', { time: fmtTime(t, table.eventSoon.at), name: table.eventSoon.name })}{' '}
+          {t(table.state === 'closed' ? 't_event_soon_closed' : 't_event_soon', { time: fmtTime(t, table.eventSoon.at), name: table.eventSoon.name })}{' '}
           <Link to={`/e/${table.eventSoon.eventId}`}>{t('t_event_open')}</Link>
         </div>
       )}
@@ -104,9 +123,13 @@ export function TablePage() {
       ) : !user ? (
         <Card>
           <Status res={res.data} />
-          <Link className="btn btn-primary btn-big" to={`/login?next=${encodeURIComponent(path)}`}>
-            {t('t_login_to_book')}
-          </Link>
+          <p>{t('t_login_to_book')}</p>
+          <EnterButtons next={path} goal={table.name} />
+        </Card>
+      ) : !user.verified ? (
+        <Card className="card-accent">
+          <Status res={res.data} />
+          <VerifyFirst email={user.email} path={path} name={table.name} />
         </Card>
       ) : table.state === 'free' || table.myQueue?.offered ? (
         <Card className="card-accent">
@@ -145,6 +168,7 @@ export function TablePage() {
       )}
 
       <ErrorBox error={act.error} />
+      {table.mine && about}
       {user && table.state !== 'closed' && <ReportBox path={path} />}
     </div>
   );

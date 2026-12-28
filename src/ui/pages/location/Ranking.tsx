@@ -1,14 +1,14 @@
 // Who wins the most: at a location, where its local admin switched it on, or at all of those together
-// (the home page); and, on the profile page, asking to be on it and whether to see it.
+// (its own page); and, on the profile page, asking to be on it and whether to see it.
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import type { RankingRes } from '../../../../shared/api';
 import { RANKING_PERIODS, type RankingPeriod } from '../../../../shared/location/ranking';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { Avatar, Card, ErrorBox, Loading } from '../../components';
+import { Avatar, BackLink, Card, ErrorBox, Loading } from '../../components';
 import { MeSwitches } from '../../components/MeSwitches';
-import { useMe, usePoll } from '../../lib/hooks';
+import { useMe, usePageTitle, usePoll } from '../../lib/hooks';
 
 /** Without `id`: every public location with a ranking, added up. */
 export function RankingCard({ id }: { id?: string }) {
@@ -19,7 +19,7 @@ export function RankingCard({ id }: { id?: string }) {
   return (
     <Card>
       <div className="row between">
-        <h2>{t('feat_ranking')}</h2>
+        {id ? <h2>{t('feat_ranking')}</h2> : <h1>{t('feat_ranking')}</h1>}
         <div className="seg" role="group" aria-label={t('st_period')}>
           {RANKING_PERIODS.map((p) => (
             <button key={p} type="button" className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>
@@ -69,7 +69,26 @@ export function RankingCard({ id }: { id?: string }) {
   );
 }
 
-/** On the profile page: being on the rankings, and seeing them (the home page's tab, the locations'). */
+/** All the locations' together: for who is logged in and wants to see the rankings. */
+export function RankingPage() {
+  const t = useT();
+  const me = useMe();
+  usePageTitle(t('feat_ranking'));
+  if (!me) return <Loading />;
+  if (!me.user) return <Navigate to="/login?next=/ranking" replace />;
+  if (!me.user.rankingShown) return <Navigate to="/" replace />;
+  return (
+    <div className="stack narrow">
+      <BackLink />
+      <RankingCard />
+      <Link className="btn self-start" to="/me/stats">
+        {t('st_title')}
+      </Link>
+    </div>
+  );
+}
+
+/** On the profile page: being on the rankings, and seeing them (their own page, the locations'). */
 export function RankingSettings() {
   return (
     <MeSwitches

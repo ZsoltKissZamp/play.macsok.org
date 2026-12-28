@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import type { TableTypesRes, TableTypeView } from '../../../../shared/api';
 import { SPORT_ICON_CHOICES } from '../../../../shared/location/sports';
-import { type CustomSport, isBuiltinSport, type Sport } from '../../../../shared/types';
+import { type CustomSport, isBuiltinSport, MAX_OFFICIAL_TEXT, type Sport } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Card, ErrorBox, Loading, SportLabel, useSports } from '../../components';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
@@ -164,6 +165,7 @@ function TypeForm({ sport, type, onDone, onClose }: { sport: Sport; type?: Table
 /** A sport of the admins' own: a new one, or an added one changed or deleted. */
 function SportForm({ sport, onDone, onClose }: { sport?: Pick<CustomSport, 'id' | 'name' | 'icon'>; onDone: (r: TableTypesRes) => void; onClose: () => void }) {
   const t = useT();
+  const ask = useAsk();
   const act = useAction();
   const sports = useSports();
   const [name, setName] = useState(sport?.name ?? '');
@@ -210,7 +212,12 @@ function SportForm({ sport, onDone, onClose }: { sport?: Pick<CustomSport, 'id' 
           {t('cancel')}
         </button>
         {sport && (
-          <button type="button" className="btn btn-danger-outline" disabled={act.busy} onClick={() => confirm(t('sp_delete_confirm', { name: sport.name })) && send('DELETE')}>
+          <button
+            type="button"
+            className="btn btn-danger-outline"
+            disabled={act.busy}
+            onClick={() => ask({ text: t('sp_delete_confirm', { name: sport.name }), yes: t('ev_remove'), danger: true, onYes: () => void send('DELETE') })}
+          >
             {t('ev_remove')}
           </button>
         )}
@@ -272,6 +279,7 @@ function SportCard({ sport, res, onTypes, onEdit, onRemove }: { sport: Sport; re
 /** The admins' part: the requests to decide, the sports, and each sport's table types. */
 export function AdminSports({ res }: { res: Pick<ReturnType<typeof usePoll<TableTypesRes>>, 'data' | 'set'> }) {
   const t = useT();
+  const ask = useAsk();
   const act = useAction();
   const sports = useSports();
   /** The sport form: a new one, or the one being changed. */
@@ -279,16 +287,17 @@ export function AdminSports({ res }: { res: Pick<ReturnType<typeof usePoll<Table
   if (!res.data) return <Loading />;
   const pending = res.data.requests.filter((x) => x.status === 'pending');
   const decide = (x: TableTypeView, d: 'approve' | 'reject' | 'remove') => {
-    if (d === 'remove') {
-      if (!confirm(t('tt_remove_confirm', { label: x.label }))) return;
-      return void act.run(() => api<TableTypesRes>('DELETE', `/admin/table-types/${x.id}`)).then((r) => r && res.set(r));
-    }
-    let reason: string | undefined;
-    if (d === 'reject') {
-      reason = prompt(t('tt_reason_prompt'))?.trim();
-      if (!reason) return;
-    }
-    void act.run(() => api<TableTypesRes>('POST', `/admin/table-types/${x.id}`, { decision: d, reason })).then((r) => r && res.set(r));
+    if (d === 'remove')
+      return ask({
+        text: t('tt_remove_confirm', { label: x.label }),
+        yes: t('admin_remove'),
+        danger: true,
+        onYes: () => void act.run(() => api<TableTypesRes>('DELETE', `/admin/table-types/${x.id}`)).then((r) => r && res.set(r)),
+      });
+    const send = (reason?: string) =>
+      void act.run(() => api<TableTypesRes>('POST', `/admin/table-types/${x.id}`, { decision: d, reason })).then((r) => r && res.set(r));
+    if (d === 'approve') return send();
+    ask({ text: t('tt_reason_prompt'), yes: t('off_reject'), danger: true, field: { max: MAX_OFFICIAL_TEXT }, onYes: send });
   };
   return (
     <>

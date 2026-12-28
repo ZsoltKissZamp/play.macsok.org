@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Card, ErrorBox } from '../../components';
-import { useAction, useMe } from '../../lib/hooks';
+import { enterPath, type EnterState } from '../../components/Enter';
+import { useAction, useMe, usePageTitle } from '../../lib/hooks';
+import { forgetReturn, insidePath, keepReturn, readReturn } from '../../../app/afterVerify';
 import { signupSource } from '../../../app/source';
 import { allChosen, LegalChecks, NO_CHOICE } from '../info/Legal';
 
@@ -42,14 +44,44 @@ function GoogleLogin({ next }: { next: string }) {
 function useNext() {
   const [q] = useSearchParams();
   const next = q.get('next') ?? '/';
-  return next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  return insidePath(next) ? next : '/';
+}
+
+/** What the page before told: where they go on to, and the email typed on the other form. */
+function useEnterState(): EnterState {
+  const s = (useLocation().state ?? {}) as Record<keyof EnterState, unknown>;
+  const text = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
+  return { goal: text(s.goal), email: text(s.email) };
+}
+
+/** Above both forms: one or the other (the email typed goes along), and what comes after it. */
+function EnterHead({ page, next, goal, email }: { page: 'login' | 'register'; next: string; goal?: string; email: string }) {
+  const t = useT();
+  const state: EnterState = { goal, email };
+  const way = (to: 'login' | 'register') => (
+    <Link to={enterPath(to, next)} state={state} replace aria-current={to === page ? 'page' : undefined}>
+      {t(`auth_${to}`)}
+    </Link>
+  );
+  return (
+    <>
+      <h1 className="sr-only">{t(`auth_${page}`)}</h1>
+      <nav className="enter-switch" aria-label={`${t('auth_login')} / ${t('auth_register')}`}>
+        {way('login')}
+        {way('register')}
+      </nav>
+      {goal && <p className="muted">{t('auth_then', { name: goal })}</p>}
+    </>
+  );
 }
 
 export function LoginPage() {
   const t = useT();
+  usePageTitle(t('auth_login'));
   const nav = useNavigate();
   const next = useNext();
-  const [email, setEmail] = useState('');
+  const from = useEnterState();
+  const [email, setEmail] = useState(from.email ?? '');
   const [password, setPassword] = useState('');
   const act = useAction();
   const submit = (e: FormEvent) => {
@@ -58,7 +90,7 @@ export function LoginPage() {
   };
   return (
     <Card className="narrow">
-      <h1>{t('auth_login')}</h1>
+      <EnterHead page="login" next={next} goal={from.goal} email={email} />
       <GoogleLogin next={next} />
       <form className="stack" onSubmit={submit}>
         <label>
@@ -75,10 +107,7 @@ export function LoginPage() {
         </button>
       </form>
       <p>
-        {t('auth_no_account')} <Link to={`/register?next=${encodeURIComponent(next)}`}>{t('auth_register')}</Link>
-      </p>
-      <p>
-        <Link to="/forgot">{t('auth_forgot')}</Link>
+        <Link className="link-line" to="/forgot">{t('auth_forgot')}</Link>
       </p>
     </Card>
   );
@@ -86,10 +115,12 @@ export function LoginPage() {
 
 export function RegisterPage() {
   const t = useT();
+  usePageTitle(t('auth_register'));
   const nav = useNavigate();
   const next = useNext();
+  const from = useEnterState();
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(from.email ?? '');
   const [password, setPassword] = useState('');
   const [legal, setLegal] = useState(NO_CHOICE);
   const act = useAction();
@@ -97,11 +128,15 @@ export function RegisterPage() {
     e.preventDefault();
     void act
       .run(() => api('POST', '/auth/register', { name, email, password, lang: t.lang, source: signupSource(), acceptTerms: legal.terms && legal.privacy, ageOk: legal.age }))
-      .then((r) => r && nav(next, { replace: true })); // the rules gate comes first
+      .then((r) => {
+        if (!r) return;
+        keepReturn({ path: next, name: from.goal });
+        nav(next, { replace: true }); // the rules gate comes first
+      });
   };
   return (
     <Card className="narrow">
-      <h1>{t('auth_register')}</h1>
+      <EnterHead page="register" next={next} goal={from.goal} email={email} />
       <GoogleLogin next={next} />
       <form className="stack" onSubmit={submit}>
         <label>
@@ -124,15 +159,13 @@ export function RegisterPage() {
           {t('auth_register')}
         </button>
       </form>
-      <p>
-        {t('auth_have_account')} <Link to={`/login?next=${encodeURIComponent(next)}`}>{t('auth_login')}</Link>
-      </p>
     </Card>
   );
 }
 
 export function ForgotPage() {
   const t = useT();
+  usePageTitle(t('auth_forgot'));
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const act = useAction();
@@ -166,6 +199,7 @@ export function ForgotPage() {
 
 export function ResetPage() {
   const t = useT();
+  usePageTitle(t('auth_reset_title'));
   const nav = useNavigate();
   const [q] = useSearchParams();
   const [password, setPassword] = useState('');
@@ -199,7 +233,11 @@ export function VerifyPage() {
   const [q] = useSearchParams();
   const act = useAction();
   const [done, setDone] = useState(false);
+  const title = done ? t('auth_verified') : act.error ? t('err_page_title') : t('auth_verifying');
+  usePageTitle(title);
   const once = useRef(false);
+  // The table (or another page) they were at when they were asked to confirm it.
+  const [back] = useState(() => readReturn());
   useEffect(() => {
     if (once.current) return;
     once.current = true;
@@ -207,8 +245,14 @@ export function VerifyPage() {
   }, [act, q]);
   return (
     <Card className="narrow">
-      {done ? <h2>{t('auth_verified')}</h2> : act.error ? <ErrorBox error={act.error} /> : <p>{t('auth_verifying')}</p>}
-      <Link to="/?tab=locations">{t('nav_locations')}</Link>
+      <h1>{title}</h1>
+      <ErrorBox error={act.error} />
+      {done && back && (
+        <Link className="btn btn-primary btn-big" to={back.path} onClick={forgetReturn}>
+          {back.name ? t('verify_back', { name: back.name }) : t('verify_go_on')}
+        </Link>
+      )}
+      <Link className="link-line" to="/?tab=locations">{t('nav_locations')}</Link>
     </Card>
   );
 }
