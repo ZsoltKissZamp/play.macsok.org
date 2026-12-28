@@ -5,7 +5,10 @@ export const sk: Record<BaseKey, string> = {
 
   nav_locations: 'Podniky',
   nav_login: 'Prihlásiť',
-  nav_my_event: 'Moje podujatie',
+  nav_main: 'Hlavná navigácia',
+  nav_home: 'Domov',
+  nav_scan: 'Skenovať',
+  nav_events: 'Podujatia',
   nav_my_events: 'Moje podujatia',
   nav_my_booking: 'Moja rezervácia',
   nav_my_game: 'Moja hra',
@@ -42,7 +45,6 @@ export const sk: Record<BaseKey, string> = {
   lock_event: 'Podujatie',
   lock_other: 'Mimo prevádzky',
 
-  home_scan_title: 'Naskenuj QR kód na stole',
   home_scan_text: 'Stôl si rezervuješ na mieste, jeho QR kódom. Vopred môžeš len dať vedieť, že prídeš.',
   home_scan_button: 'Naskenovať QR kód',
   home_scan_camera: 'Nasmeruj kameru na QR kód stola',
@@ -231,7 +233,7 @@ export const sk: Record<BaseKey, string> = {
   rank_join: 'Chcem byť v rebríčkoch miest',
   rank_join_text: 'Na každom mieste s rebríčkom a v ich súčte na úvodnej stránke vidia prihlásení hráči tvoje meno, profilovú fotku a počet tvojich zápasov a výhier. Kedykoľvek to môžeš vypnúť.',
   rank_show: 'Zobrazovať rebríčky',
-  rank_show_text: 'Zobrazuje záložku Rebríček na úvodnej stránke a rebríčky miest. Keď ich vypnete, neuvidíte ich, ale ak ste o to požiadali, budete v nich naďalej.',
+  rank_show_text: 'Zobrazuje spoločný rebríček a rebríčky miest. Keď ich vypnete, neuvidíte ich, ale ak ste o to požiadali, budete v nich naďalej.',
   rank_join_profile: 'Ak v ňom chcete byť aj vy, zapnite to tu:',
   admin_remove: 'Odobrať',
   err_manager_user: 'Miestnym správcom môže byť iba registrovaný, nezablokovaný používateľ, ktorý nie je admin (e-mailová adresa).',

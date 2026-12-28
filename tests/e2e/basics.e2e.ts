@@ -5,7 +5,7 @@ import { call, expect, fakeCamera, inHours, SLUG, seedTable, test, tournamentEve
 
 test('a page opened from another: its title, its top, its heading in focus; back where one was', async ({ as }) => {
   const page = await as('guest');
-  await page.setViewportSize({ width: 360, height: 420 });
+  await page.setViewportSize({ width: 360, height: 360 });
   await page.goto('/#/?tab=locations');
   await expect(page).toHaveTitle('MACSOK Play');
   const tile = page.locator('a.tile').first();
@@ -41,7 +41,7 @@ test('what is not there: said on a page of its own, with the ways on', async ({ 
     await expect(page).toHaveTitle('Ez az oldal nem található – MACSOK Play');
     await expect(page.getByRole('button', { name: 'QR-kód beolvasása' })).toBeVisible();
   }
-  await page.getByRole('link', { name: 'Kezdőlap' }).click();
+  await page.locator('main').getByRole('link', { name: 'Kezdőlap' }).click();
   await expect(page).toHaveURL(/#\/$/);
 });
 

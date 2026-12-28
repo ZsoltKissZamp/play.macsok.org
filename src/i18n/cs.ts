@@ -5,7 +5,10 @@ export const cs: Record<BaseKey, string> = {
 
   nav_locations: 'Podniky',
   nav_login: 'Přihlásit',
-  nav_my_event: 'Moje akce',
+  nav_main: 'Hlavní navigace',
+  nav_home: 'Domů',
+  nav_scan: 'Skenovat',
+  nav_events: 'Akce',
   nav_my_events: 'Moje akce',
   nav_my_booking: 'Moje rezervace',
   nav_my_game: 'Moje hra',
@@ -42,7 +45,6 @@ export const cs: Record<BaseKey, string> = {
   lock_event: 'Akce',
   lock_other: 'Mimo provoz',
 
-  home_scan_title: 'Naskenuj QR kód na stole',
   home_scan_text: 'Stůl si rezervuješ na místě, jeho QR kódem. Předem můžeš jen dát vědět, že přijdeš.',
   home_scan_button: 'Naskenovat QR kód',
   home_scan_camera: 'Namiř kameru na QR kód stolu',
@@ -231,7 +233,7 @@ export const cs: Record<BaseKey, string> = {
   rank_join: 'Chci být v žebříčcích míst',
   rank_join_text: 'Na každém místě se žebříčkem a v jejich součtu na úvodní stránce vidí přihlášení hráči tvoje jméno, profilovou fotku a počet tvých zápasů a výher. Kdykoli to můžeš vypnout.',
   rank_show: 'Zobrazovat žebříčky',
-  rank_show_text: 'Zobrazuje záložku Žebříček na úvodní stránce a žebříčky míst. Když je vypnete, neuvidíte je, ale pokud jste o to požádali, budete v nich dál.',
+  rank_show_text: 'Zobrazuje společný žebříček a žebříčky míst. Když je vypnete, neuvidíte je, ale pokud jste o to požádali, budete v nich dál.',
   rank_join_profile: 'Chcete-li v něm být také, zapněte to zde:',
   admin_remove: 'Odebrat',
   err_manager_user: 'Místním správcem může být jen registrovaný, nezablokovaný uživatel, který není admin (e-mailová adresa).',

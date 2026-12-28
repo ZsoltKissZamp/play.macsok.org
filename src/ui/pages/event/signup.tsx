@@ -17,8 +17,8 @@ function StaysInReach({ children, again }: { children: ReactNode; again: (show: 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // Under the header it is out of sight too. On a tab that is not open it has no size: it was not scrolled away.
-    const seen = new IntersectionObserver(([e]) => setAway(!e.isIntersecting && e.boundingClientRect.height > 0), { rootMargin: '-56px 0px 0px' });
+    // Under the header and the navigation it is out of sight too. On a tab that is not open it has no size: it was not scrolled away.
+    const seen = new IntersectionObserver(([e]) => setAway(!e.isIntersecting && e.boundingClientRect.height > 0), { rootMargin: '-56px 0px -56px' });
     seen.observe(el);
     return () => seen.disconnect();
   }, []);

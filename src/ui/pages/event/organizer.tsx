@@ -85,7 +85,7 @@ export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: bo
       .run(() => api('POST', `/events/${ev.id}/delete`))
       .then((r) => {
         if (!r) return;
-        // It may have been the header's "My event".
+        // It may have been counted among one's own in the navigation.
         refreshMe().catch(() => undefined);
         nav(`/l/${locKey(ev.locationId)}?tab=events`, { replace: true });
       });

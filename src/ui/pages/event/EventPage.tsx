@@ -43,7 +43,7 @@ export function EventPage() {
       return r;
     });
 
-  // Signed up, left, published, called off…: the header's "My event" button follows at once.
+  // Signed up, left, published, called off…: the number in the navigation follows at once.
   const loaded = res.data?.event;
   const takesPart = loaded && !loaded.cup && loaded.status === 'published' && now < loaded.endsAt && (loaded.me?.status === 'registered' || loaded.me?.status === 'waitlist');
   const userId = me?.user?.id;
@@ -64,8 +64,6 @@ export function EventPage() {
   const ev = res.data.event;
   if (ev.cup) return <CupPage ev={ev} onChange={res.set} />;
   const user = me?.user;
-  // The header's "My event" leads here: a page of the menu, with nothing above it. Opened from a list, "← Back" leads there.
-  const fromMenu = !!me && !me.myNow.length && me.myEvents.length === 1 && me.myEvents[0] === ev.id && !(state as { from?: unknown } | null)?.from;
   const canStart = ev.canManage && (ev.status === 'published' || ev.status === 'finished');
   const canEdit = ev.canManage && (ev.status === 'draft' || ev.status === 'published');
   const hasPeople = !!ev.participants?.length || !!ev.gone?.length;
@@ -268,12 +266,10 @@ export function EventPage() {
 
   return (
     <div className={ev.canManage ? 'stack ev-page' : 'stack narrow'}>
-      {(!fromMenu || shared) && (
-        <div className="row between">
-          {fromMenu ? <span /> : <BackLink to={`/l/${locKey(ev.locationId)}`} />}
-          {shared && <ShareEvent ev={ev} path={`/e/${encodeURIComponent(ev.id)}`} />}
-        </div>
-      )}
+      <div className="row between">
+        <BackLink to={`/l/${locKey(ev.locationId)}`} />
+        {shared && <ShareEvent ev={ev} path={`/e/${encodeURIComponent(ev.id)}`} />}
+      </div>
       <div>
         <p className="muted small">
           {t(evTypeKey(ev.type))} · <Link className="link-line" to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link> <UnofficialTag official={ev.locationOfficial} />

@@ -23,7 +23,10 @@ export function Menu({ name, items: all }: { name: string; items: Array<MenuItem
   useLayoutEffect(() => {
     const b = button.current?.getBoundingClientRect();
     const h = root.current?.querySelector<HTMLElement>('.menu-list')?.offsetHeight ?? 0;
-    if (open && b) setUp(b.bottom + h > window.innerHeight && b.top - h > 60);
+    // On a phone the navigation is at the bottom.
+    const nav = document.querySelector('.nav-bar')?.getBoundingClientRect().top ?? 0;
+    const end = nav > window.innerHeight / 2 ? nav : window.innerHeight;
+    if (open && b) setUp(b.bottom + h > end && b.top - h > 60);
   }, [open]);
   useEffect(() => {
     if (!open) return;

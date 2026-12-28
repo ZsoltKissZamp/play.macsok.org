@@ -1,7 +1,6 @@
 /* Pictures: profile pictures, galleries, the large view, the bar's photo manager. */
 .avatar { border-radius: 50%; object-fit: cover; flex: none; display: inline-block; vertical-align: middle; background: var(--line); }
 .avatar-none { display: inline-grid; place-items: center; font-weight: 700; color: var(--muted); }
-.nav-me { display: inline-flex; align-items: center; gap: 6px; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .gallery-small { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
 .gallery-item { padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; }
@@ -53,7 +52,7 @@
 .legal ul { padding-left: 20px; margin: 4px 0; }
 mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border-radius: 4px; padding: 0 3px; }
 .legal-checks .rule { align-items: center; font-size: 14px; padding: 8px; }
-.notice { position: sticky; bottom: 0; z-index: 50; background: var(--card); color: var(--text); border-top: 1px solid var(--line-strong); box-shadow: 0 -2px 12px rgba(0, 0, 0, .12); }
+.notice { position: sticky; bottom: var(--nav, 0px); z-index: 50; background: var(--card); color: var(--text); border-top: 1px solid var(--line-strong); box-shadow: 0 -2px 12px rgba(0, 0, 0, .12); }
 .notice-box { max-width: 1100px; margin: 0 auto; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
 .notice-box p { margin: 0; font-size: 13px; line-height: 1.4; flex: 1 1 320px; }
 .notice-box > .row { justify-content: space-between; flex-wrap: nowrap; gap: 16px; flex: 1 1 auto; min-width: 0; }
@@ -63,14 +62,14 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 #root:has(> .notice) > :is(.main, .foot) { width: 100%; }
 #root > .notice { margin-top: auto; }
 /* What the keyboard goes to is not left behind it. */
-html:has(.notice) { scroll-padding-bottom: 150px; }
+:root:has(.notice) { scroll-padding-bottom: calc(150px + var(--nav, 0px)); }
 
 /* An event's main button, scrolled out of sight on a phone: here in its place. */
 .in-reach { display: none; }
 @media (max-width: 720px) {
-  .in-reach { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line-strong); }
-  html:has(.in-reach) { scroll-padding-bottom: 90px; }
-  body:has(.in-reach) .foot { padding-bottom: 96px; }
+  .in-reach { position: fixed; left: 0; right: 0; bottom: var(--nav, 0px); z-index: 9; display: flex; padding: 8px 12px; background: var(--card); border-top: 1px solid var(--line-strong); }
+  :root:has(.in-reach) { scroll-padding-bottom: calc(90px + var(--nav, 0px)); }
+  body:has(.in-reach) .foot { padding-bottom: calc(96px + var(--nav, 0px)); }
   /* The first visit's notice is there. */
   #root:has(> .notice) .in-reach { display: none; }
 }
@@ -167,7 +166,7 @@ html:has(.notice) { scroll-padding-bottom: 150px; }
 /* Head (title or kicker, the tag beside it), body, and a foot pinned to the bottom under a line:
    cards in a row are the same height and their feet line up. */
 .tile { gap: 6px; }
-.tile h3 { overflow-wrap: anywhere; }
+.tile :is(h2, h3) { font-size: 16px; overflow-wrap: anywhere; }
 .tile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .tile-head > :first-child { min-width: 0; flex: 1; }
 .tile-kicker { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); overflow-wrap: anywhere; }

@@ -3,8 +3,8 @@ import type { TournamentRes } from '../../shared/api';
 import { call, expect, LOCATION, pick, SLUG, inHours, test, tournamentEvent, type Who } from './fixtures';
 
 const PAGES: Record<Who, string[]> = {
-  guest: ['/', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/login', '/register', '/forgot', '/terms', '/privacy', '/rules', '/?tab=locations'],
-  user: ['/', '/?ev=past', '/?tab=locations', '/?tab=ranking', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/new-location', '/manage', '/profile', '/feedback', '/my-events', '/me/stats', '/rules'],
+  guest: ['/', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/login', '/register', '/events', '/forgot', '/terms', '/privacy', '/rules', '/?tab=locations'],
+  user: ['/', '/events?ev=past', '/events?ev=mine', '/?tab=locations', '/ranking', `/l/${SLUG}`, `/l/${SLUG}?tab=events`, `/l/${SLUG}?tab=intents`, '/new-location', '/manage', '/profile', '/feedback', '/my-events', '/me/stats', '/rules'],
   jatekos: ['/', `/l/${SLUG}`, '/me/stats'],
   pult: [
     '/bar',
@@ -17,9 +17,9 @@ const PAGES: Record<Who, string[]> = {
   ],
   admin: [
     '/',
-    '/?tab=events',
-    '/?tab=events&ev=past',
-    '/?tab=events&ev=new',
+    '/events',
+    '/events?ev=past',
+    '/events?ev=new',
     '/?tab=users',
     '/?tab=feedback',
     '/?tab=types',
@@ -113,33 +113,57 @@ test('the pages that became tabs: their old addresses, and only the stickers are
   expect(await page.locator('.print-sheet .sticker').count()).toBeGreaterThan(1);
 });
 
-test('the home page: events, locations, and the ranking for who is logged in', async ({ as }) => {
+test('the navigation: locations, events, one’s own page, and the ranking for who is logged in', async ({ as }) => {
   const admin = await as('admin');
   const name = 'Kezdőlapi kupa';
   await tournamentEvent(admin, name, inHours(70));
   const guest = await as('guest');
   await guest.goto('/');
   const main = guest.locator('main');
-  await expect(main.getByRole('tab')).toHaveText(['Helyszínek', 'Események']);
-  await main.getByRole('tab', { name: 'Események' }).click();
+  const h1 = main.locator('h1');
+  const nav = guest.getByRole('navigation', { name: 'Fő navigáció' });
+  const here = nav.locator('[aria-current]');
+  await expect(h1).toHaveText('Helyszínek');
+  await expect(main.getByRole('tab')).toHaveCount(0);
+  await expect(nav.locator(':scope > *')).toHaveText(['Kezdőlap', 'Beolvasás', 'Események', 'Belépés']);
+  await expect(here).toHaveText('Kezdőlap');
+  // On a phone at the bottom of the screen, wherever the page is.
+  const box = (await nav.boundingBox())!;
+  expect(box.y + box.height).toBe(guest.viewportSize()!.height);
+  await nav.getByRole('link', { name: 'Események' }).click();
+  await expect(h1).toHaveText('Események');
+  await expect(h1).toBeFocused();
+  await expect(here).toHaveText('Események');
   await expect(main).toContainText(name);
   await expect(main.getByRole('button', { name: 'Elmúlt' })).toHaveCount(0);
-  // No "Locations" in the menu: the icon leads there.
-  await expect(guest.locator('header').getByRole('link', { name: 'Helyszínek' })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Eseményeim' })).toHaveCount(0);
+  await main.locator('a.tile', { hasText: name }).click();
+  await expect(h1).toContainText(name);
+  await expect(here).toHaveText('Események'); // an event is still among them
   await guest.locator('header .brand').click();
-  await expect(main.getByRole('tab', { name: 'Helyszínek' })).toHaveAttribute('aria-selected', 'true');
+  await expect(h1).toHaveText('Helyszínek');
   await main.locator('a.tile:visible').first().click();
+  await expect(here).toHaveText('Kezdőlap');
   await guest.locator('.back-link').click();
-  await expect(main.getByRole('tab', { name: 'Helyszínek' })).toHaveAttribute('aria-selected', 'true');
+  await expect(h1).toHaveText('Helyszínek');
+  // On a wide screen the same in the header; nowhere on the page for the TV.
+  await guest.setViewportSize({ width: 1100, height: 700 });
+  expect((await nav.boundingBox())!.y).toBeLessThan(40);
 
   const user = await as('user');
-  await user.goto('/#/?tab=events');
+  await user.goto('/');
+  await expect(user.locator('.nav-bar').getByText('Profil', { exact: true })).toBeVisible();
+  await user.goto('/#/?tab=events'); // a tab of the home page before
+  await expect(user).toHaveURL(/#\/events$/);
   await user.getByRole('button', { name: 'Elmúlt' }).click();
   await expect(user.locator('main')).not.toContainText(name);
   await user.goto(`/#/events/past?l=${SLUG}`); // its own page before
   await expect(user.locator('main h1')).toContainText('Teszt Klub');
   await expect(user.getByRole('button', { name: 'Elmúlt' })).toHaveAttribute('aria-pressed', 'true');
-  await user.goto('/#/?tab=ranking');
+  await user.goto('/#/?tab=ranking'); // the same
+  await expect(user).toHaveURL(/#\/ranking$/);
+  await user.goto('/');
+  await user.locator('main').getByRole('link', { name: /^Ranglista/ }).click();
   await expect(user.getByRole('heading', { name: 'Ranglista' })).toBeVisible();
   await user.getByRole('link', { name: 'Statisztikám' }).click();
   await expect(user.locator('main h1')).toBeVisible();

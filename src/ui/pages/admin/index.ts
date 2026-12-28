@@ -3,4 +3,5 @@
 // Both are tabs: of the home page (homeTabs) and of a location's page (locationTabs).
 export { NewOwnLocationPage } from './own';
 export { AdminHomeTabs } from './homeTabs';
+export { AdminEvents } from './events';
 export { DeletedLocation, useAdminParts } from './locationTabs';

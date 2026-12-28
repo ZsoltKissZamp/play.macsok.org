@@ -32,7 +32,7 @@ export function TournamentPage() {
   usePageTitle(res.data?.tournament.name, res.data?.event.name);
   const [showTables, setShowTables] = useState(false);
 
-  // Started, finished or reopened: the header's button follows.
+  // Started, finished or reopened: the strip and the navigation follow.
   const state = res.data?.tournament.status;
   useEffect(() => {
     if (state && userId) refreshMe().catch(() => undefined);

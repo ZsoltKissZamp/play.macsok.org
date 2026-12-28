@@ -5,7 +5,10 @@ export const en: Record<BaseKey, string> = {
 
   nav_locations: 'Locations',
   nav_login: 'Log in',
-  nav_my_event: 'My event',
+  nav_main: 'Main navigation',
+  nav_home: 'Home',
+  nav_scan: 'Scan',
+  nav_events: 'Events',
   nav_my_events: 'My events',
   nav_my_booking: 'My booking',
   nav_my_game: 'My game',
@@ -42,7 +45,6 @@ export const en: Record<BaseKey, string> = {
   lock_event: 'Event',
   lock_other: 'Out of use',
 
-  home_scan_title: 'Scan the QR code on the table',
   home_scan_text: 'You book a table on the spot, with the QR code on it. In advance you can only say that you are coming.',
   home_scan_button: 'Scan QR code',
   home_scan_camera: 'Hold the table’s QR code up to the camera',
@@ -231,7 +233,7 @@ export const en: Record<BaseKey, string> = {
   rank_join: 'Show me on the locations\' rankings',
   rank_join_text: 'At every location with a ranking, and in their total on the home page, logged-in players see your name, profile picture, and the number of your matches and wins. You can switch it off at any time.',
   rank_show: 'Show the rankings',
-  rank_show_text: 'Shows the home page\'s Ranking tab and the locations\' rankings. Switched off, you do not see them, but if you asked to be on them, you still are.',
+  rank_show_text: 'Shows the ranking of all locations together and the locations\' own. Switched off, you do not see them, but if you asked to be on them, you still are.',
   rank_join_profile: 'To be on it yourself, switch it on here:',
   admin_remove: 'Remove',
   err_manager_user: 'A local admin must be a registered, non-banned user who is not an admin (e-mail address).',

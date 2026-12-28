@@ -242,7 +242,7 @@ test('the first visit’s notice, and the legal pages in three languages', async
   await expect(notice).toBeVisible();
   expect(await notice.evaluate((x) => x.contains(document.activeElement))).toBe(false);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const foot = (await page.locator('footer').boundingBox())!;
+  const foot = (await page.locator('footer a').last().boundingBox())!;
   expect(foot.y + foot.height).toBeLessThanOrEqual((await notice.boundingBox())!.y + 1);
   await notice.getByRole('button', { name: 'Rendben' }).click();
   await expect(notice).toHaveCount(0);

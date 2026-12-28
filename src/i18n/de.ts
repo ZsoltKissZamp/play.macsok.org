@@ -5,7 +5,10 @@ export const de: Record<BaseKey, string> = {
 
   nav_locations: 'Orte',
   nav_login: 'Anmelden',
-  nav_my_event: 'Meine Veranstaltung',
+  nav_main: 'Hauptnavigation',
+  nav_home: 'Start',
+  nav_scan: 'Scannen',
+  nav_events: 'Events',
   nav_my_events: 'Meine Veranstaltungen',
   nav_my_booking: 'Meine Buchung',
   nav_my_game: 'Mein Spiel',
@@ -42,7 +45,6 @@ export const de: Record<BaseKey, string> = {
   lock_event: 'Veranstaltung',
   lock_other: 'Nicht nutzbar',
 
-  home_scan_title: 'Scanne den QR-Code am Tisch',
   home_scan_text: 'Tische bucht man vor Ort mit dem QR-Code am Tisch. Vorab kannst du nur ankündigen, dass du kommst.',
   home_scan_button: 'QR-Code scannen',
   home_scan_camera: 'Halte den QR-Code des Tisches vor die Kamera',
@@ -231,7 +233,7 @@ export const de: Record<BaseKey, string> = {
   rank_join: 'Mich in den Ranglisten der Standorte zeigen',
   rank_join_text: 'An jedem Standort mit Rangliste und in der Gesamtliste auf der Startseite sehen angemeldete Spieler deinen Namen, dein Profilbild und die Zahl deiner Spiele und Siege. Du kannst es jederzeit ausschalten.',
   rank_show: 'Ranglisten anzeigen',
-  rank_show_text: 'Zeigt den Reiter Rangliste auf der Startseite und die Ranglisten der Standorte. Ausgeschaltet siehst du sie nicht, bist aber weiterhin darauf, wenn du es gewünscht hast.',
+  rank_show_text: 'Zeigt die gemeinsame Rangliste und die Ranglisten der Standorte. Ausgeschaltet siehst du sie nicht, bist aber weiterhin darauf, wenn du es gewünscht hast.',
   rank_join_profile: 'Um selbst darauf zu stehen, schalte es hier ein:',
   admin_remove: 'Entfernen',
   err_manager_user: 'Lokaler Admin kann nur ein registrierter, nicht gesperrter Nutzer sein, der kein Admin ist (E-Mail-Adresse).',

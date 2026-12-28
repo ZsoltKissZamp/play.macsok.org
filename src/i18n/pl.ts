@@ -5,7 +5,10 @@ export const pl: Record<BaseKey, string> = {
 
   nav_locations: 'Lokale',
   nav_login: 'Zaloguj',
-  nav_my_event: 'Moje wydarzenie',
+  nav_main: 'Główna nawigacja',
+  nav_home: 'Start',
+  nav_scan: 'Skanuj',
+  nav_events: 'Wydarzenia',
   nav_my_events: 'Moje wydarzenia',
   nav_my_booking: 'Moja rezerwacja',
   nav_my_game: 'Moja gra',
@@ -42,7 +45,6 @@ export const pl: Record<BaseKey, string> = {
   lock_event: 'Wydarzenie',
   lock_other: 'Nieczynny',
 
-  home_scan_title: 'Zeskanuj kod QR na stole',
   home_scan_text: 'Stół rezerwujesz na miejscu, kodem QR na nim. Z wyprzedzeniem możesz tylko zgłosić, że przyjdziesz.',
   home_scan_button: 'Zeskanuj kod QR',
   home_scan_camera: 'Skieruj kamerę na kod QR stołu',
@@ -231,7 +233,7 @@ export const pl: Record<BaseKey, string> = {
   rank_join: 'Pokazuj mnie w rankingach lokali',
   rank_join_text: 'W każdym lokalu z rankingiem oraz w ich łącznym zestawieniu na stronie głównej zalogowani gracze widzą twoją nazwę, zdjęcie profilowe oraz liczbę twoich meczów i zwycięstw. Możesz to wyłączyć w każdej chwili.',
   rank_show: 'Pokazuj rankingi',
-  rank_show_text: 'Pokazuje zakładkę Ranking na stronie głównej i rankingi miejsc. Po wyłączeniu ich nie widzisz, ale jeśli o to prosiłeś, nadal w nich jesteś.',
+  rank_show_text: 'Pokazuje wspólny ranking i rankingi miejsc. Po wyłączeniu ich nie widzisz, ale jeśli o to prosiłeś, nadal w nich jesteś.',
   rank_join_profile: 'Aby też w nim być, włącz to tutaj:',
   admin_remove: 'Usuń',
   err_manager_user: 'Lokalnym administratorem może być tylko zarejestrowany, niezablokowany użytkownik, który nie jest administratorem (adres e-mail).',

@@ -47,7 +47,7 @@ button.match { position: relative; width: 100%; text-align: left; }
 .match-line > .match { flex: 1 1 auto; min-width: 0; }
 details.round > .match-list { margin-top: 6px; }
 .match .table-name { font-size: 12px; color: var(--muted); font-weight: 600; }
-.match .table-name.on { color: var(--accent); }
+.match .table-name.on { color: var(--text); }
 .match .side-a { text-align: right; }
 .match .score { min-width: 90px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
 .match .winner { font-weight: 700; }

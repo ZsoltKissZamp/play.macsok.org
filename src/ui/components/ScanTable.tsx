@@ -5,7 +5,8 @@ import { scannedRoute } from '../../app/links';
 import { useT } from '../../i18n';
 import { Scanner } from './Scanner';
 
-export function ScanTableButton({ className = '' }: { className?: string }) {
+/** For a button that opens the camera; `window` goes beside it. */
+export function useScanTable() {
   const t = useT();
   const nav = useNavigate();
   const [scanning, setScanning] = useState(false);
@@ -17,19 +18,24 @@ export function ScanTableButton({ className = '' }: { className?: string }) {
     setScanning(false);
     nav(route);
   };
+  return {
+    open: () => {
+      setError(null);
+      setScanning(true);
+    },
+    window: scanning && <Scanner title={t('home_scan_camera')} noCameraText={t('home_scan_no_camera')} error={error} onText={scanned} onClose={() => setScanning(false)} />,
+  };
+}
+
+export function ScanTableButton({ className = '' }: { className?: string }) {
+  const t = useT();
+  const scan = useScanTable();
   return (
     <>
-      <button
-        type="button"
-        className={`btn btn-primary ${className}`}
-        onClick={() => {
-          setError(null);
-          setScanning(true);
-        }}
-      >
+      <button type="button" className={`btn btn-primary ${className}`} onClick={scan.open}>
         <span aria-hidden>▣</span> {t('home_scan_button')}
       </button>
-      {scanning && <Scanner title={t('home_scan_camera')} noCameraText={t('home_scan_no_camera')} error={error} onText={scanned} onClose={() => setScanning(false)} />}
+      {scan.window}
     </>
   );
 }

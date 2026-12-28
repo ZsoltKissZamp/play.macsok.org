@@ -5,7 +5,10 @@ export const fr: Record<BaseKey, string> = {
 
   nav_locations: 'Lieux',
   nav_login: 'Connexion',
-  nav_my_event: 'Mon événement',
+  nav_main: 'Navigation principale',
+  nav_home: 'Accueil',
+  nav_scan: 'Scanner',
+  nav_events: 'Événements',
   nav_my_events: 'Mes événements',
   nav_my_booking: 'Ma réservation',
   nav_my_game: 'Ma partie',
@@ -42,7 +45,6 @@ export const fr: Record<BaseKey, string> = {
   lock_event: 'Événement',
   lock_other: 'Hors service',
 
-  home_scan_title: 'Scanne le QR code de la table',
   home_scan_text: 'La table se réserve sur place, avec son QR code. À l’avance, tu peux seulement signaler que tu viens.',
   home_scan_button: 'Scanner le QR code',
   home_scan_camera: 'Place le QR code de la table devant la caméra',
@@ -231,7 +233,7 @@ export const fr: Record<BaseKey, string> = {
   rank_join: 'Me montrer dans les classements des lieux',
   rank_join_text: 'Dans chaque lieu avec un classement, et dans leur total sur la page d’accueil, les joueurs connectés voient ton nom, ta photo de profil et le nombre de tes matchs et victoires. Tu peux le désactiver à tout moment.',
   rank_show: 'Afficher les classements',
-  rank_show_text: 'Affiche l’onglet Classement de l’accueil et les classements des lieux. Désactivé, vous ne les voyez pas, mais si vous l’avez demandé, vous y figurez toujours.',
+  rank_show_text: 'Affiche le classement général et les classements des lieux. Désactivé, vous ne les voyez pas, mais si vous l’avez demandé, vous y figurez toujours.',
   rank_join_profile: 'Pour y figurer vous aussi, activez-le ici :',
   admin_remove: 'Retirer',
   err_manager_user: 'L\'administrateur local doit être un utilisateur inscrit, non banni et non administrateur (adresse e-mail).',

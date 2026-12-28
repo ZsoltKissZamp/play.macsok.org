@@ -5,7 +5,10 @@ export const es: Record<BaseKey, string> = {
 
   nav_locations: 'Locales',
   nav_login: 'Entrar',
-  nav_my_event: 'Mi evento',
+  nav_main: 'Navegación principal',
+  nav_home: 'Inicio',
+  nav_scan: 'Escanear',
+  nav_events: 'Eventos',
   nav_my_events: 'Mis eventos',
   nav_my_booking: 'Mi reserva',
   nav_my_game: 'Mi partida',
@@ -42,7 +45,6 @@ export const es: Record<BaseKey, string> = {
   lock_event: 'Evento',
   lock_other: 'Fuera de uso',
 
-  home_scan_title: 'Escanea el código QR de la mesa',
   home_scan_text: 'La mesa se reserva en el sitio, con su código QR. Por adelantado solo puedes avisar de que vienes.',
   home_scan_button: 'Escanear código QR',
   home_scan_camera: 'Pon el código QR de la mesa delante de la cámara',
@@ -231,7 +233,7 @@ export const es: Record<BaseKey, string> = {
   rank_join: 'Quiero aparecer en las clasificaciones de los locales',
   rank_join_text: 'En cada local con clasificación, y en el total de la página de inicio, los jugadores con sesión iniciada ven tu nombre, tu foto de perfil y el número de tus partidos y victorias. Puedes desactivarlo cuando quieras.',
   rank_show: 'Mostrar las clasificaciones',
-  rank_show_text: 'Muestra la pestaña Clasificación de la página de inicio y las clasificaciones de los locales. Desactivado no las ves, pero si lo pediste, sigues en ellas.',
+  rank_show_text: 'Muestra la clasificación general y las clasificaciones de los locales. Desactivado no las ves, pero si lo pediste, sigues en ellas.',
   rank_join_profile: 'Para aparecer tú también, actívalo aquí:',
   admin_remove: 'Quitar',
   err_manager_user: 'El administrador local debe ser un usuario registrado, no bloqueado y que no sea administrador (e-mail).',

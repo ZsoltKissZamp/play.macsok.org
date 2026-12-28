@@ -5,7 +5,10 @@ export const hr: Record<BaseKey, string> = {
 
   nav_locations: 'Lokacije',
   nav_login: 'Prijava',
-  nav_my_event: 'Moj događaj',
+  nav_main: 'Glavna navigacija',
+  nav_home: 'Početna',
+  nav_scan: 'Skeniraj',
+  nav_events: 'Događaji',
   nav_my_events: 'Moji događaji',
   nav_my_booking: 'Moja rezervacija',
   nav_my_game: 'Moja igra',
@@ -42,7 +45,6 @@ export const hr: Record<BaseKey, string> = {
   lock_event: 'Događaj',
   lock_other: 'Izvan upotrebe',
 
-  home_scan_title: 'Skeniraj QR kod na stolu',
   home_scan_text: 'Stol se rezervira na licu mjesta, QR kodom na njemu. Unaprijed možeš samo najaviti da dolaziš.',
   home_scan_button: 'Skeniraj QR kod',
   home_scan_camera: 'Usmjeri kameru na QR kod stola',
@@ -231,7 +233,7 @@ export const hr: Record<BaseKey, string> = {
   rank_join: 'Prikaži me na ljestvicama lokacija',
   rank_join_text: 'Na svakoj lokaciji s ljestvicom i u njihovu zbroju na početnoj stranici prijavljeni igrači vide tvoje ime, profilnu sliku te broj tvojih mečeva i pobjeda. Možeš isključiti u bilo kojem trenutku.',
   rank_show: 'Prikaži ljestvice',
-  rank_show_text: 'Prikazuje karticu Ljestvica na početnoj stranici i ljestvice lokacija. Kad je isključeno, ne vidiš ih, ali ako si tražio, i dalje si na njima.',
+  rank_show_text: 'Prikazuje zajedničku ljestvicu i ljestvice lokacija. Kad je isključeno, ne vidiš ih, ali ako si tražio, i dalje si na njima.',
   rank_join_profile: 'Da budeš i ti na njoj, uključi to ovdje:',
   admin_remove: 'Ukloni',
   err_manager_user: 'Lokalni admin mora biti registriran, neblokiran korisnik koji nije admin (adresa e-pošte).',

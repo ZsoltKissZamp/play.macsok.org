@@ -1,4 +1,4 @@
-// The QR scanner (the bar's, and the players' on the home page): the back camera, read with the browser's own BarcodeDetector where
+// The QR scanner (the bar's, and the players', from every page): the back camera, read with the browser's own BarcodeDetector where
 // there is one (Chrome on Android), otherwise with jsQR (loaded only when needed, e.g. Safari).
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';

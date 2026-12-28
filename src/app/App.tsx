@@ -1,24 +1,25 @@
 import { AtLocation } from '../ui/lib/where';
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { HashRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import type { MeRes } from '../../shared/api';
 import { TERMS_VERSION } from '../../shared/account/legal';
 import { RULES_VERSION } from '../../shared/types';
 import { api, getMe, refreshMe, serverNow } from '../api';
 import { LANGS, setLang, useT, type Lang } from '../i18n';
-import { Avatar, Loading } from '../ui/components';
+import { Loading } from '../ui/components';
 import { NotFound } from '../ui/components/NotFound';
 import { pages, staffPages } from './lazyPages';
+import { NavBar } from './NavBar';
 import { keepPush } from './push';
 import { usePageStart } from './pageStart';
 import { meDelay } from './status';
 import { StatusStrip } from './StatusStrip';
 import { pollDelay, useAction, useMe } from '../ui/lib/hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../ui/pages/account/Auth';
-import { OldArchiveLink, MyEventsPage, EventPage, EventPosterPage } from '../ui/pages/event';
+import { OldArchiveLink, OldMineLink, EventsPage, EventPage, EventPosterPage } from '../ui/pages/event';
 import { HomePage } from '../ui/pages/Home';
 import { LocationPage } from '../ui/pages/location/Location';
-import { enterPath } from '../ui/components/Enter';
+import { RankingPage } from '../ui/pages/location/Ranking';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from '../ui/pages/info/Legal';
 import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
@@ -89,38 +90,15 @@ function SafeGate() {
 function Header() {
   const t = useT();
   const me = useMe();
-  const user = me?.user;
-  // No menu for locations, their bars and setup, nor the admins' parts: those are tabs of the home
-  // page (the icon) and of a location's page, for who may see them.
-  const { pathname, search } = useLocation();
-  // Logging in leads back to the page one is on.
-  const next = /^\/(login|register|forgot|reset|verify)$/.test(pathname) ? (new URLSearchParams(search).get('next') ?? '/') : pathname + search;
-  // Straight to their only event ahead, or a choice. What goes on now is in the strip below.
-  const myEvents = me?.myEvents ?? [];
-  const only = myEvents.length === 1 ? `/e/${myEvents[0]}` : null;
-  const onMine = !!only && pathname.startsWith(`${only}/`);
-  useFreshMe(user?.id, me);
+  useFreshMe(me?.user?.id, me);
   return (
     <header className="top-bar no-print">
       <div className="top">
-        <Link to="/" className="brand" aria-label={t('app_name')} title={t('app_name')}>
+        <Link to="/" className="brand">
           <BrandIcon />
+          {t('app_name')}
         </Link>
-        <nav>
-          {myEvents.length > 0 && (
-            <NavLink to={only ?? '/my-events'} className={({ isActive }) => (isActive || onMine ? 'active' : undefined)}>
-              {t(only ? 'nav_my_event' : 'nav_my_events')}
-            </NavLink>
-          )}
-          {user ? (
-            <NavLink to="/profile" className="nav-me" title={t('nav_profile_of', { name: user.name })} aria-label={t('nav_profile_of', { name: user.name })}>
-              {user.avatarId && <Avatar id={user.avatarId} name={user.name} size={24} />}
-              {user.name}
-            </NavLink>
-          ) : (
-            <NavLink to={enterPath('login', next)}>{t('nav_login')}</NavLink>
-          )}
-        </nav>
+        <NavBar />
       </div>
       <StatusStrip />
     </header>
@@ -184,6 +162,17 @@ function Moved({ to, tab }: { to: string; tab?: string }) {
   return <Navigate to={`${to.replace(':id', encodeURIComponent(id))}${rest ? `?${rest}` : ''}`} state={state} replace />;
 }
 
+/** The home page. Its events and rankings have their own pages now: old links with their tabs lead there. */
+function Home() {
+  const { search, state } = useLocation();
+  const q = new URLSearchParams(search);
+  const page = { events: '/events', ranking: '/ranking' }[q.get('tab') ?? ''];
+  if (!page) return <HomePage />;
+  q.delete('tab');
+  const rest = q.toString();
+  return <Navigate to={page + (rest && `?${rest}`)} state={state} replace />;
+}
+
 /** Banners about the account, and the terms and rules gates before anything a player does. */
 function Gate() {
   const me = useMe();
@@ -197,12 +186,14 @@ function Gate() {
       <Banners />
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<Home />} />
           <Route path="/l/:id" element={<AtLocation><LocationPage /></AtLocation>} />
           <Route path="/l/:id/photos" element={<Moved to="/l/:id" tab="photos" />} />
           <Route path="/t/:qr" element={<TablePage />} />
+          <Route path="/events" element={<EventsPage />} />
+          <Route path="/ranking" element={<RankingPage />} />
           <Route path="/events/past" element={<OldArchiveLink />} />
-          <Route path="/my-events" element={<MyEventsPage />} />
+          <Route path="/my-events" element={<OldMineLink />} />
           <Route path="/e/:id" element={<EventPage />} />
           <Route path="/e/:id/poster" element={<EventPosterPage />} />
           <Route path="/e/:id/tv" element={<ScreenPage />} />
@@ -279,21 +270,22 @@ function FeedbackLink() {
 function Footer() {
   const t = useT();
   const me = useMe();
-  // The same links for everyone (here only, not repeated on the pages); the language for
-  // logged-in users is on their profile page.
+  // The same links for everyone (here only, not repeated on the pages). The language of who is
+  // logged in goes into their account too, as on their profile page.
+  const pick = (l: Lang) => {
+    void setLang(l);
+    if (me?.user) void api('PATCH', '/me', { lang: l }).catch(() => undefined);
+  };
   return (
     <footer className="foot no-print">
-      {me?.user ? (
-        <FeedbackLink />
-      ) : (
-        <select name="lang" aria-label={t('profile_lang')} value={t.lang} onChange={(e) => void setLang(e.target.value as Lang)}>
-          {LANGS.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-      )}
+      <select name="lang" aria-label={t('profile_lang')} value={t.lang} onChange={(e) => pick(e.target.value as Lang)}>
+        {LANGS.map((l) => (
+          <option key={l.code} value={l.code}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+      {me?.user && <FeedbackLink />}
       <Link to="/rules">{t('rules_title')}</Link>
       <LegalLinks />
       <a href="https://macsok.org">macsok.org</a>

@@ -53,8 +53,10 @@ test('the switches of a location, and what they bring', async ({ as }) => {
   await expect(player.locator('main h1')).toContainText('Teszt');
   await expect(player.getByRole('heading', { name: 'Ranglista' })).toHaveCount(0);
   await player.goto('/');
-  await expect(player.locator('main').getByRole('tab', { name: 'Helyszínek' })).toBeVisible();
-  await expect(player.locator('main').getByRole('tab', { name: 'Ranglista' })).toHaveCount(0);
+  await expect(player.locator('main a.tile').first()).toBeVisible();
+  await expect(player.locator('main').getByRole('link', { name: /^Ranglista/ })).toHaveCount(0);
+  await player.goto('/#/ranking');
+  await expect(player.locator('main h1')).toHaveText('Helyszínek');
   await call(player, 'PATCH', '/me', { rankingShown: true });
   await player.goto(`/#/l/${SLUG}?tab=tables`);
   await player.reload();

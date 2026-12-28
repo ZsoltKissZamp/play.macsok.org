@@ -960,7 +960,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `location/staff.tsx`, `admin/locationTabs.tsx`, `admin/tables.tsx`, `components/Tabs.tsx`, `App.tsx`
 - **Fő lépések:** 1. listaoldal; 2. régi `?tab=` címek megtartása; 3. asztalbeállítás áthelyezése; 4. jogosultságok tesztje szerepenként; 5. fülsor-elhalványulás.
 
-#### P1-7. Állandó navigáció
+#### P1-7. Állandó navigáció (kész)
 - **Probléma:** N1, N2, N9
 - **Érintett oldal:** minden oldal, kivéve TV és plakát
 - **Érintett komponens:** `Header`, `HomePage`, `Footer`, új `NavBar`
@@ -970,6 +970,8 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P0-3, kattintható vázlat próbája, jóváhagyás
 - **Fájlok:** `src/app/App.tsx`, `ui/pages/Home.tsx`, `src/ui/styles/base.css`
 - **Fő lépések:** 1. felirat és nyelv; 2. vázlat és próba; 3. sáv; 4. kezdőlapi fülek kiváltása; 5. 16 nyelv ellenőrzése 320 px-en.
+- **Elkészült:** az A változat. Az Események és a Ranglista saját oldalt kapott (`/events`, `/ranking`), a régi címek oda visznek. A fejléc „Eseményem” gombja helyett szám látszik az Eseményeken, ott az „Eseményeim” szűrő. A vázlatot csak a tulajdonos nézte meg, a felhasználói próba előtt hagyta jóvá.
+- **Hátravan:** a próba 5 emberrel, saját telefonon, és egy valódi iPhone-on az alsó kezdősávval.
 
 #### P1-8. Közös, akadálymentes ablak (kész)
 - **Probléma:** U8

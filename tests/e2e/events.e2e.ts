@@ -328,11 +328,11 @@ test('only the winner is entered, though more sets were chosen before', async ({
   await expect(page.locator('.match .score', { hasText: '1 : 0' })).toHaveCount(1);
 });
 
-test('"My event" in the header opens it without "Back"; from a list "Back" leads to the list', async ({ as }) => {
+test('one’s own events: their number in the navigation, a list of them; "Back" from one leads to the list it was opened from', async ({ as }) => {
   const admin = await as('admin');
   const player = await as('user');
   const id = await tournamentEvent(admin, 'Egyetlen kupa', inHours(90));
-  // The other tests' events and running tournaments would be in the header too: only this one.
+  // The other tests' events and running tournaments would be there too: only this one.
   await player.route('**/api/me', async (r) => {
     const headers = r.request().headers();
     delete headers['if-none-match']; // the whole answer, to change it
@@ -341,9 +341,15 @@ test('"My event" in the header opens it without "Back"; from a list "Back" leads
     await r.fulfill({ response: res, json: { ...me, myNow: [], myEvents: me.myEvents.filter((x) => x === id) } });
   });
   await player.goto('/');
-  await player.getByRole('link', { name: 'Eseményem' }).click();
+  await player.locator('.nav-bar').getByRole('link', { name: 'Eseményeim: 1' }).click();
+  await player.getByRole('button', { name: 'Eseményeim' }).click();
+  await expect(player.locator('main a.tile')).toHaveCount(1);
+  await player.locator('main a.tile').click();
   await expect(player.locator('main h1')).toContainText('Egyetlen kupa');
-  await expect(player.locator('.back-link')).toHaveCount(0);
+  await player.locator('.back-link').click();
+  await expect(player.getByRole('button', { name: 'Eseményeim' })).toHaveAttribute('aria-pressed', 'true');
+  await player.goto('/#/my-events'); // its own page before
+  await expect(player).toHaveURL(/#\/events\?ev=mine$/);
 
   await player.goto(`/#/l/${SLUG}`);
   await player.getByRole('tab', { name: 'Események' }).click();
@@ -363,9 +369,8 @@ test('a new event from the admin pages: for a chosen location, or on the locatio
   const page = await as('admin');
   // A second location, so that there is one to choose.
   const { location } = await call<{ location: { id: string } }>(page, 'POST', '/admin/locations', { name: 'Másik klub', public: false });
-  await page.goto('/#/admin');
-  await page.getByRole('tab', { name: 'Események' }).click();
-  const view = (name: string) => page.locator('.tab-panel:visible').getByRole('button', { name });
+  await page.goto('/#/events');
+  const view = (name: string) => page.locator('main').getByRole('button', { name });
   await expect(view('Közelgő')).toHaveAttribute('aria-pressed', 'true');
   await view('Új esemény').click();
   await expect(page.locator('.ev-form')).toHaveCount(0); // where?
@@ -448,7 +453,7 @@ test('the admins’ sports: a new one with its table type, chosen for a table; a
 
   // It can be chosen for a table.
   await admin.goto('/#/admin');
-  await expect(admin.getByRole('tab')).toHaveText([/^Helyszínek/, /^Események/, /^Ranglista/, /^Felhasználók/, /^Visszajelzések/, /^Sportágak/, /^Regisztrációk/]);
+  await expect(admin.getByRole('tab')).toHaveText([/^Helyszínek/, /^Felhasználók/, /^Visszajelzések/, /^Sportágak/, /^Regisztrációk/]);
   await admin.getByRole('button', { name: '+ Új helyszín' }).click();
   await expect(admin.getByRole('group', { name: 'Bowling' })).toBeVisible();
   await admin.getByRole('button', { name: 'Mégse' }).click();

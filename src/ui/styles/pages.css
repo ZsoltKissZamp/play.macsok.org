@@ -1,7 +1,6 @@
 /* ---------- home ---------- */
-.scan { flex-direction: row; align-items: center; gap: 16px; }
-.scan-icon { font-size: 48px; color: var(--accent); line-height: 1; }
-.scan-btn { margin: 12px 0 4px; }
+.scan { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
+.scan p { margin: 0; }
 .scan-hint { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
 .scan-hint p { flex: 1 1 260px; }
 
@@ -122,9 +121,6 @@ table.log td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-
 @media (max-width: 520px) {
   h1 { font-size: 22px; }
   .main { padding: 14px 12px 64px; }
-  /* The icon stays beside the title (alone on a row of its own it looked shifted), only smaller. */
-  .scan { align-items: flex-start; gap: 12px; }
-  .scan-icon { font-size: 32px; margin-top: 2px; }
 }
 
 /* ---------- the booking request: QR code shown at the bar ---------- */

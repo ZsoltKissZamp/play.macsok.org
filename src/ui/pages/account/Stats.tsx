@@ -90,6 +90,7 @@ const isEmpty = (s: UserStats) => !s.matches.played && !s.casual.played && !s.to
 /** On the profile page: the main numbers of all time, and the way to the rest. */
 export function StatsCard() {
   const t = useT();
+  const me = useMe();
   const res = useStats('all');
   return (
     <Card>
@@ -102,6 +103,11 @@ export function StatsCard() {
       {res.error && !res.data ? <ErrorBox error={res.error} /> : !res.data ? <Loading /> : <Headline s={res.data.stats} />}
       {res.data && <PlayedTables tables={res.data.stats.tables.top} max={5} from="/profile" />}
       <p className="muted small">{t('st_private')}</p>
+      {me?.user?.rankingShown && (
+        <Link className="link-line self-start" to="/ranking">
+          {t('feat_ranking')} →
+        </Link>
+      )}
     </Card>
   );
 }

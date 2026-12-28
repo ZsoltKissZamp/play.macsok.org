@@ -54,7 +54,7 @@ test('a user’s role and ban, and what they see of it', async ({ as }) => {
   await dialog.getByRole('button', { name: 'Mentés' }).click();
   await expect(dialog).toHaveCount(0);
   await person.reload();
-  await expect(main.getByRole('tab', { name: /Helyszínek/ })).toBeVisible();
+  await expect(main.locator('h1')).toHaveText('Helyszínek');
   await expect(main.getByRole('tab', { name: /Felhasználók/ })).toHaveCount(0);
 
   dialog = await edit(admin, 'Szerepes');
@@ -155,7 +155,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await main.getByRole('tab', { name: 'Kezelés' }).click();
   await main.getByRole('link', { name: /^Adatok/ }).click();
   await main.getByRole('button', { name: 'Helyszín törlése' }).click();
-  await main.getByRole('tab', { name: 'Helyszínek' }).click();
+  await expect(main.locator('h1')).toHaveText('Helyszínek');
   await expect(main.getByRole('link', { name: /Saját helyszín létrehozása/ })).toBeVisible();
   expect(ownerAsked.at(-1)).toContain('Biztosan törlöd: Klára Klubja?');
   await owner.goto(setup);
