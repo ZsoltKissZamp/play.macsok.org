@@ -9,6 +9,7 @@ export const nl: Record<BaseKey, string> = {
   nav_home: 'Start',
   nav_scan: 'Scannen',
   nav_events: 'Events',
+  role_admin: 'Admin',
   nav_my_events: 'Mijn evenementen',
   nav_my_booking: 'Mijn reservering',
   nav_my_game: 'Mijn spel',
@@ -57,6 +58,7 @@ export const nl: Record<BaseKey, string> = {
   home_sport_filter: 'Filteren op sport',
   home_sport_all: 'Alle',
   home_no_locations: 'Nog geen locaties.',
+  home_none: 'Hier verschijnen de openbare locaties. Sta je bij een tafel? Scan de QR-code ervan.',
   home_welcome: 'Registreer of log in om te reserveren.',
 
   verify_banner: 'Bevestig je e-mail: we hebben een link gestuurd naar {email}.',
@@ -921,7 +923,6 @@ export const nl: Record<BaseKey, string> = {
   tbl_sport: 'Sport',
   tbl_equipment: 'Uitrusting',
   own_create: 'Eigen locatie aanmaken',
-  own_create_text: 'Garage, kantoor, club: maak een locatie aan en beheer haar zelf. Je kunt meteen evenementen als concept voorbereiden; publiceren en de locatie openbaar maken kan zodra een beheerder haar goedkeurt.',
   own_yours: 'Je eigen locatie',
   off_badge: 'Niet officieel',
   err_event_not_official: 'Bij een niet-officiële locatie kunnen evenementen alleen concepten zijn. Publiceren kan zodra een beheerder de locatie als officieel heeft goedgekeurd.',

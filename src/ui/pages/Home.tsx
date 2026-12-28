@@ -1,8 +1,6 @@
-import { Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
-import { staffPages } from '../../app/lazyPages';
 import { useT } from '../../i18n';
 import { BarStatus, Card, ErrorBox, fromHere, HiddenTag, Loading, SportCounts, SportLabel, useSports } from '../components';
 import { InstallHint } from '../components/InstallHint';
@@ -14,9 +12,7 @@ import { smallImgUrl } from '../lib/images';
 import { locKey } from '../lib/where';
 import { GamesToConfirm } from './table/game';
 
-// The home page: the camera for a table's code, and the locations. The admins' tabs are downloaded by them only.
-const { AdminHomeTabs } = staffPages(() => import('./admin'));
-
+/** The home page, the same for everybody: the camera for a table's code, and the locations. */
 export function HomePage() {
   const t = useT();
   usePageTitle();
@@ -39,8 +35,20 @@ export function HomePage() {
   // Those who work some of them (local admins, bar users) find theirs first.
   const works = (id: string) => !!me?.barOf.includes(id) || !!me?.manageOf.includes(id);
   const shown = locs.data?.filter((l) => !sport || l.sports.some((x) => x.sport === sport)).sort((a, b) => Number(works(b.id)) - Number(works(a.id)));
-  const list = (
-    <>
+
+  return (
+    <div className="stack">
+      <h1>{t('nav_locations')}</h1>
+      {act?.intent && (
+        <Card>
+          <h2>{t('home_my_intent')}</h2>
+          <p>
+            <Link to={`/l/${locKey(act.intent.locationId)}?tab=intents`}>{act.intent.locationName}</Link> ·{' '}
+            {t('loc_intent_row', { time: fmtTime(t, act.intent.at), length: fmtLength(t, act.intent.minutes) })}
+          </p>
+        </Card>
+      )}
+      {me?.user && <GamesToConfirm />}
       {!act?.booking && (
         <div className="scan">
           <ScanTableButton className="btn-big" />
@@ -54,7 +62,14 @@ export function HomePage() {
       )}
       <ErrorBox error={locs.error} />
       {!locs.data && !locs.error && <Loading />}
-      {locs.data?.length === 0 && <p className="muted">{t('home_no_locations')}</p>}
+      {locs.data?.length === 0 && (
+        <Card>
+          <p>{t('home_none')}</p>
+          <Link className="link-line self-start" to="/events">
+            {t('ev_title')} →
+          </Link>
+        </Card>
+      )}
       {sports.length > 1 && (
         <div className="chips" role="group" aria-label={t('home_sport_filter')}>
           {[undefined, ...sports].map((s) => (
@@ -82,36 +97,15 @@ export function HomePage() {
           </Link>
         ))}
       </div>
-      {me?.user?.rankingShown && (
-        <Link className="link-line self-start" to="/ranking">
-          {t('feat_ranking')} →
-        </Link>
-      )}
-      <OwnLocationCta />
-    </>
-  );
-
-  return (
-    <div className="stack">
-      <h1>{t('nav_locations')}</h1>
+      <div className="home-links">
+        {me?.user?.rankingShown && (
+          <Link className="link-line self-start" to="/ranking">
+            {t('feat_ranking')} →
+          </Link>
+        )}
+        <OwnLocationCta />
+      </div>
       <InstallHint />
-      {act?.intent && (
-        <Card>
-          <h2>{t('home_my_intent')}</h2>
-          <p>
-            <Link to={`/l/${locKey(act.intent.locationId)}?tab=intents`}>{act.intent.locationName}</Link> ·{' '}
-            {t('loc_intent_row', { time: fmtTime(t, act.intent.at), length: fmtLength(t, act.intent.minutes) })}
-          </p>
-        </Card>
-      )}
-      {me?.user && <GamesToConfirm />}
-      {me?.user?.role === 'admin' ? (
-        <Suspense fallback={<Loading />}>
-          <AdminHomeTabs locations={list} />
-        </Suspense>
-      ) : (
-        list
-      )}
     </div>
   );
 }

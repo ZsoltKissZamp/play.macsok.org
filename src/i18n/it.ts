@@ -9,6 +9,7 @@ export const it: Record<BaseKey, string> = {
   nav_home: 'Home',
   nav_scan: 'Scansiona',
   nav_events: 'Eventi',
+  role_admin: 'Admin',
   nav_my_events: 'I miei eventi',
   nav_my_booking: 'La mia prenotazione',
   nav_my_game: 'La mia partita',
@@ -57,6 +58,7 @@ export const it: Record<BaseKey, string> = {
   home_sport_filter: 'Filtra per sport',
   home_sport_all: 'Tutti',
   home_no_locations: 'Ancora nessun locale.',
+  home_none: 'Qui compariranno i locali pubblici. Se sei davanti a un tavolo, scansiona il suo codice QR.',
   home_welcome: 'Registrati o accedi per prenotare.',
 
   verify_banner: 'Conferma la tua email: abbiamo inviato un link a {email}.',
@@ -921,7 +923,6 @@ export const it: Record<BaseKey, string> = {
   tbl_sport: 'Sport',
   tbl_equipment: 'Attrezzatura',
   own_create: 'Crea il tuo locale',
-  own_create_text: 'Garage, ufficio, club: crea un locale e gestiscilo tu. Puoi preparare subito eventi come bozza; potrai pubblicarli e rendere pubblico il locale quando un admin lo approva.',
   own_yours: 'Il tuo locale',
   off_badge: 'Non ufficiale',
   err_event_not_official: 'In un locale non ufficiale gli eventi possono essere solo bozze. Si potranno pubblicare quando un admin approva il locale come ufficiale.',

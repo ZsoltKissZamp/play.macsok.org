@@ -1,6 +1,7 @@
 /* ---------- home ---------- */
 .scan { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
 .scan p { margin: 0; }
+.home-links { display: flex; flex-direction: column; }
 .scan-hint { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
 .scan-hint p { flex: 1 1 260px; }
 

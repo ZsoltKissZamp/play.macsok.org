@@ -47,7 +47,7 @@ test('a user’s role and ban, and what they see of it', async ({ as }) => {
   expect(asked.at(-1)).toContain('Szerepes Szilvi admin lesz');
   await person.goto('/#/admin');
   await person.reload();
-  await expect(main.getByRole('tab', { name: /Felhasználók/ })).toBeVisible();
+  await expect(main.getByRole('link', { name: /^Felhasználók/ })).toBeVisible();
 
   dialog = await edit(admin, 'Szerepes');
   await dialog.locator('select[name=role]').selectOption('user');
@@ -55,7 +55,7 @@ test('a user’s role and ban, and what they see of it', async ({ as }) => {
   await expect(dialog).toHaveCount(0);
   await person.reload();
   await expect(main.locator('h1')).toHaveText('Helyszínek');
-  await expect(main.getByRole('tab', { name: /Felhasználók/ })).toHaveCount(0);
+  await expect(main.getByRole('link', { name: /^Felhasználók/ })).toHaveCount(0);
 
   dialog = await edit(admin, 'Szerepes');
   await dialog.getByLabel('Tiltás oka').fill('Eltörte a rudat');
@@ -113,7 +113,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
 
   const admin = await as('admin');
   answer(admin, 'Hiányzik a házszám');
-  await admin.goto('/#/admin');
+  await admin.goto('/#/admin?tab=locations');
   const pending = admin.locator('.card-accent', { hasText: 'Jóváhagyásra vár (1)' });
   await expect(pending).toContainText('Egy garázs, heti két este');
   await pending.getByRole('link', { name: 'Klára Garázsa' }).click();
@@ -140,7 +140,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await main.locator('input[name=name]').fill('Klára Klubja');
   await main.locator('form', { has: owner.locator('input[name=name]') }).getByRole('button', { name: 'Mentés' }).click();
   await expect(main.locator('h1')).toContainText('Klára Klubja');
-  await admin.goto('/#/admin');
+  await admin.goto('/#/admin?tab=locations');
   await admin.locator('.card', { hasText: 'Változott hivatalos helyszínek (1)' }).getByRole('link', { name: 'Klára Klubja' }).click();
   await box.getByRole('button', { name: 'Rendben, láttam' }).click();
   await expect(box.getByRole('button', { name: 'Rendben, láttam' })).toHaveCount(0);
@@ -160,7 +160,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   expect(ownerAsked.at(-1)).toContain('Biztosan törlöd: Klára Klubja?');
   await owner.goto(setup);
   await expect(main).not.toContainText('Klára Klubja');
-  await admin.goto('/#/admin');
+  await admin.goto('/#/admin?tab=locations');
   await admin.locator('summary', { hasText: 'Törölt helyszínek' }).click();
   await admin.locator('a.deleted', { hasText: 'Klára Klubja' }).click();
   await expect(admin.locator('main')).toContainText('Csak az adminok látják');
@@ -181,7 +181,7 @@ test('a location’s visitors: barred from it with a reason, and let back', asyn
   let note = 'x';
   admin.on('dialog', (d) => void d.accept(d.type() === 'prompt' ? note : undefined));
   await admin.goto(`/#/admin/l/${SLUG}?tab=guests`);
-  const panel = admin.locator('.tab-panel:visible');
+  const panel = admin.locator('.manage-part:visible');
   await panel.locator('input[name=q]').fill('Látogató');
   const who = panel.locator('.loc-user');
   await expect(who).toHaveCount(1);
@@ -193,7 +193,7 @@ test('a location’s visitors: barred from it with a reason, and let back', asyn
   await expect(who).toContainText('Hangoskodott');
   expect((await person.request.post(`/api/t/${table.qrToken}/book`, { data: { minutes: 30, conditionOk: true } })).ok()).toBe(false);
   await admin.goto('/#/admin?tab=users');
-  await admin.locator('.tab-panel:visible input[name=q]').fill('Látogató');
+  await panel.locator('input[name=q]').fill('Látogató');
   await expect(row(admin, 'Látogató').getByRole('link', { name: 'Kitiltva: Teszt Klub' })).toBeVisible();
   await admin.goto(`/#/admin/l/${SLUG}?tab=guests`);
   await panel.locator('input[name=q]').fill('Látogató');
@@ -282,7 +282,7 @@ test('the log and the utilisation show what was booked; where the users came fro
   await playing(player, admin, table);
   await giveBack(player, admin, table);
   await admin.goto(`/#/admin/l/${SLUG}?tab=log`);
-  const panel = admin.locator('.tab-panel:visible');
+  const panel = admin.locator('.manage-part:visible');
   await expect(panel.locator('tr', { hasText: 'Felhasználó' }).first()).toContainText(table.name);
   await panel.getByRole('button', { name: /^Szűrés/ }).click();
   await panel.locator('select[name=tableId]').selectOption({ label: 'Asztal 3' });

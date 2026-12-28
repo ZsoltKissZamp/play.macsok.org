@@ -9,6 +9,7 @@ export const cs: Record<BaseKey, string> = {
   nav_home: 'Domů',
   nav_scan: 'Skenovat',
   nav_events: 'Akce',
+  role_admin: 'Admin',
   nav_my_events: 'Moje akce',
   nav_my_booking: 'Moje rezervace',
   nav_my_game: 'Moje hra',
@@ -57,6 +58,7 @@ export const cs: Record<BaseKey, string> = {
   home_sport_filter: 'Filtrovat podle sportu',
   home_sport_all: 'Vše',
   home_no_locations: 'Zatím žádné podniky.',
+  home_none: 'Zde se zobrazí veřejná místa. Pokud stojíte u stolu, naskenujte jeho QR kód.',
   home_welcome: 'Zaregistruj se nebo se přihlas a rezervuj.',
 
   verify_banner: 'Potvrď svůj e-mail: poslali jsme odkaz na {email}.',
@@ -921,7 +923,6 @@ export const cs: Record<BaseKey, string> = {
   tbl_sport: 'Sport',
   tbl_equipment: 'Vybavení',
   own_create: 'Vytvořit vlastní podnik',
-  own_create_text: 'Garáž, kancelář, klub: vytvoř si podnik a spravuj ho sám. Akce si můžeš hned připravit jako koncept; zveřejnit je i podnik můžeš, až ho schválí administrátor.',
   own_yours: 'Tvůj vlastní podnik',
   off_badge: 'Neoficiální',
   err_event_not_official: 'V neoficiálním podniku mohou být akce jen konceptem. Zveřejnit je lze, až administrátor schválí podnik jako oficiální.',

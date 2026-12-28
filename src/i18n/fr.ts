@@ -9,6 +9,7 @@ export const fr: Record<BaseKey, string> = {
   nav_home: 'Accueil',
   nav_scan: 'Scanner',
   nav_events: 'Événements',
+  role_admin: 'Admin',
   nav_my_events: 'Mes événements',
   nav_my_booking: 'Ma réservation',
   nav_my_game: 'Ma partie',
@@ -57,6 +58,7 @@ export const fr: Record<BaseKey, string> = {
   home_sport_filter: 'Filtrer par sport',
   home_sport_all: 'Tous',
   home_no_locations: 'Aucun lieu pour l’instant.',
+  home_none: 'Les lieux publics apparaîtront ici. Si vous êtes devant une table, scannez son QR code.',
   home_welcome: 'Inscris-toi ou connecte-toi pour réserver.',
 
   verify_banner: 'Confirme ton e-mail : nous avons envoyé un lien à {email}.',
@@ -921,7 +923,6 @@ export const fr: Record<BaseKey, string> = {
   tbl_sport: 'Sport',
   tbl_equipment: 'Équipement',
   own_create: 'Créer ton propre lieu',
-  own_create_text: 'Garage, bureau, club : crée un lieu et gère-le toi-même. Tu peux préparer tout de suite des événements en brouillon ; tu pourras les publier et rendre le lieu public quand un admin l’aura approuvé.',
   own_yours: 'Ton propre lieu',
   off_badge: 'Non officiel',
   err_event_not_official: 'Dans un lieu non officiel, les événements restent en brouillon. Ils pourront être publiés quand un admin aura approuvé le lieu comme officiel.',

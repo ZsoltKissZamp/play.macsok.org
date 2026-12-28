@@ -9,6 +9,7 @@ export const de: Record<BaseKey, string> = {
   nav_home: 'Start',
   nav_scan: 'Scannen',
   nav_events: 'Events',
+  role_admin: 'Admin',
   nav_my_events: 'Meine Veranstaltungen',
   nav_my_booking: 'Meine Buchung',
   nav_my_game: 'Mein Spiel',
@@ -57,6 +58,7 @@ export const de: Record<BaseKey, string> = {
   home_sport_filter: 'Nach Sportart filtern',
   home_sport_all: 'Alle',
   home_no_locations: 'Noch keine Orte.',
+  home_none: 'Hier erscheinen die öffentlichen Standorte. Wenn du an einem Tisch stehst, scanne seinen QR-Code.',
   home_welcome: 'Registriere dich oder melde dich an, um zu buchen.',
 
   verify_banner: 'Bestätige deine E-Mail-Adresse: Wir haben einen Link an {email} geschickt.',
@@ -921,7 +923,6 @@ export const de: Record<BaseKey, string> = {
   tbl_sport: 'Sportart',
   tbl_equipment: 'Ausstattung',
   own_create: 'Eigenen Ort anlegen',
-  own_create_text: 'Garage, Büro, Verein: Lege einen Ort an und verwalte ihn selbst. Veranstaltungen kannst du sofort als Entwurf vorbereiten; veröffentlichen und den Ort öffentlich machen kannst du, sobald ein Admin ihn freigibt.',
   own_yours: 'Dein eigener Ort',
   off_badge: 'Nicht offiziell',
   err_event_not_official: 'An einem nicht offiziellen Ort sind Veranstaltungen nur als Entwurf möglich. Veröffentlichen geht, sobald ein Admin den Ort als offiziell freigegeben hat.',

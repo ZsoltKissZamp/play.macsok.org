@@ -31,6 +31,12 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
     return res;
   }
 
+  /** What waits for the admins, as their page counts it. */
+  async function adminTodo(docs: LocationDoc[]): Promise<number> {
+    const [feedback, types] = await Promise.all([storage.listFeedback({ limit: 300 }), storage.listTableTypes()]);
+    return docs.filter((d) => O.officialState(d) === 'pending').length + feedback.filter((f) => !f.doneAt).length + types.filter((x) => x.status === 'pending').length;
+  }
+
   async function me(_c: Context, user: User | null): Promise<MeRes> {
     const [all, sports] = await Promise.all([storage.listLocations(), storage.listSports()]);
     const docs = all.filter((d) => !d.deletedAt);
@@ -60,6 +66,7 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
       ...(user ? await takesPartIn(user, docs, t) : { myNow: [], myEvents: [] }),
       ...(user && O.ownLocationOf(all, user.id) ? { ownLocationId: O.ownLocationOf(all, user.id)!.id } : {}),
       canCreateLocation: !!user && mayCreateOwn(user, all),
+      ...(user && isAdmin(user) ? { adminTodo: await adminTodo(docs) } : {}),
       sports: sports.map(({ id, name, icon, deletedAt }) => ({ id, name, icon, ...(deletedAt ? { deletedAt } : {}) })),
       google: !!cfg.google,
       serverNow: t,

@@ -25,7 +25,7 @@ import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
 
 // What players rarely (or never) open is downloaded when it is first opened.
-const { NewOwnLocationPage } = staffPages(() => import('../ui/pages/admin'));
+const { AdminPage, NewOwnLocationPage } = staffPages(() => import('../ui/pages/admin'));
 const { ConfirmLinkPage } = staffPages(() => import('../ui/pages/bar'));
 const { FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));
 const { ScreenPage, TournamentPage, TournamentWizardPage } = pages(() => import('../ui/pages/tournament'));
@@ -162,13 +162,16 @@ function Moved({ to, tab }: { to: string; tab?: string }) {
   return <Navigate to={`${to.replace(':id', encodeURIComponent(id))}${rest ? `?${rest}` : ''}`} state={state} replace />;
 }
 
-/** The home page. Its events and rankings have their own pages now: old links with their tabs lead there. */
-function Home() {
-  const { search, state } = useLocation();
+/** What were tabs of the home page (and of the admins' own page before): the pages they are now. */
+const PAGE_OF_TAB: Record<string, string> = { events: '/events', ranking: '/ranking', users: '/admin', feedback: '/admin', types: '/admin', signups: '/admin' };
+
+/** The home page, or the admins': an old link with a tab that is elsewhere now leads there. */
+function Tabbed({ children }: { children: ReactNode }) {
+  const { pathname, search, state } = useLocation();
   const q = new URLSearchParams(search);
-  const page = { events: '/events', ranking: '/ranking' }[q.get('tab') ?? ''];
-  if (!page) return <HomePage />;
-  q.delete('tab');
+  const page = PAGE_OF_TAB[q.get('tab') ?? ''] ?? pathname;
+  if (page === pathname) return children;
+  if (page !== '/admin') q.delete('tab');
   const rest = q.toString();
   return <Navigate to={page + (rest && `?${rest}`)} state={state} replace />;
 }
@@ -186,7 +189,7 @@ function Gate() {
       <Banners />
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Tabbed><HomePage /></Tabbed>} />
           <Route path="/l/:id" element={<AtLocation><LocationPage /></AtLocation>} />
           <Route path="/l/:id/photos" element={<Moved to="/l/:id" tab="photos" />} />
           <Route path="/t/:qr" element={<TablePage />} />
@@ -211,7 +214,7 @@ function Gate() {
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/feedback" element={<FeedbackPage />} />
-          <Route path="/admin/feedback" element={<Moved to="/" tab="feedback" />} />
+          <Route path="/admin/feedback" element={<Moved to="/admin" tab="feedback" />} />
           <Route path="/me/stats" element={<StatsPage />} />
           <Route path="/bar" element={<Moved to="/" tab="locations" />} />
           <Route path="/bar/:id" element={<Moved to="/l/:id" tab="bar" />} />
@@ -219,8 +222,8 @@ function Gate() {
           <Route path="/c/:token" element={<ConfirmLinkPage />} />
           <Route path="/manage" element={<Moved to="/" tab="locations" />} />
           <Route path="/new-location" element={<NewOwnLocationPage />} />
-          <Route path="/admin" element={<Moved to="/" />} />
-          <Route path="/admin/users" element={<Moved to="/" tab="users" />} />
+          <Route path="/admin" element={<Tabbed><AdminPage /></Tabbed>} />
+          <Route path="/admin/users" element={<Moved to="/admin" tab="users" />} />
           <Route path="/admin/l/:id" element={<Moved to="/l/:id" tab="details" />} />
           <Route path="/admin/l/:id/qr" element={<Moved to="/l/:id" tab="qr" />} />
           <Route path="*" element={<NotFound />} />

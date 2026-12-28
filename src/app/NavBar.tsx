@@ -8,12 +8,13 @@ import { enterPath } from '../ui/components/Enter';
 import { useScanTable } from '../ui/components/ScanTable';
 import { useMe } from '../ui/lib/hooks';
 
-type Part = 'home' | 'events' | 'profile';
+type Part = 'home' | 'events' | 'admin' | 'profile';
 
 /** Which of them a page belongs to: a table and the rankings are the locations'. */
 export function partOf(pathname: string): Part | null {
   if (/^\/(events|my-events|e)(\/|$)/.test(pathname)) return 'events';
   if (/^\/(profile|me|login|register|forgot|reset)(\/|$)/.test(pathname)) return 'profile';
+  if (/^\/admin(\/|$)/.test(pathname)) return 'admin';
   if (pathname === '/' || /^\/(l|t|ranking|new-location)(\/|$)/.test(pathname)) return 'home';
   return null;
 }
@@ -48,9 +49,12 @@ export function NavBar() {
   const next = /^\/(login|register|forgot|reset|verify)$/.test(pathname) ? (new URLSearchParams(search).get('next') ?? '/') : pathname + search;
   const part = partOf(pathname);
   const mine = me?.myEvents.length ?? 0;
+  // The admins' page: on a phone it opens from the profile, which has its number then.
+  const admin = user?.role === 'admin';
+  const todo = me?.adminTodo ?? 0;
   const to = (p: Part, path: string) => ({
     to: path,
-    'aria-current': part !== p ? undefined : pathname === path.split('?')[0] ? ('page' as const) : ('true' as const),
+    'aria-current': part !== p && !(part === 'admin' && p === 'profile') ? undefined : pathname === path.split('?')[0] ? ('page' as const) : ('true' as const),
     // On its first page already: to the top of it.
     onClick: () => pathname === path && window.scrollTo(0, 0),
   });
@@ -79,11 +83,18 @@ export function NavBar() {
             </>
           )}
         </Link>
+        {admin && (
+          <Link {...to('admin', '/admin')} className="nav-admin">
+            {t('role_admin')}
+            {todo > 0 && <span className="nav-count">{todo}</span>}
+          </Link>
+        )}
         {user ? (
-          <Link {...to('profile', '/profile')} title={t('nav_profile_of', { name: user.name })} aria-label={t('nav_profile_of', { name: user.name })}>
+          <Link {...to('profile', '/profile')} title={t('nav_profile_of', { name: user.name })} aria-label={t('nav_profile_of', { name: user.name }) + (todo ? `, ${t('role_admin')}: ${todo}` : '')}>
             <Icon name="profile">{user.avatarId && <Avatar id={user.avatarId} name={user.name} size={24} />}</Icon>
             <span className="nav-short">{t('profile_title')}</span>
             <span className="nav-name">{user.name}</span>
+            {todo > 0 && <span className="nav-count nav-short">{todo}</span>}
           </Link>
         ) : (
           <Link {...to('profile', enterPath('login', next))}>

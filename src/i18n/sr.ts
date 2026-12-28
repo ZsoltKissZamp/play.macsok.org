@@ -9,6 +9,7 @@ export const sr: Record<BaseKey, string> = {
   nav_home: 'Početna',
   nav_scan: 'Skeniraj',
   nav_events: 'Događaji',
+  role_admin: 'Admin',
   nav_my_events: 'Moji događaji',
   nav_my_booking: 'Moja rezervacija',
   nav_my_game: 'Moja igra',
@@ -57,6 +58,7 @@ export const sr: Record<BaseKey, string> = {
   home_sport_filter: 'Filtriraj po sportu',
   home_sport_all: 'Svi',
   home_no_locations: 'Još nema lokacija.',
+  home_none: 'Ovde će se pojaviti javne lokacije. Ako stojiš kod stola, skeniraj njegov QR kod.',
   home_welcome: 'Za rezervaciju se registruj ili prijavi.',
 
   verify_banner: 'Potvrdi svoju e-poštu: poslali smo link na {email}.',
@@ -921,7 +923,6 @@ export const sr: Record<BaseKey, string> = {
   tbl_sport: 'Sport',
   tbl_equipment: 'Oprema',
   own_create: 'Napravi sopstvenu lokaciju',
-  own_create_text: 'Garaža, kancelarija, klub: napravi lokaciju i vodi je. Događaje odmah možeš da pripremaš kao nacrte; da ih objaviš i lokaciju učiniš javnom možeš kad je admin odobri.',
   own_yours: 'Tvoja lokacija',
   off_badge: 'Nije zvanična',
   err_event_not_official: 'Događaji na nezvaničnoj lokaciji mogu biti samo nacrti. Mogu da se objave kad admin odobri lokaciju kao zvaničnu.',

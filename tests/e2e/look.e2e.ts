@@ -24,7 +24,7 @@ test('every language fits on a small phone, with no text missing', async ({ as }
   const pages = [
     [await as('guest'), ['/', '/?tab=locations', `/l/${SLUG}`, '/register', '/rules', `/e/${id}`]],
     [await as('jatekos'), [`/t/${table.qrToken}`, '/profile', '/me/stats', '/my-events', '/feedback', '/ranking', '/events?ev=mine', `/e/${id}`]],
-    [admin, [`/bar/${SLUG}`, '/admin', '/admin?tab=users', '/events?ev=new', `/admin/l/${SLUG}`, `/admin/l/${SLUG}?tab=hours`, `/admin/l/${SLUG}?tab=setup`, `/l/${SLUG}?tab=manage`, `/e/${id}?tab=people`, `/e/${id}/edit`, `/e/${id}/tournament/new`, `/e/${id}/t/${cup.tournament.id}`, `/e/${id}/t/${cup.tournament.id}?tab=table`]],
+    [admin, [`/bar/${SLUG}`, '/admin', '/admin?tab=locations', '/admin?tab=users', '/events?ev=new', `/admin/l/${SLUG}`, `/admin/l/${SLUG}?tab=hours`, `/admin/l/${SLUG}?tab=setup`, `/l/${SLUG}?tab=manage`, `/e/${id}?tab=people`, `/e/${id}/edit`, `/e/${id}/tournament/new`, `/e/${id}/t/${cup.tournament.id}`, `/e/${id}/t/${cup.tournament.id}?tab=table`]],
   ] as const;
   for (const [page, paths] of pages) {
     await page.setViewportSize({ width: 360, height: 740 });
@@ -77,7 +77,7 @@ for (const theme of ['light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzin
     for (const [page, paths] of [
       [guest, ['/', `/l/${SLUG}`, '/login', '/register', '/rules', '/terms', `/e/${id}`]],
       [player, ['/', '/?tab=locations', '/ranking', '/events?ev=mine', `/t/${table.qrToken}`, '/profile', '/profile?tab=look', '/me/stats', '/feedback', `/l/${SLUG}?tab=intents`, `/e/${id}`]],
-      [admin, [`/bar/${SLUG}`, '/admin', '/events?ev=new', '/admin?tab=users', '/admin?tab=types', `/admin/l/${SLUG}?tab=tables`, `/admin/l/${SLUG}?tab=hours`, `/admin/l/${SLUG}?tab=setup`, `/l/${SLUG}?tab=manage`, `/admin/l/${SLUG}?tab=log`, `/admin/l/${SLUG}?tab=usage`, `/e/${id}?tab=people`, `/e/${id}/edit`, `/e/${id}/tournament/new`, `/e/${id}?tab=manage`, `/e/${id}/t/${made.tournament.id}?tab=matches`, `/e/${id}/t/${made.tournament.id}?tab=bracket`]],
+      [admin, [`/bar/${SLUG}`, '/admin', '/admin?tab=locations', '/events?ev=new', '/admin?tab=users', '/admin?tab=types', `/admin/l/${SLUG}?tab=tables`, `/admin/l/${SLUG}?tab=hours`, `/admin/l/${SLUG}?tab=setup`, `/l/${SLUG}?tab=manage`, `/admin/l/${SLUG}?tab=log`, `/admin/l/${SLUG}?tab=usage`, `/e/${id}?tab=people`, `/e/${id}/edit`, `/e/${id}/tournament/new`, `/e/${id}?tab=manage`, `/e/${id}/t/${made.tournament.id}?tab=matches`, `/e/${id}/t/${made.tournament.id}?tab=bracket`]],
     ] as const) {
       await page.goto('/#/rules');
       await page.evaluate((x) => localStorage.setItem('play_theme', x), theme);

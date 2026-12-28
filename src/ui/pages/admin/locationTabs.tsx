@@ -238,7 +238,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
               <p className="muted small">{t('off_bar_hint')}</p>
             )}
             {admin && (
-              <Link className="btn btn-sm self-start" to="/?tab=users">
+              <Link className="btn btn-sm self-start" to="/admin?tab=users">
                 {t('admin_users')}
               </Link>
             )}
@@ -360,7 +360,7 @@ export function DeletedLocation({ id, onRestored }: { id: string; onRestored: ()
         >
           {t('admin_restore')}
         </button>
-        <BackLink to="/?tab=locations" />
+        <BackLink to="/admin?tab=locations" />
       </div>
       <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
     </div>

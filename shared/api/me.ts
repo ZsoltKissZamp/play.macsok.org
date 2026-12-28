@@ -58,6 +58,8 @@ export interface MeRes {
   /** The user's own location (PLAN.md 13.), and whether they may make one. */
   ownLocationId?: Id;
   canCreateLocation: boolean;
+  /** For an admin: how much waits for them (locations and sports' types to approve, feedback). */
+  adminTodo?: number;
   /** The sports the admins added, the deleted ones too: what was played in them keeps its name. */
   sports: Array<Pick<CustomSport, 'id' | 'name' | 'icon' | 'deletedAt'>>;
   /** "Continue with Google" is set up on this server. */

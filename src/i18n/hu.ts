@@ -12,6 +12,7 @@ export const hu = {
   nav_home: 'Kezdőlap',
   nav_scan: 'Beolvasás',
   nav_events: 'Események',
+  role_admin: 'Admin',
   nav_my_events: 'Eseményeim',
   nav_my_booking: 'Foglalásom',
   nav_my_game: 'Játékom',
@@ -63,6 +64,7 @@ export const hu = {
   home_sport_filter: 'Szűrés sportág szerint',
   home_sport_all: 'Mind',
   home_no_locations: 'Még nincs helyszín.',
+  home_none: 'Itt jelennek meg a nyilvános helyszínek. Ha asztalnál állsz, olvasd be a QR-kódját.',
   home_welcome: 'Regisztrálj vagy lépj be, hogy foglalhass.',
 
   verify_banner: 'Erősítsd meg az e-mail-címed: küldtünk egy linket a(z) {email} címre.',
@@ -935,7 +937,6 @@ export const hu = {
   tbl_sport: 'Sportág',
   tbl_equipment: 'Felszerelés',
   own_create: 'Saját helyszín létrehozása',
-  own_create_text: 'Garázs, iroda, klub: hozz létre egy helyszínt, és kezeld te. Eseményt rögtön előkészíthetsz piszkozatként; közzétenni és a helyszínt nyilvánossá tenni akkor tudod, ha egy admin jóváhagyja.',
   own_yours: 'A saját helyszíned',
   off_badge: 'Nem hivatalos',
   err_event_not_official: 'Nem hivatalos helyszín eseménye csak piszkozat lehet. Közzétenni akkor lehet, ha egy admin hivatalosnak jóváhagyta a helyszínt.',

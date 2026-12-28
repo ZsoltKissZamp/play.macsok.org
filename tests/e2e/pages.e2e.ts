@@ -20,10 +20,12 @@ const PAGES: Record<Who, string[]> = {
     '/events',
     '/events?ev=past',
     '/events?ev=new',
-    '/?tab=users',
-    '/?tab=feedback',
-    '/?tab=types',
-    '/?tab=signups',
+    '/admin',
+    '/admin?tab=locations',
+    '/admin?tab=users',
+    '/admin?tab=feedback',
+    '/admin?tab=types',
+    '/admin?tab=signups',
     `/l/${SLUG}`,
     `/l/${SLUG}?tab=manage`,
     `/l/${SLUG}?tab=setup`,
@@ -46,6 +48,7 @@ for (const who of Object.keys(PAGES) as Who[])
     const page = await as(who);
     const paths = [...PAGES[who]];
     if (who === 'admin') {
+      test.slow(); // over thirty of them
       const id = await tournamentEvent(page, 'Oldalak kupa', inHours(40));
       paths.push(`/e/${id}`, `/e/${id}?tab=edit`, `/e/${id}/poster`, `/e/${id}/tournament/new`);
       for (const mode of ['elimination', 'double_elimination', 'round_robin']) {
@@ -73,11 +76,6 @@ test('the pages that became tabs: their old addresses, and only the stickers are
   const page = await as('admin');
   const tab = page.locator('[role=tab][aria-selected=true]');
   for (const [path, name, part] of [
-    ['/admin', 'Helyszínek'],
-    ['/admin?tab=types', 'Sportágak'],
-    ['/admin/users', 'Felhasználók'],
-    ['/admin/feedback', 'Visszajelzések'],
-    ['/manage', 'Helyszínek'],
     [`/admin/l/${SLUG}`, 'Kezelés', 'Adatok'],
     [`/admin/l/${SLUG}?tab=tables`, 'Asztalok'],
     [`/admin/l/${SLUG}?tab=log`, 'Kezelés', 'Napló'],
@@ -92,6 +90,20 @@ test('the pages that became tabs: their old addresses, and only the stickers are
     // A part of the management, by the address it had as a tab.
     if (part) await expect(page.locator('.manage-part:visible')).toHaveAccessibleName(new RegExp(`^${part}`));
   }
+  // What were the home page's tabs.
+  for (const [path, part] of [
+    ['/?tab=types', 'Sportágak'],
+    ['/?tab=signups', 'Regisztrációk'],
+    ['/admin/users', 'Felhasználók'],
+    ['/admin/feedback', 'Visszajelzések'],
+  ]) {
+    await page.goto(`/#${path}`);
+    await expect(page).toHaveURL(/#\/admin\?tab=\w+$/);
+    await expect(page.locator('.manage-part:visible')).toHaveAccessibleName(part);
+  }
+  await page.goto('/#/manage');
+  await expect(page.locator('main h1')).toHaveText('Helyszínek');
+  await page.goto(`/#/bar/${SLUG}/qr`);
   // Each table's code from its menu; printed, one sticker or all of them, and nothing else.
   await page.getByRole('tab', { name: /^Asztalok/ }).click();
   await page.evaluate(() => (window.print = () => undefined));
@@ -167,6 +179,44 @@ test('the navigation: locations, events, one’s own page, and the ranking for w
   await expect(user.getByRole('heading', { name: 'Ranglista' })).toBeVisible();
   await user.getByRole('link', { name: 'Statisztikám' }).click();
   await expect(user.locator('main h1')).toBeVisible();
+});
+
+test('the admins’ page: opened from the profile or the header, with what waits there; the home page is the same for them', async ({ as }) => {
+  const player = await as('jatekos');
+  await call(player, 'POST', '/feedback', { kind: 'idea', text: 'Legyen darts is' });
+  const admin = await as('admin');
+  await admin.goto('/');
+  const main = admin.locator('main');
+  const nav = admin.locator('.nav-bar');
+  await expect(main.locator('a.tile').first()).toBeVisible();
+  await expect(main.getByRole('tab')).toHaveCount(0);
+  await expect(main.getByRole('button', { name: /Új helyszín/ })).toHaveCount(0);
+  // On a phone it is behind the profile, which says how much waits.
+  await expect(nav.getByRole('link', { name: 'Admin', exact: true })).toBeHidden();
+  await nav.getByRole('link', { name: /^Profil – .*, Admin: \d+$/ }).click();
+  await main.getByRole('link', { name: /^Admin/ }).click();
+  await expect(main.locator('h1')).toHaveText('Admin');
+  await expect(main.locator('.manage-name')).toHaveText([/^Helyszínek/, /^Visszajelzések\d+$/, 'Felhasználók', 'Regisztrációk', /^Sportágak/]);
+  await main.getByRole('link', { name: /^Visszajelzések/ }).click();
+  const card = main.locator('.fb-card', { hasText: 'Legyen darts is' });
+  await expect(card).toBeVisible();
+  await main.getByRole('link', { name: '← Admin' }).click();
+  await expect(main.getByRole('link', { name: /^Visszajelzések/ })).toBeFocused();
+  // On a wide screen in the header too; the number follows what is done.
+  await admin.setViewportSize({ width: 1100, height: 700 });
+  const link = nav.getByRole('link', { name: /^Admin/ });
+  await expect(link).toHaveAttribute('aria-current', 'page');
+  const before = Number((await link.innerText()).match(/\d+/)![0]);
+  await main.getByRole('link', { name: /^Visszajelzések/ }).click();
+  await card.getByRole('button', { name: /Kész/ }).click();
+  await expect(link).toHaveText(before > 1 ? `Admin${before - 1}` : 'Admin');
+  // Not for the others.
+  await expect(player.locator('.nav-bar').getByText('Admin')).toHaveCount(0);
+  await player.goto('/#/admin');
+  await expect(player.locator('main h1')).toHaveText('Helyszínek');
+  const guest = await as('guest');
+  await guest.goto('/#/admin?tab=feedback');
+  await expect(guest).toHaveURL(new RegExp(`login\\?next=${encodeURIComponent('/admin?tab=feedback')}$`));
 });
 
 test('an old address with the location’s id still opens it, under its name', async ({ as }) => {

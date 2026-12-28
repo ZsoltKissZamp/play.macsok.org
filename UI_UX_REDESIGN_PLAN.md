@@ -1132,7 +1132,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `Home.tsx`, `location/Location.tsx`, `event/lists.tsx`
 - **Fő lépések:** 1. szövegek; 2. gombok; 3. vendég és belépett változat.
 
-#### P2-10. Admin bejárat és tisztább kezdőlap
+#### P2-10. Admin bejárat és tisztább kezdőlap (kész)
 - **Probléma:** N10, 7 fül a kezdőlapon.
 - **Érintett oldal / komponens:** `/` / `HomePage`, `AdminHomeTabs`, `OwnLocationCta`
 - **Megoldás:** a 10.1. és a 10.12. fejezet.
@@ -1141,6 +1141,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P1-6, P1-7
 - **Fájlok:** `Home.tsx`, `admin/homeTabs.tsx`, `components/OwnLocationCta.tsx`, `App.tsx`
 - **Fő lépések:** 1. ajánló egy sorra; 2. admin lista; 3. átirányítások.
+- **Elkészült:** az Admin oldal (`/admin`) telefonon a Profilról, széles képernyőn a fejlécből is nyílik, és szám jelzi, mennyi vár az adminra. A kezdőlap üres állapota (P2-9 kezdőlapi része) és az iPhone-os telepítési tipp lista alá helyezése is megvan.
 
 ### P3 – Alacsony
 

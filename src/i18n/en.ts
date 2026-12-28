@@ -9,6 +9,7 @@ export const en: Record<BaseKey, string> = {
   nav_home: 'Home',
   nav_scan: 'Scan',
   nav_events: 'Events',
+  role_admin: 'Admin',
   nav_my_events: 'My events',
   nav_my_booking: 'My booking',
   nav_my_game: 'My game',
@@ -57,6 +58,7 @@ export const en: Record<BaseKey, string> = {
   home_sport_filter: 'Filter by sport',
   home_sport_all: 'All',
   home_no_locations: 'No locations yet.',
+  home_none: 'The public locations will show up here. If you are standing at a table, scan its QR code.',
   home_welcome: 'Sign up or log in to book.',
 
   verify_banner: 'Confirm your email: we sent a link to {email}.',
@@ -921,7 +923,6 @@ export const en: Record<BaseKey, string> = {
   tbl_sport: 'Sport',
   tbl_equipment: 'Equipment',
   own_create: 'Create your own location',
-  own_create_text: 'Garage, office, club: create a location and run it yourself. You can prepare events as drafts at once; you can publish them and make the location public once an admin approves it.',
   own_yours: 'Your own location',
   off_badge: 'Not official',
   err_event_not_official: 'Events at an unofficial location can only be drafts. They can be published once an admin has approved the location as official.',

@@ -9,6 +9,7 @@ export const ro: Record<BaseKey, string> = {
   nav_home: 'Acasă',
   nav_scan: 'Scanează',
   nav_events: 'Evenimente',
+  role_admin: 'Admin',
   nav_my_events: 'Evenimentele mele',
   nav_my_booking: 'Rezervarea mea',
   nav_my_game: 'Jocul meu',
@@ -57,6 +58,7 @@ export const ro: Record<BaseKey, string> = {
   home_sport_filter: 'Filtrare după sport',
   home_sport_all: 'Toate',
   home_no_locations: 'Încă nu există locații.',
+  home_none: 'Aici vor apărea locațiile publice. Dacă ești lângă o masă, scanează codul ei QR.',
   home_welcome: 'Înregistrează-te sau autentifică-te ca să rezervi.',
 
   verify_banner: 'Confirmă adresa de e-mail: am trimis un link la {email}.',
@@ -921,7 +923,6 @@ export const ro: Record<BaseKey, string> = {
   tbl_sport: 'Sport',
   tbl_equipment: 'Echipament',
   own_create: 'Creează-ți propria locație',
-  own_create_text: 'Garaj, birou, club: creează o locație și administreaz-o tu. Poți pregăti imediat evenimente ca ciornă; le poți publica și poți face locația publică după ce un administrator o aprobă.',
   own_yours: 'Locația ta',
   off_badge: 'Neoficială',
   err_event_not_official: 'La o locație neoficială evenimentele pot fi doar ciorne. Le poți publica după ce un administrator aprobă locația ca oficială.',

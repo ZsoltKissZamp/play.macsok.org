@@ -453,7 +453,7 @@ test('the admins’ sports: a new one with its table type, chosen for a table; a
 
   // It can be chosen for a table.
   await admin.goto('/#/admin');
-  await expect(admin.getByRole('tab')).toHaveText([/^Helyszínek/, /^Felhasználók/, /^Visszajelzések/, /^Sportágak/, /^Regisztrációk/]);
+  await admin.locator('main').getByRole('link', { name: /^Helyszínek/ }).click();
   await admin.getByRole('button', { name: '+ Új helyszín' }).click();
   await expect(admin.getByRole('group', { name: 'Bowling' })).toBeVisible();
   await admin.getByRole('button', { name: 'Mégse' }).click();

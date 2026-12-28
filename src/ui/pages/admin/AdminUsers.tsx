@@ -1,4 +1,4 @@
-// The admins' users tab: search, filters, sort.
+// The users, on the admins' page: search, filters, sort.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { type AdminUsersRes, type AdminUserView, type LocationSummary, USER_FILTERS, USER_SORTS, type UserFilter, type UserSort } from '../../../../shared/api';
@@ -110,7 +110,7 @@ export function AdminUsers() {
                     </span>
                   )}
                   {u.locationBans.map((b) => (
-                    <Link key={b.locationId} to={`/l/${locKey(b.locationId)}?tab=guests`} state={fromHere('/?tab=users')} className="badge badge-busy" title={b.note}>
+                    <Link key={b.locationId} to={`/l/${locKey(b.locationId)}?tab=guests`} state={fromHere('/admin?tab=users')} className="badge badge-busy" title={b.note}>
                       {t('loc_banned_at', { name: b.locationName })}
                     </Link>
                   ))}

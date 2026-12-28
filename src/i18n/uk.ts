@@ -9,6 +9,7 @@ export const uk: Record<BaseKey, string> = {
   nav_home: 'Головна',
   nav_scan: 'Сканувати',
   nav_events: 'Події',
+  role_admin: 'Адмін',
   nav_my_events: 'Мої події',
   nav_my_booking: 'Моє бронювання',
   nav_my_game: 'Моя гра',
@@ -57,6 +58,7 @@ export const uk: Record<BaseKey, string> = {
   home_sport_filter: 'Фільтр за видом спорту',
   home_sport_all: 'Усі',
   home_no_locations: 'Локацій ще немає.',
+  home_none: 'Тут з’являться публічні локації. Якщо ви біля столу, відскануйте його QR-код.',
   home_welcome: 'Щоб бронювати, зареєструйся або увійди.',
 
   verify_banner: 'Підтвердь свою пошту: ми надіслали посилання на {email}.',
@@ -921,7 +923,6 @@ export const uk: Record<BaseKey, string> = {
   tbl_sport: 'Вид спорту',
   tbl_equipment: 'Обладнання',
   own_create: 'Створи власну локацію',
-  own_create_text: 'Гараж, офіс, клуб: створи локацію й керуй нею. Події одразу можна готувати як чернетки; опублікувати їх і зробити локацію публічною можна, коли адмін її підтвердить.',
   own_yours: 'Твоя локація',
   off_badge: 'Неофіційна',
   err_event_not_official: 'Події на неофіційній локації можуть бути лише чернетками. Опублікувати їх можна, коли адмін підтвердить локацію як офіційну.',

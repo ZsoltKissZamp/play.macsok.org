@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../../api';
 import { LANGS, setLang, useT, type Lang } from '../../../i18n';
 import { Avatar, Card, ErrorBox, PhotoButton } from '../../components';
@@ -42,6 +42,17 @@ export function ProfilePage() {
           {t('auth_logout')}
         </button>
       </div>
+      {user.role === 'admin' && (
+        <Link className="card card-link" to="/admin">
+          <span className="row">
+            <b>{t('role_admin')}</b>
+            {!!me.adminTodo && <span className="tab-count">{me.adminTodo}</span>}
+            <span className="push-right" aria-hidden>
+              →
+            </span>
+          </span>
+        </Link>
+      )}
       <Tabs
         tabs={[
           {
