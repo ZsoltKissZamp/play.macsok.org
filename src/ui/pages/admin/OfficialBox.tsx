@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { AdminLocationRes } from '../../../../shared/api';
 import { MAX_OFFICIAL_TEXT, OWN_MAX_TABLES } from '../../../../shared/types';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Card } from '../../components';
 import { fmtDateTime } from '../../lib/format';
 
@@ -24,15 +25,19 @@ export function OfficialBox({
   send: (path: string, body: unknown) => Promise<unknown>;
 }) {
   const t = useT();
+  const ask = useAsk();
   const [note, setNote] = useState('');
   const [makePublic, setMakePublic] = useState(true);
   const decide = (decision: 'approve' | 'reject' | 'revoke' | 'ack') => {
-    let reason: string | undefined;
-    if (decision === 'reject' || decision === 'revoke') {
-      reason = prompt(t('off_reason_prompt'))?.trim();
-      if (!reason) return;
-    }
-    void send('/official', { decision, reason, public: decision === 'approve' && makePublic });
+    const done = (reason?: string) => void send('/official', { decision, reason, public: decision === 'approve' && makePublic });
+    if (decision === 'approve' || decision === 'ack') return done();
+    ask({
+      text: t('off_reason_prompt'),
+      yes: t(decision === 'reject' ? 'off_reject' : 'off_revoke'),
+      danger: true,
+      field: { max: MAX_OFFICIAL_TEXT },
+      onYes: done,
+    });
   };
   const o = official;
   const canAsk = o.state === 'none' || (o.state === 'rejected' && (!o.requestAgainAt || Date.now() >= o.requestAgainAt));

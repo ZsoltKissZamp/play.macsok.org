@@ -1,7 +1,7 @@
 // Playing at the table: the game for the stats with its players and results, its tournament, and
 // the queue for a table that is taken.
 import type { Page } from '@playwright/test';
-import { expect, giveBack, playing, sayYes, seedTable, test } from './fixtures';
+import { agree, expect, giveBack, playing, seedTable, test } from './fixtures';
 
 const card = (page: Page) => page.locator('.card', { has: page.getByRole('heading', { name: 'Statisztikás játék', exact: true }) });
 const games = (page: Page) => card(page).locator('li', { has: page.locator('.gm-score') });
@@ -24,7 +24,6 @@ test('a game for the stats: chosen at booking, joined, played, confirmed, disput
   const admin = await as('admin');
   const table = await seedTable(admin, 'dev-t2');
   const booker = await as('jatekos');
-  const asked = sayYes(booker);
   await booker.goto(`/#/t/${table.qrToken}`);
   await booker.getByRole('button', { name: 'Igen, rendben van' }).click();
   await booker.getByLabel('Statisztikás játék (bekerül a statisztikába)').check();
@@ -113,7 +112,7 @@ test('a game for the stats: chosen at booking, joined, played, confirmed, disput
   await card(booker).locator('li', { hasText: 'Mari' }).getByRole('button', { name: 'Eltávolítás' }).click();
   await expect(card(booker).getByRole('button', { name: /Sorsolás/ })).toHaveCount(0);
   await card(booker).getByRole('button', { name: 'Statisztikás játék kikapcsolása' }).click();
-  expect(asked.at(-1)).toContain('Kikapcsolod a statisztikás játékot?');
+  await agree(booker, 'Kikapcsolod a statisztikás játékot?', 'Statisztikás játék kikapcsolása');
   await booker.getByRole('button', { name: 'Statisztikás játék indítása' }).click();
   await expect(card(booker)).toContainText('Ehhez a formátumhoz legalább 2 játékos kell.');
   await giveBack(booker, admin, table);
@@ -153,7 +152,6 @@ test('the queue: in, still here, out; then one’s turn, and the request withdra
   await expect(owner.locator('main')).toContainText('Hosszabbítani');
 
   const player = await as('jatekos');
-  sayYes(player);
   await player.goto(`/#/t/${table.qrToken}`);
   await expect(player.locator('main')).toContainText('Az asztal foglalt');
   await player.getByRole('button', { name: 'Beállok a sorba' }).click();
@@ -177,9 +175,9 @@ test('the queue: in, still here, out; then one’s turn, and the request withdra
   // Looking at something else when the turn comes: the strip says it there too.
   await player.goto('/#/?tab=events');
   await expect(strip).toContainText('Sorban állsz');
-  const asked = sayYes(owner);
   await owner.getByRole('button', { name: 'Befejezem' }).click();
-  expect(asked).toEqual(['Biztosan befejezed? Az asztal azonnal szabad lesz. Vidd vissza a labdát a pulthoz!']);
+  await expect(owner.getByRole('alertdialog', { name: 'Biztosan befejezed?' })).toBeVisible();
+  await agree(owner, 'Az asztal azonnal szabad lesz. Vidd vissza a labdát a pulthoz!', 'Befejezem');
   await expect(owner.locator('header .strip-ball')).toContainText('Vidd vissza a labdát a pulthoz!');
   await expect(strip).toContainText(/Te jössz!.*[0-2]:\d\d/, { timeout: 12_000 });
   await strip.getByRole('link').click();
@@ -190,6 +188,7 @@ test('the queue: in, still here, out; then one’s turn, and the request withdra
   await expect(player.locator('.ticket-pending')).toBeVisible();
   await expect(owner.locator('main')).toContainText('Valaki épp a pultnál vár');
   await player.getByRole('button', { name: 'Visszavonom a kérést' }).click();
+  await agree(player, 'Visszavonod a foglalási kérést?', 'Visszavonom a kérést');
   await expect(player.locator('main')).toContainText('Az asztal szabad');
   const { ballsOut } = await (await admin.request.get('/api/bar/dev-klub')).json();
   for (const b of ballsOut) await admin.request.post(`/api/bar/dev-klub/bookings/${b.bookingId}/ball`, { data: { ball: 'back' } });

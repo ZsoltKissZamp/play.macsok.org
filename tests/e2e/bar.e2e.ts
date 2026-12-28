@@ -1,7 +1,7 @@
 // The bar's screen: a request turned down, a scanned code, a lost ball, a locked table, closing.
 import type { Page } from '@playwright/test';
 import type { TableRes } from '../../shared/api';
-import { call, expect, giveBack, inHours, LOCATION, pick, playing, sayYes, seedTable, SLUG, test, tournamentEvent, type SeedTable } from './fixtures';
+import { agree, call, expect, giveBack, inHours, LOCATION, pick, playing, seedTable, SLUG, test, tournamentEvent, type SeedTable } from './fixtures';
 
 const ask = async (player: Page, table: SeedTable, extra = {}) =>
   (await call<TableRes>(player, 'POST', `/t/${table.qrToken}/book`, { minutes: 30, conditionOk: true, ...extra })).table.mine!.pending!;
@@ -74,10 +74,24 @@ test('a booking ended by the bar, its ball lost', async ({ as }) => {
   const player = await as('user');
   await playing(player, admin, table);
   const bar = await as('pult');
-  const asked = sayYes(bar);
+  await bar.goto(`/#/bar/${SLUG}`);
+  // The question starts on "no"; Escape is that too, and the focus is back where it was.
+  await pick(bar, table.name, 'Foglalás lezárása');
+  const question = bar.getByRole('alertdialog', { name: 'Lezárod Felhasználó foglalását?' });
+  await expect(question.getByRole('button', { name: 'Mégse' })).toBeFocused();
+  await bar.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(tile(bar, table.name)).toContainText('Felhasználó');
+  await expect(tile(bar, table.name).locator('button[aria-haspopup]')).toBeFocused();
+  // So is the browser's Back: it does not stay over another page.
+  await pick(bar, table.name, 'Foglalás lezárása');
+  await expect(question).toBeVisible();
+  await bar.evaluate(() => (location.hash = '#/events'));
+  await expect(bar.locator('main h1')).toHaveText('Események');
+  await expect(question).toHaveCount(0);
   await bar.goto(`/#/bar/${SLUG}`);
   await pick(bar, table.name, 'Foglalás lezárása');
-  expect(asked).toEqual(['Lezárod Felhasználó foglalását?']);
+  await agree(bar, 'Lezárod Felhasználó foglalását?', 'Foglalás lezárása');
   await expect(tile(bar, table.name)).toContainText('Szabad');
   // The ball is still out: among what is to be done. Lost is not beside "back", but in its menu.
   const out = bar.locator('.bar-todo li', { hasText: 'Felhasználó' });
@@ -85,8 +99,8 @@ test('a booking ended by the bar, its ball lost', async ({ as }) => {
   await expect(out.getByRole('button', { name: 'Labda visszaadva' })).toBeVisible();
   await expect(out.getByText('Elveszett')).toHaveCount(0);
   await pick(bar, `Felhasználó, ${table.name}`, 'Elveszett');
+  await agree(bar, 'Biztosan elveszettnek jelölöd', 'Elveszett');
   await expect(out).toHaveCount(0);
-  expect(asked.at(-1)).toContain('Biztosan elveszettnek jelölöd');
 });
 
 test('a table locked for half an hour, then unlocked; the bar closed and opened', async ({ as }) => {
@@ -95,7 +109,6 @@ test('a table locked for half an hour, then unlocked; the bar closed and opened'
   const player = await as('jatekos');
   await player.goto(`/#/t/${table.qrToken}`);
   const bar = await as('pult');
-  const asked = sayYes(bar);
   await bar.goto(`/#/bar/${SLUG}`);
   await pick(bar, table.name, /Asztal zárolása/);
   await dialog(bar).locator('select[name=reason]').selectOption({ label: 'Takarítás' });
@@ -111,8 +124,8 @@ test('a table locked for half an hour, then unlocked; the bar closed and opened'
   const open = bar.getByRole('switch', { name: 'Pult nyitva' });
   await expect(open).toBeChecked();
   await open.click();
+  await agree(bar, 'Zárásnál minden futó foglalás véget ér és a sorok kiürülnek. Biztosan?', 'Pult zárása');
   await expect(open).not.toBeChecked();
-  expect(asked.at(-1)).toBe('Zárásnál minden futó foglalás véget ér és a sorok kiürülnek. Biztosan?');
   await expect(player.locator('main')).toContainText('Zárva');
   // An event ahead: closed, nobody is told that they may book until then.
   const event = await tournamentEvent(admin, 'Esti kupa', inHours(2), [table.id]);

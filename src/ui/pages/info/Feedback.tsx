@@ -7,6 +7,7 @@ import { OPERATOR } from '../../../../shared/account/legal';
 import { FEEDBACK_KINDS, MAX_FEEDBACK_IMAGES, MAX_FEEDBACK_TEXT, type FeedbackKind } from '../../../../shared/types';
 import { ApiError, api } from '../../../api';
 import { useT, type Key } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Avatar, BackLink, Card, ErrorBox, Gallery, Loading, PhotoButton } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
@@ -146,6 +147,7 @@ export function FeedbackPage() {
 /** `list`: the admins' page has it already, for the tab's count. */
 export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
   const t = useT();
+  const ask = useAsk();
   const [showDone, setShowDone] = useState(false);
   const paging = usePaging();
   const act = useAction();
@@ -204,7 +206,14 @@ export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
               <button
                 className="btn btn-sm btn-danger-text"
                 disabled={act.busy}
-                onClick={() => confirm(t('admin_feedback_delete_confirm')) && change(() => api('DELETE', `/admin/feedback/${f.id}`))}
+                onClick={() =>
+                  ask({
+                    text: t('admin_feedback_delete_confirm'),
+                    yes: t('admin_feedback_delete'),
+                    danger: true,
+                    onYes: () => void change(() => api('DELETE', `/admin/feedback/${f.id}`)),
+                  })
+                }
               >
                 {t('admin_feedback_delete')}
               </button>

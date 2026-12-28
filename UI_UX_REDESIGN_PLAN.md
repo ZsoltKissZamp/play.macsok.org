@@ -1062,7 +1062,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `src/ui/components/*`, `parts.css:102`, `tournament.css:2`
 - **Fő lépések:** 1. komponensek; 2. `.chip` egyesítése; 3. oldalankénti csere.
 
-#### P2-3. Böngészőablakok kiváltása
+#### P2-3. Böngészőablakok kiváltása (kész)
 - **Probléma:** kb. 35 `confirm`, `prompt` és `alert` hívás.
 - **Érintett oldal / komponens:** profil, pult, esemény, verseny, helyszín kezelése / új `useConfirm`
 - **Megoldás:** saját megerősítő ablak, a műveletet megnevező gombbal. Átnevezés helyben.
@@ -1071,6 +1071,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P1-8
 - **Fájlok:** `booking.tsx`, `GameCard.tsx`, `bar/parts.tsx`, `organizer.tsx`, `signup.tsx`, `EventPage.tsx`, `TournamentPage.tsx`, `Profile.tsx`, `Feedback.tsx`, `Photos.tsx`, `admin/*`
 - **Fő lépések:** 1. `useConfirm`; 2. csere a játékosoldalakon; 3. csere a kezelői oldalakon; 4. a `dialog` eseményre épülő tesztek átírása.
+- **Megvalósítva:** `src/ui/components/Ask.tsx` (`useAsk`), mind a 34 helyen. A veszélyes műveletnél a gomb piros, és az ablak a „Mégse” gombon indul. Az indoklást kérő ablak üresen nem küldhető el. Az asztal átnevezése helyben történik.
 
 #### P2-4. Saját ikonkészlet
 - **Probléma:** az emojik és írásjelek készülékenként eltérnek. **[Forráskód]**

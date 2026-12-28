@@ -1,6 +1,6 @@
 // Signing up for an event: full, waiting, pairs, invitations, interest in a draft.
 import type { Page } from '@playwright/test';
-import { call, expect, inHours, LOCATION, pick, sayYes, test } from './fixtures';
+import { agree, call, expect, inHours, LOCATION, pick, test } from './fixtures';
 
 /** An event; published unless it is to stay a draft. */
 async function makeEvent(admin: Page, name: string, startsAt: number, extra = {}, publish = true): Promise<string> {
@@ -52,7 +52,6 @@ test('a full event: the waiting list, and up from it when somebody leaves', asyn
   await call(admin, 'POST', `/events/${id}/participants`, { userId: 'dev-bar' });
   const first = await as('jatekos');
   const second = await as('user');
-  for (const p of [first, second]) sayYes(p);
   await first.goto(`/#/e/${id}`);
   await first.getByRole('button', { name: 'Jelentkezem' }).click();
   await expect(first.locator('main')).toContainText('Jelentkeztél – várunk!');
@@ -61,16 +60,16 @@ test('a full event: the waiting list, and up from it when somebody leaves', asyn
   await second.getByRole('button', { name: 'Feliratkozom a várólistára' }).click();
   await expect(second.locator('main')).toContainText('Várólistán vagy: 1. hely');
   await first.getByRole('button', { name: 'Visszalépek' }).click();
+  await agree(first, 'Biztosan visszalépsz?', 'Visszalépek');
   await expect(first.getByRole('button', { name: 'Feliratkozom a várólistára' })).toBeVisible();
   await expect(await main(second)).toContainText('Jelentkeztél – várunk!');
 
   // The organizer sees who is not coming, and takes somebody off for good.
-  const asked = sayYes(admin);
   await admin.goto(`/#/e/${id}?tab=people`);
   await expect(admin.locator('main')).toContainText('Nem jönnek (1)');
   await pick(admin, 'Felhasználó', 'Törlés');
+  await agree(admin, 'Felhasználó törlése a listáról?', 'Törlés');
   await expect(admin.locator('main')).toContainText('Levették a listáról');
-  expect(asked[0]).toContain('Felhasználó törlése a listáról?');
   await expect(await main(second)).toContainText('A jelentkezés lezárult.');
 
   const guest = await as('guest');
@@ -105,7 +104,6 @@ test('doubles: the two name each other', async ({ as }) => {
 test('by invitation only: found by name, by email, or with the link', async ({ as }) => {
   const admin = await as('admin');
   const id = await makeEvent(admin, 'Zártkörű kupa', inHours(64), { access: 'invite' });
-  const asked = sayYes(admin);
   await admin.goto(`/#/e/${id}?tab=people`);
   const box = admin.locator('.card', { has: admin.getByRole('heading', { name: 'Meghívás', exact: true }) });
   await box.locator('input[name=q]').fill('Játék');
@@ -134,8 +132,8 @@ test('by invitation only: found by name, by email, or with the link', async ({ a
   await expect(user.locator('main')).toContainText('Jelentkeztél – várunk!');
   // A new link: the old one is over, but who is in stays in.
   await box.getByRole('button', { name: 'Új link (a régi megszűnik)' }).click();
+  await agree(admin, 'Új linket készítesz?', 'Új link (a régi megszűnik)');
   await expect(box.locator('input[name=link]')).not.toHaveValue(link);
-  expect(asked.at(-1)).toContain('Új linket készítesz?');
   const guest = await as('guest');
   await guest.goto(link);
   await expect(guest.locator('main')).toContainText('Nincs ilyen esemény');
@@ -148,11 +146,10 @@ test('an invitation declined: the organizer sees it', async ({ as }) => {
   const id = await makeEvent(admin, 'Visszautasított kupa', inHours(66), { access: 'invite' });
   await call(admin, 'POST', `/events/${id}/invite`, { userIds: ['dev-user'] });
   const user = await as('user');
-  const asked = sayYes(user);
   await user.goto(`/#/e/${id}`);
   await user.getByRole('button', { name: 'Nem tudok jönni' }).click();
+  await agree(user, 'Biztosan visszautasítod a meghívást?', 'Nem tudok jönni');
   await expect(user.getByRole('button', { name: 'Nem tudok jönni' })).toHaveCount(0);
-  expect(asked).toEqual(['Biztosan visszautasítod a meghívást?']);
   await admin.goto(`/#/e/${id}?tab=people`);
   await expect(admin.locator('main')).toContainText('Elutasította a meghívót');
 });
@@ -160,7 +157,6 @@ test('an invitation declined: the organizer sees it', async ({ as }) => {
 test('a draft shown ahead: interest, taken back and given again, is a sign-up when it opens', async ({ as }) => {
   const admin = await as('admin');
   const id = await makeEvent(admin, 'Előzetes kupa', inHours(68), {}, false);
-  const asked = sayYes(admin);
   await admin.goto(`/#/e/${id}`);
   await admin.getByLabel(/Előzetesként mutatom/).click();
   await expect(admin.locator('main')).toContainText('Előzetesként látható.');
@@ -175,8 +171,8 @@ test('a draft shown ahead: interest, taken back and given again, is a sign-up wh
   await expect(user.getByRole('button', { name: 'Mégsem érdekel' })).toBeVisible();
   await admin.reload();
   await admin.getByRole('button', { name: 'Közzététel' }).click();
+  await agree(admin, '1 érdeklődő automatikusan jelentkezik', 'Közzététel');
   await expect(admin.getByRole('button', { name: 'Esemény lezárása' })).toBeVisible();
-  expect(asked[0]).toContain('1 érdeklődő automatikusan jelentkezik');
   await expect(await main(user)).toContainText('Jelentkeztél – várunk!');
 });
 

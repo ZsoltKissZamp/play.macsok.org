@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { PlayEventView } from '../../../../shared/api';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Card } from '../../components';
 import { EnterButtons } from '../../components/Enter';
 
@@ -85,6 +86,8 @@ export function Signup({
   invite?: string;
 }) {
   const t = useT();
+  const ask = useAsk();
+  const leave = () => void onSend('DELETE', '/register');
   const mine = ev.me;
   const join = () => onSend('POST', '/register', invite ? { invite } : {});
   if (!loggedIn)
@@ -107,7 +110,7 @@ export function Signup({
             <button className="btn btn-primary btn-big" disabled={busy} onClick={join}>
               {t('ev_accept')}
             </button>
-            <button className="btn btn-big" disabled={busy} onClick={() => confirm(t('ev_decline_confirm')) && onSend('DELETE', '/register')}>
+            <button className="btn btn-big" disabled={busy} onClick={() => ask({ text: t('ev_decline_confirm'), yes: t('ev_decline'), danger: true, onYes: leave })}>
               {t('ev_decline')}
             </button>
           </div>
@@ -147,7 +150,7 @@ export function Signup({
           </label>
         )}
         {now < ev.startsAt && (
-          <button className="btn btn-sm btn-ghost self-start" disabled={busy} onClick={() => confirm(t('ev_leave_confirm')) && onSend('DELETE', '/register')}>
+          <button className="btn btn-sm btn-ghost self-start" disabled={busy} onClick={() => ask({ text: t('ev_leave_confirm'), yes: t('ev_leave'), danger: true, onYes: leave })}>
             {t('ev_leave')}
           </button>
         )}

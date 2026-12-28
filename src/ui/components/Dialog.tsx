@@ -6,6 +6,8 @@ import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 
 export function Dialog({
   title,
   label,
+  text,
+  role,
   className = 'modal card',
   closeOutside = false,
   onClose,
@@ -15,6 +17,9 @@ export function Dialog({
   title?: ReactNode;
   /** Its name where it has no heading of this kind. */
   label?: string;
+  /** What is said under its heading: read out with its name. */
+  text?: string;
+  role?: 'alertdialog';
   className?: string;
   /** A tap beside it closes it too: only where nothing half done is lost. */
   closeOutside?: boolean;
@@ -46,15 +51,18 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      role={role}
       className={className}
       aria-label={title ? undefined : label}
       aria-labelledby={title ? id : undefined}
+      aria-describedby={text ? `${id}-text` : undefined}
       // Escape, Back. React passes on the closing of a dialog inside this one too, and the event of our
       // own close() above comes late: neither is the user's.
       onClose={(e) => e.target === e.currentTarget && !gone.current && !e.currentTarget.open && onClose()}
       onClick={closeOutside ? outside : undefined}
     >
       {title && <h2 id={id}>{title}</h2>}
+      {text && <p id={`${id}-text`}>{text}</p>}
       {children}
     </dialog>
   );

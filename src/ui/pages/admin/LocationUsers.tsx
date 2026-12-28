@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { LocationUserView } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Avatar, Card, ErrorBox } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
@@ -14,19 +15,22 @@ import { useAction, usePoll } from '../../lib/hooks';
  */
 export function LocationUsers({ id }: { id: string }) {
   const t = useT();
+  const ask = useAsk();
   const [q, setQ] = useState('');
   const paging = usePaging();
   const users = usePoll(() => api<LocationUserView[]>('GET', `/admin/locations/${id}/users?q=${encodeURIComponent(q)}`), [id, q], 0);
   const act = useAction();
-  const ban = (u: LocationUserView, banned: boolean) => {
-    let note: string | null = '';
-    if (banned) {
-      note = prompt(t('loc_ban_note', { name: u.name }));
-      if (note === null) return;
-      if (note.trim().length < 3) return alert(t('err_ban_note'));
-    } else if (!confirm(t('loc_unban_confirm', { name: u.name }))) return;
+  const send = (u: LocationUserView, banned: boolean, note: string) =>
     void act.run(() => api('POST', `/admin/locations/${id}/users/${u.id}/ban`, { banned, note })).then((r) => r && users.reload());
-  };
+  const ban = (u: LocationUserView) =>
+    ask({
+      text: t('loc_ban_note', { name: u.name }),
+      yes: t('admin_ban'),
+      danger: true,
+      field: { min: 3, max: 500, tooShort: t('err_ban_note') },
+      onYes: (note) => send(u, true, note),
+    });
+  const unban = (u: LocationUserView) => ask({ text: t('loc_unban_confirm', { name: u.name }), yes: t('admin_unban'), onYes: () => send(u, false, '') });
   return (
     <Card>
       <h2>{t('loc_users_title')}</h2>
@@ -55,11 +59,11 @@ export function LocationUsers({ id }: { id: string }) {
             </div>
             {!u.locked &&
               (u.bannedHere ? (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => ban(u, false)}>
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => unban(u)}>
                   {t('admin_unban')}
                 </button>
               ) : (
-                <button className="btn btn-sm btn-danger-outline" disabled={act.busy} onClick={() => ban(u, true)}>
+                <button className="btn btn-sm btn-danger-outline" disabled={act.busy} onClick={() => ban(u)}>
                   {t('admin_ban')}
                 </button>
               ))}

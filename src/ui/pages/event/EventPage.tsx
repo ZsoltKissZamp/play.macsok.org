@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import type { PlayEventRes } from '../../../../shared/api';
 import { api, getMe, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { PlayQueue } from '../../components/PlayQueue';
 import { Menu } from '../../components/Menu';
 import { type Tab, Tabs } from '../../components/Tabs';
@@ -21,6 +22,7 @@ import { CupPage, MyMatch, MyMatchHere, TournamentList } from './tournaments';
 
 export function EventPage() {
   const t = useT();
+  const ask = useAsk();
   const { id = '' } = useParams();
   const me = useMe();
   const now = useNow(15000);
@@ -194,7 +196,13 @@ export function EventPage() {
                               icon: '✕',
                               danger: true,
                               disabled: act.busy,
-                              onPick: () => confirm(t('ev_remove_confirm', { name: p.name })) && void send('DELETE', `/participants/${p.userId}`),
+                              onPick: () =>
+                                ask({
+                                  text: t('ev_remove_confirm', { name: p.name }),
+                                  yes: t('ev_remove'),
+                                  danger: true,
+                                  onYes: () => void send('DELETE', `/participants/${p.userId}`),
+                                }),
                             },
                           ]}
                         />

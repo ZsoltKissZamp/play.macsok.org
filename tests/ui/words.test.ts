@@ -1,4 +1,6 @@
 // Times, lengths and a tournament's rules in words; no text is missing in any language.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeAll, expect, it } from 'vitest';
 import type { MatchSettings } from '../../shared/engine/types';
 import { LOCK_REASONS, type Sport } from '../../shared/types';
@@ -50,4 +52,10 @@ it('what the keys are put together from has a text in every language', () => {
     ];
     for (const x of texts) expect(x, code).not.toMatch(/^[a-z]+_[a-z_]+$/);
   }
+});
+
+it('the browser’s own windows are not used: the app asks itself (Ask.tsx)', () => {
+  const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
+  const used = files.filter((f) => /(^|[^\w.'`/])(window\.)?(confirm|prompt|alert)\((?!\))/m.test(readFileSync(join('src', f), 'utf8')));
+  expect(used).toEqual([]);
 });

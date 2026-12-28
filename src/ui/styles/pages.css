@@ -72,6 +72,11 @@
 .modal { position: fixed; inset: 0; z-index: 20; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; border: 0; overflow: auto; overscroll-behavior: contain; color: var(--text); }
 dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .modal > h2 { overflow-wrap: anywhere; }
+/* A question: narrow, its buttons under each other where their words do not fit. */
+.modal.ask { width: min(440px, calc(100vw - 24px)); }
+.ask > h2 { font-size: 19px; line-height: 1.35; }
+.ask > p { overflow-wrap: anywhere; }
+.ask .row .btn { flex: 1 1 auto; }
 
 /* ---------- admin ---------- */
 table.log { border-collapse: collapse; width: 100%; font-size: 14px; }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../../api';
 import { LANGS, setLang, useT, type Lang } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Avatar, Card, ErrorBox, PhotoButton } from '../../components';
 import { toJpeg } from '../../lib/images';
 import { useAction, useMe, usePageTitle } from '../../lib/hooks';
@@ -198,6 +199,7 @@ function ThemeCard() {
 /** The user's data: download all of it, or delete the account (GDPR art. 15, 17, 20). */
 function DataCard() {
   const t = useT();
+  const ask = useAsk();
   const me = useMe();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
@@ -205,16 +207,14 @@ function DataCard() {
   const act = useAction();
   const user = me?.user;
   if (!user) return null;
-  const submit = () => {
-    if (!confirm(t('data_delete_confirm'))) return;
+  const remove = () =>
     void act
       .run(() => api('DELETE', '/me', user.hasPassword ? { password: secret } : { email: secret }))
       .then((r) => {
         if (!r) return;
-        alert(t('data_deleted'));
         nav('/', { replace: true });
+        ask({ text: t('data_deleted') });
       });
-  };
   return (
     <Card>
       <h2>{t('data_title')}</h2>
@@ -234,7 +234,7 @@ function DataCard() {
           className="stack"
           onSubmit={(e) => {
             e.preventDefault();
-            submit();
+            ask({ text: t('data_delete_confirm'), yes: t('data_delete'), danger: true, onYes: remove });
           }}
         >
           <p className="small">{t('data_delete_text', { years: Math.round(LOG_RETENTION_DAYS / 365) })}</p>

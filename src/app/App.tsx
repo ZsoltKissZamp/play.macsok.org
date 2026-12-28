@@ -7,6 +7,7 @@ import { RULES_VERSION } from '../../shared/types';
 import { api, getMe, refreshMe, serverNow } from '../api';
 import { LANGS, setLang, useT, type Lang } from '../i18n';
 import { Loading } from '../ui/components';
+import { AskProvider } from '../ui/components/Ask';
 import { NotFound } from '../ui/components/NotFound';
 import { pages, staffPages } from './lazyPages';
 import { NavBar } from './NavBar';
@@ -40,10 +41,12 @@ export function App({ me }: { me: Promise<unknown> }) {
   }, [me]);
   return (
     <HashRouter>
-      <Header />
-      <main className="main">{ready ? <SafeGate /> : null}</main>
-      <Footer />
-      <FirstVisitNotice />
+      <AskProvider>
+        <Header />
+        <main className="main">{ready ? <SafeGate /> : null}</main>
+        <Footer />
+        <FirstVisitNotice />
+      </AskProvider>
     </HashRouter>
   );
 }

@@ -6,6 +6,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { BarRes, TableView } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { PrintSheet } from '../../components/QrStickers';
 import { Qr, tableLink } from '../../components/qr';
 import { Scanner } from '../../components/Scanner';
@@ -49,6 +50,7 @@ const NONE: Omit<BarParts, 'reload'> = { data: null, openSwitch: null, actions: 
  */
 export function useBarParts(id: string, on: boolean, onChange?: () => void): BarParts {
   const t = useT();
+  const ask = useAsk();
   const me = useMe();
   const now = useNow();
   const act = useAction();
@@ -100,7 +102,14 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
       className="switch no-print"
       disabled={act.busy}
       onClick={() =>
-        (!loc.barOpen || confirm([...(running ? [t('bar_running', { n: running })] : []), t('bar_close_confirm')].join(' '))) && post('/open', { open: !loc.barOpen })
+        loc.barOpen
+          ? ask({
+              text: [...(running ? [t('bar_running', { n: running })] : []), t('bar_close_confirm')].join(' '),
+              yes: t('bar_close_yes'),
+              danger: true,
+              onYes: () => void post('/open', { open: false }),
+            })
+          : void post('/open', { open: true })
       }
     >
       {t('bar_switch')}
@@ -169,7 +178,13 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
                   label: t('bar_ball_lost'),
                   danger: true,
                   disabled: act.busy,
-                  onPick: () => confirm(t(gearKey('bar_ball_lost_confirm', b.sport))) && void post(`/bookings/${b.bookingId}/ball`, { ball: 'lost' }),
+                  onPick: () =>
+                    ask({
+                      text: t(gearKey('bar_ball_lost_confirm', b.sport)),
+                      yes: t('bar_ball_lost'),
+                      danger: true,
+                      onYes: () => void post(`/bookings/${b.bookingId}/ball`, { ball: 'lost' }),
+                    }),
                 },
               ]}
             />
@@ -252,7 +267,13 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
                     label: t('bar_end'),
                     danger: true,
                     disabled: act.busy,
-                    onPick: () => confirm(t('bar_end_confirm', { name: tb.player ?? '' })) && void post(`/bookings/${tb.bookingId}/end`),
+                    onPick: () =>
+                      ask({
+                        text: t('bar_end_confirm', { name: tb.player ?? '' }),
+                        yes: t('bar_end'),
+                        danger: true,
+                        onYes: () => void post(`/bookings/${tb.bookingId}/end`),
+                      }),
                   },
               ]}
             />

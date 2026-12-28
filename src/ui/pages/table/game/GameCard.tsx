@@ -5,6 +5,7 @@ import type { GameRes, TableRes } from '../../../../../shared/api';
 import type { GameFormat } from '../../../../../shared/types';
 import { api, refreshMe } from '../../../../api';
 import { useT } from '../../../../i18n';
+import { useAsk } from '../../../components/Ask';
 import { Card, ErrorBox, gearKey } from '../../../components';
 import { useAction, usePoll } from '../../../lib/hooks';
 import { GameLine, PlayerName } from './GameLine';
@@ -17,6 +18,7 @@ import { FORMAT_KEYS, FormatSelect } from './choice';
  */
 export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['table']; onTable: (r: TableRes) => void }) {
   const t = useT();
+  const ask = useAsk();
   const base = `/t/${encodeURIComponent(qr)}/game`;
   const res = usePoll(() => api<GameRes>('GET', base), [qr], 5000);
   const act = useAction();
@@ -116,7 +118,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
             </>
           )}
           {g.isBooker && (
-            <button className="btn btn-sm btn-ghost self-start" disabled={act.busy} onClick={() => confirm(t('gm_off_confirm')) && setFormat(null)}>
+            <button className="btn btn-sm btn-ghost self-start" disabled={act.busy} onClick={() => ask({ text: t('gm_off_confirm'), yes: t('gm_off'), onYes: () => void setFormat(null) })}>
               {t('gm_off')}
             </button>
           )}

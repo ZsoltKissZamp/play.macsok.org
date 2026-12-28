@@ -1,6 +1,6 @@
 // An account from signing up to deleting it, with the links in the emails; feedback with a picture.
 import { readFileSync } from 'node:fs';
-import { call, expect, mailedLink, newPerson, sayYes, seedTable, SLUG, test } from './fixtures';
+import { agree, call, expect, mailedLink, newPerson, seedTable, SLUG, test } from './fixtures';
 
 test('signing up: what must be accepted, the link in the email, once', async ({ as }) => {
   const page = await as('guest');
@@ -145,7 +145,6 @@ test('a forgotten password: a new one with the link, which works once', async ({
 test('the profile: name, picture, look, language; the data downloaded, the account deleted', async ({ as }) => {
   const page = await as('guest');
   const email = await newPerson(page, 'Távozó Tamás');
-  const asked = sayYes(page);
   const main = page.locator('main');
   await page.goto('/#/profile');
   await main.getByLabel('Név').fill('Távozó Tomi');
@@ -183,11 +182,13 @@ test('the profile: name, picture, look, language; the data downloaded, the accou
   await main.getByRole('button', { name: 'Fiók törlése' }).click();
   await main.getByLabel('Jelszavad a megerősítéshez').fill('nem-ez-az');
   await main.getByRole('button', { name: 'Fiók törlése' }).click();
+  await agree(page, 'Biztosan véglegesen törlöd a fiókodat?', 'Fiók törlése');
   await expect(main.locator('.alert-danger')).toBeVisible();
   await main.getByLabel('Jelszavad a megerősítéshez').fill('jelszo123');
   await main.getByRole('button', { name: 'Fiók törlése' }).click();
+  await agree(page, 'Biztosan véglegesen törlöd a fiókodat?', 'Fiók törlése');
+  await agree(page, 'A fiókodat töröltük.', 'Rendben');
   await expect(page.locator('header')).toContainText('Belépés');
-  expect(asked.at(-1)).toBe('A fiókodat töröltük.');
   expect((await page.request.post('/api/auth/login', { data: { email, password: 'jelszo123' } })).status()).toBe(401);
 });
 
@@ -214,7 +215,6 @@ test('feedback with a picture; the admin closes it, opens it again and deletes i
   await expect(main.getByLabel('Üzenet')).toHaveValue('');
 
   const admin = await as('admin');
-  const asked = sayYes(admin);
   await admin.goto('/#/admin?tab=feedback');
   const card = admin.locator('.fb-card', { hasText: 'Legyen biliárd is' });
   await expect(card).toContainText('Felhasználó');
@@ -226,8 +226,8 @@ test('feedback with a picture; the admin closes it, opens it again and deletes i
   await card.getByRole('button', { name: 'Újranyitás' }).click();
   await expect(card.getByRole('button', { name: /Kész/ })).toBeVisible();
   await card.getByRole('button', { name: 'Törlés' }).click();
+  await agree(admin, 'Törlöd ezt a visszajelzést a képeivel együtt?', 'Törlés');
   await expect(card).toHaveCount(0);
-  expect(asked).toEqual(['Törlöd ezt a visszajelzést a képeivel együtt?']);
 });
 
 test('the first visit’s notice, and the legal pages in three languages', async ({ as }) => {

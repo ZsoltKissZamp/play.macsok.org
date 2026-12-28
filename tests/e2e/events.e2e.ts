@@ -1,7 +1,7 @@
 // Events and tournaments: made by the bar, published, edited; the wizard, and a result entered.
 import type { Page } from '@playwright/test';
 import type { TournamentRes } from '../../shared/api';
-import { call, expect, inHours, LOCATION, pick, SLUG, test, tournamentEvent, type Who } from './fixtures';
+import { agree, call, expect, inHours, LOCATION, pick, SLUG, test, tournamentEvent, type Who } from './fixtures';
 
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
   const page = await as('pult');
@@ -274,12 +274,12 @@ test('a local admin’s doubles event, where one entry is enough', async ({ as }
   const admin = await as('admin');
   const page = await as('user');
   await call(admin, 'POST', `/admin/locations/${LOCATION}/managers`, { email: 'user@example.com' });
-  page.on('dialog', (d) => void d.accept());
   const id = await tournamentEvent(page, 'Páros kupa', inHours(70));
   await page.goto(`/#/e/${id}?tab=manage`);
   await page.getByRole('tab', { name: 'Szervezés' }).click();
   const one = page.getByRole('button', { name: 'Egy beírás elég' });
   await one.click();
+  await agree(page, 'Átállítod?', 'Egy beírás elég');
   await expect(one).toHaveAttribute('aria-pressed', 'true');
   const { tournament } = await call<TournamentRes>(page, 'POST', `/events/${id}/tournaments`, {
     name: 'Párosok', mode: 'round_robin', formation: 'fixed_pairs', playerIds: ['dev-player', 'dev-bar', 'dev-user', 'dev-admin'],
@@ -403,9 +403,9 @@ test('an admin deletes an event and restores it; the bar only calls it off', asy
   await expect(bar.getByRole('button', { name: 'Lemondás' })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Esemény törlése' })).toHaveCount(0);
 
-  page.on('dialog', (d) => void d.accept());
   await page.goto(`/#/e/${id}?tab=manage`);
   await page.getByRole('button', { name: 'Esemény törlése' }).click();
+  await agree(page, 'Törlöd: Törlendő kupa?', 'Esemény törlése');
   await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('main')).not.toContainText('Törlendő kupa');
 
@@ -421,9 +421,9 @@ test('the local admin deletes an event of their location and restores it there',
   const page = await as('user');
   await call(admin, 'POST', `/admin/locations/${LOCATION}/managers`, { email: 'user@example.com' });
   const id = await tournamentEvent(page, 'Helyi törlendő', inHours(80));
-  page.on('dialog', (d) => void d.accept());
   await page.goto(`/#/e/${id}?tab=manage`);
   await page.getByRole('button', { name: 'Esemény törlése' }).click();
+  await agree(page, 'Törlöd: Helyi törlendő?', 'Esemény törlése');
   await expect(page.getByRole('tab', { name: 'Események' })).toHaveAttribute('aria-selected', 'true');
   await page.goto(`/#/admin/l/${SLUG}?tab=events&ev=past`);
   await page.getByText(/Törölt események/).click();
@@ -434,7 +434,6 @@ test('the local admin deletes an event of their location and restores it there',
 
 test('the admins’ sports: a new one with its table type, chosen for a table; a type renamed and taken out', async ({ as }) => {
   const admin = await as('admin');
-  admin.on('dialog', (d) => void d.accept());
   await admin.goto('/#/admin?tab=types');
   await admin.getByRole('button', { name: 'Új sportág' }).click();
   await admin.getByLabel('A sportág neve').fill('csocsó');
@@ -461,9 +460,11 @@ test('the admins’ sports: a new one with its table type, chosen for a table; a
 
   await admin.goto('/#/admin?tab=types');
   await card.getByRole('button', { name: 'Eltávolítás: Brunswick' }).click();
+  await agree(admin, 'Kiveszed a katalógusból: Brunswick?', 'Eltávolítás');
   await expect(card).not.toContainText('Brunswick');
   await card.getByRole('button', { name: 'Szerkesztés' }).click();
   await admin.getByRole('button', { name: 'Törlés' }).click();
+  await agree(admin, 'Törlöd ezt a sportágat: Bowling?', 'Törlés');
   await expect(admin.getByText('Bowling')).toHaveCount(0);
 });
 

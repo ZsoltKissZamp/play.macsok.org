@@ -77,7 +77,7 @@ for (const theme of ['light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzin
     for (const [page, paths] of [
       [guest, ['/', `/l/${SLUG}`, '/login', '/register', '/rules', '/terms', `/e/${id}`]],
       [player, ['/', '/?tab=locations', '/ranking', '/events?ev=mine', `/t/${table.qrToken}`, '/profile', '/profile?tab=look', '/me/stats', '/feedback', `/l/${SLUG}?tab=intents`, `/e/${id}`]],
-      [admin, [`/bar/${SLUG}`, '/admin', '/admin?tab=locations', '/events?ev=new', '/admin?tab=users', '/admin?tab=types', `/admin/l/${SLUG}?tab=tables`, `/admin/l/${SLUG}?tab=hours`, `/admin/l/${SLUG}?tab=setup`, `/l/${SLUG}?tab=manage`, `/admin/l/${SLUG}?tab=log`, `/admin/l/${SLUG}?tab=usage`, `/e/${id}?tab=people`, `/e/${id}/edit`, `/e/${id}/tournament/new`, `/e/${id}?tab=manage`, `/e/${id}/t/${made.tournament.id}?tab=matches`, `/e/${id}/t/${made.tournament.id}?tab=bracket`]],
+      [admin, [`/bar/${SLUG}`, '/admin', '/admin?tab=locations', '/events?ev=new', '/admin?tab=users', '/admin?tab=types', `/admin/l/${SLUG}?tab=tables`, `/admin/l/${SLUG}?tab=hours`, `/admin/l/${SLUG}?tab=setup`, `/l/${SLUG}?tab=manage`, `/admin/l/${SLUG}?tab=log`, `/admin/l/${SLUG}?tab=usage`, `/e/${id}?tab=people`, `/e/${id}/edit`, `/e/${id}/tournament/new`, `/e/${id}?tab=manage`, `/e/${id}/t/${made.tournament.id}?tab=matches`, `/e/${id}/t/${made.tournament.id}?tab=bracket`, `/e/${id}?tab=manage&ask`]],
     ] as const) {
       await page.goto('/#/rules');
       await page.evaluate((x) => localStorage.setItem('play_theme', x), theme);
@@ -85,6 +85,11 @@ for (const theme of ['light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzin
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       for (const path of paths) {
         await open(page, path);
+        // Once more, with a question over it.
+        if (path.endsWith('&ask')) {
+          await page.getByRole('button', { name: 'Esemény törlése' }).click();
+          await expect(page.getByRole('alertdialog')).toBeVisible();
+        }
         const axe = new AxeBuilder({ page });
         const { violations } = await (colours ? axe.withRules('color-contrast') : axe.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])).analyze();
         for (const v of violations) for (const n of v.nodes) found.set(`${v.id} ${n.target.join(' ')}`, `${path}: ${v.id}: ${n.html.slice(0, 160)} ${n.any[0]?.message.slice(0, 160) ?? ''}`);

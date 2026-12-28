@@ -5,7 +5,7 @@
 //   - the coin tossed by the server as the match gets its table; two entries: the other side
 //     confirms, or enters another score and the organizer decides.
 import type { Page } from '@playwright/test';
-import { call, expect, mailedLink, newPerson, sayYes, SLUG, test, type Who } from './fixtures';
+import { agree, call, expect, mailedLink, newPerson, SLUG, test, type Who } from './fixtures';
 
 type As = (who: Who) => Promise<Page>;
 
@@ -118,6 +118,7 @@ async function left(pages: Page[], n: number) {
 async function close(admin: Page, id: string) {
   await admin.goto(`/#/e/${id}?tab=manage`);
   await admin.getByRole('button', { name: 'Esemény lezárása' }).click();
+  await agree(admin, 'Lezárod az eseményt?', 'Esemény lezárása');
   await expect(admin.locator('main h1')).toContainText('Lezárva');
   await expect(admin.locator('main')).not.toContainText('lezárásig');
 }
@@ -130,7 +131,6 @@ async function tidy(admin: Page, id: string) {
 
 test('an event from now until it is closed: three sign up, a single-player tournament, one entry is enough, closed', async ({ as }) => {
   const admin = await as('admin');
-  sayYes(admin);
   const id = await eventFromNow(admin, 'Most induló kupa');
   try {
     const names = ['Első Elek', 'Második Mari', 'Harmadik Hugó'];
@@ -141,6 +141,7 @@ test('an event from now until it is closed: three sign up, a single-player tourn
     await admin.getByRole('tab', { name: 'Szervezés' }).click();
     const one = admin.getByRole('button', { name: 'Egy beírás elég' });
     await one.click();
+    await agree(admin, 'Egy beírás elég: a megerősítésre váró eredmények is azonnal számítanak.', 'Egy beírás elég');
     await expect(one).toHaveAttribute('aria-pressed', 'true');
 
     await roundRobin(admin, players, id, names, { mode: 'button', decides: 'choice' });
@@ -169,7 +170,6 @@ test('an event from now until it is closed: three sign up, a single-player tourn
 
 test('an event from now: a result confirmed by the other side, and one disputed that the organizer decides', async ({ as }) => {
   const admin = await as('admin');
-  sayYes(admin);
   const id = await eventFromNow(admin, 'Megerősítős kupa');
   try {
     const names = ['Negyedik Nóra', 'Ötödik Ödön', 'Hatodik Hanna'];

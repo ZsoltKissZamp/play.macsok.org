@@ -5,6 +5,7 @@ import type { LocationView } from '../../../../shared/api';
 import { MAX_LOCATION_PHOTOS, MAX_TABLE_PHOTOS } from '../../../../shared/types';
 import { ApiError, api } from '../../../api';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Card, ErrorBox, Loading, PhotoButton } from '../../components';
 import { useAction, usePoll } from '../../lib/hooks';
 import { imgUrl, smallImgUrl, toJpeg, toSmallJpeg } from '../../lib/images';
@@ -13,6 +14,7 @@ type Res = { location: LocationView; noSmall: string[]; serverNow: number };
 
 export function Photos({ id }: { id: string }) {
   const t = useT();
+  const ask = useAsk();
   const res = usePoll(() => api<Res>('GET', `/locations/${encodeURIComponent(id)}/photos`), [id], 60000);
   const act = useAction();
   const base = `/locations/${encodeURIComponent(id)}/photos`;
@@ -38,7 +40,13 @@ export function Photos({ id }: { id: string }) {
       });
       return api<Res>('POST', base, { data, small, tableId });
     });
-  const remove = (img: string) => confirm(t('photos_remove_confirm')) && run(() => api<Res>('DELETE', `${base}/${encodeURIComponent(img)}`));
+  const remove = (img: string) => 
+    ask({
+      text: t('photos_remove_confirm'),
+      yes: t('photos_remove'),
+      danger: true,
+      onYes: () => void run(() => api<Res>('DELETE', `${base}/${encodeURIComponent(img)}`)),
+    });
   const first = (img: string) => run(() => api<Res>('PATCH', base, { cover: img }));
 
   if (res.error && !res.data) return <ErrorBox error={res.error} />;

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { TableRes } from '../../../../shared/api';
 import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../../shared/types';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Card, confirmLink, gearKey, Qr } from '../../components';
 import { fmtLeft, fmtLength, fmtTime } from '../../lib/format';
 import { PushOffer } from '../../components/Push';
@@ -83,6 +84,7 @@ export function BookFlow({
 /** The request waiting for the bar: the QR code the bar scans, with a live clock against screenshots. */
 export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: boolean; onAction: OnAction }) {
   const t = useT();
+  const ask = useAsk();
   const me = useMe();
   const now = useNow();
   const p = res.table.mine!.pending!;
@@ -102,7 +104,7 @@ export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: bo
         <p className="ticket-left">{t('t_pending_expires', { time: fmtLeft(p.expiresAt - now) })}</p>
       </Card>
       <p className="muted small">{t(gearKey('t_pending_text', res.table.sport))}</p>
-      <button className="btn btn-ghost" disabled={busy} onClick={() => confirm(t('t_pending_cancel_confirm')) && onAction('DELETE', 'book')}>
+      <button className="btn btn-ghost" disabled={busy} onClick={() => ask({ text: t('t_pending_cancel_confirm'), yes: t('t_pending_cancel'), danger: true, onYes: () => void onAction('DELETE', 'book') })}>
         {t('t_pending_cancel')}
       </button>
     </>
@@ -111,6 +113,7 @@ export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: bo
 
 export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolean; onAction: OnAction }) {
   const t = useT();
+  const ask = useAsk();
   const me = useMe();
   const now = useNow();
   const mine = res.table.mine!;
@@ -158,7 +161,14 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
         <button
           className="btn btn-ghost"
           disabled={busy}
-          onClick={() => confirm([t('t_end_confirm'), ...(mine.ball === 'out' ? [t(gearKey('ball_due', res.table.sport))] : [])].join(' ')) && onAction('POST', 'end')}
+          onClick={() =>
+            ask({
+              text: [t('t_end_confirm'), ...(mine.ball === 'out' ? [t(gearKey('ball_due', res.table.sport))] : [])].join(' '),
+              yes: t('t_end'),
+              danger: true,
+              onYes: () => void onAction('POST', 'end'),
+            })
+          }
         >
           {t('t_end')}
         </button>

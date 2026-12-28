@@ -5,6 +5,7 @@ import type { PlayEventRes, PlayEventView } from '../../../../shared/api';
 import type { EventStatus } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { type Key, useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Card, ErrorBox, Qr } from '../../components';
 import { useAction, useNow, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
@@ -75,20 +76,28 @@ export function ManageTab({ editing, children }: { editing: ReactNode; children:
 
 export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: boolean; edit?: ReactNode; onSend: Send }) {
   const t = useT();
-  const status = (s: EventStatus, ask?: Key) => () => (!ask || confirm(t(ask))) && onSend('PATCH', '', { status: s });
+  const ask = useAsk();
+  const status = (s: EventStatus, question: Key, yes: Key, more?: { danger: true; no?: string }) => () =>
+    ask({ text: t(question), yes: t(yes), ...more, onYes: () => void onSend('PATCH', '', { status: s }) });
   const open = ev.status === 'draft' || ev.status === 'published';
   const nav = useNavigate();
   const del = useAction();
   const remove = () =>
-    confirm(t('ev_delete_confirm', { name: ev.name })) &&
-    void del
-      .run(() => api('POST', `/events/${ev.id}/delete`))
-      .then((r) => {
-        if (!r) return;
-        // It may have been counted among one's own in the navigation.
-        refreshMe().catch(() => undefined);
-        nav(`/l/${locKey(ev.locationId)}?tab=events`, { replace: true });
-      });
+    ask({
+      text: t('ev_delete_confirm', { name: ev.name }),
+      yes: t('ev_delete'),
+      danger: true,
+      onYes: () =>
+        void del
+          .run(() => api('POST', `/events/${ev.id}/delete`))
+          .then((r) => {
+            if (!r) return;
+            // It may have been counted among one's own in the navigation.
+            refreshMe().catch(() => undefined);
+            nav(`/l/${locKey(ev.locationId)}?tab=events`, { replace: true });
+          }),
+    });
+  const publish = () => void onSend('PATCH', '', { status: 'published' });
   const canUnpublish = ev.status === 'published' && ev.registered + ev.waitlist === 0;
   const now = useNow(15000);
   // An unofficial location's event stays a draft: not published again either.
@@ -120,7 +129,7 @@ export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: bo
             className="btn btn-primary btn-wide"
             disabled={busy || !ev.locationOfficial}
             onClick={() =>
-              (!ev.interestedCount || confirm(t('ev_publish_interested', { n: ev.interestedCount }))) && onSend('PATCH', '', { status: 'published' })
+              ev.interestedCount ? ask({ text: t('ev_publish_interested', { n: ev.interestedCount }), yes: t('ev_publish'), onYes: publish }) : publish()
             }
           >
             {t('ev_publish')}
@@ -129,12 +138,12 @@ export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: bo
       )}
       {ev.status === 'published' && (
         <div className="manage-section">
-          <button className="btn btn-wide" disabled={busy} onClick={status('finished', 'ev_finish_confirm')}>
+          <button className="btn btn-wide" disabled={busy} onClick={status('finished', 'ev_finish_confirm', 'ev_finish_btn')}>
             {t('ev_finish_btn')}
           </button>
           <p className="muted small">{t('ev_finish_hint')}</p>
           {canUnpublish && (
-            <button type="button" className="btn-link" disabled={busy} onClick={status('draft', 'ev_unpublish_confirm')}>
+            <button type="button" className="btn-link" disabled={busy} onClick={status('draft', 'ev_unpublish_confirm', 'ev_unpublish')}>
               {t('ev_unpublish')}
             </button>
           )}
@@ -143,7 +152,7 @@ export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: bo
       {canReopen && (
         <div className="manage-section">
           <p className="muted small">{t('ev_reopen_hint')}</p>
-          <button className="btn btn-primary btn-wide" disabled={busy} onClick={status('published', 'ev_reopen_confirm')}>
+          <button className="btn btn-primary btn-wide" disabled={busy} onClick={status('published', 'ev_reopen_confirm', 'ev_reopen')}>
             {t('ev_reopen')}
           </button>
         </div>
@@ -156,7 +165,7 @@ export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: bo
           <ErrorBox error={del.error} />
           <div className="row">
             {open && (
-              <button className="btn btn-sm btn-danger-outline" disabled={busy || del.busy} onClick={status('cancelled', 'ev_cancel_confirm')}>
+              <button className="btn btn-sm btn-danger-outline" disabled={busy || del.busy} onClick={status('cancelled', 'ev_cancel_confirm', 'ev_cancel', { danger: true, no: t('back') })}>
                 {t('ev_cancel')}
               </button>
             )}
@@ -179,10 +188,13 @@ export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: bo
  */
 function ResultConfirmBox({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend: Send }) {
   const t = useT();
-  const set = (mode: PlayEventView['resultConfirm']) => () =>
-    mode !== ev.resultConfirm &&
-    (mode === 'both' || confirm(t('rc_single_confirm'))) &&
-    onSend('POST', '/result-confirm', { mode });
+  const ask = useAsk();
+  const set = (mode: PlayEventView['resultConfirm']) => () => {
+    if (mode === ev.resultConfirm) return;
+    const send = () => void onSend('POST', '/result-confirm', { mode });
+    if (mode === 'both') send();
+    else ask({ text: t('rc_single_confirm'), yes: t('rc_single'), onYes: send });
+  };
   return (
     <div className="stack">
       <h3>
@@ -268,6 +280,7 @@ export function WalkInBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: P
 /** Inviting registered users: by name, by email, or with the invitation link and its QR code. */
 export function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEventRes) => void }) {
   const t = useT();
+  const ask = useAsk();
   const act = useAction();
   const [q, setQ] = useState('');
   const [emails, setEmails] = useState('');
@@ -286,9 +299,9 @@ export function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: P
         onChange(r);
         setResult({ invited: r.invited, notFound: r.notFound });
       });
+  const makeLink = () => void act.run(() => api<PlayEventRes>('POST', `/events/${ev.id}/invite-link`)).then((r) => r && onChange(r));
   const newLink = () =>
-    (!ev.inviteToken || confirm(t('ev_invite_link_new_confirm'))) &&
-    act.run(() => api<PlayEventRes>('POST', `/events/${ev.id}/invite-link`)).then((r) => r && onChange(r));
+    ev.inviteToken ? ask({ text: t('ev_invite_link_new_confirm'), yes: t('ev_invite_link_new'), danger: true, onYes: makeLink }) : makeLink();
   const link = ev.inviteToken ? eventLink(ev.id, ev.inviteToken) : null;
   return (
     <Card>

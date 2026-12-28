@@ -2,12 +2,8 @@
 // visitors, tables, staff, log and utilisation.
 import type { Page } from '@playwright/test';
 import type { AdminLocationRes } from '../../shared/api';
-import { call, expect, giveBack, LOCATION, mailedLink, newPerson, playing, sayYes, seedTable, SLUG, test } from './fixtures';
+import { agree, call, expect, giveBack, LOCATION, mailedLink, newPerson, playing, seedTable, SLUG, test } from './fixtures';
 
-/** Every question gets a yes, every prompt this answer. */
-function answer(page: Page, text: string) {
-  page.on('dialog', (d) => void d.accept(d.type() === 'prompt' ? text : undefined));
-}
 const row = (admin: Page, name: string) => admin.locator('.user-card', { hasText: name });
 /** Opens the dialog of one user on the admins' users tab. */
 async function edit(admin: Page, name: string) {
@@ -20,7 +16,6 @@ test('a user’s role and ban, and what they see of it', async ({ as }) => {
   const email = await newPerson(person, 'Szerepes Szilvi');
   const main = person.locator('main');
   const admin = await as('admin');
-  const asked = sayYes(admin);
   await admin.goto('/#/admin?tab=users');
   await admin.locator('input[name=q]').last().fill('Szerepes');
   await expect(admin.locator('.user-card')).toHaveCount(1);
@@ -42,9 +37,13 @@ test('a user’s role and ban, and what they see of it', async ({ as }) => {
 
   dialog = await edit(admin, 'Szerepes');
   await dialog.locator('select[name=role]').selectOption('admin');
+  // Asked over the window of the user: "no" leaves that open, as it was.
   await dialog.getByRole('button', { name: 'Mentés' }).click();
+  await admin.getByRole('alertdialog').getByRole('button', { name: 'Mégse' }).click();
+  await expect(dialog.locator('select[name=role]')).toHaveValue('admin');
+  await dialog.getByRole('button', { name: 'Mentés' }).click();
+  await agree(admin, 'Szerepes Szilvi admin lesz', 'Adminná teszem');
   await expect(dialog).toHaveCount(0);
-  expect(asked.at(-1)).toContain('Szerepes Szilvi admin lesz');
   await person.goto('/#/admin');
   await person.reload();
   await expect(main.getByRole('link', { name: /^Felhasználók/ })).toBeVisible();
@@ -103,7 +102,6 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await main.getByRole('button', { name: 'Létrehozás' }).click();
   await expect(main.locator('h1')).toContainText('Klára Garázsa');
   const setup = owner.url();
-  const ownerAsked = sayYes(owner);
 
   // Not official: not public, no bar staff.
   await expect(main.locator('input[name=public]')).toBeDisabled();
@@ -112,13 +110,13 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await expect(main).toContainText('Jóváhagyásra vár');
 
   const admin = await as('admin');
-  answer(admin, 'Hiányzik a házszám');
   await admin.goto('/#/admin?tab=locations');
   const pending = admin.locator('.card-accent', { hasText: 'Jóváhagyásra vár (1)' });
   await expect(pending).toContainText('Egy garázs, heti két este');
   await pending.getByRole('link', { name: 'Klára Garázsa' }).click();
   const box = admin.locator('.card', { has: admin.getByRole('heading', { name: 'Hivatalos jóváhagyás' }) });
   await box.getByRole('button', { name: 'Elutasítás' }).click();
+  await agree(admin, 'a tulajdonos e-mailben megkapja', 'Elutasítás', 'Hiányzik a házszám');
   await expect(box).toContainText('Indoklás: Hiányzik a házszám');
   await owner.reload();
   await expect(main).toContainText('Indoklás: Hiányzik a házszám');
@@ -145,6 +143,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await box.getByRole('button', { name: 'Rendben, láttam' }).click();
   await expect(box.getByRole('button', { name: 'Rendben, láttam' })).toHaveCount(0);
   await box.getByRole('button', { name: 'Hivatalos státusz visszavonása' }).click();
+  await agree(admin, 'a tulajdonos e-mailben megkapja', 'Hivatalos státusz visszavonása', 'Megváltozott a neve');
   await expect(box).toContainText('Nem hivatalos');
 
   // Not official any more: the owner may delete it. The admin brings it back, then deletes it for good.
@@ -155,9 +154,9 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await main.getByRole('tab', { name: 'Kezelés' }).click();
   await main.getByRole('link', { name: /^Adatok/ }).click();
   await main.getByRole('button', { name: 'Helyszín törlése' }).click();
+  await agree(owner, 'Biztosan törlöd: Klára Klubja?', 'Helyszín törlése');
   await expect(main.locator('h1')).toHaveText('Helyszínek');
   await expect(main.getByRole('link', { name: /Saját helyszín létrehozása/ })).toBeVisible();
-  expect(ownerAsked.at(-1)).toContain('Biztosan törlöd: Klára Klubja?');
   await owner.goto(setup);
   await expect(main).not.toContainText('Klára Klubja');
   await admin.goto('/#/admin?tab=locations');
@@ -167,6 +166,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await admin.getByRole('button', { name: 'Visszaállítás' }).click();
   await expect(admin.locator('main h1')).not.toContainText('Törölve');
   await admin.getByRole('button', { name: 'Helyszín törlése' }).click();
+  await agree(admin, 'Később visszaállítható.', 'Helyszín törlése');
   await expect(admin.locator('main h1')).toContainText('Törölve');
 });
 
@@ -178,17 +178,21 @@ test('a location’s visitors: barred from it with a reason, and let back', asyn
   const main = person.locator('main');
   await person.goto(`/#/t/${table.qrToken}`);
   await expect(main.locator('h1')).toHaveText(table.name);
-  let note = 'x';
-  admin.on('dialog', (d) => void d.accept(d.type() === 'prompt' ? note : undefined));
   await admin.goto(`/#/admin/l/${SLUG}?tab=guests`);
   const panel = admin.locator('.manage-part:visible');
   await panel.locator('input[name=q]').fill('Látogató');
   const who = panel.locator('.loc-user');
   await expect(who).toHaveCount(1);
-  await who.getByRole('button', { name: 'Tiltás' }).click(); // too short a reason: nothing happens
-  await expect(who.getByRole('button', { name: 'Tiltás', exact: true })).toBeVisible();
-  note = 'Hangoskodott';
+  // Not without a reason, nor with too short a one: the window stays, and says why.
   await who.getByRole('button', { name: 'Tiltás' }).click();
+  const ask = admin.getByRole('alertdialog', { name: 'Tiltás' });
+  await expect(ask.locator('textarea')).toBeFocused();
+  await expect(ask.getByRole('button', { name: 'Tiltás' })).toBeDisabled();
+  await ask.locator('textarea').fill('x');
+  await ask.getByRole('button', { name: 'Tiltás' }).click();
+  await expect(ask.getByRole('alert')).toContainText('legalább 3 karakter');
+  await expect(who).not.toContainText('Kitiltva');
+  await agree(admin, 'Miért tiltod ki Látogató Laci felhasználót', 'Tiltás', 'Hangoskodott');
   await expect(who).toContainText('Kitiltva');
   await expect(who).toContainText('Hangoskodott');
   expect((await person.request.post(`/api/t/${table.qrToken}/book`, { data: { minutes: 30, conditionOk: true } })).ok()).toBe(false);
@@ -198,13 +202,13 @@ test('a location’s visitors: barred from it with a reason, and let back', asyn
   await admin.goto(`/#/admin/l/${SLUG}?tab=guests`);
   await panel.locator('input[name=q]').fill('Látogató');
   await who.getByRole('button', { name: 'Tiltás feloldása' }).click();
+  await agree(admin, 'Feloldod Látogató Laci tiltását', 'Tiltás feloldása');
   await expect(who).not.toContainText('Kitiltva');
 });
 
 test('a location’s tables and their details, its staff and settings', async ({ as }) => {
   const admin = await as('admin');
   const { location } = await call<AdminLocationRes>(admin, 'POST', '/admin/locations', { name: 'Próba Terem', address: 'Próba tér 1.', public: false, sports: [{ sport: 'foosball', count: 1 }] });
-  answer(admin, 'Bal szélső');
   await admin.goto(`/#/admin/l/${location.id}?tab=setup`);
   const panel = admin.locator('.manage-part:visible');
   const tables = panel.locator('.grid > .card');
@@ -217,7 +221,15 @@ test('a location’s tables and their details, its staff and settings', async ({
   await panel.getByRole('button', { name: 'Asztal hozzáadása' }).click();
   await expect(tables).toHaveCount(2);
   const one = tables.first();
+  // Renamed where it is; "no" leaves the name.
   await one.getByRole('button', { name: 'Átnevezés' }).click();
+  await one.locator('input[name=tableName]').fill('Jobb szélső');
+  await one.getByRole('button', { name: 'Mégse' }).click();
+  await one.getByRole('button', { name: 'Átnevezés' }).click();
+  await expect(one.locator('input[name=tableName]')).not.toHaveValue('Jobb szélső');
+  await one.locator('input[name=tableName]').fill('Bal szélső');
+  await one.getByRole('button', { name: 'Mentés' }).click();
+  await expect(one.locator('input[name=tableName]')).toHaveCount(0);
   await expect(one).toContainText('Bal szélső');
   await one.getByRole('button', { name: 'Kikapcsolás' }).click();
   await expect(one).toContainText('Kikapcsolva');
@@ -226,6 +238,7 @@ test('a location’s tables and their details, its staff and settings', async ({
   const qr = async () => (await call<AdminLocationRes>(admin, 'GET', `/admin/locations/${location.id}`)).location.tables[0].qrToken;
   const before = await qr();
   await one.getByRole('button', { name: 'Új QR-kód' }).click();
+  await agree(admin, 'A régi matrica nem fog működni.', 'Új QR-kód');
   await expect.poll(qr).not.toBe(before);
 
   await one.getByRole('button', { name: 'Részletek' }).click();
@@ -260,12 +273,14 @@ test('a location’s tables and their details, its staff and settings', async ({
   await bar.getByRole('button', { name: 'Hozzáadás' }).click();
   await expect(bar.locator('li')).toContainText('Játékos');
   await bar.locator('li').getByRole('button', { name: 'Eltávolítás' }).click();
+  await agree(admin, 'Elveszed Játékos pult-jogát', 'Eltávolítás');
   await expect(bar.locator('li')).toHaveCount(0);
   const managers = panel.locator('.card', { has: admin.getByRole('heading', { name: 'Helyszín-adminok' }) });
   await managers.locator('input[name=managerEmail]').fill('jatekos@example.com');
   await managers.getByRole('button', { name: 'Hozzáadás' }).click();
   await expect(managers.locator('li')).toContainText('Játékos');
   await managers.locator('li').getByRole('button', { name: 'Eltávolítás' }).click();
+  await agree(admin, 'Elveszed Játékos helyszín-admin jogát?', 'Eltávolítás');
   await expect(managers.locator('li')).toHaveCount(0);
 
   await part('Szabályok');

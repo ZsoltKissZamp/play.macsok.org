@@ -9,6 +9,7 @@ import { canStartNextRound, isComplete, roundComplete } from '../../../../shared
 import type { Match, SetScore } from '../../../../shared/engine/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { Away, queueMoves, StaffBreaks } from '../../components/PlayQueue';
 import { Menu } from '../../components/Menu';
 import { Tabs } from '../../components/Tabs';
@@ -23,6 +24,7 @@ import { type LiveTournament, useTournament, viewerIn } from './useTournament';
 
 export function TournamentPage() {
   const t = useT();
+  const ask = useAsk();
   const { id = '', tid = '' } = useParams();
   const me = useMe();
   const nav = useNavigate();
@@ -47,10 +49,15 @@ export function TournamentPage() {
   const running = tn.status === 'running';
   const complete = isComplete(tn);
   const pending = tn.matches.filter((m) => m.status === 'pending' && m.sides.every((s) => s.participantIds.length)).length;
-  const finish = () => (complete || confirm(t('tn_finish_confirm'))) && step('finish');
+  const finish = () =>
+    complete ? void step('finish') : ask({ text: t('tn_finish_confirm'), yes: t('tn_finish'), onYes: () => void step('finish') });
   const remove = () =>
-    confirm(t('tn_t_delete_confirm', { name: tn.name })) &&
-    act.run(() => api('DELETE', base)).then((r) => r && nav(`/e/${event.id}`));
+    ask({
+      text: t('tn_t_delete_confirm', { name: tn.name }),
+      yes: t('tn_t_delete'),
+      danger: true,
+      onYes: () => void act.run(() => api('DELETE', base)).then((r) => r && nav(`/e/${event.id}`)),
+    });
   return (
     <div className="stack">
       <BackLink to={`/e/${event.id}`} />
