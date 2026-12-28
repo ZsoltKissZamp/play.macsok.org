@@ -22,7 +22,6 @@ export const sk: Record<StaffKey, string> = {
   bar_reports: 'Nahlásené problémy (24 hodín)',
   bar_todo: 'Na vybavenie',
   bar_todo_none: 'Teraz nie je čo vybaviť.',
-  bar_more: 'Ďalšie akcie: {name}',
   bar_table_info: 'QR kód a údaje',
   manage_title: 'Správa',
   manage_daily: 'Denne',

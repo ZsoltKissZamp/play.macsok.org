@@ -22,7 +22,6 @@ export const es: Record<StaffKey, string> = {
   bar_reports: 'Avisos de problemas (24 horas)',
   bar_todo: 'Pendiente',
   bar_todo_none: 'Ahora no hay nada pendiente.',
-  bar_more: 'Más acciones: {name}',
   bar_table_info: 'Código QR y datos',
   manage_title: 'Gestión',
   manage_daily: 'A diario',

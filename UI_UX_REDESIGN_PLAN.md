@@ -3,7 +3,7 @@
 - **Alkalmazás:** https://play.macsok.org
 - **Vizsgált forráskód:** `06fe9fc` (main ág)
 - **Dátum:** 2026. december 28.
-- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők, valamint a P1-1, P1-2, P1-3, P1-4, P1-5, P1-6, P1-8, P1-9, P1-10 és P1-13 elkészült, a többi még hátravan. A dokumentum elemző része az átalakítás előtti állapotot írja le.
+- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők, valamint a P1-1, P1-2, P1-3, P1-4, P1-5, P1-6, P1-8, P1-9, P1-10, P1-11, P1-12 és P1-13 elkészült, a többi még hátravan. A dokumentum elemző része az átalakítás előtti állapotot írja le.
 
 ## Hogyan olvasd ezt a dokumentumot
 
@@ -1004,7 +1004,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `src/app/App.tsx`, `src/ui/lib/hooks.ts`, `Home.tsx`, `location/Location.tsx`, `table/TablePage.tsx`
 - **Fő lépések:** 1. görgetés és fókusz; 2. címek; 3. h1 a kezdőlapon; 4. `NotFound`.
 
-#### P1-11. Jelentkezés az esemény tetején
+#### P1-11. Jelentkezés az esemény tetején (kész)
 - **Probléma:** U10
 - **Érintett oldal:** `/e/:id`
 - **Érintett komponens:** `EventPage`, `Signup`, `Interest`, `Manage`
@@ -1015,7 +1015,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `event/EventPage.tsx`, `event/signup.tsx`, `event/organizer.tsx`, `event/common.tsx`
 - **Fő lépések:** 1. sorrend; 2. gombfeliratok; 3. megosztás; 4. rögzített mobilgomb; 5. kezdőfül.
 
-#### P1-12. Rövidebb versenyoldal, eredmény az eseményoldalról
+#### P1-12. Rövidebb versenyoldal, eredmény az eseményoldalról (kész)
 - **Probléma:** U11
 - **Érintett oldal:** `/e/:id`, `/e/:id/t/:tid`
 - **Érintett komponens:** `TournamentPage`, `MyMatchCard`, `PlayQueue`, `EventPage`
@@ -1025,6 +1025,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P1-8, P1-9, P1-11
 - **Fájlok:** `tournament/TournamentPage.tsx`, `tournament/MyMatchCard.tsx`, `components/PlayQueue.tsx`, `event/EventPage.tsx`
 - **Fő lépések:** 1. ismétlések kivétele; 2. váltó; 3. kártya az eseményoldalon; 4. próba élő versenyen.
+- **Hátravan:** a próba élő versenyen.
 
 #### P1-13. Látható mezőkeret, fókusz és megfelelő célméret (kész)
 - **Probléma:** 1.4.11, 2.4.7, 2.5.8 (13. fejezet)

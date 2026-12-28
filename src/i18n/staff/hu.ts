@@ -29,7 +29,6 @@ export const hu = {
   bar_reports: 'Hibajelzések (24 óra)',
   bar_todo: 'Teendő',
   bar_todo_none: 'Most nincs teendő.',
-  bar_more: 'További műveletek: {name}',
   bar_table_info: 'QR-kód és adatok',
   manage_title: 'Kezelés',
   manage_daily: 'Napi',

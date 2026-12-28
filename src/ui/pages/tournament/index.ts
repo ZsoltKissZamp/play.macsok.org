@@ -2,3 +2,4 @@
 export { ScreenPage } from './ScreenPage';
 export { TournamentPage } from './TournamentPage';
 export { TournamentWizardPage } from './TournamentWizardPage';
+export { MyMatchHere } from './MyMatchBox';

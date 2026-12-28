@@ -22,7 +22,6 @@ export const nl: Record<StaffKey, string> = {
   bar_reports: 'Probleemmeldingen (24 uur)',
   bar_todo: 'Te doen',
   bar_todo_none: 'Er is nu niets te doen.',
-  bar_more: 'Meer acties: {name}',
   bar_table_info: 'QR-code en gegevens',
   manage_title: 'Beheer',
   manage_daily: 'Dagelijks',

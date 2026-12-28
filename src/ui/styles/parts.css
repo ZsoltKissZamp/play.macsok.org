@@ -65,6 +65,16 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 /* What the keyboard goes to is not left behind it. */
 html:has(.notice) { scroll-padding-bottom: 150px; }
 
+/* An event's main button, scrolled out of sight on a phone: here in its place. */
+.in-reach { display: none; }
+@media (max-width: 720px) {
+  .in-reach { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line-strong); }
+  html:has(.in-reach) { scroll-padding-bottom: 90px; }
+  body:has(.in-reach) .foot { padding-bottom: 96px; }
+  /* The first visit's notice is there. */
+  #root:has(> .notice) .in-reach { display: none; }
+}
+
 /* ---------- the two ways in: new here, or with an account ---------- */
 .enter { display: flex; flex-wrap: wrap; gap: 10px; }
 .enter .btn { flex: 1 1 200px; justify-content: center; text-align: center; }
@@ -97,12 +107,12 @@ html:has(.notice) { scroll-padding-bottom: 150px; }
 .here-toggle { grid-column: 2; flex-direction: row; align-items: center; gap: 8px; font-weight: 550; font-size: 15px; padding: 6px 12px 6px 8px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; user-select: none; }
 .here-toggle input { accent-color: var(--ok); }
 .here-toggle:has(input:checked) { background: var(--ok-soft); border-color: var(--ok); color: var(--ok-text); }
-.ev-person-remove { grid-column: 3; margin-left: 8px; }
-@media (max-width: 420px) {
+.list li.ev-person > .menu { grid-column: 3; }
+@media (max-width: 340px) {
   .list li.ev-person { grid-template-columns: minmax(0, 1fr) auto; }
   .ev-person-name { grid-column: 1 / -1; }
   .here-toggle { grid-column: 1; justify-self: start; }
-  .ev-person-remove { grid-column: 2; }
+  .list li.ev-person > .menu { grid-column: 2; }
 }
 .danger-zone { border-top: 1px solid var(--line); padding-top: 10px; display: flex; justify-content: flex-end; }
 .rc-any { font-weight: 400; }

@@ -1,7 +1,7 @@
 // Events and tournaments: made by the bar, published, edited; the wizard, and a result entered.
 import type { Page } from '@playwright/test';
 import type { TournamentRes } from '../../shared/api';
-import { call, expect, inHours, LOCATION, SLUG, test, tournamentEvent } from './fixtures';
+import { call, expect, inHours, LOCATION, pick, SLUG, test, tournamentEvent, type Who } from './fixtures';
 
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
   const page = await as('pult');
@@ -17,8 +17,17 @@ test('the bar makes an event, publishes it and changes its name', async ({ as })
   await expect(page.getByRole('button', { name: 'Közzététel' })).toHaveCount(0);
   const id = page.url().match(/#\/e\/([^/?]+)/)![1];
 
-  // Changed on its own tab; saved, the first one shows it.
-  await page.getByRole('tab', { name: 'Szerkesztés' }).click();
+  // Changed from the organizer's tab; a look elsewhere loses nothing typed, and Back is that tab.
+  await page.getByRole('link', { name: 'Szerkesztés' }).click();
+  await page.locator('input[name=name]').fill('Félkész');
+  await page.getByRole('tab', { name: 'Adatok' }).click();
+  await page.getByRole('tab', { name: 'Szervezés' }).click();
+  await page.getByRole('link', { name: 'Szerkesztés' }).click();
+  await expect(page.locator('input[name=name]')).toHaveValue('Félkész');
+  await page.goBack();
+  await expect(page.getByRole('link', { name: 'Szerkesztés' })).toBeFocused();
+  await page.reload();
+  await page.getByRole('link', { name: 'Szerkesztés' }).click();
   await expect(page.locator('input[name=name]')).toHaveValue('E2E kupa');
   await page.locator('input[name=name]').fill('E2E kupa 2');
   await page.getByRole('button', { name: 'Mentés' }).click();
@@ -61,6 +70,7 @@ test('a table tennis tournament: its own tables, rules and sets two points ahead
   await expect(page.locator('.score-row').nth(2).locator('.mid')).toContainText('13:11');
   await page.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
   await expect(page.locator('.editor')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Tabella' }).click();
   await expect(page.locator('main')).toContainText('Szett +/−');
   // Not in the way of the other tests.
   await call(page, 'PATCH', `/admin/locations/${LOCATION}/tables/${table}`, { active: false });
@@ -137,11 +147,13 @@ test('a tournament from the wizard to its first result', async ({ as }) => {
 
   await expect(page.locator('main h1')).toHaveText('Oda-vissza');
   // Four players, everyone with everyone twice.
+  await page.getByRole('button', { name: /^További \d+ meccs$/ }).click();
   await expect(page.locator('.match')).toHaveCount(12);
   await page.locator('.match.playing').first().click();
   await page.locator('.editor .score-btns').first().getByRole('button', { name: '3', exact: true }).click();
   await expect(page.locator('.editor .mid')).toContainText('3:7');
   await page.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+  await page.getByText('Lejátszott').click();
   await expect(page.locator('.match .score', { hasText: '3' }).first()).toBeVisible();
   await expect(page.locator('.badge', { hasText: '11' }).first()).toBeVisible();
 });
@@ -159,6 +171,9 @@ test('a knockout of three on the phone: from the bracket to the podium', async (
   await expect(page.locator('.card', { hasText: 'Egyenes kiesés – beállítások' }).locator('p')).toBeVisible();
   await next.click();
   await page.getByRole('button', { name: /Verseny indítása/ }).click();
+  // On a phone the matches come first; the final is not among them until it is known who plays it.
+  await expect(page.locator('.match')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Ágrajz' }).click();
   for (let i = 0; i < 2; i++) {
     await page.locator('.bm:not(.locked)', { has: page.locator('.meta', { hasText: /^Asztal/ }) }).click();
     await page.locator('.editor .score-btns').last().getByRole('button', { name: '4', exact: true }).click();
@@ -171,6 +186,47 @@ test('a knockout of three on the phone: from the bracket to the podium', async (
   await expect(page.locator('.badge-ok')).toBeVisible();
   await page.goto(`/#/e/${id}?tab=play`);
   await expect(page.locator('.podium > span')).toHaveCount(3);
+});
+
+test('the result entered on the event’s page; a break asked for there; the organizer moves the matches', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await tournamentEvent(admin, 'Rövid út kupa', inHours(62));
+  const { tournament } = await call<TournamentRes>(admin, 'POST', `/events/${id}/tournaments`, {
+    name: 'Mindenki', mode: 'round_robin', formation: 'single', playerIds: ['dev-player', 'dev-user', 'dev-bar', 'dev-admin'], tableIds: ['dev-t1'], options: { seeding: 'order' },
+  });
+  const first = tournament.matches.find((m) => m.tableId)!;
+  const playing = first.sides.map((x) => tournament.participants.find((p) => p.id === x.participantIds[0])!.playerIds[0]);
+  const who = { 'dev-player': 'jatekos', 'dev-user': 'user', 'dev-bar': 'pult', 'dev-admin': 'admin' } as Record<string, Who>;
+  const a = await as(who[playing.find((x) => x !== 'dev-admin')!]);
+  await a.goto(`/#/e/${id}`);
+  const card = a.locator('.card-accent', { hasText: 'A meccsed' });
+  await expect(card).toContainText('most játszol');
+  // In the place of the sign-up, which is further down now.
+  await expect(a.locator('main')).not.toContainText('Jelentkeztél – várunk!');
+  await card.getByRole('button', { name: 'Eredmény beírása' }).click();
+  await a.locator('.editor .score-btns').nth(1).getByRole('button', { name: '3', exact: true }).click();
+  await a.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+  await expect(a.locator('.editor')).toHaveCount(0);
+  await expect(a).toHaveURL(new RegExp(`/e/${id}$`));
+
+  const box = a.locator('.pq-break');
+  await box.getByRole('button', { name: 'Szünetet kérek' }).click();
+  await box.getByRole('button', { name: '5 perc', exact: true }).click();
+  await expect(box).toContainText('Szüneten vagy eddig');
+  await box.getByRole('button', { name: 'Visszajöttem' }).click();
+  await expect(box.getByRole('button', { name: 'Szünetet kérek' })).toHaveAttribute('aria-expanded', 'false');
+
+  // On the tournament's page: the one waiting last is called next, from its menu.
+  await admin.goto(`/#/e/${id}/t/${tournament.id}`);
+  const waiting = admin.locator('.match-line', { has: admin.locator('.table-name', { hasText: /^\d\.$/ }) });
+  const last = waiting.last();
+  const names = `${await last.locator('.side-a').innerText()} – ${await last.locator('.side-b').innerText()}`;
+  await pick(admin, names, 'Most ez jön');
+  await expect(waiting.first().locator('.side-a')).toHaveText(names.split(' – ')[0]);
+  await expect(waiting.first().locator('.side-b')).toHaveText(names.split(' – ')[1]);
+  await admin.getByRole('tab', { name: 'Tabella' }).click();
+  await expect(admin.locator('.tn-table tbody tr')).toHaveCount(4);
+  await call(admin, 'DELETE', `/events/${id}/tournaments/${tournament.id}`);
 });
 
 test('two players enter their result: corrected, confirmed, disputed and settled', async ({ as }) => {

@@ -1,6 +1,6 @@
 // The organizer's part of the event page: its state, results, walk-ins, invitations.
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { PlayEventRes, PlayEventView } from '../../../../shared/api';
 import type { EventStatus } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
@@ -11,7 +11,69 @@ import { locKey } from '../../lib/where';
 import { eventLink } from './common';
 import type { Send } from './signup';
 
-export function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean; onSend: Send }) {
+/**
+ * The organizer's tab: running the event, and one step further the form of its details (?tab=edit). As
+ * with the tabs, the form stays once opened: half filled, it is still there after a look elsewhere.
+ */
+export function ManageTab({ editing, children }: { editing: ReactNode; children: (edit: ReactNode) => ReactNode }) {
+  const t = useT();
+  const nav = useNavigate();
+  const { state } = useLocation();
+  const [params] = useSearchParams();
+  const tab = params.get('tab');
+  const open = !!editing && tab === 'edit';
+  const seen = useRef(false);
+  if (open) seen.current = true;
+  const to = (id: string) => {
+    const q = new URLSearchParams(params);
+    q.set('tab', id);
+    return { search: `?${q}` };
+  };
+  // Into the form and back: the focus goes along.
+  const root = useRef<HTMLDivElement>(null);
+  const last = useRef(tab);
+  useEffect(() => {
+    const before = last.current;
+    last.current = tab;
+    if (before === tab || !root.current?.offsetParent) return;
+    if (tab === 'edit') root.current.querySelector<HTMLElement>('.manage-back')?.focus();
+    else if (before === 'edit') root.current.querySelector<HTMLElement>('.ev-edit-link')?.focus();
+  }, [tab]);
+  return (
+    <div className="stack" ref={root}>
+      <div className="stack" hidden={open}>
+        {children(
+          editing && (
+            <Link className="btn btn-sm ev-edit-link" to={to('edit')} state={{ ...state, fromManage: true }}>
+              {t('ev_edit')}
+            </Link>
+          ),
+        )}
+      </div>
+      {seen.current && editing && (
+        <div className="stack" hidden={!open}>
+          <Link
+            className="btn btn-ghost btn-sm self-start manage-back"
+            to={to('manage')}
+            state={state}
+            replace
+            onClick={(e) => {
+              // Opened from there: the same as the phone's Back.
+              if (!state?.fromManage) return;
+              e.preventDefault();
+              nav(-1);
+            }}
+          >
+            ← {t('ev_manage')}
+          </Link>
+          {editing}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: boolean; edit?: ReactNode; onSend: Send }) {
   const t = useT();
   const status = (s: EventStatus, ask?: Key) => () => (!ask || confirm(t(ask))) && onSend('PATCH', '', { status: s });
   const open = ev.status === 'draft' || ev.status === 'published';
@@ -33,7 +95,10 @@ export function Manage({ ev, busy, onSend }: { ev: PlayEventView; busy: boolean;
   const canReopen = ev.status === 'cancelled' && now < ev.endsAt && ev.locationOfficial;
   return (
     <Card>
-      <h2>{t('ev_manage')}</h2>
+      <div className="row between">
+        <h2>{t('ev_manage')}</h2>
+        {edit}
+      </div>
       {/* The event's next step, on its own, with what it does. */}
       {ev.status === 'draft' && (
         <div className="manage-section">

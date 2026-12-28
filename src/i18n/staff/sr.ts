@@ -22,7 +22,6 @@ export const sr: Record<StaffKey, string> = {
   bar_reports: 'Prijave problema (24 sata)',
   bar_todo: 'Za obaviti',
   bar_todo_none: 'Trenutno nema ničega za obaviti.',
-  bar_more: 'Još radnji: {name}',
   bar_table_info: 'QR kod i podaci',
   manage_title: 'Upravljanje',
   manage_daily: 'Svakodnevno',

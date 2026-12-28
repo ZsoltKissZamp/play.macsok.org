@@ -1,4 +1,5 @@
-// The viewer's own match on top of the tournament's page.
+// The viewer's own match (MyMatchBox).
+import type { ReactNode } from 'react';
 import type { TournamentRes } from '../../../../shared/api';
 import type { Match, SetScore, TossRule, Tournament } from '../../../../shared/engine/types';
 import { serverNow } from '../../../api';
@@ -42,6 +43,7 @@ export function MyMatchCard({
   onEnter,
   onConfirm,
   onToss,
+  children,
 }: {
   t: Tournament;
   m: Match;
@@ -56,6 +58,8 @@ export function MyMatchCard({
   onConfirm: (sets: SetScore[]) => void;
   /** The coin toss before the match (once; the server tosses). */
   onToss: () => void;
+  /** Under it: the asking for a break, the way to the tournament. */
+  children?: ReactNode;
 }) {
   const t = useT();
   const mine = lastOf(reports, m.id, side);
@@ -132,6 +136,7 @@ export function MyMatchCard({
           </button>
         )
       )}
+      {children}
     </Card>
   );
 }

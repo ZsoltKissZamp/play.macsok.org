@@ -22,7 +22,6 @@ export const ro: Record<StaffKey, string> = {
   bar_reports: 'Probleme semnalate (24 de ore)',
   bar_todo: 'De făcut',
   bar_todo_none: 'Acum nu este nimic de făcut.',
-  bar_more: 'Alte acțiuni: {name}',
   bar_table_info: 'Cod QR și date',
   manage_title: 'Administrare',
   manage_daily: 'Zilnic',

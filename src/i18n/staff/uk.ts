@@ -22,7 +22,6 @@ export const uk: Record<StaffKey, string> = {
   bar_reports: 'Повідомлення про проблеми (24 години)',
   bar_todo: 'До виконання',
   bar_todo_none: 'Зараз немає справ.',
-  bar_more: 'Інші дії: {name}',
   bar_table_info: 'QR-код і дані',
   manage_title: 'Керування',
   manage_daily: 'Щодня',

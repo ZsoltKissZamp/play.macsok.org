@@ -1,10 +1,40 @@
 // The visitor's part of the event page: interest, sign-up, check-in, the partner.
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { PlayEventView } from '../../../../shared/api';
 import { useT } from '../../../i18n';
 import { Card } from '../../components';
 import { EnterButtons } from '../../components/Enter';
 
 export type Send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
+
+/**
+ * The page's main button. On a phone, once it has scrolled out of the window, `again` takes its place
+ * at the bottom (called with what brings the original back into sight).
+ */
+function StaysInReach({ children, again }: { children: ReactNode; again: (show: () => void) => ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Under the header it is out of sight too. On a tab that is not open it has no size: it was not scrolled away.
+    const seen = new IntersectionObserver(([e]) => setAway(!e.isIntersecting && e.boundingClientRect.height > 0), { rootMargin: '-56px 0px 0px' });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  const show = () => {
+    ref.current?.scrollIntoView({ block: 'center' });
+    ref.current?.querySelector<HTMLElement>('a, button')?.focus({ preventScroll: true });
+  };
+  return (
+    <>
+      <div className="stack" ref={ref}>
+        {children}
+      </div>
+      {away && <div className="in-reach no-print">{again(show)}</div>}
+    </>
+  );
+}
 
 /** An announced draft (PLAN.md 18): "I'm interested", signed up automatically when it opens. */
 export function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEventView; loginPath: string; loggedIn: boolean; busy: boolean; onSend: Send }) {
@@ -61,7 +91,11 @@ export function Signup({
     return (
       <Card className="card-accent">
         <p>{ev.registrationOpen ? t('ev_login_to_join') : t('ev_reg_closed')}</p>
-        {ev.registrationOpen && <EnterButtons next={loginPath} goal={ev.name} />}
+        {ev.registrationOpen && (
+          <StaysInReach again={(show) => <button type="button" className="btn btn-primary btn-big" onClick={show}>{t('ev_join')}</button>}>
+            <EnterButtons next={loginPath} goal={ev.name} />
+          </StaysInReach>
+        )}
       </Card>
     );
   if (mine?.status === 'invited')
@@ -113,7 +147,7 @@ export function Signup({
           </label>
         )}
         {now < ev.startsAt && (
-          <button className="btn" disabled={busy} onClick={() => confirm(t('ev_leave_confirm')) && onSend('DELETE', '/register')}>
+          <button className="btn btn-sm btn-ghost self-start" disabled={busy} onClick={() => confirm(t('ev_leave_confirm')) && onSend('DELETE', '/register')}>
             {t('ev_leave')}
           </button>
         )}
@@ -127,13 +161,16 @@ export function Signup({
       </Card>
     );
   const full = ev.capacity !== null && ev.registered >= ev.capacity;
+  const button = (
+    <button type="button" className="btn btn-primary btn-big" disabled={busy} onClick={join}>
+      {full ? t('ev_join_waitlist') : t('ev_join')}
+    </button>
+  );
   return (
     <Card className="card-accent">
       {ev.invited && <h2>{t('ev_invited_title')}</h2>}
       {full && <p>{t('ev_full')}</p>}
-      <button className="btn btn-primary btn-big" disabled={busy} onClick={join}>
-        {full ? t('ev_join_waitlist') : t('ev_join')}
-      </button>
+      <StaysInReach again={() => button}>{button}</StaysInReach>
     </Card>
   );
 }

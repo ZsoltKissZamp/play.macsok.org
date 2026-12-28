@@ -163,7 +163,7 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
               ↩ {t(gearKey('bar_ball_back', b.sport))}
             </button>
             <Menu
-              name={t('bar_more', { name: `${b.player}, ${b.tableName}` })}
+              name={t('more_of', { name: `${b.player}, ${b.tableName}` })}
               items={[
                 {
                   label: t('bar_ball_lost'),
@@ -216,7 +216,7 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
       <div className="row between nowrap-row">
         <h2>{t('loc_tables')}</h2>
         <Menu
-          name={t('bar_more', { name: t('loc_tables') })}
+          name={t('more_of', { name: t('loc_tables') })}
           items={[tables.some((tb) => tb.qrToken) && { icon: '🖨', label: `${t('print')}: ${t('tab_qr')}`, onPick: () => setPrinting(tables) }]}
         />
       </div>
@@ -242,7 +242,7 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
               )
             )}
             <Menu
-              name={t('bar_more', { name: tb.name })}
+              name={t('more_of', { name: tb.name })}
               items={[
                 !tb.eventId && tb.state !== 'locked' && { icon: '🔒', label: t('bar_lock_table'), disabled: act.busy, onPick: () => setLocking(tb) },
                 { icon: '▣', label: t('bar_table_info'), onPick: () => setShowing(tb.id) },

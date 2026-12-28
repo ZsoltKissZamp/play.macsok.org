@@ -22,7 +22,6 @@ export const de: Record<StaffKey, string> = {
   bar_reports: 'Problemmeldungen (24 Stunden)',
   bar_todo: 'Zu erledigen',
   bar_todo_none: 'Im Moment ist nichts zu tun.',
-  bar_more: 'Weitere Aktionen: {name}',
   bar_table_info: 'QR-Code und Daten',
   manage_title: 'Verwaltung',
   manage_daily: 'Täglich',

@@ -1,6 +1,6 @@
 // Signing up for an event: full, waiting, pairs, invitations, interest in a draft.
 import type { Page } from '@playwright/test';
-import { call, expect, inHours, LOCATION, sayYes, test } from './fixtures';
+import { call, expect, inHours, LOCATION, pick, sayYes, test } from './fixtures';
 
 /** An event; published unless it is to stay a draft. */
 async function makeEvent(admin: Page, name: string, startsAt: number, extra = {}, publish = true): Promise<string> {
@@ -15,6 +15,36 @@ const main = async (page: Page) => {
   await page.reload();
   return page.locator('main');
 };
+
+test('signing up is on top, stays in reach when scrolled away; the event passed on', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await makeEvent(admin, 'Hosszú leírás kupa', inHours(64), { description: 'Sok tudnivaló.\n'.repeat(80) });
+  const guest = await as('guest');
+  await guest.goto(`/#/e/${id}`);
+  await expect(guest.getByRole('link', { name: 'Új vagyok, regisztrálok' })).toBeInViewport();
+  const player = await as('jatekos');
+  await player.goto(`/#/e/${id}`);
+  const join = player.getByRole('button', { name: 'Jelentkezem' });
+  await expect(join).toBeInViewport();
+  await expect(join).toHaveCount(1);
+  await player.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(player.locator('.in-reach')).toBeVisible();
+  await player.locator('.in-reach').getByRole('button', { name: 'Jelentkezem' }).click();
+  await expect(player.locator('main')).toContainText('Jelentkeztél – várunk!');
+  await expect(player.locator('.in-reach')).toHaveCount(0);
+
+  await player.getByRole('button', { name: 'Megosztás' }).click();
+  const share = player.getByRole('dialog', { name: 'Megosztás' });
+  await expect(share.locator('input[name=link]')).toHaveValue(new RegExp(`/\\?e=${id}$`));
+  await share.getByRole('link', { name: 'Plakát nyomtatása' }).click();
+  await expect(player.locator('.poster-name')).toHaveText('Hosszú leírás kupa');
+
+  // The organizer starts at who comes.
+  await admin.goto(`/#/e/${id}`);
+  await expect(admin.getByRole('tab').first()).toHaveText('Résztvevők');
+  await expect(admin.getByRole('tab', { name: 'Résztvevők' })).toHaveAttribute('aria-selected', 'true');
+  await expect(admin.getByRole('tab')).toHaveCount(4);
+});
 
 test('a full event: the waiting list, and up from it when somebody leaves', async ({ as }) => {
   const admin = await as('admin');
@@ -38,7 +68,7 @@ test('a full event: the waiting list, and up from it when somebody leaves', asyn
   const asked = sayYes(admin);
   await admin.goto(`/#/e/${id}?tab=people`);
   await expect(admin.locator('main')).toContainText('Nem jönnek (1)');
-  await admin.locator('.ev-person', { hasText: 'Felhasználó' }).getByRole('button', { name: 'Törlés' }).click();
+  await pick(admin, 'Felhasználó', 'Törlés');
   await expect(admin.locator('main')).toContainText('Levették a listáról');
   expect(asked[0]).toContain('Felhasználó törlése a listáról?');
   await expect(await main(second)).toContainText('A jelentkezés lezárult.');

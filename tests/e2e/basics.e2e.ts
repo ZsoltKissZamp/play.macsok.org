@@ -138,7 +138,7 @@ test('a result entered from the keyboard alone, in the list and on the bracket; 
   await call(page, 'DELETE', `/events/${id}/tournaments/${list}`);
   const cup = (await make('elimination')).tournament.id;
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto(`/#/e/${id}/t/${cup}`);
+  await page.goto(`/#/e/${id}/t/${cup}?tab=bracket`);
   const box = page.locator('.bm button').first();
   await box.focus();
   await page.keyboard.press('Enter');
