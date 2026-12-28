@@ -6,3 +6,4 @@ export { type MatchProps, MatchRow, RoundList } from './matches';
 export { Bracket } from './Bracket';
 export { StandingsTable } from './standings';
 export { SettingsForm } from './SettingsForm';
+export { TablePicker } from './TablePicker';
