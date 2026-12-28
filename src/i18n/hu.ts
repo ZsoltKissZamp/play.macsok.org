@@ -202,6 +202,8 @@ export const hu = {
 
   // profile
   profile_title: 'Profil',
+  profile_results: 'Eredményeim',
+  profile_settings: 'Beállítások',
   profile_lang: 'Nyelv',
   profile_saved: 'Mentve.',
 
@@ -759,6 +761,7 @@ export const hu = {
   st_locations: 'Helyszínek',
   st_podiums: 'Dobogó',
   st_empty: 'Ebben az időszakban még nincs játékod.',
+  st_first: 'Az első játékod után itt látod az eredményeidet.',
   st_find_table: 'Keress asztalt',
   st_last_played: 'Utoljára játszottál: {date}',
   st_games_title: 'Tornameccsek',

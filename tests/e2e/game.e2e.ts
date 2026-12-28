@@ -80,6 +80,13 @@ test('a game for the stats: chosen at booking, joined, played, confirmed, disput
   await expect(games(other)).toContainText(['megerősítve']);
   await expect(games(booker)).toContainText(['megerősítve']);
 
+  // It is among their results on the profile, with no zeros for the matches they have not had.
+  const profile = await other.context().newPage();
+  await profile.goto('/#/profile');
+  await expect(profile.locator('.stat', { hasText: 'Szabad játékok' })).toContainText('1');
+  for (const value of await profile.locator('.stat-value').allInnerTexts()) expect(value).not.toMatch(/^(0|–)/);
+  await profile.close();
+
   // Or says no, on the home page.
   await enter(booker, ['Játékos'], 10, ['Felhasználó'], 0);
   await expect(games(booker)).toHaveCount(2);

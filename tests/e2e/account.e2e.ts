@@ -139,7 +139,7 @@ test('a forgotten password: a new one with the link, which works once', async ({
   await expect(main.locator('.alert-danger')).toHaveText('Hibás e-mail vagy jelszó.');
   await main.getByLabel('Jelszó').fill('masik-jelszo');
   await main.getByRole('button', { name: 'Belépés' }).click();
-  await expect(main.locator('h1')).toHaveText('Profil');
+  await expect(main.getByRole('tab', { name: 'Eredményeim' })).toBeVisible();
 });
 
 test('the profile: name, picture, look, language; the data downloaded, the account deleted', async ({ as }) => {
@@ -147,6 +147,18 @@ test('the profile: name, picture, look, language; the data downloaded, the accou
   const email = await newPerson(page, 'Távozó Tamás');
   const main = page.locator('main');
   await page.goto('/#/profile');
+  // The results are first; before the first game they say what will be there, not zeros.
+  await expect(main.locator('h1')).toHaveText('Távozó Tamás');
+  await expect(main.getByRole('tab')).toHaveText(['Eredményeim', 'Beállítások', 'Adataid']);
+  await expect(main).toContainText('Az első játékod után itt látod az eredményeidet.');
+  await expect(main.locator('.stat')).toHaveCount(0);
+  await main.getByRole('tab', { name: 'Beállítások' }).click();
+  // A switch is saved at the tap, and says so.
+  await main.getByLabel('Kérek e-mailt az eseményeimről').click();
+  await expect(main.locator('li').getByRole('status')).toHaveText('✓ Mentve.');
+  await page.goto('/#/rules');
+  await page.goto('/#/profile?tab=look'); // the look's old tab
+  await expect(main.getByLabel('Kérek e-mailt az eseményeimről')).not.toBeChecked();
   await main.getByLabel('Név').fill('Távozó Tomi');
   await main.getByRole('button', { name: 'Mentés' }).click();
   await expect(main).toContainText('Mentve.');
@@ -161,13 +173,12 @@ test('the profile: name, picture, look, language; the data downloaded, the accou
   await main.getByRole('button', { name: 'Profilkép törlése' }).click();
   await expect(page.locator('header img')).toHaveCount(0);
 
-  await main.getByRole('tab', { name: 'Megjelenés' }).click();
   await main.getByRole('radio', { name: 'Sötét' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await main.getByRole('radio', { name: 'Garlando' }).click();
   await expect(main.getByRole('radio', { name: 'Garlando' })).toBeChecked();
   await main.locator('select[name=lang]').selectOption('de');
-  await expect(main.locator('h1')).toHaveText('Profil');
+  await expect(main.getByRole('tab', { selected: true })).toHaveText('Einstellungen');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await main.locator('select[name=lang]').selectOption('hu');
 

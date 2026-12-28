@@ -191,6 +191,8 @@ export const uk: Record<BaseKey, string> = {
   rules_new_version: 'Правила змінилися – прийми їх, будь ласка, ще раз.',
 
   profile_title: 'Профіль',
+  profile_results: 'Результати',
+  profile_settings: 'Налаштування',
   profile_lang: 'Мова',
   profile_saved: 'Збережено.',
 
@@ -745,6 +747,7 @@ export const uk: Record<BaseKey, string> = {
   st_locations: 'Локації',
   st_podiums: 'Призові місця',
   st_empty: 'За цей період ігор ще немає.',
+  st_first: 'Після першої гри тут будуть твої результати.',
   st_find_table: 'Знайти стіл',
   st_last_played: 'Остання гра: {date}',
   st_games_title: 'Турнірні матчі',

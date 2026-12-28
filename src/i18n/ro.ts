@@ -191,6 +191,8 @@ export const ro: Record<BaseKey, string> = {
   rules_new_version: 'Regulamentul s-a schimbat – te rugăm să-l accepți din nou.',
 
   profile_title: 'Profil',
+  profile_results: 'Rezultate',
+  profile_settings: 'Setări',
   profile_lang: 'Limbă',
   profile_saved: 'Salvat.',
 
@@ -745,6 +747,7 @@ export const ro: Record<BaseKey, string> = {
   st_locations: 'Locații',
   st_podiums: 'Podiumuri',
   st_empty: 'Niciun joc în această perioadă.',
+  st_first: 'După primul tău joc îți vei vedea aici rezultatele.',
   st_find_table: 'Caută o masă',
   st_last_played: 'Ultimul joc: {date}',
   st_games_title: 'Meciuri de turneu',

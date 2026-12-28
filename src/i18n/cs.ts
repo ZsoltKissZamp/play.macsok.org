@@ -191,6 +191,8 @@ export const cs: Record<BaseKey, string> = {
   rules_new_version: 'Pravidla se změnila – přijmi je prosím znovu.',
 
   profile_title: 'Profil',
+  profile_results: 'Výsledky',
+  profile_settings: 'Nastavení',
   profile_lang: 'Jazyk',
   profile_saved: 'Uloženo.',
 
@@ -745,6 +747,7 @@ export const cs: Record<BaseKey, string> = {
   st_locations: 'Místa',
   st_podiums: 'Stupně vítězů',
   st_empty: 'V tomto období jsi ještě nehrál/a.',
+  st_first: 'Po první hře tu uvidíš své výsledky.',
   st_find_table: 'Najít stůl',
   st_last_played: 'Naposledy hráno: {date}',
   st_games_title: 'Turnajové zápasy',

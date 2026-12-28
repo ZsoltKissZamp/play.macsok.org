@@ -191,6 +191,8 @@ export const sr: Record<BaseKey, string> = {
   rules_new_version: 'Pravila su se promenila – prihvati ih ponovo.',
 
   profile_title: 'Profil',
+  profile_results: 'Rezultati',
+  profile_settings: 'Podešavanja',
   profile_lang: 'Jezik',
   profile_saved: 'Sačuvano.',
 
@@ -745,6 +747,7 @@ export const sr: Record<BaseKey, string> = {
   st_locations: 'Lokacije',
   st_podiums: 'Postolja',
   st_empty: 'U ovom periodu još nema igara.',
+  st_first: 'Posle prve igre ovde ćeš videti svoje rezultate.',
   st_find_table: 'Pronađi sto',
   st_last_played: 'Poslednja igra: {date}',
   st_games_title: 'Turnirski mečevi',

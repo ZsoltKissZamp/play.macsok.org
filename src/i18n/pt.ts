@@ -191,6 +191,8 @@ export const pt: Record<BaseKey, string> = {
   rules_new_version: 'As regras mudaram – aceita-as novamente.',
 
   profile_title: 'Perfil',
+  profile_results: 'Resultados',
+  profile_settings: 'Definições',
   profile_lang: 'Idioma',
   profile_saved: 'Guardado.',
 
@@ -745,6 +747,7 @@ export const pt: Record<BaseKey, string> = {
   st_locations: 'Locais',
   st_podiums: 'Pódios',
   st_empty: 'Ainda sem jogos neste período.',
+  st_first: 'Depois do teu primeiro jogo vês aqui os teus resultados.',
   st_find_table: 'Encontrar mesa',
   st_last_played: 'Último jogo: {date}',
   st_games_title: 'Jogos de torneio',

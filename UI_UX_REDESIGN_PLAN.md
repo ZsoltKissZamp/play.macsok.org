@@ -1114,7 +1114,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fő lépések:** 1. idő; 2. hosszabbítás szövege; 3. játék összecsukva; 4. az eredménybeírás a „Verseny indítása” elé.
 - **Megvalósítva:** a jegyen nagyban a hátralévő idő percben, az utolsó 5 percben másodpercre pontosan, alatta kisebb élő óra. A hosszabbítás gombja csak akkor látszik, ha használható, addig egy mondat mondja meg, mikortól. A „Statisztikás játék” összecsukott sor, amíg el nem indítják. Elindítva nyitva van: elöl a megerősítésre váró eredmény és az eredménybeírás, utána a verseny, a játékosok és a formátum összecsukva. Az asztal adatai és képei saját foglalásnál a jegy alatt vannak.
 
-#### P2-8. Profil: eredmények elöl, beállítások együtt
+#### P2-8. Profil: eredmények elöl, beállítások együtt (kész)
 - **Probléma:** a statisztika 2 képernyővel lejjebb van.
 - **Érintett oldal / komponens:** `/profile` / `ProfilePage`, `ThemeCard`, `DataCard`
 - **Megoldás:** a 10.11. fejezet.
@@ -1123,6 +1123,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** nincs, a régi `?tab=` címek maradnak
 - **Fájlok:** `account/Profile.tsx`, `account/Stats.tsx`, `components/MeSwitches.tsx`
 - **Fő lépések:** 1. fülek; 2. áthelyezés; 3. üres statisztika szövege.
+- **Megvalósítva:** a fejlécben a kép és a név, alatta az „Eredményeim” (statisztika, ranglista), a „Beállítások” (név, kép, értesítések, nyelv, megjelenés) és az „Adataid” fül. A régi `?tab=look` cím a Beállításokat nyitja. A kapcsolók mellett megjelenik, hogy „Mentve.”
 
 #### P2-9. Hasznos üres állapotok
 - **Probléma:** egysoros szürke szövegek teendő nélkül. Az élő kezdőlap is ilyen.

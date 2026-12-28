@@ -36,7 +36,7 @@ async function withPush(page: Page) {
 test('notifications are turned on and off on the profile, and off at logging out', async ({ as }) => {
   const page = await as('user');
   await withPush(page);
-  await page.goto('/#/profile');
+  await page.goto('/#/profile?tab=settings');
   const on = page.getByRole('button', { name: 'Bekapcsolás ezen az eszközön' });
   const off = page.getByRole('button', { name: 'Kikapcsolás ezen az eszközön' });
   const told = page.waitForRequest((r) => r.url().endsWith('/api/me/push') && r.method() === 'POST');

@@ -191,6 +191,8 @@ export const nl: Record<BaseKey, string> = {
   rules_new_version: 'De regels zijn gewijzigd – accepteer ze opnieuw.',
 
   profile_title: 'Profiel',
+  profile_results: 'Resultaten',
+  profile_settings: 'Instellingen',
   profile_lang: 'Taal',
   profile_saved: 'Opgeslagen.',
 
@@ -745,6 +747,7 @@ export const nl: Record<BaseKey, string> = {
   st_locations: 'Locaties',
   st_podiums: 'Podiumplaatsen',
   st_empty: 'Nog geen spellen in deze periode.',
+  st_first: 'Na je eerste spel zie je hier je resultaten.',
   st_find_table: 'Zoek een tafel',
   st_last_played: 'Laatst gespeeld: {date}',
   st_games_title: 'Toernooiwedstrijden',

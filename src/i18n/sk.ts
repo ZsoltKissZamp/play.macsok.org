@@ -191,6 +191,8 @@ export const sk: Record<BaseKey, string> = {
   rules_new_version: 'Pravidlá sa zmenili – prijmi ich prosím znova.',
 
   profile_title: 'Profil',
+  profile_results: 'Výsledky',
+  profile_settings: 'Nastavenia',
   profile_lang: 'Jazyk',
   profile_saved: 'Uložené.',
 
@@ -745,6 +747,7 @@ export const sk: Record<BaseKey, string> = {
   st_locations: 'Miesta',
   st_podiums: 'Stupne víťazov',
   st_empty: 'V tomto období si ešte nehral/a.',
+  st_first: 'Po prvej hre tu uvidíš svoje výsledky.',
   st_find_table: 'Nájsť stôl',
   st_last_played: 'Naposledy hrané: {date}',
   st_games_title: 'Turnajové zápasy',
