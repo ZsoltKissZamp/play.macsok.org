@@ -5,6 +5,7 @@ import type { TableRes } from '../../../../shared/api';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, TableDetails } from '../../components';
+import { EnterButtons } from '../../components/Enter';
 import { PageError } from '../../components/NotFound';
 import { fmtTime, lockKey } from '../../lib/format';
 import { useAction, useMe, useNow, usePageTitle, usePoll } from '../../lib/hooks';
@@ -116,9 +117,8 @@ export function TablePage() {
       ) : !user ? (
         <Card>
           <Status res={res.data} />
-          <Link className="btn btn-primary btn-big" to={`/login?next=${encodeURIComponent(path)}`}>
-            {t('t_login_to_book')}
-          </Link>
+          <p>{t('t_login_to_book')}</p>
+          <EnterButtons next={path} goal={table.name} />
         </Card>
       ) : !user.verified ? (
         <Card className="card-accent">

@@ -1,8 +1,8 @@
 // The visitor's part of the event page: interest, sign-up, check-in, the partner.
-import { Link } from 'react-router-dom';
 import type { PlayEventView } from '../../../../shared/api';
 import { useT } from '../../../i18n';
 import { Card } from '../../components';
+import { EnterButtons } from '../../components/Enter';
 
 export type Send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
 
@@ -18,9 +18,7 @@ export function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEv
         {ev.interested && ev.interested.length > 0 && <span className="muted small"> · {ev.interested.join(', ')}</span>}
       </p>
       {!loggedIn ? (
-        <Link className="btn btn-primary btn-big" to={`/login?next=${encodeURIComponent(loginPath)}`}>
-          {t('auth_login')}
-        </Link>
+        <EnterButtons next={loginPath} goal={ev.name} />
       ) : ev.myInterest ? (
         <>
           <div className="alert alert-ok">★ {t('ev_interested_yes')}</div>
@@ -63,11 +61,7 @@ export function Signup({
     return (
       <Card className="card-accent">
         <p>{ev.registrationOpen ? t('ev_login_to_join') : t('ev_reg_closed')}</p>
-        {ev.registrationOpen && (
-          <Link className="btn btn-primary btn-big" to={`/login?next=${encodeURIComponent(loginPath)}`}>
-            {t('auth_login')}
-          </Link>
-        )}
+        {ev.registrationOpen && <EnterButtons next={loginPath} goal={ev.name} />}
       </Card>
     );
   if (mine?.status === 'invited')

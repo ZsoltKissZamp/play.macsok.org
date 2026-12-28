@@ -99,7 +99,11 @@ export function noticeSeen(): boolean {
   }
 }
 
-/** Once per browser (and again when it changes): what the app is, what it keeps, where to read more. */
+/**
+ * Once per browser (and again when it changes): what the app is, what it keeps, where to read more.
+ * A strip at the bottom that takes nobody's focus: the page can be used beside it, and all of it
+ * can be scrolled above it.
+ */
 export function FirstVisitNotice() {
   const t = useT();
   const [open, setOpen] = useState(() => !noticeSeen());
@@ -113,20 +117,21 @@ export function FirstVisitNotice() {
     setOpen(false);
   };
   return (
-    <div className="notice no-print" role="dialog" aria-labelledby="notice-title">
+    <section className="notice no-print" aria-labelledby="notice-title">
       <div className="notice-box">
-        <strong id="notice-title">{t('notice_title')}</strong>
-        <p>{t('notice_text', { age: MIN_AGE })}</p>
+        <p>
+          <strong id="notice-title">{t('notice_title')}</strong> {t('notice_text', { age: MIN_AGE })}
+        </p>
         <div className="row">
           <span className="row notice-links" onClick={close}>
             <LegalLinks />
           </span>
-          <button className="btn btn-primary" onClick={close} autoFocus>
+          <button className="btn btn-sm" onClick={close}>
             {t('notice_ok')}
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 

@@ -143,10 +143,12 @@ describe('API: accounts', () => {
     // Refused: a forged state, an address Google did not check, a token for another app, a foreign next.
     const fail = '/#/login?error=err_google';
     expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu' }, '/', (q) => q.replace(/state=[^&]+/, 'state=forged'))).toBe(fail);
-    expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu', email_verified: false })).toBe(fail);
+    expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu', email_verified: false }, '/t/abc')).toBe(`${fail}&next=%2Ft%2Fabc`); // the login still knows the table
     expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu', aud: 'someone-else' })).toBe(fail);
     expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu', nonce: 'replayed' })).toBe(fail);
     expect(await viaGoogle(s.client(), { sub: 'g-y', email: 'y@x.hu' }, '//evil.example')).toBe('/#/');
+    // Cancelled there.
+    expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu' }, '/t/abc', (q) => q.replace(/state=.*/, 'error=access_denied'))).toBe('/#/login?next=%2Ft%2Fabc');
     // Without the cookie of the start (another browser): refused.
     expect((await s.client()('GET', '/api/auth/google/callback?code=c&state=s')).headers.get('location')).toBe(fail);
     // Cancelled at Google: back to the login, no error.

@@ -3,7 +3,7 @@
 - **Alkalmazás:** https://play.macsok.org
 - **Vizsgált forráskód:** `06fe9fc` (main ág)
 - **Dátum:** 2026. december 28.
-- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők, valamint a P1-1, P1-2, P1-4, P1-5, P1-6, P1-8, P1-9, P1-10 és P1-13 elkészült, a többi még hátravan. A dokumentum elemző része az átalakítás előtti állapotot írja le.
+- **Állapot:** a terv 2026. december 28-án jóváhagyva. A P0 teendők, valamint a P1-1, P1-2, P1-3, P1-4, P1-5, P1-6, P1-8, P1-9, P1-10 és P1-13 elkészült, a többi még hátravan. A dokumentum elemző része az átalakítás előtti állapotot írja le.
 
 ## Hogyan olvasd ezt a dokumentumot
 
@@ -915,7 +915,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `location/Location.tsx`, `location/staff.tsx`
 - **Fő lépések:** 1. sorrend; 2. magyarázó sor; 3. E2E tesztek és belső linkek átnézése.
 
-#### P1-3. Regisztráció közvetlenül a QR-kódból
+#### P1-3. Regisztráció közvetlenül a QR-kódból (kész)
 - **Probléma:** U1, N8
 - **Érintett oldal:** `/t/:qr`, `/login`, `/register`, `/e/:id`
 - **Érintett komponens:** `TablePage`, `LoginPage`, `RegisterPage`, `Signup`, `FirstVisitNotice`

@@ -53,11 +53,27 @@
 .legal ul { padding-left: 20px; margin: 4px 0; }
 mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border-radius: 4px; padding: 0 3px; }
 .legal-checks .rule { align-items: center; font-size: 14px; padding: 8px; }
-.notice { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 12px; display: flex; justify-content: center; pointer-events: none; }
-.notice-box { pointer-events: auto; max-width: 640px; width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 24px rgba(0, 0, 0, .25); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
-.notice-box p { margin: 0; font-size: 14px; }
-.notice-box .row { justify-content: space-between; }
-.notice-links { gap: 14px; font-size: 14px; }
+.notice { position: sticky; bottom: 0; z-index: 50; background: var(--card); color: var(--text); border-top: 1px solid var(--line-strong); box-shadow: 0 -2px 12px rgba(0, 0, 0, .12); }
+.notice-box { max-width: 1100px; margin: 0 auto; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.notice-box p { margin: 0; font-size: 13px; line-height: 1.4; flex: 1 1 320px; }
+.notice-box > .row { justify-content: space-between; flex-wrap: nowrap; gap: 16px; flex: 1 1 auto; min-width: 0; }
+.notice-links { min-width: 0; gap: 0 14px; font-size: 13px; }
+/* At the bottom of the window on a short page too. */
+#root:has(> .notice) { display: flex; flex-direction: column; min-height: 100dvh; }
+#root:has(> .notice) > :is(.main, .foot) { width: 100%; }
+#root > .notice { margin-top: auto; }
+/* What the keyboard goes to is not left behind it. */
+html:has(.notice) { scroll-padding-bottom: 150px; }
+
+/* ---------- the two ways in: new here, or with an account ---------- */
+.enter { display: flex; flex-wrap: wrap; gap: 10px; }
+.enter .btn { flex: 1 1 200px; justify-content: center; text-align: center; }
+.enter-switch { display: flex; border-bottom: 1px solid var(--line); }
+.enter-switch a { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 8px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--muted); font-size: 18px; font-weight: 650; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+@media (max-width: 360px) { .enter-switch a { font-size: 16px; } }
+.enter-switch a:hover { color: var(--text); }
+.enter-switch a[aria-current] { color: var(--accent); border-bottom-color: var(--accent); }
+.enter-switch a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 8px; }
 
 /* ---------- "add to home screen" on iOS ---------- */
 .install-hint { gap: 6px; }

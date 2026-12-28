@@ -1,6 +1,7 @@
 // A location's page: who is coming, its events and its tables, in tabs; for those who work it, the
 // bar's controls and the setup's tabs too (staff.tsx).
 import { staffPages } from '../../../app/lazyPages';
+import { EnterButtons } from '../../components/Enter';
 import { BarAlert, HoursCard } from '../../components/Hours';
 import { ScanTableButton } from '../../components/ScanTable';
 import { type Tab, Tabs } from '../../components/Tabs';
@@ -119,9 +120,7 @@ export function LocationPage() {
           {!me?.user ? (
             <Card>
               <p className="muted">{t('loc_intents_login')}</p>
-              <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent(`/l/${locKey(id)}?tab=intents`)}`}>
-                {t('auth_login')}
-              </Link>
+              <EnterButtons next={`/l/${locKey(id)}?tab=intents`} goal={loc.name} />
             </Card>
           ) : (
           <Card>

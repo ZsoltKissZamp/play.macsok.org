@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Card, ErrorBox } from '../../components';
+import { enterPath, type EnterState } from '../../components/Enter';
 import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { forgetReturn, insidePath, keepReturn, readReturn } from '../../../app/afterVerify';
 import { signupSource } from '../../../app/source';
@@ -46,12 +47,41 @@ function useNext() {
   return insidePath(next) ? next : '/';
 }
 
+/** What the page before told: where they go on to, and the email typed on the other form. */
+function useEnterState(): EnterState {
+  const s = (useLocation().state ?? {}) as Record<keyof EnterState, unknown>;
+  const text = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
+  return { goal: text(s.goal), email: text(s.email) };
+}
+
+/** Above both forms: one or the other (the email typed goes along), and what comes after it. */
+function EnterHead({ page, next, goal, email }: { page: 'login' | 'register'; next: string; goal?: string; email: string }) {
+  const t = useT();
+  const state: EnterState = { goal, email };
+  const way = (to: 'login' | 'register') => (
+    <Link to={enterPath(to, next)} state={state} replace aria-current={to === page ? 'page' : undefined}>
+      {t(`auth_${to}`)}
+    </Link>
+  );
+  return (
+    <>
+      <h1 className="sr-only">{t(`auth_${page}`)}</h1>
+      <nav className="enter-switch" aria-label={`${t('auth_login')} / ${t('auth_register')}`}>
+        {way('login')}
+        {way('register')}
+      </nav>
+      {goal && <p className="muted">{t('auth_then', { name: goal })}</p>}
+    </>
+  );
+}
+
 export function LoginPage() {
   const t = useT();
   usePageTitle(t('auth_login'));
   const nav = useNavigate();
   const next = useNext();
-  const [email, setEmail] = useState('');
+  const from = useEnterState();
+  const [email, setEmail] = useState(from.email ?? '');
   const [password, setPassword] = useState('');
   const act = useAction();
   const submit = (e: FormEvent) => {
@@ -60,7 +90,7 @@ export function LoginPage() {
   };
   return (
     <Card className="narrow">
-      <h1>{t('auth_login')}</h1>
+      <EnterHead page="login" next={next} goal={from.goal} email={email} />
       <GoogleLogin next={next} />
       <form className="stack" onSubmit={submit}>
         <label>
@@ -77,9 +107,6 @@ export function LoginPage() {
         </button>
       </form>
       <p>
-        {t('auth_no_account')} <Link className="link-line" to={`/register?next=${encodeURIComponent(next)}`}>{t('auth_register')}</Link>
-      </p>
-      <p>
         <Link className="link-line" to="/forgot">{t('auth_forgot')}</Link>
       </p>
     </Card>
@@ -91,8 +118,9 @@ export function RegisterPage() {
   usePageTitle(t('auth_register'));
   const nav = useNavigate();
   const next = useNext();
+  const from = useEnterState();
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(from.email ?? '');
   const [password, setPassword] = useState('');
   const [legal, setLegal] = useState(NO_CHOICE);
   const act = useAction();
@@ -102,13 +130,13 @@ export function RegisterPage() {
       .run(() => api('POST', '/auth/register', { name, email, password, lang: t.lang, source: signupSource(), acceptTerms: legal.terms && legal.privacy, ageOk: legal.age }))
       .then((r) => {
         if (!r) return;
-        keepReturn({ path: next });
+        keepReturn({ path: next, name: from.goal });
         nav(next, { replace: true }); // the rules gate comes first
       });
   };
   return (
     <Card className="narrow">
-      <h1>{t('auth_register')}</h1>
+      <EnterHead page="register" next={next} goal={from.goal} email={email} />
       <GoogleLogin next={next} />
       <form className="stack" onSubmit={submit}>
         <label>
@@ -131,9 +159,6 @@ export function RegisterPage() {
           {t('auth_register')}
         </button>
       </form>
-      <p>
-        {t('auth_have_account')} <Link className="link-line" to={`/login?next=${encodeURIComponent(next)}`}>{t('auth_login')}</Link>
-      </p>
     </Card>
   );
 }

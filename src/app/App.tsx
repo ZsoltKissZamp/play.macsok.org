@@ -18,6 +18,7 @@ import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../u
 import { OldArchiveLink, MyEventsPage, EventPage, EventPosterPage } from '../ui/pages/event';
 import { HomePage } from '../ui/pages/Home';
 import { LocationPage } from '../ui/pages/location/Location';
+import { enterPath } from '../ui/components/Enter';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from '../ui/pages/info/Legal';
 import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
@@ -91,7 +92,9 @@ function Header() {
   const user = me?.user;
   // No menu for locations, their bars and setup, nor the admins' parts: those are tabs of the home
   // page (the icon) and of a location's page, for who may see them.
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // Logging in leads back to the page one is on.
+  const next = /^\/(login|register|forgot|reset|verify)$/.test(pathname) ? (new URLSearchParams(search).get('next') ?? '/') : pathname + search;
   // Straight to their only event ahead, or a choice. What goes on now is in the strip below.
   const myEvents = me?.myEvents ?? [];
   const only = myEvents.length === 1 ? `/e/${myEvents[0]}` : null;
@@ -115,7 +118,7 @@ function Header() {
               {user.name}
             </NavLink>
           ) : (
-            <NavLink to="/login">{t('nav_login')}</NavLink>
+            <NavLink to={enterPath('login', next)}>{t('nav_login')}</NavLink>
           )}
         </nav>
       </div>

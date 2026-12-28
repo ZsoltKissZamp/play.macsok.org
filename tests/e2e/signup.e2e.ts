@@ -47,7 +47,8 @@ test('a full event: the waiting list, and up from it when somebody leaves', asyn
   await guest.goto(`/#/e/${id}`);
   await expect(guest.locator('main')).toContainText('A jelentkezéshez lépj be');
   await expect(guest.locator('main')).not.toContainText('Pultos');
-  await expect(guest.locator('main').getByRole('link', { name: 'Belépés' })).toHaveAttribute('href', new RegExp(`next=${encodeURIComponent(`/e/${id}`)}`));
+  for (const [name, page] of [['Új vagyok, regisztrálok', 'register'], ['Van fiókom', 'login']] as const)
+    await expect(guest.locator('main').getByRole('link', { name })).toHaveAttribute('href', `#/${page}?next=${encodeURIComponent(`/e/${id}`)}`);
 });
 
 test('doubles: the two name each other', async ({ as }) => {
