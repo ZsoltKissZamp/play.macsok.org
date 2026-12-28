@@ -1,8 +1,8 @@
 // The page a table's QR code opens: the most used screen of the app.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { TableRes } from '../../../../shared/api';
-import { api } from '../../../api';
+import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, TableDetails } from '../../components';
 import { fmtTime, lockKey } from '../../lib/format';
@@ -12,6 +12,7 @@ import { BookFlow, MyBooking, PendingTicket } from './booking';
 import { FaultPhoto } from './FaultPhoto';
 import { GameCard, GameStarter } from './game';
 import { QueueBox, Status } from './queue';
+import { VerifyFirst } from './VerifyFirst';
 
 export function TablePage() {
   const t = useT();
@@ -33,6 +34,16 @@ export function TablePage() {
       void api('GET', '/me');
       return r;
     });
+
+  // The bar approved, the queue moved…: the strip on the other pages must not say the old state.
+  const own = res.data && JSON.stringify([res.data.table.mine?.endsAt, !!res.data.table.mine?.pending, res.data.table.mine?.ball, res.data.table.myQueue]);
+  const seen = useRef(own);
+  useEffect(() => {
+    if (own === seen.current) return;
+    const first = seen.current === null;
+    seen.current = own;
+    if (!first && me?.user) void refreshMe().catch(() => undefined);
+  }, [own, me?.user]);
 
   if (res.error === 'err_not_found') return <div className="alert alert-danger">{t('t_not_found')}</div>;
   if (res.error && !res.data) return <ErrorBox error={res.error} />;
@@ -107,6 +118,11 @@ export function TablePage() {
           <Link className="btn btn-primary btn-big" to={`/login?next=${encodeURIComponent(path)}`}>
             {t('t_login_to_book')}
           </Link>
+        </Card>
+      ) : !user.verified ? (
+        <Card className="card-accent">
+          <Status res={res.data} />
+          <VerifyFirst email={user.email} path={path} name={table.name} />
         </Card>
       ) : table.state === 'free' || table.myQueue?.offered ? (
         <Card className="card-accent">

@@ -1,6 +1,6 @@
 // An account from signing up to deleting it, with the links in the emails; feedback with a picture.
 import { readFileSync } from 'node:fs';
-import { call, expect, mailedLink, newPerson, sayYes, SLUG, test } from './fixtures';
+import { call, expect, mailedLink, newPerson, sayYes, seedTable, SLUG, test } from './fixtures';
 
 test('signing up: what must be accepted, the link in the email, once', async ({ as }) => {
   const page = await as('guest');
@@ -33,10 +33,32 @@ test('signing up: what must be accepted, the link in the email, once', async ({ 
   await expect(main.locator('.alert-warn').getByRole('button')).toHaveCount(0);
   await page.goto(first);
   await expect(main).toContainText('Az e-mail-címed megerősítve.');
+  await expect(main.getByRole('link', { name: 'Folytatás' })).toHaveAttribute('href', `#/l/${SLUG}`);
   await main.getByRole('link', { name: 'Helyszínek' }).click();
   await expect(main.locator('.alert-warn')).toHaveCount(0);
   await page.goto('/?verify=rossz');
   await expect(main.locator('.alert-danger')).toHaveText('A link lejárt vagy már felhasználták.');
+});
+
+test('from the table’s QR code: the email first, then back to the table', async ({ as }) => {
+  const admin = await as('admin');
+  const table = await seedTable(admin, 'dev-t2');
+  const page = await as('guest');
+  const main = page.locator('main');
+  const email = await newPerson(page, 'Bori');
+  await page.goto(`/#/t/${table.qrToken}`);
+  // No questions that would lead nowhere, and it is said once.
+  await expect(main).toContainText('erősítsd meg az e-mail-címed');
+  await expect(main).toContainText(email);
+  await expect(main.getByRole('button', { name: 'Igen, rendben van' })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Újraküldés' })).toHaveCount(1);
+  await main.getByRole('button', { name: 'Megerősítettem' }).click();
+  await expect(main).toContainText('Még nem látjuk a megerősítést.');
+
+  await page.goto(await mailedLink(email, 'verify'));
+  await main.getByRole('link', { name: `Vissza ide: ${table.name}` }).click();
+  await expect(main.locator('h1')).toHaveText(table.name);
+  await expect(main.getByRole('button', { name: 'Igen, rendben van' })).toBeVisible();
 });
 
 test('a forgotten password: a new one with the link, which works once', async ({ as }) => {

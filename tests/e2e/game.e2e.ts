@@ -162,14 +162,27 @@ test('the queue: in, still here, out; then one’s turn, and the request withdra
   await player.getByRole('button', { name: 'Még itt vagyok' }).click();
   // The home page leads back to the table.
   await player.goto('/#/');
-  await player.locator(`main a[href$="/t/${table.qrToken}"]`).first().click();
+  // Another test's tournament may be running: then the queue is behind the button.
+  const strip = player.locator('header .strip-queue, header .strip-offer');
+  const more = player.locator('header .strip-more');
+  await expect(player.locator('header .strip').first()).toBeVisible();
+  if (await more.count()) await more.click();
+  await expect(strip).toContainText('Sorban állsz: 1. vagy');
+  await strip.getByRole('link').click();
+  await expect(strip).toHaveCount(0); // the page itself says it
   await player.getByRole('button', { name: 'Kilépek a sorból' }).click();
   await player.getByRole('button', { name: 'Beállok a sorba' }).click();
   await expect(player.locator('main')).toContainText('Sorban állsz: 1. vagy');
 
+  // Looking at something else when the turn comes: the strip says it there too.
+  await player.goto('/#/?tab=events');
+  await expect(strip).toContainText('Sorban állsz');
   const asked = sayYes(owner);
   await owner.getByRole('button', { name: 'Befejezem' }).click();
-  expect(asked).toEqual(['Biztosan befejezed? Az asztal azonnal szabad lesz.']);
+  expect(asked).toEqual(['Biztosan befejezed? Az asztal azonnal szabad lesz. Vidd vissza a labdát a pulthoz!']);
+  await expect(owner.locator('header .strip-ball')).toContainText('Vidd vissza a labdát a pulthoz!');
+  await expect(strip).toContainText(/Te jössz!.*[0-2]:\d\d/, { timeout: 12_000 });
+  await strip.getByRole('link').click();
   await expect(owner.locator('main')).toContainText('Az asztal a sorban állónak van felajánlva');
   await expect(player.locator('main')).toContainText('Te jössz!');
   await player.getByRole('button', { name: 'Igen, rendben van' }).click();
@@ -180,4 +193,5 @@ test('the queue: in, still here, out; then one’s turn, and the request withdra
   await expect(player.locator('main')).toContainText('Az asztal szabad');
   const { ballsOut } = await (await admin.request.get('/api/bar/dev-klub')).json();
   for (const b of ballsOut) await admin.request.post(`/api/bar/dev-klub/bookings/${b.bookingId}/ball`, { data: { ball: 'back' } });
+  await expect(owner.locator('header .strip-ball')).toHaveCount(0, { timeout: 12_000 });
 });

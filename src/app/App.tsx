@@ -1,16 +1,19 @@
 import { AtLocation } from '../ui/lib/where';
-import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import type { MeRes } from '../../shared/api';
 import { TERMS_VERSION } from '../../shared/account/legal';
 import { RULES_VERSION } from '../../shared/types';
-import { api, refreshMe } from '../api';
-import { LANGS, setLang, useT, type Key, type Lang } from '../i18n';
+import { api, getMe, refreshMe, serverNow } from '../api';
+import { LANGS, setLang, useT, type Lang } from '../i18n';
 import { Avatar, Loading } from '../ui/components';
 import { pages, staffPages } from './lazyPages';
 import { keepPush } from './push';
-import { useAction, useMe } from '../ui/lib/hooks';
+import { meDelay } from './status';
+import { StatusStrip } from './StatusStrip';
+import { pollDelay, useAction, useMe } from '../ui/lib/hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../ui/pages/account/Auth';
-import { OldArchiveLink, MyEventsPage, NOW_KEYS, nowPath, EventPage, EventPosterPage } from '../ui/pages/event';
+import { OldArchiveLink, MyEventsPage, EventPage, EventPosterPage } from '../ui/pages/event';
 import { HomePage } from '../ui/pages/Home';
 import { LocationPage } from '../ui/pages/location/Location';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from '../ui/pages/info/Legal';
@@ -86,48 +89,79 @@ function Header() {
   // No menu for locations, their bars and setup, nor the admins' parts: those are tabs of the home
   // page (the icon) and of a location's page, for who may see them.
   const { pathname } = useLocation();
-  // First what they are playing in now, else the events ahead: straight to the only one, or a choice.
-  const myNow = me?.myNow ?? [];
+  // Straight to their only event ahead, or a choice. What goes on now is in the strip below.
   const myEvents = me?.myEvents ?? [];
-  const mine: Array<{ to: string; label: Key }> = myNow.length
-    ? myNow.map((x) => ({ to: nowPath(x), label: NOW_KEYS[x.kind] }))
-    : myEvents.map((id) => ({ to: `/e/${id}`, label: 'nav_my_event' }));
-  const onMine = mine.some((x) => pathname === x.to || pathname.startsWith(`${x.to}/`));
-  // An organizer may add or remove them, tournaments start, bookings end: looked up again now and then.
-  const userId = user?.id;
-  useEffect(() => {
-    if (!userId) return;
-    void keepPush(userId).catch(() => undefined);
-    const refresh = () => void (document.visibilityState === 'visible' && refreshMe().catch(() => undefined));
-    const timer = setInterval(refresh, 60_000);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, [userId]);
+  const only = myEvents.length === 1 ? `/e/${myEvents[0]}` : null;
+  const onMine = !!only && pathname.startsWith(`${only}/`);
+  useFreshMe(user?.id, me);
   return (
-    <header className="top no-print">
-      <Link to="/" className="brand" aria-label={t('app_name')} title={t('app_name')}>
-        <BrandIcon />
-      </Link>
-      <nav>
-        {mine.length > 0 && (
-          <NavLink to={mine.length === 1 ? mine[0].to : '/my-events'} className={({ isActive }) => (isActive || onMine ? 'active' : undefined)}>
-            {t(mine.length === 1 ? mine[0].label : myNow.length ? 'nav_my_now' : 'nav_my_events')}
-          </NavLink>
-        )}
-        {user ? (
-          <NavLink to="/profile" className="nav-me" title={t('nav_profile_of', { name: user.name })} aria-label={t('nav_profile_of', { name: user.name })}>
-            {user.avatarId && <Avatar id={user.avatarId} name={user.name} size={24} />}
-            {user.name}
-          </NavLink>
-        ) : (
-          <NavLink to="/login">{t('nav_login')}</NavLink>
-        )}
-      </nav>
+    <header className="top-bar no-print">
+      <div className="top">
+        <Link to="/" className="brand" aria-label={t('app_name')} title={t('app_name')}>
+          <BrandIcon />
+        </Link>
+        <nav>
+          {myEvents.length > 0 && (
+            <NavLink to={only ?? '/my-events'} className={({ isActive }) => (isActive || onMine ? 'active' : undefined)}>
+              {t(only ? 'nav_my_event' : 'nav_my_events')}
+            </NavLink>
+          )}
+          {user ? (
+            <NavLink to="/profile" className="nav-me" title={t('nav_profile_of', { name: user.name })} aria-label={t('nav_profile_of', { name: user.name })}>
+              {user.avatarId && <Avatar id={user.avatarId} name={user.name} size={24} />}
+              {user.name}
+            </NavLink>
+          ) : (
+            <NavLink to="/login">{t('nav_login')}</NavLink>
+          )}
+        </nav>
+      </div>
+      <StatusStrip />
     </header>
   );
+}
+
+/**
+ * Who is logged in and what goes on with them: looked up again on every page they go to, when the
+ * app is looked at again, and now and then (the bar approves, a table frees up, a tournament starts).
+ */
+function useFreshMe(userId: string | undefined, me: MeRes | null) {
+  const { pathname } = useLocation();
+  const last = useRef(pathname);
+  useEffect(() => {
+    if (last.current === pathname) return;
+    last.current = pathname;
+    if (userId) void refreshMe().catch(() => undefined);
+  }, [pathname, userId]);
+  // Changes the moment the user begins to wait for somebody: not only after the long pause.
+  const delay = meDelay(me, serverNow());
+  useEffect(() => {
+    if (!userId) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let over = false;
+    let failures = 0;
+    const look = async () => {
+      if (document.visibilityState !== 'visible') return;
+      await refreshMe().then(
+        () => (failures = 0),
+        () => failures++,
+      );
+    };
+    const wait = () => {
+      timer = setTimeout(() => void look().then(() => void (over || wait())), pollDelay(Math.min(delay, meDelay(getMe(), serverNow())), failures));
+    };
+    wait();
+    const now = () => void look();
+    document.addEventListener('visibilitychange', now);
+    return () => {
+      over = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', now);
+    };
+  }, [userId, delay]);
+  useEffect(() => {
+    if (userId) void keepPush(userId).catch(() => undefined);
+  }, [userId]);
 }
 
 /**
@@ -204,12 +238,14 @@ function Banners() {
   const me = useMe();
   const { busy, run } = useAction();
   const [sent, setSent] = useState(false);
+  const { pathname } = useLocation();
   const user = me?.user;
   if (!user) return null;
   return (
     <div className="no-print">
       {user.banned && <div className="alert alert-danger">{t('banned_banner')}</div>}
-      {!user.verified && (
+      {/* The table's page says it itself, in the place of the booking. */}
+      {!user.verified && !pathname.startsWith('/t/') && (
         <div className="alert alert-warn row">
           <span>{t('verify_banner', { email: user.email })}</span>
           {sent ? (

@@ -171,6 +171,7 @@ const ro: LegalSource = ({ op, minAge, retentionYears }) => {
             'Cookie-ul „play_s”: te menține autentificat (180 de zile).',
             'Cookie-ul „play_g”: în timpul autentificării cu Google, cel mult 10 minute.',
             'Stocare locală: limba aleasă, aspectul, de unde ai deschis prima dată aplicația (pentru înregistrare), cui îi sunt destinate notificările pe acest dispozitiv și faptul că ai închis mesajul de bun venit și sfatul despre ecranul principal.',
+            'Stocare locală, cel mult o zi: pagina pe care erai când ți-am cerut să confirmi adresa de e-mail, ca să te ducem apoi înapoi acolo.',
             'Fără analiză, fără reclame, fără urmărire de către terți.',
           ],
         },

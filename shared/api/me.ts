@@ -1,11 +1,13 @@
 // The user's own state.
-import type { BallState, CustomSport, Id, IntentMinutes, Role, Theme } from '../types';
+import type { BallState, CustomSport, Id, IntentMinutes, Role, Sport, Theme } from '../types';
 
 export interface Activity {
   /** The running booking, or the request waiting for the bar (pending). */
   booking?: { locationId: Id; locationName: string; tableName: string; qrToken: string; endsAt: number; ball: BallState; pending: boolean };
-  queue?: { locationId: Id; locationName: string; tableName: string; qrToken: string; position: number; offered: boolean };
+  queue?: { locationId: Id; locationName: string; tableName: string; qrToken: string; position: number; offered: boolean; /** Offered: until then. */ offerUntil?: number };
   intent?: { locationId: Id; locationName: string; id: Id; at: number; minutes: IntentMinutes };
+  /** A booking is over and its ball (or equipment) is still out, within the grace time. */
+  ballDue?: { locationName: string; tableName: string; sport: Sport };
   /** Balls the user has not brought back, past the grace time: no new booking until settled. */
   overdueBalls: number;
 }

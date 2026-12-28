@@ -13,6 +13,10 @@ test('a booking from the QR code to the returned ball', async ({ as }) => {
   await player.getByRole('button', { name: 'Igen, rendben van' }).click();
   await player.getByRole('button', { name: /^Foglalás:/ }).first().click();
   await expect(player.locator('.ticket-pending')).toBeVisible();
+  // On the other pages the strip says how it stands, there too as soon as the bar approves.
+  const elsewhere = await player.context().newPage();
+  await elsewhere.goto('/#/');
+  await expect(elsewhere.locator('header .strip')).toContainText('jóváhagyásra vár a pultnál');
   const code = (await player.locator('.ticket-code').innerText()).match(/\d{4}/)![0];
 
   const bar = await as('pult');
@@ -27,6 +31,8 @@ test('a booking from the QR code to the returned ball', async ({ as }) => {
   await expect(bar.locator('.modal')).toHaveCount(0);
 
   await expect(player.locator('.ticket-ball')).toContainText('Játékos');
+  await expect(elsewhere.locator('header .strip-running')).toContainText(table.name, { timeout: 12_000 });
+  await elsewhere.close();
 
   // Somebody else sees it taken.
   const other = await as('user');

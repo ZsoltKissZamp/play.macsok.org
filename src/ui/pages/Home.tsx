@@ -113,30 +113,8 @@ export function HomePage() {
 
   return (
     <div className="stack">
+      <h1 className="sr-only">{t('app_name')}</h1>
       <InstallHint />
-      {act?.booking && (
-        <Card className="card-accent">
-          <h2>{t('home_my_booking')}</h2>
-          <p>
-            {act.booking.locationName} · <b>{act.booking.tableName}</b> ·{' '}
-            {act.booking.pending ? t('home_pending') : t('until', { time: fmtTime(t, act.booking.endsAt) })}
-          </p>
-          <Link className="btn btn-primary" to={`/t/${act.booking.qrToken}`}>
-            {t('home_open_table')}
-          </Link>
-        </Card>
-      )}
-      {act?.queue && (
-        <Card className="card-accent">
-          <h2>{t('home_my_queue')}</h2>
-          <p>
-            {act.queue.locationName} · <b>{act.queue.tableName}</b> · {t('t_queue_pos', { n: act.queue.position })}
-          </p>
-          <Link className="btn btn-primary" to={`/t/${act.queue.qrToken}`}>
-            {t('home_open_table')}
-          </Link>
-        </Card>
-      )}
       {act?.intent && (
         <Card>
           <h2>{t('home_my_intent')}</h2>

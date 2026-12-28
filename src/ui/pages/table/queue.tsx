@@ -34,6 +34,7 @@ export function QueueBox({ res, busy, onAction }: { res: TableRes; busy: boolean
     return (
       <div className="stack">
         <div className="alert alert-ok big-text">{t('t_queue_pos', { n: q.position })}</div>
+        <p className="muted small">{t('t_queue_hold', { n: res.location.settings.queueTtlMin })}</p>
         <PushOffer />
         <div className="row">
           <button className="btn" disabled={busy} onClick={() => onAction('POST', 'queue')}>

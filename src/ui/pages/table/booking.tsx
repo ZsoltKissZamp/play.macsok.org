@@ -158,7 +158,7 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
         <button
           className="btn btn-ghost"
           disabled={busy}
-          onClick={() => confirm(t('t_end_confirm')) && onAction('POST', 'end')}
+          onClick={() => confirm([t('t_end_confirm'), ...(mine.ball === 'out' ? [t(gearKey('ball_due', res.table.sport))] : [])].join(' ')) && onAction('POST', 'end')}
         >
           {t('t_end')}
         </button>

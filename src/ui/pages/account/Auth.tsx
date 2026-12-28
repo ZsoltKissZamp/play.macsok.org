@@ -4,6 +4,7 @@ import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Card, ErrorBox } from '../../components';
 import { useAction, useMe } from '../../lib/hooks';
+import { forgetReturn, insidePath, keepReturn, readReturn } from '../../../app/afterVerify';
 import { signupSource } from '../../../app/source';
 import { allChosen, LegalChecks, NO_CHOICE } from '../info/Legal';
 
@@ -42,7 +43,7 @@ function GoogleLogin({ next }: { next: string }) {
 function useNext() {
   const [q] = useSearchParams();
   const next = q.get('next') ?? '/';
-  return next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  return insidePath(next) ? next : '/';
 }
 
 export function LoginPage() {
@@ -97,7 +98,11 @@ export function RegisterPage() {
     e.preventDefault();
     void act
       .run(() => api('POST', '/auth/register', { name, email, password, lang: t.lang, source: signupSource(), acceptTerms: legal.terms && legal.privacy, ageOk: legal.age }))
-      .then((r) => r && nav(next, { replace: true })); // the rules gate comes first
+      .then((r) => {
+        if (!r) return;
+        keepReturn({ path: next });
+        nav(next, { replace: true }); // the rules gate comes first
+      });
   };
   return (
     <Card className="narrow">
@@ -200,6 +205,8 @@ export function VerifyPage() {
   const act = useAction();
   const [done, setDone] = useState(false);
   const once = useRef(false);
+  // The table (or another page) they were at when they were asked to confirm it.
+  const [back] = useState(() => readReturn());
   useEffect(() => {
     if (once.current) return;
     once.current = true;
@@ -208,6 +215,11 @@ export function VerifyPage() {
   return (
     <Card className="narrow">
       {done ? <h2>{t('auth_verified')}</h2> : act.error ? <ErrorBox error={act.error} /> : <p>{t('auth_verifying')}</p>}
+      {done && back && (
+        <Link className="btn btn-primary btn-big" to={back.path} onClick={forgetReturn}>
+          {back.name ? t('verify_back', { name: back.name }) : t('verify_go_on')}
+        </Link>
+      )}
       <Link to="/?tab=locations">{t('nav_locations')}</Link>
     </Card>
   );
