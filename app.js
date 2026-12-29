@@ -26033,7 +26033,7 @@ function signUpInterested(ev, users, now, barred) {
 
 // shared/events/hold.ts
 function holdOf(ev) {
-  if (ev.status !== "published" || !ev.tableIds.length) return null;
+  if (ev.booking || ev.status !== "published" || !ev.tableIds.length) return null;
   return { eventId: ev.id, name: ev.name, tableIds: ev.tableIds, from: ev.startsAt - ev.setupMin * MIN, until: ev.endsAt };
 }
 function applyHold(doc, ev) {
@@ -26044,6 +26044,12 @@ function checkHoldFree(doc, h) {
   for (const o of doc.eventHolds ?? [])
     if (o.eventId !== h.eventId && o.from < h.until && h.from < o.until && o.tableIds.some((t) => h.tableIds.includes(t)))
       throw new Fail("err_event_table_taken", 400, { name: o.name });
+}
+function wrongHolds(doc, events2, now) {
+  const byEvent = (holds) => new Map(holds.flatMap((h) => h && h.until > now ? [[h.eventId, JSON.stringify([h.name, h.tableIds, h.from, h.until])]] : []));
+  const should = byEvent(events2.map(holdOf));
+  const is = byEvent(doc.eventHolds ?? []);
+  return [.../* @__PURE__ */ new Set([...should.keys(), ...is.keys()])].filter((id) => should.get(id) !== is.get(id));
 }
 
 // shared/engine/util.ts
@@ -28022,6 +28028,7 @@ function approve(doc, bookingId, user, activity, now, code) {
   if (code !== void 0 && code !== b.confirmCode) fail("err_bad_confirm");
   checkTableOpen(doc, tableOf(doc, b.tableId), now);
   checkPlayer(user, activity, doc);
+  if (activity.booking && !activity.booking.pending) fail("err_booking_elsewhere", 409);
   checkBeforeEvent(doc, b.tableId, now + (b.minutes ?? 30) * MIN2, now);
   b.status = "active";
   b.approvedAt = now;
@@ -28032,6 +28039,10 @@ function approve(doc, bookingId, user, activity, now, code) {
   delete b.confirmToken;
   delete b.confirmCode;
   return b;
+}
+function takeBackApproval(doc, asked) {
+  const i = doc.bookings.findIndex((b) => b.id === asked.id && b.endedAt === void 0);
+  if (i >= 0) doc.bookings[i] = asked;
 }
 function reject(doc, bookingId, reason, note, by, now) {
   const b = openRequest(doc, bookingId, now);
@@ -28260,7 +28271,7 @@ function activityOf(docs, userId, now) {
         const t = tableOf(doc, b.tableId);
         a.ballDue = { locationName: doc.name, tableName: t.name, sport: sportOf(t) };
       }
-      if (isRunning(b, now) || isPending(b, now)) {
+      if (isRunning(b, now) || isPending(b, now) && !a.booking) {
         const t = tableOf(doc, b.tableId);
         a.booking = {
           locationId: doc.id,
@@ -43235,7 +43246,22 @@ function anonymizeEvent(ev, userId, oldName) {
 
 // server/app/context/chores.ts
 function chores(ctx) {
-  const { storage, now, log, mailEvent, ids: ids2, dropFeedback } = ctx;
+  const { storage, now, log, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables } = ctx;
+  async function fixHolds() {
+    const docs = await liveLocations();
+    const events2 = await storage.listPlayEvents();
+    for (const doc of docs)
+      for (const id of wrongHolds(doc, events2.filter((ev) => ev.locationId === doc.id), now())) {
+        const ev = await storage.getPlayEvent(id);
+        if (!ev) continue;
+        try {
+          await takeTables(ev);
+          await log({ kind: "event_change", locationId: doc.id, by: "system", data: { eventId: ev.id, name: ev.name, change: "holds" } });
+        } catch (e) {
+          console.error(`play: the tables of event ${ev.id}`, e);
+        }
+      }
+  }
   async function doChores() {
     const t = now();
     let reminded = 0;
@@ -43262,6 +43288,7 @@ function chores(ctx) {
         locals++;
       }
     for (const f of await storage.listFeedback({ limit: 1e5 })) if (f.createdAt < t - LOG_RETENTION_DAYS * DAY4) await dropFeedback(f);
+    await fixHolds();
     return { reminded, purged, locals };
   }
   let choresAt = 0;
@@ -43337,6 +43364,26 @@ function events(ctx) {
     }
   }
   const syncHold = (ev) => update(ev.locationId, (doc) => applyHold(doc, ev));
+  const takeTables = (ev) => update(ev.locationId, (doc) => {
+    const hold = holdOf(ev);
+    if (hold) checkHoldFree(doc, hold);
+    applyHold(doc, ev);
+  });
+  async function changeWithTables(old, change) {
+    const planned = structuredClone(old);
+    change(planned);
+    const holds = !!holdOf(planned);
+    if (holds) await takeTables(planned);
+    try {
+      const r = await changeEvent(old.id, change);
+      await syncHold(r.ev);
+      return r;
+    } catch (e) {
+      const stored = holds && await storage.getPlayEvent(old.id).catch(() => null);
+      if (stored) await syncHold(stored).catch(() => void 0);
+      throw e;
+    }
+  }
   async function current(x) {
     if (typeof x !== "string") return x;
     const ev = await storage.getPlayEvent(x) ?? fail("err_not_found", 404);
@@ -43366,7 +43413,7 @@ function events(ctx) {
     mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone) })));
   }
   const ids2 = (ps) => ps.map((p) => p.userId);
-  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, syncHold, current, eventRes, logEvent, mailEvent, ids: ids2 };
+  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, takeTables, current, eventRes, logEvent, mailEvent, ids: ids2 };
 }
 
 // server/app/context/health.ts
@@ -45864,6 +45911,7 @@ function eventsRoutes(app, ctx) {
     loadEvent,
     needManager,
     changeEvent,
+    changeWithTables,
     syncHold,
     eventRes,
     logEvent,
@@ -45935,18 +45983,15 @@ function eventsRoutes(app, ctx) {
         const v = await storage.getUser(x.userId);
         if (v) interested.set(v.id, v);
       }
-    const { ev, result } = await changeEvent(old.id, (ev2) => {
+    const { ev, result } = await changeWithTables(old, (ev2) => {
       const up2 = input ? updateEvent(ev2, input, t) : [];
       if (announce !== void 0 && announce !== !!ev2.announced) setAnnounced(ev2, announce, t);
       const wasDraft = ev2.status === "draft";
       if (status && status !== ev2.status) setStatus(ev2, status, t);
       const auto2 = wasDraft && ev2.status === "published" ? signUpInterested(ev2, interested, t, (id) => bannedHere(doc, id)) : null;
-      const h = holdOf(ev2);
-      if (h) checkHoldFree(doc, h);
       return { up: up2, auto: auto2 };
     });
     const { up, auto } = result;
-    await syncHold(ev);
     if (announce !== void 0 && announce !== !!old.announced) await logEvent("event_announce", ev, u.id, { on: announce });
     if (input || status) await logEvent("event_change", ev, u.id, { change: status ?? "edit", promoted: ids2(up) });
     if (auto) {
@@ -46185,6 +46230,12 @@ function barRoutes(app, ctx) {
       return fail("err_wrong_location", 403);
     return fail("err_bad_confirm");
   }
+  async function oneRunning(locationId, asked) {
+    const running2 = sessionsOf(await liveLocations(), asked.userId, now()).filter((x) => x.kind === "booking" && !x.pending);
+    if (running2.length < 2) return;
+    await update(locationId, (d) => takeBackApproval(d, asked));
+    fail("err_booking_elsewhere", 409);
+  }
   async function decide(c, find, decision) {
     const doc0 = await loadDoc(c.req.param("id") ?? "");
     const staff = await needStaff(c, doc0);
@@ -46193,10 +46244,13 @@ function barRoutes(app, ctx) {
     const user = await storage.getUser(b0.userId) ?? fail("err_not_found", 404);
     const others = (await liveLocations()).filter((d) => d.id !== doc0.id);
     const t = now();
-    const { doc, result } = await update(
-      doc0.id,
-      (d) => decision.approve ? approve(d, b0.id, user, activityOf([d, ...others], user.id, t), t, decision.code) : reject(d, b0.id, decision.reason, decision.note, staff.role, t)
-    );
+    let asked;
+    const { doc, result } = await update(doc0.id, (d) => {
+      if (!decision.approve) return reject(d, b0.id, decision.reason, decision.note, staff.role, t);
+      asked = structuredClone(bookingOf(d, b0.id));
+      return approve(d, b0.id, user, activityOf([d, ...others], user.id, t), t, decision.code);
+    });
+    if (asked) await oneRunning(doc.id, asked);
     await log({
       kind: decision.approve ? "approve" : "reject",
       at: t,
