@@ -15,6 +15,26 @@ paths:
 - Hibát az `ErrorBox` mutat, a szerver kulcsából. A hálózati hiba is ide jön (`err_network`).
 - A megnyitott fül a címben van (`?tab=`), hogy a link megosztható legyen.
 
+- `useMemo`, `useCallback`, `memo` csak mért lassúságnál, vagy ha egy hook függősége miatt azonosnak kell maradnia. Az okot a kód mutassa.
+- `useEffect` külső dologhoz kell (időzítő, eseményfigyelő, cím). Ami a propokból és az állapotból kiszámolható, azt rajzoláskor számold ki.
+
+## Hová kerül egy elem
+
+A felépítés oldalanként (funkciónként) tagolt, és így is marad. Az Atomic Design szintjei itt ezeket jelentik, külön `atoms/`, `molecules/` mappa nincs:
+
+| Szint | Helye | Mit tudhat |
+|---|---|---|
+| atom | `ui/components/`: `controls`, `basics`, `badges`, `Icon` | a propjait és a nyelvet |
+| molekula | `ui/components/`: `Dialog`, `Tabs`, `Pager`, `Ask` | ezen felül saját, helyi állapotot |
+| organizmus | az oldal mappájában; ha több oldalé: `ui/components/`, a versenyé: `ui/tournament/` | a szakterület adatait |
+| váz | `src/app/` | útvonalakat, menüt |
+| oldal | `ui/pages/<téma>/…Page.tsx` | lekérést (`usePoll`), műveletet (`useAction`), jogosultságot |
+
+- Új elem az oldala mellé kerül. A `components/` mappába a második oldalnál költözik, amelyik használja.
+- Az elem a szükséges adatot kapja, ne az egész választ, ha két mezője kell. Műveletet függvényként kap (`onSave`).
+- Üzleti döntést (szabad-e, lejárt-e) a `shared/` függvénye vagy a szerver válasza ad, nem a JSX feltétele.
+- Saját hook akkor kell, ha állapotot és mellékhatást fog össze. Puszta számítás sima függvény, teszttel a `tests/ui/` mappában.
+
 ## Közös elemek
 
 Ezeket a `tests/ui/` ellenőrzi, saját változatot ne készíts:

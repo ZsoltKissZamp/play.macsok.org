@@ -19,6 +19,20 @@ paths:
 6. Napló: `log({ kind, … })` a sikeres módosítás után. A kétszer megnyomott gomb ne kerüljön kétszer a naplóba.
 7. Válasz: a friss nézet, hogy a felület ne kérdezzen újra.
 
+## Mi hová tartozik
+
+| Felelősség | Hely |
+|---|---|
+| kérés olvasása, jogosultság, a lépések sorrendje, válasz | `routes/` |
+| több végpont közös lépései tárolóval, levéllel, naplóval | `context/` |
+| döntés: szabad-e, mi lesz az új állapot, mit lát a néző | `shared/` |
+| adatbázis | `storage/`, csak a `Storage` felületen át |
+| levél, push, Google | `mail/`, `push/`, `google.ts` |
+
+- **A végpont nem dönt üzleti kérdésben.** Ha a kezelőben állapotot írnál (`x.status = …`) vagy két mezőből szabályt raknál össze, az `shared/` függvény, saját teszttel. A kezelőben a bemenet alakjának ellenőrzése marad.
+- Zárolás előtt ellenőrzött feltétel csak gyors elutasítás. Ami az adatot védi, az az `update` függvényében fut, a friss dokumentumon.
+- Külön szolgáltatásosztály, tárolóréteg-burkoló nincs: a `context/` és a `shared/` ezt a szerepet tölti be.
+
 ## Szabályok
 
 - Hibát `fail('err_…', státusz)` ad. A nem látható dolog 404, nem 403, hogy a léte se derüljön ki. 500 soha nem lehet hibás bemenet következménye.
