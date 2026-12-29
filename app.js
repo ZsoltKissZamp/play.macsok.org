@@ -25951,10 +25951,12 @@ function createEvent(input, loc, organizerId, now, id) {
   if (input.endsAt <= now) fail("err_event_past");
   return { id, locationId: loc.id, ...input, status: "draft", organizerId, createdAt: now, updatedAt: now, participants: [] };
 }
-function updateEvent(ev, input, now) {
+var editedAtOf = (ev) => ev.editedAt ?? ev.createdAt;
+function updateEvent(ev, input, now, seen) {
   if (ev.status === "finished" || ev.status === "cancelled") fail("err_event_closed");
+  if (seen !== void 0 && seen !== editedAtOf(ev)) fail("err_event_changed", 409);
   if (input.startsAt !== ev.startsAt && input.startsAt - now > DAY2) delete ev.remindedAt;
-  Object.assign(ev, input, { updatedAt: now });
+  Object.assign(ev, input, { updatedAt: now, editedAt: Math.max(now, editedAtOf(ev) + 1) });
   if (!input.endOpen) delete ev.endOpen;
   if (ev.teamForm !== "doubles") for (const p of ev.participants) delete p.partnerId;
   if (ev.access !== "open") {
@@ -27265,6 +27267,11 @@ function clearMatch(ev, tid, matchId, now) {
   changeTournament(ev, tid, (x) => clearResult(x, matchId), now);
   ev.matchReports = (ev.matchReports ?? []).filter((r) => !(r.tournamentId === tid && r.matchId === matchId));
 }
+function checkResultSeen(ev, tid, matchId, seen, next) {
+  const m = tournamentOf(ev, tid).matches.find((x) => x.id === matchId);
+  if (m?.status !== "done" || sameSets(m.sets, seen) || sameSets(m.sets, next)) return;
+  throw new Fail("err_result_changed", 409, { score: m.sets.map((s) => `${s.a}:${s.b}`).join(", ") });
+}
 function checkNoDisputes(ev, tid) {
   if (disputedMatches(ev, tid).length) fail("err_disputed");
 }
@@ -27675,6 +27682,7 @@ function eventView(ev, loc, viewerId, canManage, now, withLink = false) {
     participants: viewerId ? list : void 0,
     me: viewerId ? participantViews(ev, true).find((p) => p.userId === viewerId) : void 0,
     canManage,
+    editedAt: canManage ? editedAtOf(ev) : void 0,
     inviteToken: canManage ? ev.inviteToken : void 0,
     resultConfirm: resultConfirmOf(ev),
     announced: ev.status === "draft" && !!ev.announced,
@@ -45848,10 +45856,13 @@ function eventDayRoutes(app, ctx) {
     if (action === "result" || action === "clear") {
       const id = matchId();
       const sets = action === "result" ? cleanSets(b.sets) : [];
-      const { ev } = await changeEvent(
-        old.id,
-        (ev2) => action === "result" ? reportResult(ev2, tid, id, u, sets, true, t) : clearMatch(ev2, tid, id, t)
-      );
+      const none = Array.isArray(b.seen) && !b.seen.length;
+      const seen = b.seen === void 0 ? void 0 : none ? [] : cleanSets(b.seen);
+      const { ev } = await changeEvent(old.id, (ev2) => {
+        if (seen) checkResultSeen(ev2, tid, id, seen, sets);
+        if (action === "result") reportResult(ev2, tid, id, u, sets, true, t);
+        else clearMatch(ev2, tid, id, t);
+      });
       await logEvent("match_result", ev, u.id, { tournamentId: tid, matchId: id, sets: action === "result" ? sets : null, staff: true });
       return c.json(await tournamentRes(old.id, tid, u));
     }
@@ -45973,6 +45984,8 @@ function eventsRoutes(app, ctx) {
     const status = b.status;
     if (status !== void 0 && !["draft", "published", "finished", "cancelled"].includes(status)) fail("err_bad_request");
     if (b.announced !== void 0 && typeof b.announced !== "boolean") fail("err_bad_request");
+    if (b.editedAt !== void 0 && typeof b.editedAt !== "number") fail("err_bad_request");
+    const seen = b.editedAt;
     if (status === "published" && old.status !== "published" && !isOfficial(doc)) fail("err_event_not_official", 403);
     if (status === "published" && old.status !== "published" && !input && !doc.public && isMultiDay(old.startsAt, old.endsAt)) fail("err_event_long");
     const announce = b.announced;
@@ -45984,7 +45997,7 @@ function eventsRoutes(app, ctx) {
         if (v) interested.set(v.id, v);
       }
     const { ev, result } = await changeWithTables(old, (ev2) => {
-      const up2 = input ? updateEvent(ev2, input, t) : [];
+      const up2 = input ? updateEvent(ev2, input, t, seen) : [];
       if (announce !== void 0 && announce !== !!ev2.announced) setAnnounced(ev2, announce, t);
       const wasDraft = ev2.status === "draft";
       if (status && status !== ev2.status) setStatus(ev2, status, t);
