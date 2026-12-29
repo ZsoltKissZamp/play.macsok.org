@@ -81,6 +81,8 @@ export function EventPage() {
     </>
   );
   const signupOnTop = !ev.canManage && !tid;
+  // Opened with an invitation, or invited by name: whoever it is, answering it comes first.
+  const toAnswer = ev.status === 'published' && (!!invite || ev.me?.status === 'invited');
   const shared = ev.access === 'open' && (ev.status !== 'draft' || ev.announced) && ev.status !== 'cancelled';
 
   const info: Tab | false = {
@@ -295,9 +297,10 @@ export function EventPage() {
       {signupOnTop && signup}
 
       <Tabs
-        key={ev.id}
-        // What matters now: the matches while they are played, the publishing of a draft, who comes.
-        first={ev.queue ? 'play' : !ev.canManage ? 'info' : ev.status === 'draft' ? 'manage' : ev.status === 'published' ? 'people' : 'info'}
+        // An invitation opened (scanned) on the event's own page starts anew.
+        key={`${ev.id} ${invite ?? ''}`}
+        // What matters now: an invitation, the matches while they are played, the publishing of a draft, who comes.
+        first={toAnswer ? 'info' : ev.queue ? 'play' : !ev.canManage ? 'info' : ev.status === 'draft' ? 'manage' : ev.status === 'published' ? 'people' : 'info'}
         // The organizer's work first, the visitor's reading first.
         tabs={ev.canManage ? [people, play, info, manage] : [info, play, people]}
       />
