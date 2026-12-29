@@ -12,7 +12,7 @@ interface Column {
   matches: Match[];
 }
 
-interface Section {
+export interface Section {
   title: string;
   cols: Column[];
 }
@@ -61,7 +61,45 @@ function bracketSections(tn: Tournament, t: T): Section[] {
   ];
 }
 
-export function Bracket(props: MatchProps) {
+/** The most a TV shows at once: more would be too small to read from the other side of the room. */
+const TV_MATCHES = 8;
+const TV_COLUMNS = 4;
+
+/**
+ * The bracket for a TV, in pages that can be read from afar. A small one is a single page, whole.
+ * Of a bigger one: the rounds being played, with the one before them, each part of the bracket on
+ * its own page; a long round in halves (quarters…). What is over, or has no players yet, is left out.
+ */
+export function bracketPages(tn: Tournament, t: T): Section[][] {
+  const all = bracketSections(tn, t);
+  const longest = (cols: Column[]) => Math.max(0, ...cols.map((c) => c.matches.length));
+  const small = all.every((s) => s.cols.length <= TV_COLUMNS) && all.reduce((n, s) => n + longest(s.cols), 0) <= TV_MATCHES;
+  if (small) return [all];
+  const openAt = (s: Section) => s.cols.findIndex((c) => c.matches.some((m) => m.status !== 'done'));
+  const played = all.filter((s) => s.cols.some((c) => c.matches.some((m) => m.sides.some((x) => x.participantIds.length))));
+  const going = played.filter((s) => openAt(s) >= 0);
+  return (going.length ? going : played.slice(-1)).flatMap((s) => {
+    const open = openAt(s) < 0 ? s.cols.length : openAt(s);
+    // The round before the open one too, unless that alone would need more pages.
+    const from = open > 0 && s.cols[open - 1].matches.length <= TV_MATCHES ? open - 1 : open;
+    // What is played now is there, even if its part of the bracket is far ahead of the others.
+    const playing = Math.max(...s.cols.map((c, i) => (c.matches.some((m) => m.status !== 'done' && m.tableId) ? i : -1)));
+    const cols = s.cols.slice(from, Math.max(from + TV_COLUMNS, playing + 1));
+    const parts = Math.ceil(longest(cols) / TV_MATCHES);
+    return Array.from({ length: parts }, (_, p) => [
+      {
+        title: s.title,
+        // A round too short to be cut is on each page.
+        cols: cols.map((c) =>
+          c.matches.length < parts ? c : { ...c, matches: c.matches.filter((_, i) => Math.floor((i * parts) / c.matches.length) === p) },
+        ),
+      },
+    ]);
+  });
+}
+
+/** `sections`: these only (a page of bracketPages); `brief`: under a match only the table it is played on. */
+export function Bracket(props: MatchProps & { sections?: Section[]; brief?: boolean }) {
   const { t: tn, tableName, editingId, setEditing, editable: canEditThis, note, mineId } = props;
   const t = useT();
   const editing = tn.matches.find((m) => m.id === editingId);
@@ -83,7 +121,7 @@ export function Bracket(props: MatchProps) {
       <>
         {line(0)}
         {line(1)}
-        {!m.bye && <span className="meta">{place}</span>}
+        {!m.bye && (!props.brief || (m.status !== 'done' && m.tableId)) && <span className="meta">{place}</span>}
       </>
     );
     return (
@@ -107,7 +145,7 @@ export function Bracket(props: MatchProps) {
   };
   return (
     <div className="stack">
-      {bracketSections(tn, t).map((sec) => (
+      {(props.sections ?? bracketSections(tn, t)).map((sec) => (
         <div key={sec.title}>
           {sec.title && <h3 className="bracket-title">{sec.title}</h3>}
           {/* Reachable with the keyboard too: the arrows scroll it. */}

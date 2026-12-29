@@ -6,7 +6,15 @@ import type { Tournament } from '../../../shared/engine/types';
 import { useT } from '../../i18n';
 import { Icon } from '../components/Icon';
 
-export function StandingsTable({ t: tn }: { t: Tournament }) {
+/** Into how many pieces the standings can be cut (StandingsTable's `columns`): its groups, or without them its rows. */
+export function standingsParts(tn: Tournament): number {
+  const rows = computeStandings(tn);
+  const groups = new Set(rows.map((r) => r.group ?? 0)).size;
+  return groups > 1 ? groups : rows.length;
+}
+
+/** `columns`: on a TV, the groups (or the parts of one long table) beside each other. */
+export function StandingsTable({ t: tn, columns = 1 }: { t: Tournament; columns?: number }) {
   const t = useT();
   const mode = modeById(tn.mode);
   if (mode.bracket) return <EliminationPlaces t={tn} />;
@@ -16,9 +24,14 @@ export function StandingsTable({ t: tn }: { t: Tournament }) {
   const unit = unitOf(tournamentSport(tn));
   const signed = (n: number) => (n > 0 ? `+${n}` : n);
   const groups = [...new Set(rows.map((r) => r.group ?? 0))];
+  const inOne = Math.ceil(rows.length / columns);
+  const tables =
+    groups.length > 1
+      ? groups.map((g) => ({ g, rows: rows.filter((r) => (r.group ?? 0) === g) }))
+      : Array.from({ length: columns }, (_, i) => ({ g: i, rows: rows.slice(i * inOne, (i + 1) * inOne) })).filter((x, i) => !i || x.rows.length);
   return (
-    <div className="stack">
-      {groups.map((g) => (
+    <div className={columns > 1 ? 'tn-beside' : 'stack'} style={columns > 1 ? { gridTemplateColumns: `repeat(${columns}, auto)` } : undefined}>
+      {tables.map(({ g, rows }) => (
         <div key={g}>
           {groups.length > 1 && <h3>{t('tn_group_n', { g: String.fromCharCode(65 + g) })}</h3>}
           <table className="tn-table">
@@ -56,27 +69,25 @@ export function StandingsTable({ t: tn }: { t: Tournament }) {
               </tr>
             </thead>
             <tbody>
-              {rows
-                .filter((r) => (r.group ?? 0) === g)
-                .map((r) => (
-                  <tr key={r.participantId} className={(r.lives === 0 ? 'tn-dim ' : '') + (r.rank === 1 ? 'tn-top' : '')}>
-                    <td>{r.rank}.</td>
-                    <td>{r.name}</td>
-                    {tn.mode === 'last_one_standing' && <td className="num">{r.lives ? <span className="lives" role="img" aria-label={String(r.lives)}>{Array.from({ length: r.lives }, (_, i) => <Icon key={i} name="heart" />)}</span> : '–'}</td>}
-                    <td className="num opt">{r.played}</td>
-                    <td className="num">{r.won}</td>
-                    {tn.settings.allowDraw && <td className="num">{r.drawn}</td>}
-                    <td className="num">{r.lost}</td>
-                    {showSets && <td className="num">{signed(r.sets)}</td>}
-                    {showGoals && <td className={showSets ? 'num opt' : 'num'}>{signed(r.goalsFor - r.goalsAgainst)}</td>}
-                    {tn.mode === 'swiss' && <td className="num opt">{r.buchholz}</td>}
-                    {mode.usesPoints && (
-                      <td className="num">
-                        <b>{r.points}</b>
-                      </td>
-                    )}
-                  </tr>
-                ))}
+              {rows.map((r) => (
+                <tr key={r.participantId} className={(r.lives === 0 ? 'tn-dim ' : '') + (r.rank === 1 ? 'tn-top' : '')}>
+                  <td>{r.rank}.</td>
+                  <td>{r.name}</td>
+                  {tn.mode === 'last_one_standing' && <td className="num">{r.lives ? <span className="lives" role="img" aria-label={String(r.lives)}>{Array.from({ length: r.lives }, (_, i) => <Icon key={i} name="heart" />)}</span> : '–'}</td>}
+                  <td className="num opt">{r.played}</td>
+                  <td className="num">{r.won}</td>
+                  {tn.settings.allowDraw && <td className="num">{r.drawn}</td>}
+                  <td className="num">{r.lost}</td>
+                  {showSets && <td className="num">{signed(r.sets)}</td>}
+                  {showGoals && <td className={showSets ? 'num opt' : 'num'}>{signed(r.goalsFor - r.goalsAgainst)}</td>}
+                  {tn.mode === 'swiss' && <td className="num opt">{r.buchholz}</td>}
+                  {mode.usesPoints && (
+                    <td className="num">
+                      <b>{r.points}</b>
+                    </td>
+                  )}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
