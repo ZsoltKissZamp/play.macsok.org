@@ -128,7 +128,7 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
             {t('tn_won', { name: nameB })}
           </button>
         </div>
-        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 'var(--sp-2)' }}>
           {foot}
         </div>
       </Editor>
@@ -172,7 +172,7 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
           </div>
         </div>
       ))}
-      <div className="row" style={{ marginTop: 10 }}>
+      <div className="row" style={{ marginTop: 'var(--sp-2)' }}>
         <span className="err grow">{complete.length > 0 && !check.ok && check.error ? t(check.error.key, check.error.params) : ''}</span>
         {foot}
         <button className="btn btn-primary" disabled={!check.ok} onClick={save}>

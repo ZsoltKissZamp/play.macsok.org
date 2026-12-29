@@ -1042,7 +1042,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 
 ### P2 – Közepes
 
-#### P2-1. Tokenek a mérethez és a térközhöz
+#### P2-1. Tokenek a mérethez és a térközhöz (kész)
 - **Probléma:** kb. 20 betűméret, 9 lekerekítés, legalább 11 térköz. **[Forráskód]**
 - **Érintett oldal / komponens:** minden oldal / a stílusfájlok
 - **Megoldás:** a 11.2–11.3. fejezet tokenjei.
@@ -1051,6 +1051,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P1-13
 - **Fájlok:** `src/ui/styles/*.css`
 - **Fő lépések:** 1. tokenek; 2. fájlonkénti csere képernyőkép-összevetéssel; 3. új „nyers” érték kiszűrése.
+- **Megvalósítva:** a 11.2–11.3. fejezet tokenjei a `themes.css`-ben, a többi stílusfájl ezeket használja. Két tokennel több lett a tervnél: `--fs-2xs` (12 px: alsó sáv, számlálók, táblázatfej) és `--radius-xs` (4 px: sáv, cella). A betűméret `rem`-ben van, és az alap 16 px rögzítése megszűnt, így a böngészőben beállított nagyobb betű érvényesül. A TV-nézet, a poszter és a matrica a saját méreteivel maradt. Egységteszt szűri ki az új nyers értéket, E2E teszt nézi a 150%-os betűt telefonon.
 
 #### P2-2. Közös gomb, szegmens, kapcsoló, üres állapot, értesítés
 - **Probléma:** 33-nál több gombosztály-kombináció, ugyanaz a választás háromféle elemmel, két `.chip`.

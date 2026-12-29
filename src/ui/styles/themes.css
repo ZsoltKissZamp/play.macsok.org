@@ -235,9 +235,32 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .35);
 }
 :root {
-  --radius: 12px;
+  /* Sizes: nothing else in the other files (tests/ui/styles.test.ts looks). Letters in rem, so the
+     size set in the browser counts. The TV's page (screen.css) and what is printed have their own. */
+  --fs-2xs: .75rem; /* 12: the bottom bar, counters, a table's head */
+  --fs-xs: .8125rem; /* 13: labels, hints */
+  --fs-sm: .875rem; /* 14: secondary text, dense lists */
+  --fs-md: 1rem; /* 16: text, fields, buttons */
+  --fs-lg: 1.125rem; /* 18: a card's title, a big button */
+  --fs-xl: 1.375rem; /* 22: a page's title on a phone */
+  --fs-2xl: 1.625rem; /* 26: a page's title on a wide screen */
+  --fs-display: 2.75rem; /* 44: time left, a code */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --radius-xs: 4px; /* a bar, a cell */
+  --radius-s: 8px; /* a button, a field */
+  --radius: 12px; /* a card, a window */
+  --radius-full: 999px; /* a label, a chip */
+  --h-dense: 36px; /* with a mouse only */
+  --h-control: 44px;
+  --h-big: 56px;
+  --shadow-pop: 0 6px 24px rgba(0, 0, 0, .25); /* a menu, a window, a sheet */
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 16px;
+  font-size: 100%;
   color: var(--text);
   background: var(--bg);
 }
@@ -253,9 +276,9 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; }
 h1, h2, h3 { margin: 0; font-weight: 650; line-height: 1.2; }
-h1 { font-size: 26px; }
-h2 { font-size: 19px; }
-h3 { font-size: 16px; }
+h1 { font-size: var(--fs-2xl); }
+h2 { font-size: var(--fs-lg); }
+h3 { font-size: var(--fs-md); }
 p { margin: 0; }
 a { color: var(--accent); }
 input, select, textarea, button { font: inherit; color: inherit; }
