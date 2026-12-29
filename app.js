@@ -41799,7 +41799,8 @@ var isLang = (x) => LANG_CODES.includes(x);
 
 // server/mail/send.ts
 var wantsMail = (u, always = false) => u.status !== "banned" && (always || !u.mailOff);
-function createMailer(env) {
+var PATIENCE = { connect: 1e4, answer: 2e4 };
+function createMailer(env, patience = PATIENCE) {
   if (!env.SMTP_HOST) {
     return async (m) => console.log(`play: mail to ${m.to}: ${m.subject}
 ${m.text}
@@ -41810,6 +41811,9 @@ ${m.text}
     host: env.SMTP_HOST,
     port,
     secure: port === 465,
+    connectionTimeout: patience.connect,
+    greetingTimeout: patience.connect,
+    socketTimeout: patience.answer,
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } : void 0
   });
   const from = env.MAIL_FROM ?? env.SMTP_USER ?? "play@macsok.org";
@@ -41819,6 +41823,22 @@ ${m.text}
 }
 var isMailLang = isLang;
 var mailLang = (x) => isMailLang(x) ? x : "hu";
+
+// server/mail/outbox.ts
+var AT_ONCE = 3;
+function createOutbox(send) {
+  const waiting = [];
+  let senders = 0;
+  async function sendWaiting() {
+    senders++;
+    for (let m = waiting.shift(); m; m = waiting.shift()) await send(m);
+    senders--;
+  }
+  return (mails) => {
+    waiting.push(...mails);
+    while (senders < AT_ONCE && waiting.length) void sendWaiting();
+  };
+}
 
 // server/mail/account.ts
 var TEXTS = {
@@ -42725,9 +42745,8 @@ function base2(cfg) {
       console.error("play: mail failed", e);
     }
   }
-  async function mailAdmins(m) {
-    for (const to of admins) await mailQuietly({ to, ...m });
-  }
+  const mailLater = createOutbox(mailQuietly);
+  const mailAdmins = (m) => mailLater([...admins].map((to) => ({ to, ...m })));
   const ip = (c) => {
     const last = c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim();
     if (last) return last;
@@ -42802,6 +42821,7 @@ function base2(cfg) {
     cfg,
     storage,
     mailQuietly,
+    mailLater,
     mailAdmins,
     signer,
     now,
@@ -43261,7 +43281,7 @@ function chores(ctx) {
 // server/app/context/events.ts
 var import_node_crypto9 = require("node:crypto");
 function events(ctx) {
-  const { cfg, storage, mailQuietly, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
+  const { cfg, storage, mailLater, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
   const canManage = (u, doc) => !!u && u.status !== "banned" && (isAdmin(u) || barLocations(u, [doc]).length > 0);
   const runsEvent = (u, ev, doc) => canManage(u, doc) || !!u && !!ev.booking && ev.organizerId === u.id && u.status !== "banned" && !bannedHere(doc, u.id);
   const CUP_PATHS = /^\/api\/events\/[^/]+(\/break|\/queue|\/participants\/[^/]+\/break|\/tournaments(\/.*)?)?$/;
@@ -43342,9 +43362,8 @@ function events(ctx) {
         (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, timeZone), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
         12 * 3600
       );
-    for (const u of await storage.getUsers([...new Set(userIds)])) {
-      if (wantsMail(u, kind === "invite")) await mailQuietly({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone) });
-    }
+    const readers = (await storage.getUsers([...new Set(userIds)])).filter((u) => wantsMail(u, kind === "invite"));
+    mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone) })));
   }
   const ids2 = (ps) => ps.map((p) => p.userId);
   return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, syncHold, current, eventRes, logEvent, mailEvent, ids: ids2 };
@@ -43352,13 +43371,13 @@ function events(ctx) {
 
 // server/app/context/health.ts
 var ASK_EVERY = 5e3;
-var PATIENCE = 2e3;
+var PATIENCE2 = 2e3;
 function health({ storage, now }) {
   let last = null;
   async function ask() {
     let timer;
     const late = new Promise((_, reject2) => {
-      timer = setTimeout(() => reject2(new Error(`no answer in ${PATIENCE} ms`)), PATIENCE);
+      timer = setTimeout(() => reject2(new Error(`no answer in ${PATIENCE2} ms`)), PATIENCE2);
     });
     try {
       await Promise.race([storage.ping(), late]);
@@ -44374,7 +44393,7 @@ function authRoutes(app, ctx) {
     if (!isStr(b.email)) return fail("err_bad_email");
     limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
-    if (u) await sendMail(u, "reset");
+    if (u) void sendMail(u, "reset");
     return c.json({ ok: true });
   });
   app.post("/api/auth/reset", async (c) => {
@@ -44418,7 +44437,7 @@ function feedbackRoutes(app, ctx) {
     }
     await storage.createFeedback(f);
     const m = feedbackMailText({ ...f, images: f.imageIds.length }, u, `${cfg.publicUrl}/#/admin?tab=feedback`);
-    await mailAdmins({ replyTo: u.email, ...m });
+    mailAdmins({ replyTo: u.email, ...m });
     return c.json({ ok: true });
   });
   app.get("/api/admin/feedback", async (c) => {
@@ -44891,7 +44910,7 @@ function adminLocationsRoutes(app, ctx) {
   const {
     cfg,
     storage,
-    mailQuietly,
+    mailLater,
     mailAdmins,
     now,
     roleOf,
@@ -45100,7 +45119,7 @@ function adminLocationsRoutes(app, ctx) {
     const { doc } = await update(doc0.id, (d) => requestOfficial(d, by.id, note, now()));
     await log({ kind: "location_request", locationId: doc.id, by: by.id, data: note ? { note } : void 0 });
     const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/admin?tab=locations`);
-    await mailAdmins({ replyTo: by.email, ...m });
+    mailAdmins({ replyTo: by.email, ...m });
     return c.json(await adminRes(doc, by));
   });
   app.post("/api/admin/locations/:id/official", async (c) => {
@@ -45117,7 +45136,7 @@ function adminLocationsRoutes(app, ctx) {
     const owner = doc.createdBy ? await storage.getUser(doc.createdBy) : null;
     if (owner && wantsMail(owner)) {
       const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/l/${doc.slug ?? doc.id}?tab=details` });
-      await mailQuietly({ to: owner.email, ...m });
+      mailLater([{ to: owner.email, ...m }]);
     }
     return c.json(await adminRes(doc, admin));
   });
@@ -45310,7 +45329,7 @@ function tableTypesRoutes(app, ctx) {
     await log({ kind: "table_type", locationId: doc?.id, by: u.id, data: { action: admin ? "add" : "request", label: typeLabel(entry) } });
     if (!admin) {
       const m = tableTypeRequestMailText({ label: typeLabel(entry), location: doc.name, note: entry.note }, u, `${cfg.publicUrl}/#/admin?tab=types`);
-      await mailAdmins({ replyTo: u.email, ...m });
+      mailAdmins({ replyTo: u.email, ...m });
     }
     return c.json(await tableTypesRes(u));
   });
