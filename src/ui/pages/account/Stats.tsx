@@ -9,6 +9,7 @@ import { useT, type T } from '../../../i18n';
 import { BackLink, fromHere, Card, ErrorBox, Loading } from '../../components';
 import { fmtHours as hours } from '../../lib/format';
 import { useMe, usePageTitle, usePoll } from '../../lib/hooks';
+import { Icon } from '../../components/Icon';
 
 type Period = 'all' | 'year' | '30d';
 const DAY = 24 * 60 * 60_000;
@@ -135,7 +136,7 @@ export function StatsCard() {
       <p className="muted small">{t('st_private')}</p>
       {me?.user?.rankingShown && (
         <Link className="link-line self-start" to="/ranking">
-          {t('feat_ranking')} →
+          {t('feat_ranking')} <Icon name="forward" />
         </Link>
       )}
     </Card>

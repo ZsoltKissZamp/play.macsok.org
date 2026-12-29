@@ -201,7 +201,7 @@ test('the admins’ page: opened from the profile or the header, with what waits
   await main.getByRole('link', { name: /^Visszajelzések/ }).click();
   const card = main.locator('.fb-card', { hasText: 'Legyen darts is' });
   await expect(card).toBeVisible();
-  await main.getByRole('link', { name: '← Admin' }).click();
+  await main.getByRole('link', { name: 'Admin' }).click();
   await expect(main.getByRole('link', { name: /^Visszajelzések/ })).toBeFocused();
   // On a wide screen in the header too; the number follows what is done.
   await admin.setViewportSize({ width: 1100, height: 700 });

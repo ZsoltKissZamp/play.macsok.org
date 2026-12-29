@@ -4,6 +4,7 @@ import { computeStandings } from '../../../shared/engine/standings';
 import { setsDecide, tournamentSport, unitOf } from '../../../shared/engine/sports';
 import type { Tournament } from '../../../shared/engine/types';
 import { useT } from '../../i18n';
+import { Icon } from '../components/Icon';
 
 export function StandingsTable({ t: tn }: { t: Tournament }) {
   const t = useT();
@@ -61,7 +62,7 @@ export function StandingsTable({ t: tn }: { t: Tournament }) {
                   <tr key={r.participantId} className={(r.lives === 0 ? 'tn-dim ' : '') + (r.rank === 1 ? 'tn-top' : '')}>
                     <td>{r.rank}.</td>
                     <td>{r.name}</td>
-                    {tn.mode === 'last_one_standing' && <td className="num">{'❤'.repeat(r.lives ?? 0) || '–'}</td>}
+                    {tn.mode === 'last_one_standing' && <td className="num">{r.lives ? <span className="lives" role="img" aria-label={String(r.lives)}>{Array.from({ length: r.lives }, (_, i) => <Icon key={i} name="heart" />)}</span> : '–'}</td>}
                     <td className="num opt">{r.played}</td>
                     <td className="num">{r.won}</td>
                     {tn.settings.allowDraw && <td className="num">{r.drawn}</td>}

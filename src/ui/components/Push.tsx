@@ -4,6 +4,7 @@ import { disablePush, enablePush, type PushState, pushState } from '../../app/pu
 import { useT } from '../../i18n';
 import { useAction, useMe } from '../lib/hooks';
 import { Card, ErrorBox } from './index';
+import { Icon } from './Icon';
 
 function usePush() {
   const id = useMe()?.user?.id;
@@ -59,7 +60,7 @@ export function PushOffer() {
   return (
     <div className="stack">
       <button type="button" className="btn btn-sm self-start" disabled={act.busy} onClick={turnOn}>
-        🔔 {t('push_offer')}
+        <Icon name="bell" /> {t('push_offer')}
       </button>
       <ErrorBox error={act.error} />
     </div>

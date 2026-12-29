@@ -8,6 +8,7 @@ import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { forgetReturn, insidePath, keepReturn, readReturn } from '../../../app/afterVerify';
 import { signupSource } from '../../../app/source';
 import { allChosen, LegalChecks, NO_CHOICE } from '../info/Legal';
+import { Icon } from '../../components/Icon';
 
 /** Messenger, Facebook, Instagram…: Google refuses to log in inside their built-in browsers. */
 const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|; wv\)/.test(navigator.userAgent);
@@ -245,7 +246,9 @@ export function VerifyPage() {
   }, [act, q]);
   return (
     <Card className="narrow">
-      <h1>{title}</h1>
+      <h1>
+        {done && <Icon name="check" />} {title}
+      </h1>
       <ErrorBox error={act.error} />
       {done && back && (
         <Link className="btn btn-primary btn-big" to={back.path} onClick={forgetReturn}>

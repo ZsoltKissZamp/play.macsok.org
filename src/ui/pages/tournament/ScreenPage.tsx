@@ -13,6 +13,7 @@ import { fmtTime } from '../../lib/format';
 import { useNow, usePageTitle, usePoll } from '../../lib/hooks';
 import { Bracket, StandingsTable } from '../../tournament';
 import { eventLink, fmtSpan, PastLogin, Podium } from '../event';
+import { Icon } from '../../components/Icon';
 
 /** How long each tournament is shown when there are several. */
 const TURN_MS = 15_000;
@@ -71,7 +72,7 @@ export function ScreenPage() {
             {t('close')}
           </Link>
         </span>
-        {res.error && <span className="tv-offline">⚠ {t('err_network')}</span>}
+        {res.error && <span className="tv-offline"><Icon name="warn" /> {t('err_network')}</span>}
         <span className="tv-clock">{fmtTime(t, now)}</span>
       </header>
       {playing ? (
@@ -230,7 +231,8 @@ function Coin({ name, decides = 'choice' }: { name: string; decides?: ScreenRes[
   const label = t(`tn_toss_short_${decides}`, { name });
   return (
     <span className="tv-toss" role="img" aria-label={label} title={label}>
-      {' '}🪙
+      {' '}
+      <Icon name="coin" />
     </span>
   );
 }

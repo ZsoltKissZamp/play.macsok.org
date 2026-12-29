@@ -24,6 +24,7 @@ import { RankingPage } from '../ui/pages/location/Ranking';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from '../ui/pages/info/Legal';
 import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
+import { Icon } from '../ui/components/Icon';
 
 // What players rarely (or never) open is downloaded when it is first opened.
 const { AdminPage, NewOwnLocationPage } = staffPages(() => import('../ui/pages/admin'));
@@ -270,7 +271,7 @@ function FeedbackLink() {
   const t = useT();
   const { pathname } = useLocation();
   if (pathname.startsWith('/feedback')) return null;
-  return <Link to={`/feedback?from=${encodeURIComponent(pathname)}`}>💬 {t('fb_button')}</Link>;
+  return <Link to={`/feedback?from=${encodeURIComponent(pathname)}`}><Icon name="chat" /> {t('fb_button')}</Link>;
 }
 
 function Footer() {

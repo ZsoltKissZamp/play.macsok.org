@@ -14,6 +14,7 @@ import { EventList } from '../event';
 import type { TablesOfStaff } from './Location';
 import { Manage, MANAGE_PARTS } from './Manage';
 import { Photos } from './Photos';
+import { Icon } from '../../components/Icon';
 
 export { DeletedLocation } from '../admin/locationTabs';
 
@@ -77,7 +78,7 @@ export function LocationStaffTabs({
       content: (
         <>
           <button type="button" className="btn self-start" onClick={() => bar.print(bar.data?.location.tables.filter((x) => x.active) ?? [])}>
-            <span aria-hidden>🖨</span> {t('print')}: {t('tab_qr')}
+            <Icon name="print" /> {t('print')}: {t('tab_qr')}
           </button>
           <div className="grid">
             {admin.data.location.tables.map((x) => (

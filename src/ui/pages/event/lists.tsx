@@ -11,6 +11,7 @@ import { fmtTime } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { countLine, evTypeKey, fmtSpan, Podium, statusKey } from './common';
 import { NewEventForm } from './EventFormPage';
+import { Icon } from '../../components/Icon';
 
 function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
   const t = useT();
@@ -40,10 +41,10 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
       ) : (
         <div className="tile-foot">
           <span className="muted">{e.announced ? t('ev_interested_n', { n: e.interested ?? 0 }) : countLine(t, e)}</span>
-          {e.myInterest && <span className="tile-me tile-me-soft">★ {t('ev_interested_me')}</span>}
+          {e.myInterest && <span className="tile-me tile-me-soft"><Icon name="star" /> {t('ev_interested_me')}</span>}
           {e.my && (
             <span className={e.my === 'registered' ? 'tile-me' : 'tile-me tile-me-soft'}>
-              {e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : `✓ ${t('ev_me_in')}`}
+              {e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : <><Icon name="check" /> {t('ev_me_in')}</>}
             </span>
           )}
         </div>
@@ -180,7 +181,7 @@ function Upcoming({ locationId, intents, onNew }: { locationId?: string; intents
             )
           ) : me?.user ? (
             <Link className="link-line self-start" to="/">
-              {t('nav_locations')} →
+              {t('nav_locations')} <Icon name="forward" />
             </Link>
           ) : (
             me && <EnterButtons next="/events" goal={t('ev_title')} />

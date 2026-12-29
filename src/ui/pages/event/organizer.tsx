@@ -11,6 +11,7 @@ import { useAction, useNow, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { eventLink } from './common';
 import type { Send } from './signup';
+import { Icon } from '../../components/Icon';
 
 /**
  * The organizer's tab: running the event, and one step further the form of its details (?tab=edit). As
@@ -65,7 +66,7 @@ export function ManageTab({ editing, children }: { editing: ReactNode; children:
               nav(-1);
             }}
           >
-            ← {t('ev_manage')}
+            <Icon name="back" /> {t('ev_manage')}
           </Link>
           {editing}
         </div>

@@ -13,6 +13,7 @@ import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
 import { type Poll, useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { toJpeg } from '../../lib/images';
+import { Icon } from '../../components/Icon';
 
 const kindKey = (k: FeedbackKind): Key => `fb_kind_${k}` as Key;
 
@@ -123,7 +124,7 @@ export function FeedbackPage() {
                   <div key={i} className="fb-thumb">
                     <img src={`data:image/jpeg;base64,${data}`} alt="" />
                     <button type="button" className="fb-thumb-x" aria-label={t('fb_remove_image')} title={t('fb_remove_image')} onClick={() => setImages((x) => x.filter((_, j) => j !== i))}>
-                      ×
+                      <Icon name="close" />
                     </button>
                   </div>
                 ))}
@@ -195,7 +196,7 @@ export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
                 </button>
               ) : (
                 <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => change(() => api('PATCH', `/admin/feedback/${f.id}`, { done: true }))}>
-                  ✓ {t('admin_feedback_done')}
+                  <Icon name="check" /> {t('admin_feedback_done')}
                 </button>
               )}
               {f.user && (

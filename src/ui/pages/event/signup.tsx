@@ -5,6 +5,7 @@ import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
 import { Card } from '../../components';
 import { EnterButtons } from '../../components/Enter';
+import { Icon } from '../../components/Icon';
 
 export type Send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
 
@@ -52,7 +53,7 @@ export function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEv
         <EnterButtons next={loginPath} goal={ev.name} />
       ) : ev.myInterest ? (
         <>
-          <div className="alert alert-ok">★ {t('ev_interested_yes')}</div>
+          <div className="alert alert-ok"><Icon name="star" /> {t('ev_interested_yes')}</div>
           <button className="btn" disabled={busy} onClick={() => onSend('DELETE', '/interest')}>
             {t('ev_interest_off')}
           </button>
@@ -60,7 +61,7 @@ export function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEv
       ) : (
         ev.interestOpen && (
           <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/interest')}>
-            ★ {t('ev_interest')}
+            <Icon name="star" /> {t('ev_interest')}
           </button>
         )
       )}
@@ -125,7 +126,7 @@ export function Signup({
       <Card className="card-accent">
         <h2>{mine.status === 'waitlist' ? t('ev_me_waitlist_pos', { n: mine.position ?? 0 }) : t('ev_me_in_title')}</h2>
         {mine.checkedIn ? (
-          <div className="alert alert-ok">{t('ev_checked_in')}</div>
+          <div className="alert alert-ok"><Icon name="check" /> {t('ev_checked_in')}</div>
         ) : (
           ev.checkInOpen && (
             <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/checkin')}>

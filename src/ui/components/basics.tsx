@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '../../i18n';
+import { Icon } from './Icon';
 
 /** For a link out of a list: the opened page's "← Back" leads to the list again. */
 export const fromHere = (path: string) => ({ from: path });
@@ -16,13 +17,13 @@ export function BackLink({ to, fallback = '/' }: { to?: string; fallback?: strin
   if (to)
     return (
       <Link className={cls} to={typeof from === 'string' ? from : to}>
-        ← {t('back')}
+        <Icon name="back" /> {t('back')}
       </Link>
     );
   const hasHistory = (window.history.state?.idx ?? 0) > 0;
   return (
     <button type="button" className={cls} onClick={() => (hasHistory ? nav(-1) : nav(fallback))}>
-      ← {t('back')}
+      <Icon name="back" /> {t('back')}
     </button>
   );
 }

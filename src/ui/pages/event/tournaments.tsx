@@ -10,6 +10,7 @@ import { fmtTime } from '../../lib/format';
 import { modeLabel } from '../../tournament/labels';
 import { locKey } from '../../lib/where';
 import { Podium } from './common';
+import { Icon } from '../../components/Icon';
 
 // With the rules of the matches, which only who plays downloads.
 export const { MyMatchHere } = pages(() => import('../tournament'));
@@ -47,7 +48,7 @@ export function TournamentList({ ev, canStart }: { ev: PlayEventView; canStart: 
     </div>
     {ev.canManage && !ev.cup && ev.status === 'published' && (
       <Link className="btn btn-sm self-start" to={`/e/${ev.id}/tv`}>
-        🖥 {t('tv_open')}
+        <Icon name="screen" /> {t('tv_open')}
       </Link>
     )}
     {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}

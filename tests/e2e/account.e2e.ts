@@ -155,7 +155,7 @@ test('the profile: name, picture, look, language; the data downloaded, the accou
   await main.getByRole('tab', { name: 'Beállítások' }).click();
   // A switch is saved at the tap, and says so.
   await main.getByLabel('Kérek e-mailt az eseményeimről').click();
-  await expect(main.locator('li').getByRole('status')).toHaveText('✓ Mentve.');
+  await expect(main.locator('li').getByRole('status')).toHaveText('Mentve.');
   await page.goto('/#/rules');
   await page.goto('/#/profile?tab=look'); // the look's old tab
   await expect(main.getByLabel('Kérek e-mailt az eseményeimről')).not.toBeChecked();

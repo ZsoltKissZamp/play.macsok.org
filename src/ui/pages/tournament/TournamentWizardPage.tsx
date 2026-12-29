@@ -27,6 +27,7 @@ import { useAction, usePageTitle, usePoll } from '../../lib/hooks';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
 import { SettingsForm, settingsSummary, TablePicker } from '../../tournament';
 import { type Choices, dropDraft, playersNow, readDraft, saveDraft } from './draft';
+import { Icon } from '../../components/Icon';
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -306,8 +307,8 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
               {here.length === 0 && <div className="alert alert-warn">{t('tn_wiz_nobody_here')}</div>}
               <div className="people">
                 {people.map((p) => (
-                  <button key={p.userId} className={`chip ${selected.includes(p.userId) ? 'on' : ''}`} onClick={() => toggle(p.userId)}>
-                    {selected.includes(p.userId) ? '✓ ' : ''}
+                  <button key={p.userId} type="button" className={`chip ${selected.includes(p.userId) ? 'on' : ''}`} aria-pressed={selected.includes(p.userId)} onClick={() => toggle(p.userId)}>
+                    {selected.includes(p.userId) && <Icon name="check" />}
                     {p.name}
                     {!p.checkedIn && <span className="tag">{t('tn_wiz_not_here')}</span>}
                   </button>
@@ -335,11 +336,11 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
                         <td>{i + 1}.</td>
                         <td>{p.name}</td>
                         <td className="num">
-                          <button className="btn btn-sm btn-ghost" onClick={() => move(i, -1)} disabled={i === 0}>
-                            ▲
+                          <button type="button" className="btn btn-sm btn-ghost" aria-label={t('tn_move_up', { name: p.name })} onClick={() => move(i, -1)} disabled={i === 0}>
+                            <Icon name="up" />
                           </button>
-                          <button className="btn btn-sm btn-ghost" onClick={() => move(i, 1)} disabled={i === n - 1}>
-                            ▼
+                          <button type="button" className="btn btn-sm btn-ghost" aria-label={t('tn_move_down', { name: p.name })} onClick={() => move(i, 1)} disabled={i === n - 1}>
+                            <Icon name="down" />
                           </button>
                         </td>
                       </tr>
@@ -466,8 +467,8 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
                         <span>
                           {byId.get(a)?.name} / {byId.get(b)?.name}
                         </span>
-                        <button className="btn btn-sm btn-ghost" onClick={() => setPairs((ps) => ps.filter((x) => x !== validPairs[i]))}>
-                          ✕
+                        <button type="button" className="btn btn-sm btn-ghost" aria-label={`${t('ev_remove')}: ${byId.get(a)?.name} / ${byId.get(b)?.name}`} onClick={() => setPairs((ps) => ps.filter((x) => x !== validPairs[i]))}>
+                          <Icon name="close" />
                         </button>
                       </li>
                     ))}
@@ -638,17 +639,17 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
       <div className="row wizard-bar">
         {step > 0 && (
           <button type="button" className="btn" onClick={() => go(step - 1)}>
-            ← {t('back')}
+            <Icon name="back" /> {t('back')}
           </button>
         )}
         {/* Keyed: a double tap on "Next" must not land on "Start". */}
         {!last ? (
           <button key="next" type="button" className="btn btn-primary" onClick={() => go(step + 1)}>
-            {t('ev_next')} →
+            {t('ev_next')} <Icon name="forward" />
           </button>
         ) : (
           <button key="start" type="button" className="btn btn-primary" disabled={!!problem || act.busy} onClick={start}>
-            {t('tn_start_tournament')}
+            <Icon name="play" /> {t('tn_start_tournament')}
           </button>
         )}
         <Link className="btn btn-ghost wizard-cancel" to={`/e/${ev.id}`}>

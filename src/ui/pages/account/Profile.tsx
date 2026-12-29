@@ -18,6 +18,7 @@ import { THEMES, type Theme } from '../../../../shared/types';
 import { getTheme, setTheme } from '../../../app/theme';
 import type { Key } from '../../../i18n';
 import { LOG_RETENTION_DAYS } from '../../../../shared/account/legal';
+import { Icon } from '../../components/Icon';
 
 /** Who they are, then what they come for: their results; what is set rarely, and their data, on tabs. */
 export function ProfilePage() {
@@ -49,8 +50,8 @@ export function ProfilePage() {
           <span className="row">
             <b>{t('role_admin')}</b>
             {!!me.adminTodo && <span className="tab-count">{me.adminTodo}</span>}
-            <span className="push-right" aria-hidden>
-              →
+            <span className="push-right">
+              <Icon name="forward" />
             </span>
           </span>
         </Link>

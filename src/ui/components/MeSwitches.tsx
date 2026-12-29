@@ -5,6 +5,7 @@ import { api } from '../../api';
 import { useT, type Key } from '../../i18n';
 import { useAction, useMe } from '../lib/hooks';
 import { Card, ErrorBox } from './basics';
+import { Icon } from './Icon';
 
 /** The user's settings that are a plain on or off, by their name in /api/me. */
 export type MeSwitch = 'ranking' | 'rankingShown' | 'mailOn';
@@ -38,7 +39,11 @@ export function MeSwitches({ title, items }: { title: Key; items: Array<{ name: 
             </label>
             {/* Saved at the tap, there is no button for it: said so. */}
             <span className="small switch-saved" role="status">
-              {saved === name && `✓ ${t('profile_saved')}`}
+              {saved === name && (
+                <>
+                  <Icon name="check" /> {t('profile_saved')}
+                </>
+              )}
             </span>
             <p className="muted small">{t(text)}</p>
           </li>

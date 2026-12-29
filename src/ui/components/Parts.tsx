@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { type Key, useT } from '../../i18n';
 import type { Tab } from './Tabs';
 import { useMedia } from '../lib/hooks';
+import { Icon } from './Icon';
 
 export type PartGroups = Array<{ title: Key; parts: Array<[id: string, text: Key]> }>;
 
@@ -86,7 +87,7 @@ export function Parts({ title, home, groups, parts, wait }: { title: string; hom
               nav(-1);
             }}
           >
-            ← {title}
+            <Icon name="back" /> {title}
           </Link>
           {parts[id].content}
         </div>

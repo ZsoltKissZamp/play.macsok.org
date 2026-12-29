@@ -6,6 +6,7 @@ import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
 import { Card } from '../../components';
 import { fmtDateTime } from '../../lib/format';
+import { Icon } from '../../components/Icon';
 
 /**
  * PLAN.md 13.: where a location's official approval stands. Its local admin asks for it (with a
@@ -45,7 +46,7 @@ export function OfficialBox({
     <Card className={o.state === 'approved' ? undefined : 'card-accent'}>
       <h2>{t('off_title')}</h2>
       {ownerName && <p className="muted small">{t('off_owner', { name: ownerName })}</p>}
-      {o.state === 'approved' && <p>✓ {t('off_approved')}</p>}
+      {o.state === 'approved' && <p><Icon name="check" /> {t('off_approved')}</p>}
       {o.state === 'none' && <p>{t('off_none', { n: OWN_MAX_TABLES })}</p>}
       {o.state === 'pending' && <p>{t('off_pending', { time: fmtDateTime(t, o.requestedAt ?? 0) })}</p>}
       {o.state === 'rejected' && <p className="alert alert-warn">{t('off_rejected')}</p>}

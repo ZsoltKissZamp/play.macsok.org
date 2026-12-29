@@ -1,10 +1,11 @@
-// "⋯": what is done rarely, behind one button, so it is not hit by mistake. The arrows walk in it,
+// The three dots: what is done rarely, behind one button, so it is not hit by mistake. The arrows walk in it,
 // Escape and a tap elsewhere close it.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Icon, type IconName } from './Icon';
 
 export interface MenuItem {
   label: string;
-  icon?: string;
+  icon?: IconName;
   danger?: boolean;
   disabled?: boolean;
   onPick: () => void;
@@ -57,7 +58,7 @@ export function Menu({ name, items: all }: { name: string; items: Array<MenuItem
   return (
     <div className="menu no-print" ref={root}>
       <button ref={button} type="button" className="menu-btn" aria-label={name} title={name} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
-        <span aria-hidden>⋯</span>
+        <Icon name="more" />
       </button>
       {open && (
         <div id={id} role="menu" aria-label={name} className={`menu-list ${up ? 'up' : ''}`} onKeyDown={onKey}>
@@ -74,7 +75,7 @@ export function Menu({ name, items: all }: { name: string; items: Array<MenuItem
                 x.onPick();
               }}
             >
-              {x.icon && <span aria-hidden>{x.icon}</span>}
+              {x.icon && <Icon name={x.icon} />}
               {x.label}
             </button>
           ))}

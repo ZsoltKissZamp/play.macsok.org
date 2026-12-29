@@ -18,6 +18,7 @@ import { Card, ErrorBox, Loading, Steps } from '../../components';
 import { fromInput, toInput } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { evTypeKey, fmtSpan, modeKey, teamKey } from './common';
+import { Icon } from '../../components/Icon';
 
 interface Form {
   type: EventType;
@@ -371,13 +372,13 @@ function EventForm({
       <div className="row">
         {step > 0 && (
           <button type="button" className="btn" onClick={() => go(step - 1)}>
-            ← {t('back')}
+            <Icon name="back" /> {t('back')}
           </button>
         )}
         {/* Keyed: a double tap on "Next" must not land on "Create". */}
         {!last && (
           <button key="next" className={event ? 'btn' : 'btn btn-primary'}>
-            {t('ev_next')} →
+            {t('ev_next')} <Icon name="forward" />
           </button>
         )}
         {(last || event) && (

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { scannedRoute } from '../../app/links';
 import { useT } from '../../i18n';
 import { Scanner } from './Scanner';
+import { Icon } from './Icon';
 
 /** For a button that opens the camera; `window` goes beside it. */
 export function useScanTable() {
@@ -33,7 +34,7 @@ export function ScanTableButton({ className = '' }: { className?: string }) {
   return (
     <>
       <button type="button" className={`btn btn-primary ${className}`} onClick={scan.open}>
-        <span aria-hidden>▣</span> {t('home_scan_button')}
+        <Icon name="scan" /> {t('home_scan_button')}
       </button>
       {scan.window}
     </>

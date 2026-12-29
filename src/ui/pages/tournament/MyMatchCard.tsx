@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import { Card } from '../../components';
 import { PushOffer } from '../../components/Push';
 import { sideName } from '../../tournament';
+import { Icon } from '../../components/Icon';
 
 type Reports = TournamentRes['reports'];
 type Toss = TournamentRes['tosses'][number];
@@ -20,7 +21,7 @@ export function TossResult({ tn, m, toss, decides }: { tn: Tournament; m: Match;
   return (
     <p className="toss" role="status">
       <span className={serverNow() - toss.at < FRESH_TOSS_MS ? 'coin coin-flip' : 'coin'} aria-hidden="true">
-        🪙
+        <Icon name="coin" />
       </span>{' '}
       <b>{t(`tn_toss_won_${decides}`, { name: sideName(tn, m.sides[toss.winner]) })}</b>
     </p>
@@ -85,7 +86,7 @@ export function MyMatchCard({
           rule.mode === 'button' && (
             <div className="stack">
               <button className="btn self-start" disabled={busy} onClick={onToss}>
-                {t('tn_toss_btn')}
+                <Icon name="coin" /> {t('tn_toss_btn')}
               </button>
               <p className="muted small">{t(`tn_toss_hint_${rule.decides}`)}</p>
             </div>

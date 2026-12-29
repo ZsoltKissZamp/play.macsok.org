@@ -12,6 +12,7 @@ import { locKey } from '../../lib/where';
 import { UserDialog } from './UserDialog';
 import { UserLog } from './logs';
 import { sourceText } from './signups';
+import { Icon } from '../../components/Icon';
 
 export function AdminUsers() {
   const t = useT();
@@ -118,7 +119,7 @@ export function AdminUsers() {
                 <div className="user-actions">
                   {(!locked || u.avatarId) && (
                     <button type="button" className="btn btn-sm" onClick={() => setEditing(u)}>
-                      ✎ {t('ev_edit')}
+                      <Icon name="edit" /> {t('ev_edit')}
                     </button>
                   )}
                   <button
@@ -128,7 +129,7 @@ export function AdminUsers() {
                     aria-controls={`log-${u.id}`}
                     onClick={() => setLogOf(logOf === u.id ? null : u.id)}
                   >
-                    {t('admin_log')} {logOf === u.id ? '▴' : '▾'}
+                    {t('admin_log')} <Icon name={logOf === u.id ? 'up' : 'down'} />
                   </button>
                 </div>
                 {logOf === u.id && <UserLog id={u.id} name={u.name} />}

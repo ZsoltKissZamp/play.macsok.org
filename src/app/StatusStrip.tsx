@@ -7,6 +7,7 @@ import { gearKey } from '../ui/components';
 import { fmtLeft, fmtTime } from '../ui/lib/format';
 import { useMe, useNow } from '../ui/lib/hooks';
 import { type StatusItem, statusItems } from './status';
+import { Icon } from '../ui/components/Icon';
 
 /** The words of an item: the main ones, and what comes after them (no countdown: it is read out). */
 function words(t: T, x: StatusItem): [string, string] {
@@ -77,7 +78,7 @@ function Item({ x, now }: { x: StatusItem; now: number }) {
         {rest}
       </span>
       {time && <span className="strip-time">{time}</span>}
-      {x.kind === 'offer' ? <span className="strip-go">{t('strip_book')}</span> : x.to && <span aria-hidden>›</span>}
+      {x.kind === 'offer' ? <span className="strip-go">{t('strip_book')}</span> : x.to && <Icon name="right" />}
     </>
   );
   return x.to ? (

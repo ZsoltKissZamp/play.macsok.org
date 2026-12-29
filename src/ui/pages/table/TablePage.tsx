@@ -15,6 +15,7 @@ import { FaultPhoto } from './FaultPhoto';
 import { GameCard, GameStarter } from './game';
 import { QueueBox, Status } from './queue';
 import { VerifyFirst } from './VerifyFirst';
+import { Icon } from '../../components/Icon';
 
 export function TablePage() {
   const t = useT();
@@ -186,7 +187,7 @@ function ReportBox({ path }: { path: string }) {
   if (!open)
     return (
       <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
-        ⚠ {t('t_report')}
+        <Icon name="warn" /> {t('t_report')}
       </button>
     );
   return (

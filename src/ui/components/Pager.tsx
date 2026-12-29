@@ -1,6 +1,7 @@
 // Long lists, a page at a time: the page numbers, and how many on a page.
 import { useState } from 'react';
 import { useT } from '../../i18n';
+import { Icon } from './Icon';
 
 const SIZES = [5, 10, 25, 50];
 
@@ -45,7 +46,7 @@ export function Pager({ paging, total, busy = false }: { paging: Paging; total: 
     <nav className="pager" aria-label={t('pg_label')}>
       <div className="pager-pages">
         <button type="button" className="btn btn-sm" aria-label={t('pg_prev')} disabled={busy || page === 0} onClick={() => paging.go(page - 1)}>
-          ‹
+          <Icon name="left" />
         </button>
         {pageNumbers(page, pages).map((n, i) =>
           n === null ? (
@@ -67,7 +68,7 @@ export function Pager({ paging, total, busy = false }: { paging: Paging; total: 
           ),
         )}
         <button type="button" className="btn btn-sm" aria-label={t('pg_next')} disabled={busy || page >= pages - 1} onClick={() => paging.go(page + 1)}>
-          ›
+          <Icon name="right" />
         </button>
       </div>
       <label className="check user-sort">

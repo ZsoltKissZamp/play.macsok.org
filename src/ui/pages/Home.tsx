@@ -11,6 +11,7 @@ import { useMe, usePageTitle, usePoll } from '../lib/hooks';
 import { smallImgUrl } from '../lib/images';
 import { locKey } from '../lib/where';
 import { GamesToConfirm } from './table/game';
+import { Icon } from '../components/Icon';
 
 /** The home page, the same for everybody: the camera for a table's code, and the locations. */
 export function HomePage() {
@@ -65,7 +66,7 @@ export function HomePage() {
       {locs.data?.length === 0 && (
         <Empty text={t('home_none')}>
           <Link className="link-line self-start" to="/events">
-            {t('ev_title')} →
+            {t('ev_title')} <Icon name="forward" />
           </Link>
         </Empty>
       )}
@@ -99,7 +100,7 @@ export function HomePage() {
       <div className="home-links">
         {me?.user?.rankingShown && (
           <Link className="link-line self-start" to="/ranking">
-            {t('feat_ranking')} →
+            {t('feat_ranking')} <Icon name="forward" />
           </Link>
         )}
         <OwnLocationCta />

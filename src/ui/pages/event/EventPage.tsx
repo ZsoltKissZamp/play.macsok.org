@@ -193,7 +193,7 @@ export function EventPage() {
                           items={[
                             {
                               label: t('ev_remove'),
-                              icon: '✕',
+                              icon: 'close',
                               danger: true,
                               disabled: act.busy,
                               onPick: () =>

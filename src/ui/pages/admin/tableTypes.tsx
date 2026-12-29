@@ -10,6 +10,7 @@ import { Card, ErrorBox, Loading, SportLabel, useSports } from '../../components
 import { fmtDateTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { SportSelect } from './tables';
+import { Icon } from '../../components/Icon';
 
 /**
  * A table type that is not in the catalog: a local admin asks for it.
@@ -254,7 +255,7 @@ function SportCard({ sport, res, onTypes, onEdit, onRemove }: { sport: Sport; re
                   {label}
                 </button>
                 <button type="button" className="type-x" aria-label={`${t('admin_remove')}: ${label}`} onClick={() => onRemove(own)}>
-                  ×
+                  <Icon name="close" />
                 </button>
               </li>
             );

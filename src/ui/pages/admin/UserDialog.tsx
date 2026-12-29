@@ -8,6 +8,7 @@ import { useAsk } from '../../components/Ask';
 import { Avatar, ErrorBox } from '../../components';
 import { Dialog } from '../../components/Dialog';
 import { useAction } from '../../lib/hooks';
+import { Icon } from '../../components/Icon';
 
 /** Changing one user, in a window of its own: role, profile picture, ban. Closes once saved. */
 export function UserDialog({
@@ -48,7 +49,7 @@ export function UserDialog({
           <div className="muted small user-email">{user.email}</div>
         </div>
         <button type="button" className="btn btn-sm btn-ghost user-dialog-close" aria-label={t('close')} onClick={onClose}>
-          ✕
+          <Icon name="close" />
         </button>
       </div>
       <ErrorBox error={act.error} params={act.params} />

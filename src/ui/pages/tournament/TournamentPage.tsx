@@ -21,6 +21,7 @@ import { CupOver, PastLogin } from '../event';
 import { MyMatchBox } from './MyMatchBox';
 import { fmtSets, lastOf } from './MyMatchCard';
 import { type LiveTournament, useTournament, viewerIn } from './useTournament';
+import { Icon } from '../../components/Icon';
 
 export function TournamentPage() {
   const t = useT();
@@ -94,7 +95,7 @@ export function TournamentPage() {
         <div className="row">
           {running && canStartNextRound(tn) && (
             <button className="btn btn-primary btn-big" disabled={act.busy || disputes.length > 0} onClick={() => step('next')}>
-              {t('tn_next_round')}
+              <Icon name="play" /> {t('tn_next_round')}
             </button>
           )}
           {running ? (
@@ -164,7 +165,7 @@ function Disputes({ live, data }: { live: LiveTournament; data: TournamentRes })
   const { act, step, save } = live;
   return (
     <Card className="card-accent">
-      <h2>⚠ {t('tn_disputes_title')}</h2>
+      <h2><Icon name="warn" /> {t('tn_disputes_title')}</h2>
       <p className="muted small">{t('tn_dispute_hint')}</p>
       <ul className="list">
         {disputes.map((mid) => {
@@ -229,10 +230,14 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
     if (!x && !canToss) return null;
     return (
       <p className="match-note">
-        {x && t(`tn_toss_short_${tossRule.decides}`, { name: sideName(tn, m.sides[x.winner]) })}{' '}
+        {x && (
+          <>
+            <Icon name="coin" /> {t(`tn_toss_short_${tossRule.decides}`, { name: sideName(tn, m.sides[x.winner]) })}{' '}
+          </>
+        )}
         {canToss && (
           <button type="button" className="btn-link" disabled={act.busy} onClick={() => void step('toss', { matchId: m.id })}>
-            {x ? t('tn_toss_again') : t('tn_toss_btn')}
+            {!x && <Icon name="coin" />} {x ? t('tn_toss_again') : t('tn_toss_btn')}
           </button>
         )}
       </p>
@@ -247,7 +252,7 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
       const b = lastOf(reports, m.id, 1)!;
       return (
         <p className="match-note disputed">
-          ⚠ {t('tn_disputed')}: {a.name} {fmtSets(a.sets)} · {b.name} {fmtSets(b.sets)}
+          <Icon name="warn" /> {t('tn_disputed')}: {a.name} {fmtSets(a.sets)} · {b.name} {fmtSets(b.sets)}
         </p>
       );
     }
@@ -255,7 +260,7 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
     if (staff) return <p className="match-note">{t('tn_entered_by', { name: staff.name })}</p>;
     const only = rs.at(-1)!;
     if (single && !lastOf(reports, m.id, only.side === 0 ? 1 : 0)) return <p className="match-note">{t('tn_entered_by', { name: only.name })}</p>;
-    if (settled(m)) return <p className="match-note ok">✓ {t('tn_confirmed')}</p>;
+    if (settled(m)) return <p className="match-note ok"><Icon name="check" /> {t('tn_confirmed')}</p>;
     return <p className="match-note">{t('tn_awaiting', { name: only.name })}</p>;
   };
   const placeOf = (m: Match): MatchPlace | undefined => {
@@ -275,8 +280,8 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
         <Menu
           name={t('more_of', { name: `${x.sides[0]} – ${x.sides[1]}` })}
           items={[
-            can.call && { label: t('pq_call'), icon: '▶', disabled: act.busy, onPick: move('next') },
-            can.later && { label: t('pq_later'), icon: '↓', disabled: act.busy, onPick: move('later') },
+            can.call && { label: t('pq_call'), icon: 'play', disabled: act.busy, onPick: move('next') },
+            can.later && { label: t('pq_later'), icon: 'later', disabled: act.busy, onPick: move('later') },
           ]}
         />
       ),

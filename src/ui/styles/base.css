@@ -21,7 +21,7 @@
 .nav-bar { display: flex; gap: 4px; flex-wrap: wrap; }
 .nav-bar > * { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--side-text); font: inherit; font-size: 15px; text-decoration: none; cursor: pointer; }
 .nav-bar > [aria-current] { background: color-mix(in srgb, var(--side-accent) 18%, transparent); color: var(--side-strong); }
-.nav-bar svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.nav-bar .icon { stroke-width: 1.9; }
 .nav-short { display: none; }
 .nav-admin[aria-current] + [aria-current] { background: none; color: var(--side-text); }
 .nav-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -34,7 +34,7 @@
   .nav-bar > [aria-current] { background: none; color: var(--accent); }
   .nav-bar > :focus-visible { outline-color: var(--accent); outline-offset: -3px; }
   .nav-bar .nav-icon { display: grid; place-items: center; width: 52px; height: 28px; border-radius: 14px; }
-  .nav-bar svg { width: 24px; height: 24px; }
+  .nav-bar .icon { width: 24px; height: 24px; }
   .nav-bar > [aria-current] .nav-icon { background: var(--accent-soft); }
   .nav-bar .nav-short { display: inline; }
   .nav-name, .nav-bar > .nav-admin { display: none; }
@@ -87,7 +87,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 /* ---------- footer ---------- */
 .foot { max-width: 1100px; margin: 0 auto; padding: 0 16px calc(32px + var(--nav, 0px)); display: flex; gap: 4px 16px; align-items: center; justify-content: center; flex-wrap: wrap; font-size: 14px; }
 /* A link that stands alone is tall enough to be hit. */
-.foot a, .link-line { display: inline-flex; align-items: center; min-height: 32px; }
+.foot a, .link-line { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
 .foot select { width: auto; padding: 6px 8px; font-size: 14px; }
 
 /* ---------- forms ---------- */
@@ -117,6 +117,10 @@ input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; flex: n
 @media (max-width: 480px) { .step { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 13px; } }
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 
+/* The app's icons (Icon.tsx): as big as the text, in its colour. */
+.icon { flex: none; width: 1.2em; height: 1.2em; vertical-align: -.22em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-full { fill: currentColor; }
+.icon-dots { stroke-width: 4; }
 .btn {
   border: 1px solid var(--line); background: var(--field); border-radius: 10px; padding: 10px 16px; cursor: pointer; font-weight: 600;
   text-decoration: none; color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 6px;

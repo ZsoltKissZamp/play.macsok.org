@@ -1073,7 +1073,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fő lépések:** 1. `useConfirm`; 2. csere a játékosoldalakon; 3. csere a kezelői oldalakon; 4. a `dialog` eseményre épülő tesztek átírása.
 - **Megvalósítva:** `src/ui/components/Ask.tsx` (`useAsk`), mind a 34 helyen. A veszélyes műveletnél a gomb piros, és az ablak a „Mégse” gombon indul. Az indoklást kérő ablak üresen nem küldhető el. Az asztal átnevezése helyben történik.
 
-#### P2-4. Saját ikonkészlet
+#### P2-4. Saját ikonkészlet (kész)
 - **Probléma:** az emojik és írásjelek készülékenként eltérnek. **[Forráskód]**
 - **Érintett oldal / komponens:** minden oldal / új `Icon`
 - **Megoldás:** kb. 20 SVG `currentColor` színnel, mellettük felirat.
@@ -1082,6 +1082,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P2-2
 - **Fájlok:** `src/ui/components/Icon.tsx` (új), a használó oldalak
 - **Fő lépések:** 1. készlet; 2. csere; 3. ellenőrzés hat megjelenésben.
+- **Megvalósítva:** `Icon` 30 rajzzal, a szöveg színével és méretével, a képernyőolvasó nem olvassa fel. A jelek a fordításokból is kikerültek. Egységteszt őrzi, hogy emoji ne kerüljön vissza. A sportok emojija marad, mert azt az admin is választja, és marad a szabályzaté és a matricáé is, mert a kettő összetartozik, és kinyomtatott matrica már lehet az asztalokon. Nevet kapott a sorrend, a párok és a képnagyító eddig név nélküli gombja.
 
 #### P2-5. Olvasható napló telefonon (kész)
 - **Probléma:** szó közbeni törés, 13 sor 2,2 képernyő.
