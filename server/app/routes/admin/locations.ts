@@ -2,6 +2,7 @@
 import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import type { AdminLocationSummary, LocationUserView, UsageRes } from '../../../../shared/api';
+import { withoutBar, withoutManager } from '../../../../shared/account/roles';
 import { SESSION_KINDS } from '../../../../shared/account/stats';
 import { fail } from '../../../../shared/errors';
 import { EVENT_MAX_MS } from '../../../../shared/events/eventForm';
@@ -325,6 +326,17 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     return c.json(await adminRes(doc, by));
   });
 
+  /** Takes a right from the user as they are now (locked); the changed user, or null if it was gone already. */
+  async function takeRight(userId: Id, without: (u: User) => User): Promise<User | null> {
+    let had = false;
+    const u = await storage.updateUser(userId, (x) => {
+      const next = without(x);
+      had = next !== x;
+      return next;
+    });
+    return had ? u : null;
+  }
+
   // Taking the bar of the last location makes a plain user again.
   app.delete('/api/admin/locations/:id/bar-users/:uid', async (c) => {
     const doc = await loadDoc(c.req.param('id'));
@@ -332,10 +344,8 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
     if (roleOf(target) !== 'bar' || !target.barOf?.includes(doc.id)) return c.json(await adminRes(doc, by));
     barTarget(doc, by, target);
-    const barOf = target.barOf.filter((x) => x !== doc.id);
-    const role = barOf.length ? 'bar' : 'user';
-    await storage.updateUser(target.id, (x) => ({ ...x, role, barOf: barOf.length ? barOf : undefined }));
-    await log({ kind: 'role', userId: target.id, by: by.id, locationId: doc.id, data: { role, barOf: barOf.length ? barOf : undefined } });
+    const u = await takeRight(target.id, (x) => withoutBar(x, doc.id));
+    if (u) await log({ kind: 'role', userId: target.id, by: by.id, locationId: doc.id, data: { role: u.role, barOf: u.barOf } });
     return c.json(await adminRes(doc, by));
   });
 
@@ -355,11 +365,8 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const admin = await needAdmin(c);
     const doc = await loadDoc(c.req.param('id'), true);
     const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
-    if (target.managerOf?.includes(doc.id)) {
-      const managerOf = target.managerOf.filter((x) => x !== doc.id);
-      await storage.updateUser(target.id, (x) => ({ ...x, managerOf: managerOf.length ? managerOf : undefined }));
+    if (await takeRight(target.id, (x) => withoutManager(x, doc.id)))
       await log({ kind: 'manager', userId: target.id, by: admin.id, locationId: doc.id, data: { action: 'remove' } });
-    }
     return c.json(await adminRes(doc, admin));
   });
 
