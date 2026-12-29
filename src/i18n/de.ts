@@ -360,6 +360,7 @@ export const de: Record<BaseKey, string> = {
   ev_full: 'Voll – du kannst auf die Warteliste und rückst automatisch nach, wenn jemand absagt.',
   ev_join: 'Ich mache mit',
   ev_join_waitlist: 'Auf die Warteliste',
+  ev_public_names: 'Bei den Turnieren sind dein Name und deine Ergebnisse bis zum Ende der Veranstaltung auch ohne Anmeldung sichtbar.',
   ev_leave: 'Abmelden',
   ev_leave_confirm: 'Wirklich abmelden? Dein Platz geht an den Nächsten auf der Warteliste.',
   ev_manage: 'Organisation',

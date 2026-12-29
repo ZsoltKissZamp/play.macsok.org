@@ -360,6 +360,7 @@ export const ro: Record<BaseKey, string> = {
   ev_full: 'Plin – te poți înscrie pe lista de așteptare; dacă cineva se retrage, intri automat.',
   ev_join: 'Mă înscriu',
   ev_join_waitlist: 'Mă pun pe lista de așteptare',
+  ev_public_names: 'La turnee, numele și rezultatele tale se văd și fără autentificare până la sfârșitul evenimentului.',
   ev_leave: 'Mă retrag',
   ev_leave_confirm: 'Sigur te retragi? Locul tău trece la următorul de pe lista de așteptare.',
   ev_manage: 'Organizare',

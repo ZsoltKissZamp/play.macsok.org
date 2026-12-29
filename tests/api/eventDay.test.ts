@@ -298,6 +298,37 @@ describe('API: eventDay', () => {
     expect((await boss('POST', `${url}/queue`, { matchId: other, move: 'up' })).status).toBe(400);
   });
 
+  it('an open event’s tournaments show the players’ names without logging in (PLAN.md 24.), but not their ids', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const loc = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json.location;
+    const people: string[] = [];
+    for (const n of ['anna', 'bela', 'cili']) people.push((await (await s.player(n))<MeRes>('GET', '/api/me')).json.user!.id);
+    const startsAt = Date.UTC(2026, 11, 7, 17, 0);
+    const make = async (access: string) => {
+      const b = { locationId: loc.id, type: 'tournament', name: 'Kupa', startsAt, endsAt: startsAt + 3 * 3600_000, tableIds: [], teamForm: 'single', access };
+      const { id } = (await boss<PlayEventRes>('POST', '/api/events', b)).json.event;
+      await boss('PATCH', `/api/events/${id}`, { status: 'published' });
+      for (const userId of people) await boss('POST', `/api/events/${id}/participants`, { userId });
+      const cup = { mode: 'round_robin', formation: 'single', playerIds: people, tableIds: [loc.tables[0].id] };
+      const tn = (await boss<TournamentRes>('POST', `/api/events/${id}/tournaments`, cup)).json.tournament;
+      return { page: `/api/events/${id}/tournaments/${tn.id}`, tv: `/api/events/${id}/screen` };
+    };
+    const names = (t: { participants: Array<{ name: string }> }) => t.participants.map((p) => p.name).sort();
+    const open = await make('open');
+    const guest = s.client();
+    const page = (await guest<TournamentRes>('GET', open.page)).json;
+    const tv = (await guest<ScreenRes>('GET', open.tv)).json;
+    expect(names(page.tournament)).toEqual(['anna', 'bela', 'cili']);
+    expect(names(tv.tournaments[0])).toEqual(['anna', 'bela', 'cili']);
+    for (const id of people) expect(JSON.stringify([page, tv])).not.toContain(id);
+    // Who is logged in gets them: the page finds the viewer's own matches by them.
+    expect((await boss<TournamentRes>('GET', open.page)).json.tournament.participants.flatMap((p) => p.playerIds).sort()).toEqual([...people].sort());
+    // By invitation only: nothing for a visitor.
+    const closed = await make('invite');
+    for (const url of Object.values(closed)) expect((await guest('GET', url)).status).toBe(404);
+  });
+
   it('the TV page: matches and tournaments for anyone who may see the event, nothing about breaks or the viewer', async () => {
     const s = setup();
     const boss = await s.player('boss');

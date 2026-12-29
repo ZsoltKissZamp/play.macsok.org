@@ -62,7 +62,9 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '8. Események és tornák',
           ul: [
-            'Az eseményekre jelentkezők nevét a többi résztvevő és a szervező látja; a tornák eredményei és helyezései a résztvevők és a bejelentkezett felhasználók számára láthatók.',
+            'Az eseményekre jelentkezők nevét a bejelentkezett felhasználók látják.',
+            'A nyilvános események tornáiban a játékosok neve, a meccsek, az eredmények és a helyezések az esemény végéig bárkinek látszanak, belépés nélkül is, például a verseny oldalán és a helyszíni kivetítőn; az esemény után csak a bejelentkezett felhasználóknak.',
+            'Meghívásos eseménynél mindezt csak a résztvevők, a meghívottak, a szervezők és azok látják, akiknek megvan a meghívólink.',
             'A meccseredményt a játékosok rögzítik az esemény beállítása szerint (mindkét fél megerősítésével, vagy egy beírással); vita esetén a szervező dönt.',
           ],
         },
@@ -133,6 +135,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'A pult a nevedet és a profilképedet látja, amikor jóváhagyja a foglalásodat.',
             'A bejelentkezett játékosok a nevedet látják a tervezett érkezéseknél, az események résztvevői között és a tornákon.',
+            'Ha nyilvános esemény tornáján játszol, a nevedet, a meccseidet, az eredményeidet és a helyezésedet az esemény végéig bárki látja, belépés nélkül is.',
             'A statisztikádat csak te látod. Ha kéred, hogy szerepelj a helyszínek ranglistáin, a ranglistát használó helyszíneken a bejelentkezett játékosok látják a nevedet, a profilképedet, az ottani meccseid és a győzelmeid számát; a kezdőlapon pedig ugyanezt ezekről a helyszínekről összesítve.',
             'A visszajelzéseidet csak az üzemeltető adminjai látják.',
             'A helyszín adminisztrátorai és az üzemeltető adminjai a saját helyszínük naplóját látják; a helyszín adminja azoknak a nevét és profilképét is, akik nála jártak (e-mail-címet nem), hogy a helyszínről kitilthassa őket. Az üzemeltető adminjai egy felhasználó naplóját is megnézhetik, minden helyszínről.',

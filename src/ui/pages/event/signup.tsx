@@ -38,6 +38,12 @@ function StaysInReach({ children, again }: { children: ReactNode; again: (show: 
   );
 }
 
+/** Said before signing up: an open event's tournaments are public (PLAN.md 24.). */
+function PublicNames({ ev }: { ev: PlayEventView }) {
+  const t = useT();
+  return ev.access === 'open' ? <p className="muted small">{t('ev_public_names')}</p> : null;
+}
+
 /** An announced draft (PLAN.md 18): "I'm interested", signed up automatically when it opens. */
 export function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEventView; loginPath: string; loggedIn: boolean; busy: boolean; onSend: Send }) {
   const t = useT();
@@ -49,6 +55,7 @@ export function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEv
         <b>{t('ev_interested_n', { n: ev.interestedCount })}</b>
         {ev.interested && ev.interested.length > 0 && <span className="muted small"> · {ev.interested.join(', ')}</span>}
       </p>
+      {ev.interestOpen && !ev.myInterest && <PublicNames ev={ev} />}
       {!loggedIn ? (
         <EnterButtons next={loginPath} goal={ev.name} />
       ) : ev.myInterest ? (
@@ -95,6 +102,7 @@ export function Signup({
     return (
       <Card className="card-accent">
         <p>{ev.registrationOpen ? t('ev_login_to_join') : t('ev_reg_closed')}</p>
+        {ev.registrationOpen && <PublicNames ev={ev} />}
         {ev.registrationOpen && (
           <StaysInReach again={(show) => <Button type="button" kind="primary" size="big" onClick={show}>{t('ev_join')}</Button>}>
             <EnterButtons next={loginPath} goal={ev.name} />
@@ -106,6 +114,7 @@ export function Signup({
     return (
       <Card className="card-accent">
         <h2>{t('ev_invited_title')}</h2>
+        {ev.registrationOpen && <PublicNames ev={ev} />}
         {ev.registrationOpen ? (
           <div className="row">
             <Button kind="primary" size="big" disabled={busy} onClick={join}>
@@ -174,6 +183,7 @@ export function Signup({
     <Card className="card-accent">
       {ev.invited && <h2>{t('ev_invited_title')}</h2>}
       {full && <p>{t('ev_full')}</p>}
+      <PublicNames ev={ev} />
       <StaysInReach again={() => button}>{button}</StaysInReach>
     </Card>
   );

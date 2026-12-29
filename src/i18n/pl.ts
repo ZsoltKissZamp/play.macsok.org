@@ -360,6 +360,7 @@ export const pl: Record<BaseKey, string> = {
   ev_full: 'Brak miejsc – możesz zapisać się na listę rezerwową i automatycznie wejść, gdy ktoś zrezygnuje.',
   ev_join: 'Zapisz mnie',
   ev_join_waitlist: 'Zapisz na listę rezerwową',
+  ev_public_names: 'W turniejach twoje imię i wyniki są widoczne także bez logowania do końca wydarzenia.',
   ev_leave: 'Wypisz się',
   ev_leave_confirm: 'Wypisać się z wydarzenia? Twoje miejsce przejdzie na następną osobę z listy rezerwowej.',
   ev_manage: 'Organizuj',

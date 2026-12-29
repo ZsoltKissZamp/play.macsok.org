@@ -360,6 +360,7 @@ export const es: Record<BaseKey, string> = {
   ev_full: 'Completo: puedes entrar en la lista de espera y subir automáticamente si alguien se va.',
   ev_join: 'Apúntame',
   ev_join_waitlist: 'Entrar en la lista de espera',
+  ev_public_names: 'En los torneos, tu nombre y tus resultados se ven también sin iniciar sesión hasta que termine el evento.',
   ev_leave: 'Darse de baja',
   ev_leave_confirm: '¿Darte de baja del evento? Tu plaza pasa al siguiente de la lista de espera.',
   ev_manage: 'Organizar',
