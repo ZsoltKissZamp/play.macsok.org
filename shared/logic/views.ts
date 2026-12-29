@@ -192,7 +192,8 @@ export function activityOf(docs: LocationDoc[], userId: Id, now: number): Activi
         const t = tableOf(doc, b.tableId);
         a.ballDue = { locationName: doc.name, tableName: t.name, sport: sportOf(t) };
       }
-      if (isRunning(b, now) || isPending(b, now)) {
+      // Two only if they were asked for at the same moment: the running one counts.
+      if (isRunning(b, now) || (isPending(b, now) && !a.booking)) {
         const t = tableOf(doc, b.tableId);
         a.booking = {
           locationId: doc.id,

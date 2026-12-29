@@ -269,6 +269,7 @@ export const sk: Record<BaseKey, string> = {
   err_table_busy: 'Medzitým stôl niekto obsadil.',
   err_table_offered: 'Stôl je teraz ponúknutý hráčovi v rade.',
   err_has_booking: 'Už máš prebiehajúcu rezerváciu.',
+  err_booking_elsewhere: 'Hráč už má prebiehajúcu rezerváciu na inom mieste.',
   err_in_queue: 'Si v rade v inom podniku.',
   err_ball_overdue: 'Máš nevrátenú loptičku alebo vybavenie – vráť ich na bar.',
   err_not_yours: 'Toto nie je tvoja rezervácia (alebo už skončila).',

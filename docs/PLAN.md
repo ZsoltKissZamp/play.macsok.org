@@ -87,6 +87,9 @@ A státuszt **nem tároljuk**, hanem lekéréskor számoljuk a foglalásokból, 
 - Nem ütközhet zárolással / zárási idővel.
 - Opcionális max. összidő egyben (pl. 2 óra), helyszínenként állítható.
 - Egy játékosnak egyszerre egy aktív foglalása lehet.
+  2026-12-29: több helyszínen is. Ha két helyszínen egyszerre kért asztalt, a jóváhagyáskor derül ki: a második pult
+  üzenetet kap, hogy máshol már fut foglalása. Ha a két pult ugyanabban a pillanatban hagyja jóvá, legfeljebb az
+  egyik foglalás indul el, a visszavont kérés újra vár.
 
 ### 4.6 Befejezés és labda vissza
 - Lejáratkor az asztal szabad lesz (számolt státusz), korai befejezéskor azonnal.

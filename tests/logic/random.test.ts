@@ -27,6 +27,8 @@ function evening(seed: number, steps: number, seen: Map<string, number>, withPru
   ];
   /** Whose turn it is, until when; it may not be cut short by what others do. */
   const turns = new Map<string, number>();
+  /** Who has asked at two places at once: they may wait twice, but not play twice. */
+  const atOnce = new Set<string>();
   const act = (u: string) => L.activityOf(docs, u, now);
 
   /** Who has the table; or now and then somebody else tries. */
@@ -40,6 +42,14 @@ function evening(seed: number, steps: number, seen: Map<string, number>, withPru
       const before = L.offerState(d, L.tableOf(d, t), now).offer;
       const b = L.book(d, t, u, act(u.id), { minutes: pick(BOOKING_MINUTES), conditionOk: true, token: id(), newCode: () => String(1000 + Math.floor(rng() * 9000)) }, now, id());
       expect(before === undefined || before.entry.userId === u.id).toBe(true);
+      elsewhere(d, u.id);
+      return b;
+    },
+    // Asked for at the same moment as another elsewhere: the two did not see each other.
+    bookAtOnce: (d, t) => {
+      const u = pick(users);
+      const b = L.book(d, t, u, L.activityOf([d], u.id, now), { minutes: 30, conditionOk: true, token: id(), newCode: () => String(1000 + Math.floor(rng() * 9000)) }, now, id());
+      atOnce.add(u.id);
       elsewhere(d, u.id);
       return b;
     },
@@ -87,13 +97,13 @@ function evening(seed: number, steps: number, seen: Map<string, number>, withPru
   };
   // On a quiet evening nobody waits, so people can stay longer.
   const quiet = seed % 2 === 0;
-  const weights = quiet ? ['book', 'approve', 'extend', 'extend', 'ball', 'plan'] : ['book', 'book', 'approve', 'approve', 'reject', 'extend', 'cancel', 'end', 'ball', 'ball', 'staffEnd', 'join', 'join', 'join', 'leave', 'plan', 'lock', 'unlock', 'bar', 'bar'];
+  const weights = quiet ? ['book', 'approve', 'extend', 'extend', 'ball', 'plan'] : ['book', 'book', 'bookAtOnce', 'approve', 'approve', 'reject', 'extend', 'cancel', 'end', 'ball', 'ball', 'staffEnd', 'join', 'join', 'join', 'leave', 'plan', 'lock', 'unlock', 'bar', 'bar'];
 
   const check = () => {
     const holding = docs.flatMap((d) => d.bookings.filter((b) => L.isRunning(b, now) || L.isPending(b, now)).map((b) => ({ d, b })));
     const twice = (xs: string[]) => new Set(xs).size !== xs.length;
     if (twice(holding.map(({ b }) => b.tableId))) throw new Error('two bookings on a table');
-    if (twice(holding.map(({ b }) => b.userId))) throw new Error('somebody has two tables');
+    if (twice(holding.filter(({ b }) => L.isRunning(b, now) || !atOnce.has(b.userId)).map(({ b }) => b.userId))) throw new Error('somebody has two tables');
     const codes = docs.map((d) => d.bookings.filter((b) => L.isPending(b, now)).map((b) => b.confirmCode!));
     if (codes.some(twice)) throw new Error('two requests with the same code');
     for (const { d, b } of holding) {
@@ -169,6 +179,6 @@ describe('random evenings', () => {
         }
       }
       // Every action went through often enough for this to mean something.
-      for (const a of ['book', 'approve', 'reject', 'extend', 'cancel', 'end', 'ball', 'staffEnd', 'join', 'leave', 'plan', 'lock', 'unlock', 'bar']) expect(seen.get(a) ?? 0, a).toBeGreaterThan(4);
+      for (const a of ['book', 'bookAtOnce', 'approve', 'reject', 'extend', 'cancel', 'end', 'ball', 'staffEnd', 'join', 'leave', 'plan', 'lock', 'unlock', 'bar']) expect(seen.get(a) ?? 0, a).toBeGreaterThan(4);
     }, 30_000);
 });

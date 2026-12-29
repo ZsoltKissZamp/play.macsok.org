@@ -269,6 +269,7 @@ export const en: Record<BaseKey, string> = {
   err_table_busy: 'Someone took the table in the meantime.',
   err_table_offered: 'The table is now offered to the player in the queue.',
   err_has_booking: 'You already have a running booking.',
+  err_booking_elsewhere: 'The player already has a running booking at another location.',
   err_in_queue: 'You are in a queue at another location.',
   err_ball_overdue: 'You have a ball or equipment that was not returned – bring it back to the bar.',
   err_not_yours: 'This is not your booking (or it has ended).',

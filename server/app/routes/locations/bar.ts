@@ -7,6 +7,7 @@ import * as L from '../../../../shared/logic';
 import {
   type Booking,
   type EventKind,
+  type Id,
   type LocationDoc,
   LOCK_MINUTES,
   LOCK_REASONS,
@@ -103,6 +104,18 @@ export function barRoutes(app: Hono, ctx: Ctx) {
 
   type Decision = { approve: true; code?: string } | { approve: false; reason: RejectReason; note?: string };
 
+  /**
+   * Another location's bar may have approved the same player's other request at the same moment:
+   * neither saw the other's. Looked at again once this one is stored, at least one of them does,
+   * and takes its own back.
+   */
+  async function oneRunning(locationId: Id, asked: Booking) {
+    const running = L.sessionsOf(await liveLocations(), asked.userId, now()).filter((x) => x.kind === 'booking' && !x.pending);
+    if (running.length < 2) return;
+    await update(locationId, (d) => L.takeBackApproval(d, asked));
+    fail('err_booking_elsewhere', 409);
+  }
+
   /** Approves (the clock starts, the ball is out) or rejects a request, and logs it. */
   async function decide(c: Context, find: (doc: LocationDoc) => Promise<Booking>, decision: Decision) {
     const doc0 = await loadDoc(c.req.param('id') ?? '');
@@ -112,11 +125,13 @@ export function barRoutes(app: Hono, ctx: Ctx) {
     const user = (await storage.getUser(b0.userId)) ?? fail('err_not_found', 404);
     const others = (await liveLocations()).filter((d) => d.id !== doc0.id);
     const t = now();
-    const { doc, result } = await update(doc0.id, (d) =>
-      decision.approve
-        ? L.approve(d, b0.id, user, L.activityOf([d, ...others], user.id, t), t, decision.code)
-        : L.reject(d, b0.id, decision.reason, decision.note, staff.role, t),
-    );
+    let asked: Booking | undefined;
+    const { doc, result } = await update(doc0.id, (d) => {
+      if (!decision.approve) return L.reject(d, b0.id, decision.reason, decision.note, staff.role, t);
+      asked = structuredClone(L.bookingOf(d, b0.id));
+      return L.approve(d, b0.id, user, L.activityOf([d, ...others], user.id, t), t, decision.code);
+    });
+    if (asked) await oneRunning(doc.id, asked);
     await log({
       kind: decision.approve ? 'approve' : 'reject',
       at: t,
