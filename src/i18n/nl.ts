@@ -246,6 +246,7 @@ export const nl: Record<BaseKey, string> = {
 
   err_server: 'Serverfout. Probeer het later opnieuw.',
   err_network: 'De server is niet bereikbaar.',
+  stale: 'De server is niet bereikbaar. Laatst bijgewerkt: {time}.',
   err_bad_request: 'Ongeldig verzoek.',
   err_not_found: 'Niet gevonden.',
   nf_title: 'Deze pagina is niet gevonden',

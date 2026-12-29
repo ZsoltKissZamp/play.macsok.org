@@ -246,6 +246,7 @@ export const sr: Record<BaseKey, string> = {
 
   err_server: 'Greška servera. Pokušaj ponovo kasnije.',
   err_network: 'Server nije dostupan.',
+  stale: 'Server nije dostupan. Poslednje ažuriranje: {time}.',
   err_bad_request: 'Neispravan zahtev.',
   err_not_found: 'Nije pronađeno.',
   nf_title: 'Ova stranica nije pronađena',

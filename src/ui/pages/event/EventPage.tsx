@@ -10,6 +10,7 @@ import { Menu } from '../../components/Menu';
 import { type Tab, Tabs } from '../../components/Tabs';
 import { BackLink, Card, ErrorBox, Loading, Switch, UnofficialTag } from '../../components';
 import { NotFound, PageError } from '../../components/NotFound';
+import { Stale } from '../../components/Stale';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, useMe, useNow, usePageTitle, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
@@ -64,7 +65,13 @@ export function EventPage() {
   if (res.error && !res.data) return <PageError error={res.error} />;
   if (!res.data) return <Loading />;
   const ev = res.data.event;
-  if (ev.cup) return <CupPage ev={ev} onChange={res.set} />;
+  if (ev.cup)
+    return (
+      <>
+        <Stale trouble={res.trouble} />
+        <CupPage ev={ev} onChange={res.set} />
+      </>
+    );
   const user = me?.user;
   const canStart = ev.canManage && (ev.status === 'published' || ev.status === 'finished');
   const canEdit = ev.canManage && (ev.status === 'draft' || ev.status === 'published');
@@ -288,6 +295,7 @@ export function EventPage() {
       {ev.status === 'cancelled' && <div className="alert alert-danger">{t('ev_cancelled_text')}</div>}
       {ev.status === 'published' && now >= ev.endsAt && <div className="alert alert-warn">{t('ev_over')}</div>}
 
+      <Stale trouble={res.trouble} />
       <ErrorBox error={act.error} params={act.params} />
       {tid && (
         <Suspense fallback={<MyMatch ev={ev} onChange={res.set} />}>

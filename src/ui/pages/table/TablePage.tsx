@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import { Button, BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, TableDetails } from '../../components';
 import { EnterButtons } from '../../components/Enter';
 import { PageError } from '../../components/NotFound';
+import { Stale } from '../../components/Stale';
 import { fmtTime, lockKey } from '../../lib/format';
 import { useAction, useMe, useNow, usePageTitle, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
@@ -64,6 +65,7 @@ export function TablePage() {
   return (
     <div className="stack narrow">
       <BackLink to={`/l/${locKey(location.id)}`} />
+      <Stale trouble={res.trouble} />
       <div className="row between">
         <div>
           <p className="muted small">

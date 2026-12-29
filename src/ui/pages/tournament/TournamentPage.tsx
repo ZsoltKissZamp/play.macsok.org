@@ -15,6 +15,7 @@ import { Menu } from '../../components/Menu';
 import { Tabs } from '../../components/Tabs';
 import { Button, BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
 import { PageError } from '../../components/NotFound';
+import { Stale } from '../../components/Stale';
 import { useMe, useMedia, usePageTitle } from '../../lib/hooks';
 import { Bracket, MatchGroups, type MatchPlace, type MatchProps, ResultEditor, sideName, StandingsTable, TablePicker, tournamentSummary } from '../../tournament';
 import { CupOver, PastLogin } from '../event';
@@ -62,6 +63,7 @@ export function TournamentPage() {
   return (
     <div className="stack">
       <BackLink to={`/e/${event.id}`} />
+      <Stale trouble={res.trouble} />
       <div className="row between">
         <div>
           <p className="muted small">

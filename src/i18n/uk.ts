@@ -246,6 +246,7 @@ export const uk: Record<BaseKey, string> = {
 
   err_server: 'Помилка сервера. Спробуй пізніше.',
   err_network: 'Немає зв’язку із сервером.',
+  stale: 'Немає зв’язку із сервером. Останнє оновлення: {time}.',
   err_bad_request: 'Хибний запит.',
   err_not_found: 'Не знайдено.',
   nf_title: 'Цю сторінку не знайдено',

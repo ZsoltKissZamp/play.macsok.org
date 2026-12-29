@@ -8,6 +8,7 @@ import { api, getMe, refreshMe, serverNow } from '../api';
 import { LANGS, setLang, useT, type Lang } from '../i18n';
 import { Button, Loading } from '../ui/components';
 import { AskProvider } from '../ui/components/Ask';
+import { STALE_PLACE } from '../ui/components/Stale';
 import { Toasts } from '../ui/components/Toast';
 import { NotFound } from '../ui/components/NotFound';
 import { pages, staffPages } from './lazyPages';
@@ -107,6 +108,7 @@ function Header() {
         <NavBar />
       </div>
       <StatusStrip />
+      <div id={STALE_PLACE} role="status" />
     </header>
   );
 }
