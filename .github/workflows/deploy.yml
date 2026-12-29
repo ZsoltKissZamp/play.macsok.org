@@ -102,15 +102,19 @@ jobs:
           echo "${GITHUB_SHA::7}" > deploy/version.txt
           cp -r dist deploy/public
           printf '<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=public/"><a href="public/">MACSOK Play</a>\n' > deploy/index.html
+      # On top of the earlier releases, so that rollback.yml can put one back. Never forced: a failed
+      # fetch must not wipe them. Without a deploy branch, this starts one.
       - name: Push to the deploy branch
         run: |
           cd deploy
           git init -q -b deploy
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin deploy; then git reset -q --soft FETCH_HEAD; fi
           git add -A
-          git commit -q -m "Build ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" deploy
+          git commit -q --allow-empty -m "Build ${GITHUB_SHA::7}"
+          git push origin deploy
       # Only reads. Red here: the build is out on the deploy branch, but the live site does not serve it (well).
       - name: Check the live site
         run: node tests/live.mjs deploy

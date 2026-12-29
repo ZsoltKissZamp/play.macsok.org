@@ -14,7 +14,7 @@ paths:
 
 1. Commit a `main` ágon (PR beolvasztása): elindul a `.github/workflows/deploy.yml`.
 2. `npm ci`, `npm test`, `npm run coverage`, build, majd böngészős tesztek Chromiumon (két részben) és WebKiten. Ami itt elbukik, nem megy ki.
-3. A `deploy` ág felülíródik a kész fájlokkal (`app.js`, `public/`, `version.txt`), a Plesk ezt húzza le.
+3. A kész fájlok (`app.js`, `public/`, `version.txt`) új commitként a `deploy` ág tetejére kerülnek, a Plesk ezt húzza le.
 4. A Pleskben az appot újra kell indítani. A `tests/live.mjs` 15 percig várja az új verziót, és csak olvas.
 
 ## Mire figyelj
@@ -28,4 +28,6 @@ paths:
 
 ## Visszaállás
 
-A `deploy` ág minden kiadáskor előzmények nélkül íródik felül, ezért nincs mire visszalépni rajta. A visszaállás útja: a hibás commit visszavonása (`git revert`) a `main`-en, ami új kiadást indít. Adatot ez nem állít vissza, ezért kell a sémaváltozásnak bővítőnek lennie. Az adatbázis mentése a tárhely feladata, a repóban nincs hozzá eszköz.
+- A `deploy` ág megőrzi a korábbi kiadásokat. A `.github/workflows/rollback.yml` újraépítés nélkül visszateszi a megadottat, a lépések a README.md-ben vannak. A `deploy` ágra ezért soha nem kerül `push -f`.
+- Utána a hibás commitot a `main`-en is vissza kell vonni (`git revert`), különben a következő kiadással újra kimegy.
+- Adatot ez nem állít vissza, ezért a sémaváltozás legyen bővítő: az előző kiadásnak is működnie kell vele. Az adatbázis mentése a tárhely feladata, a repóban nincs hozzá eszköz.

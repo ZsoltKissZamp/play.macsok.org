@@ -134,3 +134,14 @@ A kiadás végén a GitHub maga is megnézi az élő oldalt (`tests/live.mjs`), 
 Az időhöz kötött értesítéseket (lejáró foglalás, sorra kerülés) a szerver 20 másodpercenként és minden kérésnél nézi. Leállított szervernél ezek is elmaradnak: ezért érdemes a `/api/health` címet percenként hívni (a Pleskben **Geplante Aufgaben → URL abrufen**, ahol van; különben bármely ingyenes figyelőszolgáltatással).
 
 Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Admin oldalon hozd létre a helyszínt az asztalokkal együtt. Nyomtasd ki a QR-matricákat. Ha a pultos már regisztrált, a létrehozáskor megadhatod az e-mail-címét; különben később, az Admin → Felhasználók oldalon. További pultosokat az Admin → Felhasználók oldalon lehet hozzárendelni; a pult eszközén mindenki a saját fiókjával lép be.
+
+### Visszaállás egy korábbi kiadásra
+
+A `deploy` ág megőrzi a korábbi kiadásokat, ezért hibás kiadás után nem kell újat építeni:
+
+1. A GitHubon a `deploy` ág commitjai között keresd meg az utolsó jó kiadást. A „Build 9ce1387” sorból a hét karakter kell.
+2. **Actions → Roll back → Run workflow**, ágnak a `main` maradjon, a `version` mezőbe a hét karakter kerüljön.
+3. Amikor a „Put the release back” lépés kész, a Pleskben **App neu starten**. A munkafolyamat ezután ugyanúgy megnézi az élő oldalt, mint kiadáskor.
+4. A hibás commitot vond vissza a `main`-en (`git revert`), különben a következő kiadással újra kimegy.
+
+Az adatbázist ez nem állítja vissza. Ezért minden adatbázis-változásnak olyannak kell lennie, amellyel az előző kiadás is működik: új tábla, oszlop vagy elhagyható mező jöhet, meglévőt átnevezni vagy törölni csak egy későbbi kiadásban szabad, amikor már semmi nem használja.

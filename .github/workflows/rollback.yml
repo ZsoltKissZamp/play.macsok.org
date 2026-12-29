@@ -1,0 +1,54 @@
+# Puts an earlier release back, by hand: Actions → Roll back → Run workflow. Nothing is built, the files
+# are the ones that were out then. The app has to be restarted in Plesk, as after a release (README.md).
+name: Roll back
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The release to put back: the 7 characters after "Build" in the deploy branch''s commits'
+        required: true
+
+permissions:
+  contents: read
+
+# The same as in deploy.yml: a release on its way is stopped, it must not go out over this.
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: deploy
+          path: deploy
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: Put the release back on the deploy branch
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          cd deploy
+          release=''
+          if [[ $VERSION =~ ^[0-9a-f]{7}$ ]]; then release=$(git log -1 --format=%H --grep="^Build $VERSION$"); fi
+          if [ -z "$release" ]; then
+            echo "No such release. The last ones:"
+            git log -20 --format='%s (%cd)' --date=iso
+            exit 1
+          fi
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git read-tree -u --reset "$release"
+          git commit -q --allow-empty -m "Back to $VERSION"
+          git push origin deploy
+      # Only reads. It waits until Plesk has pulled the release and the app was restarted.
+      - name: Check the live site
+        run: node tests/live.mjs deploy
