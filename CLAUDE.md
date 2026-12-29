@@ -14,7 +14,7 @@ Ha a dokumentáció és a kód eltér, a kód és a tesztjei az irányadók. Az 
 - Felület: React 19, TypeScript (strict), Vite, react-router (HashRouter). Saját CSS, UI-keretrendszer nélkül.
 - Szerver: Hono, Node.js, egyetlen fájlba csomagolva. Élesben Node 20 vagy újabb fut, a CI-ben 22, helyben lehet ennél frissebb: csak Node 20-ban is meglévő API-t használj.
 - Adat: élesben MariaDB 10.6, fejlesztéskor JSON-fájl (`server-data.json`).
-- Tesztek: Vitest, Playwright, axe. ESLint és Prettier nincs: a környező kód stílusát kövesd.
+- Tesztek: Vitest, Playwright, axe. ESLint és Prettier nincs: a környező kód stílusát kövesd, az importok irányát teszt nézi.
 
 ## Felépítés
 
@@ -27,14 +27,14 @@ Ha a dokumentáció és a kód eltér, a kód és a tesztjei az irányadók. Az 
 | `src/` | A felület: `app/` a váz, `api/` a szerverkapcsolat, `ui/` az oldalak és közös elemek, `i18n/` a szövegek |
 | `tests/` | Minden teszt, a fenti mappákkal azonos néven; `e2e/` a böngészős |
 
-A függőség iránya: `src → shared ← server`. A `src/` és a `server/` nem importálja egymást. A `shared/` csak önmagát importálja, külső csomagot, Node- és böngésző-API-t nem.
+A függőség iránya: `src → shared ← server`. A `src/` és a `server/` nem importálja egymást. A `shared/` csak önmagát importálja, külső csomagot, Node- és böngésző-API-t nem. Új importkör nem keletkezhet.
 
 ## Parancsok
 
 | Parancs | Mit ellenőriz | Idő |
 |---|---|---|
 | `npm run typecheck` | típusok | 2 mp |
-| `npx vitest run tests/ui` | nyelvek, stílusszabályok, segédfüggvények | 2 mp |
+| `npx vitest run tests/ui` | nyelvek, stílusszabályok, importhatárok, segédfüggvények | 2 mp |
 | `npm test` | minden egység- és API-teszt, memóriás tárolón | 25 mp |
 | `npm run test:db` | tároló, API és push eldobható MariaDB-n (Docker) | 35 mp |
 | `npm run coverage` | minden vitest-teszt MariaDB-n, lefedettségi korláttal, mint a CI | 45 mp |
@@ -52,6 +52,7 @@ Egy böngészős teszt: `npm run build && npm run build:server && npx playwright
 
 ## Kódstílus
 
+- **Emberi olvasónak írunk:** az érthetőség fontosabb a rövidségnél és a mintáknál. Elnevezés, szerkezet, küszöbök, típusok: [.claude/rules/code-style.md](.claude/rules/code-style.md), kódfájl megnyitásakor magától betöltődik.
 - A kód megjegyzései és a commitüzenetek angolok: rövid, teljes mondat arról, miért van így. Új fájl egy-két soros leírással kezdődik.
 - A dokumentáció magyar. A felület szövegei fordítási kulcsok, a forrásnyelv a magyar.
 - `any` és `@ts-ignore` nem kerül új kódba. Aszinkron hívást, amire nem várunk, `void` jelöl.
@@ -89,4 +90,5 @@ Ha a látható működés, egy parancs, környezeti változó vagy üzleti dönt
 2. `server/storage/` változott: `npm run test:db`. A felület folyamata változott: az érintett böngészős teszt.
 3. Új végpont, szöveg, hibakulcs vagy mező: a hozzá tartozó szabályfájl listája teljesült.
 4. A `git diff` csak a feladathoz tartozó változást tartalmaz.
-5. Az összefoglaló megmondja, mit futtattál, mi lett az eredménye, és mit nem ellenőriztél.
+5. Több függvényt érintő módosításnál a `node .claude/skills/safe-refactor/measure.mjs` minden találatát átnézted.
+6. Az összefoglaló megmondja, mit futtattál, mi lett az eredménye, mit nem ellenőriztél, és milyen új technikai adósság maradt.

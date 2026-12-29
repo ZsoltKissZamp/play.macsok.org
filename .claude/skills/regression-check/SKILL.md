@@ -22,7 +22,7 @@ argument-hint: "[fájl vagy terület; üresen: a mostani módosítások]"
 
 | Módosult | Futtasd |
 |---|---|
-| bármi `.ts` / `.tsx` | `npm run typecheck` |
+| bármi `.ts` / `.tsx` | `npm run typecheck`; új vagy áthelyezett importnál `npx vitest run tests/ui/imports.test.ts` |
 | `shared/logic`, `events`, `engine`, `games`, `location`, `account` | `npx vitest run tests/<azonos mappa> tests/api` |
 | `shared/types`, `shared/api`, `shared/errors.ts`, `shared/langs.ts` | `npm test` |
 | `shared/images.ts` | `npx vitest run tests/images.test.ts tests/api/pictures.test.ts` |
@@ -32,7 +32,7 @@ argument-hint: "[fájl vagy terület; üresen: a mostani módosítások]"
 | `server/main.ts`, `server/static.ts` | `npx vitest run tests/server`, majd build és `basics` |
 | `src/i18n`, `src/ui/styles`, `src/ui/lib`, `src/api` | `npx vitest run tests/ui` |
 | `public/`, `index.html` | `npx vitest run tests/ui`, majd build és `basics push` |
-| `package.json`, `package-lock.json`, `vite.config.ts` | `npm test`, build, majd minden böngészős teszt |
+| `package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig.json` | `npm test`, build, majd minden böngészős teszt |
 
 ## Böngészős tesztek a felület részei szerint
 

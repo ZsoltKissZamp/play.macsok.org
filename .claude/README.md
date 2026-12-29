@@ -34,6 +34,7 @@ A `rules/` fájljainak fejlécében a `paths` mondja meg, mely fájlokhoz tartoz
 
 | Szabály | Mikor töltődik be |
 |---|---|
+| `code-style.md` | minden `.ts` és `.tsx` az `src/`, `server/`, `shared/` mappában: olvashatóság, típusok, küszöbök |
 | `shared-logic.md` | `shared/` |
 | `backend.md` | az API, a levelek, az értesítések, `shared/api/` |
 | `database.md` | `server/storage/`, `docCache.ts`, `shared/types/` |
@@ -45,6 +46,17 @@ A `rules/` fájljainak fejlécében a `paths` mondja meg, mely fájlokhoz tartoz
 
 Amit teszt vagy fordító is kikényszerít, ott a szabály csak az okot és a helyét írja le.
 
+**Mi kényszeríti ki a kódminőséget?**
+
+| Mit | Mi | Hol fut |
+|---|---|---|
+| típusok, nem használt és elérhetetlen kód, jelölt típusimport | `tsconfig.json` | szerkesztés után, lezáráskor, `npm run build` (CI) |
+| rétegek iránya, `shared/` csomagok nélkül, új importkör | `tests/ui/imports.test.ts` | lezáráskor, `npm test` (CI) |
+| függvény és fájl mérete, bonyolultság | `skills/safe-refactor/measure.mjs` | kézzel; csak az újat és a romlottat mutatja, nem buktat |
+| elnevezés, felbontás, absztrakció | `code-style.md`, `code-reviewer` | ítélet kérdése, nem gépesíthető |
+
+ESLint nincs: a `typescript-eslint` (2026-12-29-én a 8.79.0) legfeljebb a TypeScript 6.0-t támogatja, a projekt 7-et használ. Ha ez változik, vagy az oxlint felvétele mellett döntesz, a React-hookok és az elhagyott ígéretek szabálya a leghasznosabb.
+
 ## 5. A skillek listája
 
 | Skill | Mire való | Ki indítja |
@@ -53,6 +65,8 @@ Amit teszt vagy fordító is kikényszerít, ott a szabály csak az okot és a h
 | `bug-investigation` | hiba oka, bukó teszttel | te vagy Claude |
 | `regression-check` | a módosításhoz tartozó tesztek | te vagy Claude |
 | `ui-ux-review` | oldalak átnézése képek alapján | te vagy Claude |
+| `safe-refactor` | átalakítás változatlan működéssel | te vagy Claude |
+| `architecture-audit` | rétegek, szabályok helye, bonyolult részek | csak te |
 | `security-audit` | meglévő kód biztonsági átvizsgálása | csak te |
 | `release-readiness` | minden CI-lépés kiadás előtt | csak te |
 | `project-health` | időszakos állapotfelmérés | csak te |
@@ -70,6 +84,8 @@ A „csak te” jelűek hosszan futnak vagy sok tokent használnak, ezért Claud
 /regression-check shared/logic/bar.ts
 /ui-ux-review pult
 /security-audit jogosultság
+/safe-refactor ARCH-001
+/architecture-audit pult
 /release-readiness
 /project-health függőségek
 ```
@@ -83,18 +99,27 @@ npm run build && npm run build:server
 npx tsx .claude/skills/ui-ux-review/shots.mjs --who pult --theme dark --lang de --width 360 /bar/teszt-klub
 ```
 
+A küszöb feletti helyek mérése, előfeltétel nélkül:
+
+```bash
+node .claude/skills/safe-refactor/measure.mjs                  # amit ez az ág rontott
+node .claude/skills/safe-refactor/measure.mjs --all shared/    # a teljes mai állapot
+```
+
 ## 7. Az alügynökök feladatai
 
 | Alügynök | Feladata | Eszközei |
 |---|---|---|
 | `security-reviewer` | biztonsági átvizsgálás; a `/security-audit` ezt indítja | olvasás, keresés |
+| `architecture-reviewer` | a felépítés átvizsgálása; az `/architecture-audit` ezt indítja | olvasás, keresés, Bash |
+| `code-reviewer` | érthető-e a módosítás egy új olvasónak; hibát a `/code-review` keres | olvasás, keresés, Bash |
 | `qa-engineer` | tesztfuttatás és a hiányzó esetek keresése, külön kontextusban | olvasás, keresés, Bash |
 
 Kérésre indulnak: „Nézesd át a qa-engineer alügynökkel a módosítást.” Külön kontextusban dolgoznak, ezért a hosszú kimenet nem terheli a beszélgetést, de többlettokenbe kerülnek. Kis módosításhoz elég a `/regression-check`.
 
-A `security-reviewer` technikailag sem tud írni. A `qa-engineer` a Bash miatt tudna, ezt nála csak az utasítás és a hookok korlátozzák.
+A `security-reviewer` technikailag sem tud írni. A többi a Bash miatt tudna, ezt náluk csak az utasítás és a hookok korlátozzák.
 
-Tervező, frontend-, backend- és teljesítményügynök nincs: a beépített Plan ügynök, a `/code-review` és a szabályok ezt lefedik.
+Tervező, frontend-, backend- és teljesítményügynök nincs: a beépített Plan ügynök, a `/code-review` és a szabályok ezt lefedik. `code-review` nevű skill sincs, mert lecserélné a beépítettet.
 
 ## 8. A hookok működése
 
@@ -180,3 +205,5 @@ claude plugin validate --strict .claude/agents
 A munkameneten belül: `/hooks`, `/permissions`, `/skills`, `/context`. Gyors próba: kérd meg Claude-ot, hogy szerkessze a `.env` fájlt. Tiltást kell kapnia.
 
 **Mit ellenőriztünk a létrehozáskor (2026-12-29, Claude Code 2.1.358):** a hookokat, az engedélyeket és a lezáró ellenőrzést valódi Claude Code-dal, elszigetelt másolatban, előre megírt modellválaszokkal. **Mit nem:** macOS, Windows, a CI-n belüli használat, és hogy a modell a szabályokat hosszabb valódi munkában mennyire követi.
+
+**A kódminőségi rész (2026-12-29, ugyanaz a verzió):** az `src/`, `server/`, `shared/` és `tests/` egy-egy fájljának olvasásakor a hozzá tartozó szabály bekerült a modell kérésébe; az új skilleket és alügynököket a Claude Code felsorolta; az importteszt szándékos szabálysértésnél elbukott. **Nem próbáltuk:** az új skillek és alügynökök valódi futását.
