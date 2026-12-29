@@ -283,6 +283,7 @@ export const hu = {
   err_table_busy: 'Közben valaki lefoglalta az asztalt.',
   err_table_offered: 'Az asztal most a sorban állónak van felajánlva.',
   err_has_booking: 'Már van futó foglalásod.',
+  err_booking_elsewhere: 'A játékosnak egy másik helyszínen már fut foglalása.',
   err_in_queue: 'Másik helyszínen állsz sorban.',
   err_ball_overdue: 'Vissza nem adott labdád vagy felszerelésed van – vidd vissza a pulthoz.',
   err_not_yours: 'Ez nem a te foglalásod (vagy már lejárt).',

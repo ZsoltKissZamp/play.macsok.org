@@ -159,6 +159,36 @@ describe('requests and the bar', () => {
     L.approve(d, r.id, user('a'), act(d, 'a', T0 + 12 * MIN), T0 + 12 * MIN);
   });
 
+  it('approval looks at the other locations: refused while a booking runs there, not for a request', () => {
+    const [here, there, third] = [doc(), doc(), doc()];
+    const r = ask(here, 't1', user('a'), 30, T0);
+    const other = ask(there, 't1', user('a'), 30, T0);
+    ask(third, 't1', user('a'), 30, T0);
+    const everywhere = (now: number) => L.activityOf([here, there, third], 'a', now);
+    L.approve(there, other.id, user('a'), everywhere(T0), T0);
+    // Whatever is read after it, the running one is what counts.
+    expect(everywhere(T0).booking?.pending).toBe(false);
+    expect(errKey(() => L.approve(here, r.id, user('a'), everywhere(T0), T0))).toBe('err_booking_elsewhere');
+    expect(r.status).toBe('pending');
+    // Over there, with the ball back: here it may start.
+    L.endOwn(there, 't1', 'a', T0 + MIN);
+    L.setBall(there, other.id, 'back', T0 + MIN);
+    expect(L.approve(here, r.id, user('a'), everywhere(T0 + MIN), T0 + MIN).status).toBe('active');
+  });
+
+  it('an approval taken back: the request waits as it did; what has ended stays ended', () => {
+    const d = doc();
+    const r = ask(d, 't1', user('a'), 30, T0);
+    const asked = structuredClone(r);
+    L.approve(d, r.id, user('a'), act(d, 'a', T0), T0 + MIN);
+    L.takeBackApproval(d, asked);
+    expect(d.bookings).toEqual([asked]);
+    L.approve(d, r.id, user('a'), act(d, 'a', T0), T0 + MIN, asked.confirmCode);
+    L.endOwn(d, 't1', 'a', T0 + 2 * MIN);
+    L.takeBackApproval(d, structuredClone(asked));
+    expect(d.bookings[0]).toMatchObject({ status: 'active', endedAt: T0 + 2 * MIN });
+  });
+
   it('rejecting frees the table, offers it to the queue, and tells the player why', () => {
     const d = doc();
     const t1 = d.tables[0];
