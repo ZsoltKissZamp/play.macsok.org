@@ -485,6 +485,8 @@ A helyszín-admin törlése csak soft delete (az adatok megmaradnak, csak admin 
   - **lokális játékos**: a foglaló beír egy becenevet. Nem fiók, mindenhol „lokális” jelvénnyel látszik, és az értékeit sehova nem számoljuk.
 - **Felállás:** egyéni/páros esetén a foglaló állítja össze a két oldalt; DYP-nél az app sorsol a jelenlévőkből, és minden játék után újrasorsol (aki kimaradt, az a következőben elsőbbséget kap).
 - **Eredmény:** gólok oldalanként (pl. 10–7). Beírhatja a foglaló vagy bármelyik regisztrált résztvevő.
+  2026-12-29: ugyanaz a beküldés kétszer (megszakadt kapcsolat, dupla koppintás) egy meccs. A böngésző azonosítót
+  ad hozzá, erről ismeri fel a szerver; két külön beküldés azonos eredménnyel továbbra is két meccs.
 
 ### 16.4 Mi számít a statisztikába
 

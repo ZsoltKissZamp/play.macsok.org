@@ -11,6 +11,11 @@ import { SIZE } from './choice';
 import { Icon } from '../../../components/Icon';
 import { Button } from '../../../components/controls';
 
+export interface NewResult {
+  sides: [string[], string[]];
+  score: [number, number];
+}
+
 /** A new result: the two sides (DYP: drawn by the app), the coin toss before it if they want one, and the score. */
 export function NewGame({
   g,
@@ -22,7 +27,7 @@ export function NewGame({
   g: GameRes;
   sport: Sport;
   busy: boolean;
-  onSave: (body: { sides: [string[], string[]]; score: [number, number] }) => void;
+  onSave: (result: NewResult) => void;
   onToss: (body: { sides: [string[], string[]]; decides: TossDecides }) => void;
 }) {
   const t = useT();

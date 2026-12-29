@@ -1,5 +1,5 @@
 // The game on the table's page: who joined, its results, its tournament.
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { GameRes, TableRes } from '../../../../../shared/api';
 import type { GameFormat } from '../../../../../shared/types';
@@ -9,7 +9,7 @@ import { useAsk } from '../../../components/Ask';
 import { Button, Card, ErrorBox, gearKey } from '../../../components';
 import { useAction, usePoll } from '../../../lib/hooks';
 import { GameLine, PlayerName } from './GameLine';
-import { NewGame } from './NewGame';
+import { NewGame, type NewResult } from './NewGame';
 import { FORMAT_KEYS, FormatSelect, SIZE } from './choice';
 
 /**
@@ -27,6 +27,19 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
   const others = g?.games.filter((x) => !x.canConfirm) ?? [];
   const send = (method: 'POST' | 'DELETE', sub: string, body?: unknown) =>
     void act.run(() => api<GameRes>(method, `${base}${sub}`, body)).then((r) => r && res.set(r));
+  /** The result sent last, until it is known to be kept: the same one entered again gets the same id, and is one game. */
+  const unsure = useRef<{ content: string; id: string | undefined } | null>(null);
+  const saveResult = async (result: NewResult) => {
+    const content = JSON.stringify(result);
+    const kept = g?.games.some((x) => x.id === unsure.current?.id);
+    // An old browser gives no id: the server does.
+    if (kept || unsure.current?.content !== content) unsure.current = { content, id: crypto.randomUUID?.() };
+    const { id } = unsure.current;
+    const r = await act.run(() => api<GameRes>('POST', `${base}/results`, { ...result, id }));
+    if (!r) return;
+    unsure.current = null;
+    res.set(r);
+  };
   const setFormat = (format: GameFormat | null) =>
     void act.run(() => api<TableRes>('PATCH', base, { format })).then((r) => r && onTable(r));
 
@@ -75,7 +88,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
               </ul>
             </section>
           )}
-          {info.inPlay && <NewGame g={g} sport={table.sport} busy={act.busy} onSave={(body) => send('POST', '/results', body)} onToss={(body) => send('POST', '/toss', body)} />}
+          {info.inPlay && <NewGame g={g} sport={table.sport} busy={act.busy} onSave={(result) => void saveResult(result)} onToss={(body) => send('POST', '/toss', body)} />}
 
           {others.length > 0 && (
             <section className="gm-part">

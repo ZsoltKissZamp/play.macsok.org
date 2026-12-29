@@ -213,3 +213,36 @@ describe('API: one place at a time', () => {
     expect(await w.storage.events({ kinds: ['unlock'] })).toHaveLength(1);
   });
 });
+
+describe('API: what is sent again', () => {
+  const ID = '00000000-0000-4000-8000-000000000001';
+  const send = (w: Awaited<ReturnType<typeof world>>, who: string, extra = {}) =>
+    w.as(who, 'POST', '/api/t/qr-mine/game/results', { sides: [['u:player'], ['u:mate']], score: [10, 7], id: ID, ...extra });
+
+  it('a result’s id is for that result only: not for another score, nor for somebody else’s', async () => {
+    const w = await world('player');
+    const before = (await w.storage.listGames({})).length;
+    expect((await send(w, 'player')).status).toBe(200);
+    expect((await send(w, 'player', { score: [10, 8] })).error).toBe('err_bad_request');
+    expect((await send(w, 'mate')).error).toBe('err_bad_request');
+    for (const id of ['g-mine', '', 5, null]) expect((await send(w, 'player', { id })).error, String(id)).toBe('err_bad_request');
+    expect(await w.storage.listGames({})).toHaveLength(before + 1);
+    // A page from before the ids sends none: each is a game of its own.
+    for (let i = 0; i < 2; i++) expect((await send(w, 'player', { id: undefined })).status).toBe(200);
+    expect(await w.storage.listGames({})).toHaveLength(before + 3);
+  });
+
+  it('a result sent again leaves the toss of the next game', async () => {
+    const w = await world('player');
+    await send(w, 'player');
+    await w.as('player', 'POST', '/api/t/qr-mine/game/toss', { sides: [['u:player'], ['u:mate']] });
+    expect(json((await send(w, 'player'))).toss).toBeDefined();
+  });
+
+  it('a booking left with the id of an event that was never made: starting makes it', async () => {
+    const w = await world('player');
+    await w.storage.updateLocation('l1', (d) => void (d.bookings.find((b) => b.id === 'b-mine')!.cupId = 'lost'));
+    expect(json(await w.as('player', 'POST', '/api/t/qr-mine/game/cup', {})).eventId).toBe('lost');
+    expect((await w.storage.getPlayEvent('lost'))?.booking?.id).toBe('b-mine');
+  });
+});

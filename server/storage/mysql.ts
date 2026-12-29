@@ -139,6 +139,17 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       conn.release();
     }
   };
+  const isTaken = (e: unknown) => (e as { code?: string }).code === 'ER_DUP_ENTRY';
+  /** Adds a row; false if there is one with its id. */
+  const inserted = async (sql: string, values: unknown[]): Promise<boolean> => {
+    try {
+      await pool.query(sql, values);
+      return true;
+    } catch (e) {
+      if (isTaken(e)) return false;
+      throw e;
+    }
+  };
   const tokensOf = (doc: LocationDoc) => doc.tables.map((t) => t.qrToken);
   // Only the codes that changed: deleting by location locks the gap beside its rows too, and two
   // locations changed at once would wait for each other (deadlock).
@@ -162,7 +173,7 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         ]);
         return true;
       } catch (e) {
-        if ((e as { code?: string }).code === 'ER_DUP_ENTRY') return false;
+        if (isTaken(e)) return false;
         throw e;
       }
     },
@@ -270,7 +281,7 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       return rows.length ? evOf(rows[0]) : null;
     },
     async createPlayEvent(ev) {
-      await pool.query('INSERT INTO play_event_docs (id, location_id, starts_at, data, updated_at) VALUES (?, ?, ?, ?, ?)', [
+      return inserted('INSERT INTO play_event_docs (id, location_id, starts_at, data, updated_at) VALUES (?, ?, ?, ?, ?)', [
         ev.id,
         ev.locationId,
         ev.startsAt,
@@ -379,7 +390,7 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         return next;
       }),
     async createGame(g) {
-      await pool.query('INSERT INTO play_games (id, booking_id, at, user_ids, has_locals, data) VALUES (?, ?, ?, ?, ?, ?)', [
+      return inserted('INSERT INTO play_games (id, booking_id, at, user_ids, has_locals, data) VALUES (?, ?, ?, ?, ?, ?)', [
         g.id,
         g.bookingId,
         g.at,
