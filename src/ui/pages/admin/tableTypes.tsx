@@ -6,10 +6,11 @@ import { type CustomSport, isBuiltinSport, MAX_OFFICIAL_TEXT, type Sport } from 
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
-import { Card, ErrorBox, Loading, SportLabel, useSports } from '../../components';
+import { Button, Card, Chip, ErrorBox, Loading, SportLabel, useSports } from '../../components';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { SportSelect } from './tables';
+import { Icon } from '../../components/Icon';
 
 /**
  * A table type that is not in the catalog: a local admin asks for it.
@@ -61,12 +62,12 @@ export function TypeRequestForm({
       </label>
       <ErrorBox error={act.error} />
       <div className="row">
-        <button type="button" className="btn btn-primary" disabled={act.busy || brand.trim().length < 2} onClick={send}>
+        <Button type="button" kind="primary" disabled={act.busy || brand.trim().length < 2} onClick={send}>
           {t('tt_send')}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
+        </Button>
+        <Button type="button" onClick={onCancel}>
           {t('cancel')}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -96,18 +97,18 @@ export function TypeRequestList({ items, onDecide }: { items: TableTypeView[]; o
               <span className="row">
                 {x.status === 'pending' ? (
                   <>
-                    <button className="btn btn-sm btn-primary" onClick={() => onDecide(x, 'approve')}>
+                    <Button kind="primary" size="dense" onClick={() => onDecide(x, 'approve')}>
                       {t('off_approve')}
-                    </button>
-                    <button className="btn btn-sm btn-danger-outline" onClick={() => onDecide(x, 'reject')}>
+                    </Button>
+                    <Button kind="danger" size="dense" onClick={() => onDecide(x, 'reject')}>
                       {t('off_reject')}
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   x.status === 'approved' && (
-                    <button className="btn btn-sm btn-ghost" onClick={() => onDecide(x, 'remove')}>
+                    <Button kind="danger" size="dense" onClick={() => onDecide(x, 'remove')}>
                       {t('admin_remove')}
-                    </button>
+                    </Button>
                   )
                 )}
               </span>
@@ -151,12 +152,12 @@ function TypeForm({ sport, type, onDone, onClose }: { sport: Sport; type?: Table
       </label>
       <ErrorBox error={act.error} />
       <div className="row">
-        <button className="btn btn-sm btn-primary" disabled={act.busy || brand.trim().length < 2}>
+        <Button kind="primary" size="dense" disabled={act.busy || brand.trim().length < 2}>
           {t('save')}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={onClose}>
+        </Button>
+        <Button type="button" size="dense" onClick={onClose}>
           {t('cancel')}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -197,29 +198,29 @@ function SportForm({ sport, onDone, onClose }: { sport?: Pick<CustomSport, 'id' 
       </label>
       <div className="chips" role="group" aria-label={t('sp_icon')}>
         {SPORT_ICON_CHOICES.map((x) => (
-          <button key={x} type="button" className={`chip ${icon === x ? 'on' : ''}`} aria-pressed={icon === x} aria-label={`${t('sp_icon')} ${x}`} onClick={() => setIcon(x)}>
+          <Chip key={x} on={icon === x} aria-label={`${t('sp_icon')} ${x}`} onClick={() => setIcon(x)}>
             {x}
-          </button>
+          </Chip>
         ))}
       </div>
       <p className="muted small">{t('sp_hint')}</p>
       <ErrorBox error={act.error} />
       <div className="row">
-        <button className="btn btn-primary" disabled={act.busy || name.trim().length < 2}>
+        <Button kind="primary" disabled={act.busy || name.trim().length < 2}>
           {t('save')}
-        </button>
-        <button type="button" className="btn" onClick={onClose}>
+        </Button>
+        <Button type="button" onClick={onClose}>
           {t('cancel')}
-        </button>
+        </Button>
         {sport && (
-          <button
+          <Button
             type="button"
-            className="btn btn-danger-outline"
+            kind="danger"
             disabled={act.busy}
             onClick={() => ask({ text: t('sp_delete_confirm', { name: sport.name }), yes: t('ev_remove'), danger: true, onYes: () => void send('DELETE') })}
           >
             {t('ev_remove')}
-          </button>
+          </Button>
         )}
       </div>
     </form>
@@ -238,9 +239,9 @@ function SportCard({ sport, res, onTypes, onEdit, onRemove }: { sport: Sport; re
           <SportLabel sport={sport} />
         </h3>
         {!isBuiltinSport(sport) && (
-          <button type="button" className="btn-link small" onClick={onEdit}>
+          <Button type="button" kind="link" className="small" onClick={onEdit}>
             {t('ev_edit')}
-          </button>
+          </Button>
         )}
       </div>
       {labels.length > 0 ? (
@@ -254,7 +255,7 @@ function SportCard({ sport, res, onTypes, onEdit, onRemove }: { sport: Sport; re
                   {label}
                 </button>
                 <button type="button" className="type-x" aria-label={`${t('admin_remove')}: ${label}`} onClick={() => onRemove(own)}>
-                  ×
+                  <Icon name="close" />
                 </button>
               </li>
             );
@@ -267,9 +268,9 @@ function SportCard({ sport, res, onTypes, onEdit, onRemove }: { sport: Sport; re
         <TypeForm key={form === 'new' ? 'new' : form.id} sport={sport} type={form === 'new' ? undefined : form} onDone={onTypes} onClose={() => setForm(null)} />
       ) : (
         <div className="tile-foot">
-          <button type="button" className="btn btn-sm" onClick={() => setForm('new')}>
+          <Button type="button" size="dense" onClick={() => setForm('new')}>
             + {t('tt_admin_add')}
-          </button>
+          </Button>
         </div>
       )}
     </Card>
@@ -311,9 +312,9 @@ export function AdminSports({ res }: { res: Pick<ReturnType<typeof usePoll<Table
       {form === 'new' ? (
         <SportForm onDone={res.set} onClose={() => setForm(null)} />
       ) : (
-        <button className="btn btn-primary self-start" onClick={() => setForm('new')}>
+        <Button kind="primary" className="self-start" onClick={() => setForm('new')}>
           + {t('sp_new')}
-        </button>
+        </Button>
       )}
       <div className="grid">
         {sports.ids.map((sp) =>

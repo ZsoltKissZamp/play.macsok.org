@@ -63,10 +63,10 @@ test('a game for the stats: chosen at booking, joined, played, confirmed, disput
     await select.selectOption({ label: await select.locator('option', { hasText: name }).innerText() });
   }
   await card(booker).locator('select[name=tossDecides]').selectOption('side');
-  await card(booker).getByRole('button', { name: '🪙 Pénzfeldobás' }).click();
+  await card(booker).getByRole('button', { name: 'Pénzfeldobás' }).click();
   const won = card(booker).locator('.toss', { hasText: 'nyerte a sorsolást: ő választ oldalt.' });
   await expect(won).toBeVisible();
-  const winner = (await won.innerText()).match(/(\S.*) nyerte a sorsolást/)![1].replace(/^🪙\s*/, '');
+  const winner = (await won.innerText()).match(/(\S.*) nyerte a sorsolást/)![1];
   expect(['Játékos', 'Felhasználó']).toContain(winner);
   await expect(card(other).locator('.toss')).toContainText(`${winner} nyerte a sorsolást: ő választ oldalt.`);
 

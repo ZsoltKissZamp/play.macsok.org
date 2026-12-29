@@ -1,7 +1,7 @@
 // One location's setup on its page: the parts of its management (../location/Manage.tsx). For its local admin, and for the
 // admins with their own parts.
 import { useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { AdminLocationRes, TableTypesRes } from '../../../../shared/api';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
@@ -9,8 +9,9 @@ import { useAsk } from '../../components/Ask';
 import { HoursForm } from '../../components/Hours';
 import { ExceptionsForm } from '../../components/HoursExceptions';
 import type { Tab } from '../../components/Tabs';
-import { BackLink, Card, ErrorBox, Loading } from '../../components';
+import { BackLink, Button, Card, ErrorBox, Loading, Switch } from '../../components';
 import { PageError } from '../../components/NotFound';
+import { toast } from '../../components/Toast';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, useMe, usePoll, usePageTitle } from '../../lib/hooks';
 import { FeaturesCard } from './Features';
@@ -71,6 +72,8 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
       }
       return r;
     });
+  /** What stays on the page as it is when it is saved: said so. */
+  const save = (body: unknown) => change('PATCH', '', body).then((r) => (r && toast(t('profile_saved')), r));
 
   const top = (
     <>
@@ -88,18 +91,18 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
       <div className="stack table-setup">
         {!tb.active && <span className="badge self-start">{t('admin_inactive')}</span>}
         <div className="row">
-          <button className="btn btn-sm btn-ghost" aria-expanded={editing === tb.id} onClick={() => setEditing(editing === tb.id ? null : tb.id)}>
+          <Button kind="ghost" size="dense" aria-expanded={editing === tb.id} onClick={() => setEditing(editing === tb.id ? null : tb.id)}>
             {t('tbl_details')}
-          </button>
-          <button className="btn btn-sm btn-ghost" aria-expanded={renaming === tb.id} onClick={() => setRenaming(renaming === tb.id ? null : tb.id)}>
+          </Button>
+          <Button kind="ghost" size="dense" aria-expanded={renaming === tb.id} onClick={() => setRenaming(renaming === tb.id ? null : tb.id)}>
             {t('admin_rename')}
-          </button>
-          <button className="btn btn-sm btn-ghost" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
+          </Button>
+          <Button kind="ghost" size="dense" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
             {tb.active ? t('admin_deactivate') : t('admin_activate')}
-          </button>
-          <button className="btn btn-sm btn-ghost" onClick={() => ask({ text: t('admin_new_qr_confirm'), yes: t('admin_new_qr'), danger: true, onYes: () => void change('POST', `/tables/${tb.id}/qr`) })}>
+          </Button>
+          <Button kind="danger" size="dense" onClick={() => ask({ text: t('admin_new_qr_confirm'), yes: t('admin_new_qr'), danger: true, onYes: () => void change('POST', `/tables/${tb.id}/qr`) })}>
             {t('admin_new_qr')}
-          </button>
+          </Button>
         </div>
         {renaming === tb.id && (
           <RenameTable
@@ -155,16 +158,9 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
         <>
           <Card>
             <h2>{t('admin_visibility')}</h2>
-            <label className="check">
-              <input
-                name="public"
-                type="checkbox"
-                checked={loc.public}
-                disabled={act.busy || (!loc.official && !loc.public)}
-                onChange={(e) => change('PATCH', '', { public: e.target.checked })}
-              />
+            <Switch name="public" on={loc.public} disabled={act.busy || (!loc.official && !loc.public)} onChange={(on) => void save({ public: on })}>
               {t('admin_public')}
-            </label>
+            </Switch>
             {!loc.official ? (
               <p className="muted small">{t('off_public_locked')}</p>
             ) : (
@@ -179,7 +175,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
               name={loc.name}
               address={loc.address}
               busy={act.busy}
-              onSave={(name, address) => change('PATCH', '', { name, address })}
+              onSave={(name, address) => save({ name, address })}
             />
           </Card>
 
@@ -187,8 +183,9 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
             <Card>
               <h2>{t('admin_delete_title')}</h2>
               <p className="muted small">{admin ? t('admin_delete_text') : t('own_delete_text')}</p>
-              <button
-                className="btn btn-danger self-start"
+              <Button
+                kind="danger"
+                className="self-start"
                 disabled={act.busy}
                 onClick={() =>
                   ask({
@@ -207,7 +204,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
                 }
               >
                 {t('admin_delete')}
-              </button>
+              </Button>
             </Card>
           )}
         </>
@@ -230,8 +227,8 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
                       <b>{u.name}</b> <span className="muted small">{u.email}</span>
                     </span>
                     {(admin || (u.id !== me?.user?.id && !managerIds.has(u.id))) && (
-                      <button
-                        className="btn btn-sm btn-ghost"
+                      <Button
+                        size="dense"
                         disabled={act.busy}
                         onClick={() =>
                           ask({
@@ -243,7 +240,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
                         }
                       >
                         {t('admin_remove')}
-                      </button>
+                      </Button>
                     )}
                   </li>
                 ))}
@@ -255,9 +252,9 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
               <p className="muted small">{t('off_bar_hint')}</p>
             )}
             {admin && (
-              <Link className="btn btn-sm self-start" to="/admin?tab=users">
+              <Button size="dense" className="self-start" to="/admin?tab=users">
                 {t('admin_users')}
-              </Link>
+              </Button>
             )}
           </Card>
 
@@ -274,8 +271,8 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
                       <span>
                         <b>{u.name}</b> <span className="muted small">{u.email}</span>
                       </span>
-                      <button
-                        className="btn btn-sm btn-ghost"
+                      <Button
+                        size="dense"
                         disabled={act.busy}
                         onClick={() =>
                           ask({
@@ -287,7 +284,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
                         }
                       >
                         {t('admin_remove')}
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -310,7 +307,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
             key={JSON.stringify([loc.hours?.days, loc.hours?.auto])}
             hours={loc.hours}
             busy={act.busy}
-            onSave={(hours) => change('PATCH', '', { hours })}
+            onSave={(hours) => save({ hours })}
           />
         </Card>
         {loc.features.hoursExceptions && (
@@ -322,7 +319,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
                 key={JSON.stringify(loc.hours.exceptions)}
                 hours={loc.hours}
                 busy={act.busy}
-                onSave={(exceptions) => change('PATCH', '', { exceptions })}
+                onSave={(exceptions) => save({ exceptions })}
               />
             )}
           </Card>
@@ -337,7 +334,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
         <>
           <Card>
             <h2>{t('admin_settings')}</h2>
-            <SettingsForm key={JSON.stringify(loc.settings)} settings={loc.settings} busy={act.busy} onSave={(s) => change('PATCH', '', { settings: s })} />
+            <SettingsForm key={JSON.stringify(loc.settings)} settings={loc.settings} busy={act.busy} onSave={(s) => save({ settings: s })} />
           </Card>
         </>
       ),
@@ -351,7 +348,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
   const features = (labels: Record<string, string>): Tab => ({
     id: 'features',
     label: t('feat_title'),
-    content: <FeaturesCard features={loc.features} tabs={labels} busy={act.busy} onChange={(f) => change('PATCH', '', { features: f })} />,
+    content: <FeaturesCard features={loc.features} tabs={labels} busy={act.busy} onChange={(f) => void save({ features: f })} />,
   });
   return { data: res.data, top, table, tablesEnd, tabs, features };
 }
@@ -377,13 +374,13 @@ export function DeletedLocation({ id, onRestored }: { id: string; onRestored: ()
       <div className="alert alert-warn">{t('admin_deleted_text', { time: fmtDateTime(t, deletedAt) })}</div>
       <ErrorBox error={act.error} />
       <div className="row">
-        <button
-          className="btn btn-primary"
+        <Button
+          kind="primary"
           disabled={act.busy}
           onClick={() => act.run(() => api('POST', `/admin/locations/${id}/restore`)).then((r) => r && onRestored())}
         >
           {t('admin_restore')}
-        </button>
+        </Button>
         <BackLink to="/admin?tab=locations" />
       </div>
       <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />

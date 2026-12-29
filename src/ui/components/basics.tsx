@@ -1,7 +1,9 @@
 // The plain parts of every page: cards, errors, going back, steps.
-import type { ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { type ReactNode, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '../../i18n';
+import { Button } from './controls';
+import { Icon } from './Icon';
 
 /** For a link out of a list: the opened page's "← Back" leads to the list again. */
 export const fromHere = (path: string) => ({ from: path });
@@ -12,18 +14,18 @@ export function BackLink({ to, fallback = '/' }: { to?: string; fallback?: strin
   const t = useT();
   const nav = useNavigate();
   const from = (useLocation().state as { from?: unknown } | null)?.from;
-  const cls = 'btn btn-ghost btn-sm back-link no-print';
+  const look = { kind: 'ghost', size: 'dense', className: 'back-link no-print' } as const;
   if (to)
     return (
-      <Link className={cls} to={typeof from === 'string' ? from : to}>
-        ← {t('back')}
-      </Link>
+      <Button {...look} to={typeof from === 'string' ? from : to}>
+        <Icon name="back" /> {t('back')}
+      </Button>
     );
   const hasHistory = (window.history.state?.idx ?? 0) > 0;
   return (
-    <button type="button" className={cls} onClick={() => (hasHistory ? nav(-1) : nav(fallback))}>
-      ← {t('back')}
-    </button>
+    <Button {...look} type="button" onClick={() => (hasHistory ? nav(-1) : nav(fallback))}>
+      <Icon name="back" /> {t('back')}
+    </Button>
   );
 }
 
@@ -62,7 +64,50 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <section className={`card ${className}`}>{children}</section>;
 }
 
+/** In place of an empty list: what will be here, and under it the next step (`children`). */
+export function Empty({ title, text, children }: { title?: string; text?: string; children?: ReactNode }) {
+  return (
+    <Card className="empty">
+      {title && (
+        <p>
+          <b>{title}</b>
+        </p>
+      )}
+      {text && <p className={title ? 'muted' : ''}>{text}</p>}
+      {children}
+    </Card>
+  );
+}
+
+/** So long nothing is said: what comes sooner is only a flash. */
+const QUIET_MS = 300;
+// One after the other (the app, the page, its data) they are one wait: it began with the first, on
+// opening the app with index.html's own.
+let began = 0;
+let waiting = 0;
+let ended = Infinity;
+
+/** In place of what is on its way: its faint outline, cards on a page and lines in a card. */
 export function Loading() {
   const t = useT();
-  return <p className="muted loading">{t('loading')}</p>;
+  const [quiet] = useState(() => {
+    const now = performance.now();
+    if (!waiting && now - ended > 100) began = now;
+    return Math.max(0, QUIET_MS - (now - began));
+  });
+  useEffect(() => {
+    waiting++;
+    return () => {
+      waiting--;
+      ended = performance.now();
+    };
+  }, []);
+  return (
+    <div className="loading" style={{ animationDelay: `${quiet}ms` }}>
+      <span className="sr-only">{t('loading')}</span>
+      <i />
+      <i />
+      <i />
+    </div>
+  );
 }

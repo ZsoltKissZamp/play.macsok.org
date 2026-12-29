@@ -8,6 +8,8 @@ import { serverNow } from '../../../../api';
 import { useT } from '../../../../i18n';
 import { FRESH_TOSS_MS } from '../../tournament/MyMatchCard';
 import { SIZE } from './choice';
+import { Icon } from '../../../components/Icon';
+import { Button } from '../../../components/controls';
 
 /** A new result: the two sides (DYP: drawn by the app), the coin toss before it if they want one, and the score. */
 export function NewGame({
@@ -89,9 +91,9 @@ export function NewGame({
       <div className="row between">
         <h3>{t('gm_new')}</h3>
         {g.format === 'dyp' && g.players.length >= 4 && (
-          <button type="button" className="btn btn-sm" onClick={draw}>
-            🎲 {t('gm_draw')}
-          </button>
+          <Button type="button" size="dense" onClick={draw}>
+            <Icon name="dice" /> {t('gm_draw')}
+          </Button>
         )}
       </div>
       <div className="gm-sides">
@@ -109,7 +111,7 @@ export function NewGame({
       {toss ? (
         <p className="toss" role="status">
           <span className={serverNow() - toss.at < FRESH_TOSS_MS ? 'coin coin-flip' : 'coin'} aria-hidden="true">
-            🪙
+            <Icon name="coin" />
           </span>{' '}
           <b>{t(`tn_toss_won_${toss.decides}`, { name: toss.names[toss.winner] })}</b>
         </p>
@@ -126,15 +128,15 @@ export function NewGame({
                 ))}
               </select>
             </label>
-            <button type="button" className="btn" disabled={busy || (!!g.toss && !g.isBooker)} onClick={() => onToss({ sides: [a, b], decides })}>
-              {t('tn_toss_btn')}
-            </button>
+            <Button type="button" disabled={busy || (!!g.toss && !g.isBooker)} onClick={() => onToss({ sides: [a, b], decides })}>
+              <Icon name="coin" /> {t('tn_toss_btn')}
+            </Button>
           </div>
         )
       )}
-      <button className="btn btn-primary self-start" disabled={busy || !ready}>
+      <Button kind="primary" className="self-start" disabled={busy || !ready}>
         {t('gm_save')}
-      </button>
+      </Button>
     </form>
   );
 }

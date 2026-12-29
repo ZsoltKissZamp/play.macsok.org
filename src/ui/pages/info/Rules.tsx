@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RULES_VERSION } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT, type Key } from '../../../i18n';
-import { BackLink, Card, ErrorBox } from '../../components';
+import { Button, BackLink, Card, ErrorBox } from '../../components';
 import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 
 const RULES: Key[] = ['rules_1', 'rules_2', 'rules_3', 'rules_4', 'rules_5', 'rules_6', 'rules_7', 'rules_8'];
@@ -48,13 +48,14 @@ export function RulesPage() {
           <>
             {!all && <p className="muted small">{t('rules_check_all')}</p>}
             <ErrorBox error={act.error} />
-            <button
-              className="btn btn-primary btn-big"
+            <Button
+              kind="primary"
+              size="big"
               disabled={!all || act.busy}
               onClick={() => act.run(() => api('POST', '/rules/accept', { version: RULES_VERSION }))}
             >
               {t('rules_accept')}
-            </button>
+            </Button>
           </>
         )}
       </Card>

@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { TableRes } from '../../../../shared/api';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, TableDetails } from '../../components';
+import { Button, BackLink, Card, ErrorBox, Gallery, Loading, StateBadge, TableDetails } from '../../components';
 import { EnterButtons } from '../../components/Enter';
 import { PageError } from '../../components/NotFound';
 import { fmtTime, lockKey } from '../../lib/format';
@@ -15,6 +15,7 @@ import { FaultPhoto } from './FaultPhoto';
 import { GameCard, GameStarter } from './game';
 import { QueueBox, Status } from './queue';
 import { VerifyFirst } from './VerifyFirst';
+import { Icon } from '../../components/Icon';
 
 export function TablePage() {
   const t = useT();
@@ -110,9 +111,9 @@ export function TablePage() {
             {table.lockNote && ` – ${table.lockNote}`}
           </p>
           {table.eventId && (
-            <Link className="btn btn-primary" to={`/e/${table.eventId}`}>
+            <Button kind="primary" to={`/e/${table.eventId}`}>
               {t('t_event_open')}
-            </Link>
+            </Button>
           )}
         </Card>
       ) : res.data.bannedHere ? (
@@ -185,9 +186,9 @@ function ReportBox({ path }: { path: string }) {
   if (sent) return <p className="muted small">{t('t_report_sent')}</p>;
   if (!open)
     return (
-      <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
-        ⚠ {t('t_report')}
-      </button>
+      <Button kind="ghost" size="dense" onClick={() => setOpen(true)}>
+        <Icon name="warn" /> {t('t_report')}
+      </Button>
     );
   return (
     <Card>
@@ -195,16 +196,16 @@ function ReportBox({ path }: { path: string }) {
       <textarea autoComplete="off" name="note" value={note} rows={3} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
       <FaultPhoto photo={photo} busy={act.busy} onChange={setPhoto} />
       <div className="row">
-        <button
-          className="btn btn-primary"
+        <Button
+          kind="primary"
           disabled={act.busy || !note.trim()}
           onClick={() => act.run(() => api('POST', `${path}/report`, { note: note.trim(), ...(photo ? { data: photo } : {}) })).then((r) => r && setSent(true))}
         >
           {t('t_report_send')}
-        </button>
-        <button className="btn btn-ghost" onClick={() => setOpen(false)}>
+        </Button>
+        <Button kind="ghost" onClick={() => setOpen(false)}>
           {t('cancel')}
-        </button>
+        </Button>
       </div>
       <ErrorBox error={act.error} />
     </Card>

@@ -4,8 +4,9 @@ import type { AdminLocationRes } from '../../../../shared/api';
 import { MAX_OFFICIAL_TEXT, OWN_MAX_TABLES } from '../../../../shared/types';
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
-import { Card } from '../../components';
+import { Button, Card } from '../../components';
 import { fmtDateTime } from '../../lib/format';
+import { Icon } from '../../components/Icon';
 
 /**
  * PLAN.md 13.: where a location's official approval stands. Its local admin asks for it (with a
@@ -45,7 +46,7 @@ export function OfficialBox({
     <Card className={o.state === 'approved' ? undefined : 'card-accent'}>
       <h2>{t('off_title')}</h2>
       {ownerName && <p className="muted small">{t('off_owner', { name: ownerName })}</p>}
-      {o.state === 'approved' && <p>✓ {t('off_approved')}</p>}
+      {o.state === 'approved' && <p><Icon name="check" /> {t('off_approved')}</p>}
       {o.state === 'none' && <p>{t('off_none', { n: OWN_MAX_TABLES })}</p>}
       {o.state === 'pending' && <p>{t('off_pending', { time: fmtDateTime(t, o.requestedAt ?? 0) })}</p>}
       {o.state === 'rejected' && <p className="alert alert-warn">{t('off_rejected')}</p>}
@@ -66,9 +67,9 @@ export function OfficialBox({
             {t('off_note')}
             <textarea autoComplete="off" name="note" rows={3} maxLength={MAX_OFFICIAL_TEXT} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          <button className="btn btn-primary self-start" disabled={busy}>
+          <Button kind="primary" className="self-start" disabled={busy}>
             {t('off_request')}
-          </button>
+          </Button>
         </form>
       )}
       {admin && o.state !== 'approved' && (
@@ -78,13 +79,13 @@ export function OfficialBox({
             {t('off_approve_public')}
           </label>
           <div className="row">
-            <button className="btn btn-primary" disabled={busy} onClick={() => decide('approve')}>
+            <Button kind="primary" disabled={busy} onClick={() => decide('approve')}>
               {t('off_approve')}
-            </button>
+            </Button>
             {o.state === 'pending' && (
-              <button className="btn btn-danger-outline" disabled={busy} onClick={() => decide('reject')}>
+              <Button kind="danger" disabled={busy} onClick={() => decide('reject')}>
                 {t('off_reject')}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -94,14 +95,14 @@ export function OfficialBox({
           {o.changedAt && (
             <>
               <span className="muted small">{t('off_changed', { time: fmtDateTime(t, o.changedAt) })}</span>
-              <button className="btn btn-sm" disabled={busy} onClick={() => decide('ack')}>
+              <Button size="dense" disabled={busy} onClick={() => decide('ack')}>
                 {t('off_ack')}
-              </button>
+              </Button>
             </>
           )}
-          <button className="btn btn-sm btn-danger-outline" disabled={busy} onClick={() => decide('revoke')}>
+          <Button kind="danger" size="dense" disabled={busy} onClick={() => decide('revoke')}>
             {t('off_revoke')}
-          </button>
+          </Button>
         </div>
       )}
     </Card>

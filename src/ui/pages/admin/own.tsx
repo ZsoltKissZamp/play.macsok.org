@@ -5,7 +5,7 @@ import type { AdminLocationRes } from '../../../../shared/api';
 import { OWN_MAX_TABLES } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, Card, ErrorBox } from '../../components';
+import { Button, BackLink, Card, ErrorBox } from '../../components';
 import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
@@ -24,6 +24,7 @@ export function NewOwnLocationPage() {
   if (me?.ownLocationId) return <Navigate to={`/l/${locKey(me.ownLocationId)}?tab=details`} replace />;
   return (
     <div className="stack narrow">
+      <BackLink to="/" />
       <h1>{t('own_create')}</h1>
       <p className="muted">{t('own_create_text')}</p>
       {me?.user && !me.user.verified && <p className="alert alert-warn">{t('err_not_verified')}</p>}
@@ -51,12 +52,11 @@ export function NewOwnLocationPage() {
           </label>
           <SportCountsField label={t('own_tables', { n: OWN_MAX_TABLES })} max={OWN_MAX_TABLES} value={sports} onChange={setSports} />
           <ErrorBox error={act.error} />
-          <button className="btn btn-primary" disabled={act.busy || !me?.canCreateLocation || !sportRows(sports).length}>
+          <Button kind="primary" disabled={act.busy || !me?.canCreateLocation || !sportRows(sports).length}>
             {t('own_submit')}
-          </button>
+          </Button>
         </form>
       </Card>
-      <BackLink to="/" />
     </div>
   );
 }

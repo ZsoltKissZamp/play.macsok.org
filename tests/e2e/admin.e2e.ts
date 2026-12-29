@@ -97,8 +97,13 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await main.getByLabel('Név').fill('Klára Garázsa');
   await main.getByLabel('Cím').fill('Garázs utca 1.');
   await main.getByRole('button', { name: 'Csocsó +1' }).click();
+  // Foosball alone is in sight; the others are a tap away, and stay when set back to none.
+  await expect(main.locator('.sport-counts').getByRole('group')).toHaveCount(1);
+  await main.getByRole('button', { name: '+ További sportágak' }).click();
+  await expect(main.getByRole('group', { name: 'Ping-pong' })).toBeFocused();
   await main.getByRole('button', { name: 'Ping-pong +1' }).click();
   await main.getByRole('button', { name: 'Ping-pong −1' }).click();
+  await expect(main.getByRole('group', { name: 'Ping-pong' })).toBeVisible();
   await main.getByRole('button', { name: 'Létrehozás' }).click();
   await expect(main.locator('h1')).toContainText('Klára Garázsa');
   const setup = owner.url();
@@ -137,6 +142,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   // Renamed: the admins are to look at it.
   await main.locator('input[name=name]').fill('Klára Klubja');
   await main.locator('form', { has: owner.locator('input[name=name]') }).getByRole('button', { name: 'Mentés' }).click();
+  await expect(owner.locator('.toasts')).toHaveText('Mentve.');
   await expect(main.locator('h1')).toContainText('Klára Klubja');
   await admin.goto('/#/admin?tab=locations');
   await admin.locator('.card', { hasText: 'Változott hivatalos helyszínek (1)' }).getByRole('link', { name: 'Klára Klubja' }).click();
@@ -298,14 +304,20 @@ test('the log and the utilisation show what was booked; where the users came fro
   await giveBack(player, admin, table);
   await admin.goto(`/#/admin/l/${SLUG}?tab=log`);
   const panel = admin.locator('.manage-part:visible');
-  await expect(panel.locator('tr', { hasText: 'Felhasználó' }).first()).toContainText(table.name);
+  await expect(panel.locator('.log li', { hasText: 'Felhasználó' }).first()).toContainText(table.name);
   await panel.getByRole('button', { name: /^Szűrés/ }).click();
   await panel.locator('select[name=tableId]').selectOption({ label: 'Asztal 3' });
-  await expect(panel.locator('tr', { hasText: 'Asztal 2' })).toHaveCount(0);
+  await expect(panel.locator('.log li', { hasText: 'Asztal 2' })).toHaveCount(0);
   await panel.locator('input[name=from]').fill('2020-01-01');
   await panel.locator('input[name=to]').fill('2020-01-02');
   await expect(panel).toContainText('Nincs bejegyzés.');
   await panel.getByRole('button', { name: 'Frissítés' }).click();
+  // The way out of the empty list: every table, the last week.
+  const week = panel.getByRole('button', { name: 'Minden asztal, az elmúlt 7 nap' });
+  await week.click();
+  await expect(panel.locator('.log li', { hasText: 'Felhasználó' }).first()).toContainText(table.name);
+  await expect(panel.locator('select[name=tableId]')).toHaveValue('');
+  await expect(week).toHaveCount(0);
 
   await admin.goto(`/#/admin/l/${SLUG}?tab=usage`);
   await expect(panel).toContainText('Asztalonként');
@@ -329,4 +341,37 @@ test('the log and the utilisation show what was booked; where the users came fro
   await panel.getByRole('button', { name: 'Összes' }).click();
   await expect(panel.locator('li', { hasText: 'Ismeretlen' })).toBeVisible(); // the seeded ones
   await expect(panel.getByRole('link', { name: 'Teszt Klub' })).toHaveAttribute('href', new RegExp(`/l/(${SLUG}|${LOCATION})$`));
+});
+
+test('the logs with long names: by days, the time in one line, nothing wider than the screen', async ({ as }) => {
+  const admin = await as('admin');
+  const day = 24 * 3_600_000;
+  const noon = new Date().setHours(12, 5, 0, 0);
+  const long = 'Donaudampfschifffahrtsgesellschaftskapitän';
+  const entry = (at: number) => ({ at, kind: 'extend', by: 'x', byName: 'Nagykanizsai-Kovácsházi Maximilián', userName: long, tableName: 'A pult melletti nagy versenyasztal', locationName: long, data: { minutes: 30 } });
+  let rows = [entry(noon), entry(noon - 60_000), entry(noon - day)];
+  await admin.route(/\/events\?.*limit=/, (r) => r.fulfill({ json: rows }));
+  const log = admin.locator('.log:visible');
+  const fits = async () => {
+    await expect(log.locator('h3')).toHaveCount(2);
+    await expect(log.locator('li')).toHaveCount(3);
+    await expect(log.locator('time').first()).toHaveText(/^\d\d:05$/); // the browser's time zone is not this machine's
+    expect((await log.locator('time').first().boundingBox())!.height).toBeLessThan(30);
+    expect(await admin.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await log.evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(0);
+  };
+  for (const width of [320, 1100]) {
+    await admin.setViewportSize({ width, height: 800 });
+    await admin.goto('/#/admin?tab=users');
+    await admin.getByRole('button', { name: /Napló/ }).first().click();
+    await fits();
+    await admin.goto(`/#/admin/l/${SLUG}?tab=log`);
+    await fits();
+  }
+  // More than what is sent at once: it is said so.
+  await expect(admin.locator('main')).not.toContainText('Csak a legfrissebb');
+  rows = Array.from({ length: 1000 }, (_, i) => entry(noon - i * 1000));
+  await admin.getByRole('button', { name: 'Frissítés' }).click();
+  await expect(admin.locator('main')).toContainText('Csak a legfrissebb 1000 bejegyzés látszik.');
+  await expect(log.locator('li')).toHaveCount(25);
 });

@@ -6,8 +6,9 @@ import { TERMS_VERSION } from '../../shared/account/legal';
 import { RULES_VERSION } from '../../shared/types';
 import { api, getMe, refreshMe, serverNow } from '../api';
 import { LANGS, setLang, useT, type Lang } from '../i18n';
-import { Loading } from '../ui/components';
+import { Button, Loading } from '../ui/components';
 import { AskProvider } from '../ui/components/Ask';
+import { Toasts } from '../ui/components/Toast';
 import { NotFound } from '../ui/components/NotFound';
 import { pages, staffPages } from './lazyPages';
 import { NavBar } from './NavBar';
@@ -24,6 +25,7 @@ import { RankingPage } from '../ui/pages/location/Ranking';
 import { FirstVisitNotice, LegalLinks, LegalPage, TermsGate } from '../ui/pages/info/Legal';
 import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
+import { Icon } from '../ui/components/Icon';
 
 // What players rarely (or never) open is downloaded when it is first opened.
 const { AdminPage, NewOwnLocationPage } = staffPages(() => import('../ui/pages/admin'));
@@ -43,9 +45,10 @@ export function App({ me }: { me: Promise<unknown> }) {
     <HashRouter>
       <AskProvider>
         <Header />
-        <main className="main">{ready ? <SafeGate /> : null}</main>
+        <main className="main">{ready ? <SafeGate /> : <Loading />}</main>
         <Footer />
         <FirstVisitNotice />
+        <Toasts />
       </AskProvider>
     </HashRouter>
   );
@@ -73,9 +76,9 @@ function Crashed() {
   return (
     <div className="card narrow stack">
       <p>{t('crash_text')}</p>
-      <button className="btn btn-primary self-start" onClick={() => location.reload()}>
+      <Button kind="primary" className="self-start" onClick={() => location.reload()}>
         {t('crash_reload')}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -254,9 +257,9 @@ function Banners() {
           {sent ? (
             <span className="muted">{t('verify_sent')}</span>
           ) : (
-            <button className="btn btn-sm" disabled={busy} onClick={() => run(() => api('POST', '/auth/resend')).then(() => setSent(true))}>
+            <Button size="dense" disabled={busy} onClick={() => run(() => api('POST', '/auth/resend')).then(() => setSent(true))}>
               {t('verify_resend')}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -270,7 +273,7 @@ function FeedbackLink() {
   const t = useT();
   const { pathname } = useLocation();
   if (pathname.startsWith('/feedback')) return null;
-  return <Link to={`/feedback?from=${encodeURIComponent(pathname)}`}>💬 {t('fb_button')}</Link>;
+  return <Link to={`/feedback?from=${encodeURIComponent(pathname)}`}><Icon name="chat" /> {t('fb_button')}</Link>;
 }
 
 function Footer() {

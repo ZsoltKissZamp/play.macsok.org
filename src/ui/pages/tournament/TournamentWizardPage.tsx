@@ -20,13 +20,14 @@ import { settingsFor } from '../../../../shared/engine/sports';
 import type { Sport, TeamForm } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, Card, ErrorBox, Loading, SportLabel, Steps, useSports } from '../../components';
+import { BackLink, Button, Card, Chip, ErrorBox, Loading, Segmented, SportLabel, Steps, useSports } from '../../components';
 import { PageError } from '../../components/NotFound';
 import { fmtDateTime, fmtDuration, fmtTime } from '../../lib/format';
 import { useAction, usePageTitle, usePoll } from '../../lib/hooks';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
 import { SettingsForm, settingsSummary, TablePicker } from '../../tournament';
 import { type Choices, dropDraft, playersNow, readDraft, saveDraft } from './draft';
+import { Icon } from '../../components/Icon';
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -264,9 +265,9 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
       {resumed && (
         <div className="alert alert-ok row between" role="status">
           <span>{t('tn_draft_on')}</span>
-          <button
+          <Button
             type="button"
-            className="btn btn-sm"
+            size="dense"
             onClick={() => {
               started.current = true; // not saved again on the way out
               dropDraft(ev.id);
@@ -274,7 +275,7 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
             }}
           >
             {t('tn_draft_drop')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -285,9 +286,9 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
               <h2>{t('tbl_sport')}</h2>
               <div className="people" role="group" aria-label={t('tbl_sport')}>
                 {sports.map((x) => (
-                  <button key={x} type="button" className={`chip ${sport === x ? 'on' : ''}`} aria-pressed={sport === x} onClick={() => chooseSport(x)}>
+                  <Chip key={x} on={sport === x} onClick={() => chooseSport(x)}>
                     <SportLabel sport={x} />
-                  </button>
+                  </Chip>
                 ))}
               </div>
               <p className="muted small">{t('tn_wiz_sport_hint')}</p>
@@ -299,18 +300,18 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
                 <h2>
                   {t('tn_wiz_who_plays')} <span className="badge badge-ok">{n}</span>
                 </h2>
-                <button className="btn btn-sm btn-ghost" onClick={() => setSelected(here.map((p) => p.userId))}>
+                <Button kind="ghost" size="dense" onClick={() => setSelected(here.map((p) => p.userId))}>
                   {t('tn_wiz_here')}
-                </button>
+                </Button>
               </div>
               {here.length === 0 && <div className="alert alert-warn">{t('tn_wiz_nobody_here')}</div>}
               <div className="people">
                 {people.map((p) => (
-                  <button key={p.userId} className={`chip ${selected.includes(p.userId) ? 'on' : ''}`} onClick={() => toggle(p.userId)}>
-                    {selected.includes(p.userId) ? '✓ ' : ''}
+                  <Chip key={p.userId} on={selected.includes(p.userId)} onClick={() => toggle(p.userId)}>
+                    {selected.includes(p.userId) && <Icon name="check" />}
                     {p.name}
                     {!p.checkedIn && <span className="tag">{t('tn_wiz_not_here')}</span>}
-                  </button>
+                  </Chip>
                 ))}
               </div>
               <p className="muted small">{t(ev.cup ? 'cup_players_hint' : 'tn_wiz_add_hint')}</p>
@@ -319,14 +320,16 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
               <summary>
                 {t('tn_wiz_order')} <span className="muted fold-now">{t(options.seeding === 'order' ? 'tn_order_strength' : 'tn_order_random')}</span>
               </summary>
-              <div className="seg">
-                <button className={options.seeding === 'random' ? 'on' : ''} onClick={() => setOptions({ ...options, seeding: 'random' })}>
-                  {t('tn_order_random')}
-                </button>
-                <button className={options.seeding === 'order' ? 'on' : ''} onClick={() => setOptions({ ...options, seeding: 'order' })}>
-                  {t('tn_order_strength')}
-                </button>
-              </div>
+              <Segmented
+                className="self-start"
+                label={t('tn_wiz_order')}
+                value={options.seeding}
+                onChange={(seeding) => setOptions({ ...options, seeding })}
+                options={[
+                  ['random', t('tn_order_random')],
+                  ['order', t('tn_order_strength')],
+                ]}
+              />
               {options.seeding === 'order' ? (
                 <table className="tn-table">
                   <tbody>
@@ -335,12 +338,12 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
                         <td>{i + 1}.</td>
                         <td>{p.name}</td>
                         <td className="num">
-                          <button className="btn btn-sm btn-ghost" onClick={() => move(i, -1)} disabled={i === 0}>
-                            ▲
-                          </button>
-                          <button className="btn btn-sm btn-ghost" onClick={() => move(i, 1)} disabled={i === n - 1}>
-                            ▼
-                          </button>
+                          <Button type="button" kind="ghost" size="dense" aria-label={t('tn_move_up', { name: p.name })} onClick={() => move(i, -1)} disabled={i === 0}>
+                            <Icon name="up" />
+                          </Button>
+                          <Button type="button" kind="ghost" size="dense" aria-label={t('tn_move_down', { name: p.name })} onClick={() => move(i, 1)} disabled={i === n - 1}>
+                            <Icon name="down" />
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -396,9 +399,9 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
             )}
           </dl>
           {late && <div className="alert alert-warn">{t('tn_est_late', { end: clock(late), until: clock(ev.endsAt) })}</div>}
-          <button type="button" className={`btn self-start ${problem ? 'btn-primary' : ''}`} onClick={change}>
+          <Button type="button" kind={problem ? 'primary' : undefined} className="self-start" onClick={change}>
             {t('tn_change')}
-          </button>
+          </Button>
         </Card>
       )}
       {view === 'system' && (
@@ -431,11 +434,11 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
           <div className="tn-cols">
             <Card>
               <h2>{t('tn_wiz_teams')}</h2>
-              <div className="people">
+              <div className="people" role="group" aria-label={t('tn_wiz_teams')}>
                 {def.formations.map((f) => (
-                  <button key={f} className={`chip ${fm === f ? 'on' : ''}`} onClick={() => setFormation(f)}>
+                  <Chip key={f} on={fm === f} onClick={() => setFormation(f)}>
                     {formationLabel(t, f)}
-                  </button>
+                  </Chip>
                 ))}
               </div>
               {fm === 'draw_pairs' && <p className="muted small">{t('tn_draw_pairs_hint')}</p>}
@@ -447,18 +450,18 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
                     {chosen
                       .filter((p) => !paired.has(p.id))
                       .map((p) => (
-                        <button key={p.id} className={`chip ${pickFirst === p.id ? 'on' : ''}`} onClick={() => clickPair(p.id)}>
+                        <Chip key={p.id} on={pickFirst === p.id} onClick={() => clickPair(p.id)}>
                           {p.name}
-                        </button>
+                        </Chip>
                       ))}
                   </div>
                   <div className="row">
-                    <button className="btn btn-sm" onClick={drawRest} disabled={chosen.length - paired.size < 2}>
+                    <Button size="dense" onClick={drawRest} disabled={chosen.length - paired.size < 2}>
                       {t('tn_pairs_draw_rest')}
-                    </button>
-                    <button className="btn btn-sm btn-ghost" onClick={() => setPairs([])} disabled={!pairs.length}>
+                    </Button>
+                    <Button kind="ghost" size="dense" onClick={() => setPairs([])} disabled={!pairs.length}>
                       {t('tn_pairs_clear')}
-                    </button>
+                    </Button>
                   </div>
                   <ul className="list">
                     {validPairs.map(([a, b], i) => (
@@ -466,9 +469,9 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
                         <span>
                           {byId.get(a)?.name} / {byId.get(b)?.name}
                         </span>
-                        <button className="btn btn-sm btn-ghost" onClick={() => setPairs((ps) => ps.filter((x) => x !== validPairs[i]))}>
-                          ✕
-                        </button>
+                        <Button type="button" kind="ghost" size="dense" aria-label={`${t('ev_remove')}: ${byId.get(a)?.name} / ${byId.get(b)?.name}`} onClick={() => setPairs((ps) => ps.filter((x) => x !== validPairs[i]))}>
+                          <Icon name="close" />
+                        </Button>
                       </li>
                     ))}
                   </ul>
@@ -637,23 +640,23 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
       {/* On a phone it stays at the bottom: the way on is in reach from anywhere on a long step. */}
       <div className="row wizard-bar">
         {step > 0 && (
-          <button type="button" className="btn" onClick={() => go(step - 1)}>
-            ← {t('back')}
-          </button>
+          <Button type="button" onClick={() => go(step - 1)}>
+            <Icon name="back" /> {t('back')}
+          </Button>
         )}
         {/* Keyed: a double tap on "Next" must not land on "Start". */}
         {!last ? (
-          <button key="next" type="button" className="btn btn-primary" onClick={() => go(step + 1)}>
-            {t('ev_next')} →
-          </button>
+          <Button key="next" type="button" kind="primary" onClick={() => go(step + 1)}>
+            {t('ev_next')} <Icon name="forward" />
+          </Button>
         ) : (
-          <button key="start" type="button" className="btn btn-primary" disabled={!!problem || act.busy} onClick={start}>
-            {t('tn_start_tournament')}
-          </button>
+          <Button key="start" type="button" kind="primary" disabled={!!problem || act.busy} onClick={start}>
+            <Icon name="play" /> {t('tn_start_tournament')}
+          </Button>
         )}
-        <Link className="btn btn-ghost wizard-cancel" to={`/e/${ev.id}`}>
+        <Button kind="ghost" className="wizard-cancel" to={`/e/${ev.id}`}>
           {t('cancel')}
-        </Link>
+        </Button>
       </div>
     </div>
   );

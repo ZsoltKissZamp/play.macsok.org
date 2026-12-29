@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { GAME_FORMATS, type GameFormat } from '../../../../../shared/types';
 import { type Key, useT } from '../../../../i18n';
+import { Button } from '../../../components/controls';
 
 export const FORMAT_KEYS: Record<GameFormat, Key> = { singles: 'gm_singles', doubles: 'gm_doubles', dyp: 'gm_dyp' };
 
@@ -52,9 +53,9 @@ export function GameStarter({ onStart, busy }: { onStart: (f: GameFormat) => voi
           {t('gm_format')}
           <FormatSelect value={format} onChange={setFormat} />
         </label>
-        <button className="btn btn-primary" disabled={busy} onClick={() => onStart(format)}>
+        <Button kind="primary" disabled={busy} onClick={() => onStart(format)}>
           {t('gm_start')}
-        </button>
+        </Button>
       </div>
     </details>
   );

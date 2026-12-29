@@ -5,6 +5,7 @@ import { serverNow } from '../../api';
 import { useT, type T } from '../../i18n';
 import { useNow } from '../lib/hooks';
 import { fmtDayHours, toMinutes } from './Hours';
+import { Button } from './controls';
 
 /** The day of the week only where it is one day: in a range it says little. */
 function fmtDay(t: T, day: string, single: boolean) {
@@ -102,21 +103,21 @@ export function ExceptionsForm({ hours, busy, onSave }: { hours: OpeningHours; b
                 <input autoComplete="off" name={`hxClose${i}`} type="time" required aria-label={t('hours_to')} value={r.close} onChange={(e) => set(i, { close: e.target.value })} />
               </span>
             )}
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+            <Button type="button" kind="ghost" size="dense" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
               {t('admin_remove')}
-            </button>
+            </Button>
           </div>
         </div>
       ))}
       {rows.length < MAX_HOURS_EXCEPTIONS && (
-        <button type="button" className="btn btn-sm self-start" onClick={() => setRows([...rows, { from: '', to: '', closed: true, open: '10:00', close: '22:00', note: '' }])}>
+        <Button type="button" size="dense" className="self-start" onClick={() => setRows([...rows, { from: '', to: '', closed: true, open: '10:00', close: '22:00', note: '' }])}>
           {t('hx_add')}
-        </button>
+        </Button>
       )}
       {(rows.length > 0 || !!hours.exceptions?.length) && (
-        <button className="btn btn-primary self-start" disabled={busy}>
+        <Button kind="primary" className="self-start" disabled={busy}>
           {t('save')}
-        </button>
+        </Button>
       )}
     </form>
   );

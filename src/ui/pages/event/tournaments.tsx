@@ -4,31 +4,46 @@ import { Link } from 'react-router-dom';
 import type { CupView, PlayEventRes, PlayEventView } from '../../../../shared/api';
 import { pages } from '../../../app/lazyPages';
 import { useT } from '../../../i18n';
-import { PlayQueue } from '../../components/PlayQueue';
-import { BackLink, Card, SportLabel } from '../../components';
+import { MyBreak, PlayQueue } from '../../components/PlayQueue';
+import { PushOffer } from '../../components/Push';
+import { Button, BackLink, Card, SportLabel } from '../../components';
 import { fmtTime } from '../../lib/format';
 import { modeLabel } from '../../tournament/labels';
 import { locKey } from '../../lib/where';
 import { Podium } from './common';
+import { Icon } from '../../components/Icon';
 
 // With the rules of the matches, which only who plays downloads.
 export const { MyMatchHere } = pages(() => import('../tournament'));
 
-/** The viewer's match at the event now, as the event tells it: until the tournament is here (MyMatchHere). */
-export function MyMatch({ ev }: { ev: PlayEventView }) {
+/**
+ * The viewer's match at the event now, as the event tells it: until the tournament is here (MyMatchHere).
+ * In the same order as there (MyMatchCard), so that what is under it stays where it is.
+ */
+export function MyMatch({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEventRes) => void }) {
   const t = useT();
   if (!ev.myMatch) return null;
+  const { tournamentId, tournamentName, tableName, opponent } = ev.myMatch;
+  const path = `/e/${ev.id}/t/${tournamentId}`;
   return (
-  <Card className="card-accent">
-    <p className="muted small">
-      {t('tn_my_match')} · {ev.myMatch.tournamentName}
-    </p>
-    <h2>{ev.myMatch.tableName ? t('tn_my_match_table', { table: ev.myMatch.tableName }) : t('tn_my_match_wait')}</h2>
-    <p>{t('ev_my_match_vs', { name: ev.myMatch.opponent })}</p>
-    <Link className="btn btn-primary btn-big" to={`/e/${ev.id}/t/${ev.myMatch.tournamentId}`}>
-      {t('ev_my_match_open')}
-    </Link>
-  </Card>
+    <Card className="card-accent">
+      <p className="muted small">{t('tn_my_match')}</p>
+      <h2>{t('ev_my_match_vs', { name: opponent })}</h2>
+      <p>
+        <b>{tableName ? t('tn_my_match_table', { table: tableName }) : t('tn_my_match_wait')}</b>
+      </p>
+      {tableName ? (
+        <Button kind="primary" size="big" to={path}>
+          {t('tn_enter_result')}
+        </Button>
+      ) : (
+        <PushOffer />
+      )}
+      {ev.queue?.plays && <MyBreak eventId={ev.id} q={ev.queue} onChange={onChange} />}
+      <Link className="link-line self-start" to={path}>
+        {t('ev_my_match_open')}: {tournamentName}
+      </Link>
+    </Card>
   );
 }
 
@@ -40,15 +55,15 @@ export function TournamentList({ ev, canStart }: { ev: PlayEventView; canStart: 
     <div className="row between">
       <h2>{t('ev_tournaments')}</h2>
       {canStart && (
-        <Link className="btn btn-sm btn-primary" to={`/e/${ev.id}/tournament/new`}>
+        <Button kind="primary" size="dense" to={`/e/${ev.id}/tournament/new`}>
           {t('ev_tournament_new')}
-        </Link>
+        </Button>
       )}
     </div>
     {ev.canManage && !ev.cup && ev.status === 'published' && (
-      <Link className="btn btn-sm self-start" to={`/e/${ev.id}/tv`}>
-        🖥 {t('tv_open')}
-      </Link>
+      <Button size="dense" className="self-start" to={`/e/${ev.id}/tv`}>
+        <Icon name="screen" /> {t('tv_open')}
+      </Button>
     )}
     {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}
     <ul className="list">
@@ -94,8 +109,8 @@ export function CupPage({ ev, onChange }: { ev: PlayEventView; onChange: (r: Pla
       </div>
       <CupOver cup={cup} running={ev.tournaments.some((x) => x.status === 'running')} />
       {ev.myMatch && (
-        <Suspense fallback={<MyMatch ev={ev} />}>
-          <MyMatchHere key={ev.myMatch.tournamentId} eventId={ev.id} tid={ev.myMatch.tournamentId} wait={<MyMatch ev={ev} />} />
+        <Suspense fallback={<MyMatch ev={ev} onChange={onChange} />}>
+          <MyMatchHere key={ev.myMatch.tournamentId} eventId={ev.id} tid={ev.myMatch.tournamentId} wait={<MyMatch ev={ev} onChange={onChange} />} />
         </Suspense>
       )}
       {ev.queue && <PlayQueue eventId={ev.id} q={ev.queue} canManage={ev.canManage} ownBreak={!ev.myMatch} onChange={onChange} />}

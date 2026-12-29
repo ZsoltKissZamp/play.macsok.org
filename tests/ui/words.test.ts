@@ -59,3 +59,16 @@ it('the browser’s own windows are not used: the app asks itself (Ask.tsx)', ()
   const used = files.filter((f) => /(^|[^\w.'`/])(window\.)?(confirm|prompt|alert)\((?!\))/m.test(readFileSync(join('src', f), 'utf8')));
   expect(used).toEqual([]);
 });
+
+it('icons are drawn (Icon.tsx), not emojis, which are different on every phone; the sports and the house rules have theirs', () => {
+  const own = /sports\.tsx|Rules\.tsx|QrStickers\.tsx/;
+  const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && !own.test(f));
+  const found = files.flatMap((f) =>
+    readFileSync(join('src', f), 'utf8')
+      .split('\n')
+      // The way in the iPhone's menus ("Share → Add to Home Screen"), and the comments.
+      .filter((l) => !/^\s*(\/\/|\/?\*)|push_install/.test(l) && /[\u2190-\u21ff\u22ef\u2300-\u23ff\u25a0-\u27bf\u2b00-\u2bff\u{1f000}-\u{1faff}]/u.test(l.replace(/\/\/ .*$/, '')))
+      .map((l) => `${f}: ${l.trim()}`),
+  );
+  expect(found).toEqual([]);
+});

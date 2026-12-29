@@ -4,6 +4,7 @@ import type { MatchSettings } from '../../../shared/engine/types';
 import { settingsFor, unitOf } from '../../../shared/engine/sports';
 import type { Sport } from '../../../shared/types';
 import { useT } from '../../i18n';
+import { Segmented } from '../components/controls';
 
 const nums = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -46,14 +47,15 @@ export function SettingsForm({
     <div className="stack">
       <div className="row between">
         <span>{t('tn_set_scoring')}</span>
-        <div className="seg" role="group" aria-label={t('tn_set_scoring')}>
-          <button type="button" aria-pressed={value.scoring === 'goals'} className={value.scoring === 'goals' ? 'on' : ''} onClick={() => set('scoring', 'goals')}>
-            {t(unit === 'goals' ? 'tn_set_goals' : 'tn_set_score')}
-          </button>
-          <button type="button" aria-pressed={value.scoring === 'quick'} className={value.scoring === 'quick' ? 'on' : ''} onClick={() => set('scoring', 'quick')}>
-            {t('tn_set_quick')}
-          </button>
-        </div>
+        <Segmented
+          label={t('tn_set_scoring')}
+          value={value.scoring}
+          onChange={(x) => set('scoring', x)}
+          options={[
+            ['goals', t(unit === 'goals' ? 'tn_set_goals' : 'tn_set_score')],
+            ['quick', t('tn_set_quick')],
+          ]}
+        />
       </div>
       {value.scoring === 'goals' && number('goalsToWin', t(`tn_set_${unit}_to_win`), 1, 21)}
       {value.scoring === 'goals' && number('winningSets', t('tn_set_win_sets'), 1, 5)}

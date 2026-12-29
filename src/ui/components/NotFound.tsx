@@ -1,10 +1,10 @@
 // What cannot be shown: an address that leads nowhere, a table or a location that is gone (or hidden:
 // the two are told the same way), a page the server did not give.
-import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { usePageTitle } from '../lib/hooks';
 import { Card, ErrorBox } from './basics';
 import { ScanTableButton } from './ScanTable';
+import { Button } from './controls';
 
 /** `why`: one sentence on what is not there. */
 export function NotFound({ why }: { why?: string }) {
@@ -16,9 +16,9 @@ export function NotFound({ why }: { why?: string }) {
       <p>{why ?? t('nf_page')}</p>
       <div className="row">
         <ScanTableButton />
-        <Link className="btn" to="/">
+        <Button to="/">
           {t('nf_home')}
-        </Link>
+        </Button>
       </div>
     </Card>
   );
@@ -37,9 +37,9 @@ function CannotOpen({ error }: { error: string }) {
     <Card className="narrow">
       <h1>{t('err_page_title')}</h1>
       <ErrorBox error={error} />
-      <Link className="btn self-start" to="/">
+      <Button className="self-start" to="/">
         {t('nf_home')}
-      </Link>
+      </Button>
     </Card>
   );
 }

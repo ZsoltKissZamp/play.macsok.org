@@ -8,7 +8,7 @@ import { useAsk } from '../../components/Ask';
 import { PlayQueue } from '../../components/PlayQueue';
 import { Menu } from '../../components/Menu';
 import { type Tab, Tabs } from '../../components/Tabs';
-import { BackLink, Card, ErrorBox, Loading, UnofficialTag } from '../../components';
+import { BackLink, Card, ErrorBox, Loading, Switch, UnofficialTag } from '../../components';
 import { NotFound, PageError } from '../../components/NotFound';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, useMe, useNow, usePageTitle, usePoll } from '../../lib/hooks';
@@ -176,16 +176,9 @@ export function EventPage() {
                         {p.checkedIn && !ev.canManage && <span className="badge badge-ok">{t('ev_here')}</span>}
                       </span>
                       {ev.canManage && ev.status === 'published' && p.status !== 'invited' && (
-                        <label className="here-toggle">
-                          <input
-                            name="checkedIn"
-                            type="checkbox"
-                            checked={p.checkedIn}
-                            disabled={act.busy}
-                            onChange={(e) => send('POST', `/participants/${p.userId}/checkin`, { checkedIn: e.target.checked })}
-                          />
+                        <Switch name="checkedIn" className="here-switch" on={p.checkedIn} disabled={act.busy} onChange={(on) => send('POST', `/participants/${p.userId}/checkin`, { checkedIn: on })}>
                           {t('ev_here')}
-                        </label>
+                        </Switch>
                       )}
                       {ev.canManage && ev.status !== 'finished' && ev.status !== 'cancelled' && (
                         <Menu
@@ -193,7 +186,7 @@ export function EventPage() {
                           items={[
                             {
                               label: t('ev_remove'),
-                              icon: '✕',
+                              icon: 'close',
                               danger: true,
                               disabled: act.busy,
                               onPick: () =>
@@ -295,8 +288,8 @@ export function EventPage() {
 
       <ErrorBox error={act.error} params={act.params} />
       {tid && (
-        <Suspense fallback={<MyMatch ev={ev} />}>
-          <MyMatchHere key={tid} eventId={ev.id} tid={tid} wait={<MyMatch ev={ev} />} />
+        <Suspense fallback={<MyMatch ev={ev} onChange={res.set} />}>
+          <MyMatchHere key={tid} eventId={ev.id} tid={tid} wait={<MyMatch ev={ev} onChange={res.set} />} />
         </Suspense>
       )}
       {signupOnTop && signup}

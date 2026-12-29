@@ -1,8 +1,8 @@
 // The bar's part of a location's page, for its bar users, local admins and the admins: a switch
 // for open or closed beside its name, under it the scanner; on the tables' tab what is to be done
-// (the requests, the balls out) and a line for each table, what is rarely needed in its "⋯"; the reports' tab.
+// (the requests, the balls out) and a line for each table, what is rarely needed in its menu; the reports' tab.
 import { useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import type { BarRes, TableView } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
@@ -11,12 +11,13 @@ import { PrintSheet } from '../../components/QrStickers';
 import { Qr, tableLink } from '../../components/qr';
 import { Scanner } from '../../components/Scanner';
 import type { Tab } from '../../components/Tabs';
-import { Card, ErrorBox, Gallery, gearKey, Loading, SportLabel, StateBadge, TableDetails, tokenOfScan } from '../../components';
+import { Button, Card, ErrorBox, Gallery, Loading, SportLabel, StateBadge, Switch, TableDetails, gearKey, tokenOfScan } from '../../components';
 import { Dialog } from '../../components/Dialog';
 import { Menu } from '../../components/Menu';
 import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../../lib/format';
 import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
 import { CodeDialog, ConfirmDialog, LockDialog, type Post, RejectDialog } from './dialogs';
+import { Icon } from '../../components/Icon';
 
 /** What the bar adds to a location's page. */
 export interface BarParts {
@@ -95,13 +96,11 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
   const running = tables.filter((tb) => tb.state === 'busy').length;
   /** Its words stay ("open"), the switch says yes or no. Closing ends bookings: asked first. */
   const openSwitch = (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={loc.barOpen}
-      className="switch no-print"
+    <Switch
+      className="no-print"
+      on={loc.barOpen}
       disabled={act.busy}
-      onClick={() =>
+      onChange={() =>
         loc.barOpen
           ? ask({
               text: [...(running ? [t('bar_running', { n: running })] : []), t('bar_close_confirm')].join(' '),
@@ -113,21 +112,22 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
       }
     >
       {t('bar_switch')}
-      <span className="switch-track" aria-hidden />
-    </button>
+    </Switch>
   );
 
   const actions = loc.barOpen && (
-    <button
+    <Button
       type="button"
-      className="btn btn-primary btn-big bar-scan"
+      kind="primary"
+      size="big"
+      className="bar-scan"
       onClick={() => {
         setScanError(null);
         setScanning(true);
       }}
     >
-      <span aria-hidden>▣</span> {t('bar_scan')}
-    </button>
+      <Icon name="scan" /> {t('bar_scan')}
+    </Button>
   );
 
   // The balls: the overdue ones first, then of who has finished, then of who still plays.
@@ -150,12 +150,12 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
               {tb.conditionImageId && <Gallery ids={[tb.conditionImageId]} alt={t('bar_reports')} small noSmall />}
             </div>
             <div className="row">
-              <button className="btn btn-primary grow" disabled={act.busy} onClick={() => setWithCode(tb)}>
+              <Button kind="primary" className="grow" disabled={act.busy} onClick={() => setWithCode(tb)}>
                 {t('bar_approve_code')}
-              </button>
-              <button className="btn btn-ghost" disabled={act.busy} onClick={() => setRejecting(tb)}>
+              </Button>
+              <Button kind="danger" disabled={act.busy} onClick={() => setRejecting(tb)}>
                 {t('bar_reject')}
-              </button>
+              </Button>
             </div>
           </li>
         ))}
@@ -168,9 +168,9 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
               </div>
             </div>
             {/* Who still plays has it for good reason: not the colour of what is to be done now. */}
-            <button className={`btn ${order(b) < 2 ? 'btn-primary' : ''}`} disabled={act.busy} onClick={() => post(`/bookings/${b.bookingId}/ball`, { ball: 'back' })}>
-              ↩ {t(gearKey('bar_ball_back', b.sport))}
-            </button>
+            <Button kind={order(b) < 2 ? 'primary' : undefined} disabled={act.busy} onClick={() => post(`/bookings/${b.bookingId}/ball`, { ball: 'back' })}>
+              <Icon name="undo" /> {t(gearKey('bar_ball_back', b.sport))}
+            </Button>
             <Menu
               name={t('more_of', { name: `${b.player}, ${b.tableName}` })}
               items={[
@@ -232,7 +232,7 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
         <h2>{t('loc_tables')}</h2>
         <Menu
           name={t('more_of', { name: t('loc_tables') })}
-          items={[tables.some((tb) => tb.qrToken) && { icon: '🖨', label: `${t('print')}: ${t('tab_qr')}`, onPick: () => setPrinting(tables) }]}
+          items={[tables.some((tb) => tb.qrToken) && { icon: 'print', label: `${t('print')}: ${t('tab_qr')}`, onPick: () => setPrinting(tables) }]}
         />
       </div>
       <ul>
@@ -246,24 +246,24 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
               <p className="small">{line(tb)}</p>
             </div>
             {tb.eventId ? (
-              <Link className="btn btn-sm" to={`/e/${tb.eventId}`}>
+              <Button size="dense" to={`/e/${tb.eventId}`}>
                 {t('t_event_open')}
-              </Link>
+              </Button>
             ) : (
               tb.state === 'locked' && (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => post(`/tables/${tb.id}/unlock`)}>
+                <Button size="dense" disabled={act.busy} onClick={() => post(`/tables/${tb.id}/unlock`)}>
                   {t('bar_unlock')}
-                </button>
+                </Button>
               )
             )}
             <Menu
               name={t('more_of', { name: tb.name })}
               items={[
-                !tb.eventId && tb.state !== 'locked' && { icon: '🔒', label: t('bar_lock_table'), disabled: act.busy, onPick: () => setLocking(tb) },
-                { icon: '▣', label: t('bar_table_info'), onPick: () => setShowing(tb.id) },
+                !tb.eventId && tb.state !== 'locked' && { icon: 'lock', label: t('bar_lock_table'), disabled: act.busy, onPick: () => setLocking(tb) },
+                { icon: 'info', label: t('bar_table_info'), onPick: () => setShowing(tb.id) },
                 tb.state === 'busy' &&
                   !!tb.bookingId && {
-                    icon: '■',
+                    icon: 'stop',
                     label: t('bar_end'),
                     danger: true,
                     disabled: act.busy,
@@ -334,13 +334,13 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
           {shown.photos && <Gallery ids={shown.photos} alt={shown.name} small />}
           <div className="row">
             {shown.qrToken && (
-              <button type="button" className="btn btn-primary" aria-label={`${t('print')}: ${shown.name}`} onClick={() => setPrinting([shown])}>
-                🖨 {t('print')}
-              </button>
+              <Button type="button" kind="primary" aria-label={`${t('print')}: ${shown.name}`} onClick={() => setPrinting([shown])}>
+                <Icon name="print" /> {t('print')}
+              </Button>
             )}
-            <button type="button" className="btn" onClick={() => setShowing(null)}>
+            <Button type="button" onClick={() => setShowing(null)}>
               {t('close')}
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}

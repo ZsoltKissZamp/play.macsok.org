@@ -6,7 +6,7 @@ import { agree, call, expect, inHours, LOCATION, pick, SLUG, test, tournamentEve
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
   const page = await as('pult');
   await page.goto(`/#/bar/${SLUG}?tab=events`);
-  await page.getByRole('button', { name: 'Új esemény' }).click();
+  await page.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
   await page.locator('input[name=name]').fill('E2E kupa');
   const next = page.getByRole('button', { name: /Tovább/ });
   await next.click();
@@ -452,7 +452,7 @@ test('a new event from the admin pages: for a chosen location, or on the locatio
 
   await page.goto(`/#/admin/l/${SLUG}?tab=events`);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Új esemény' }).click();
+  await page.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
   await page.locator('input[name=name]').fill('Admin kupa');
   const next = page.getByRole('button', { name: /Tovább/ });
   await next.click();
@@ -520,6 +520,7 @@ test('the admins’ sports: a new one with its table type, chosen for a table; a
   await admin.goto('/#/admin');
   await admin.locator('main').getByRole('link', { name: /^Helyszínek/ }).click();
   await admin.getByRole('button', { name: '+ Új helyszín' }).click();
+  await admin.getByRole('button', { name: '+ További sportágak' }).click();
   await expect(admin.getByRole('group', { name: 'Bowling' })).toBeVisible();
   await admin.getByRole('button', { name: 'Mégse' }).click();
   await expect(admin.getByRole('button', { name: '+ Új helyszín' })).toBeVisible();
@@ -551,4 +552,42 @@ test('the admins’ users, five on a page', async ({ as }) => {
   await admin.getByLabel('Oldalanként').selectOption('10');
   await expect(cards.first()).toHaveText(/Lapozó/);
   expect(await cards.count()).toBeGreaterThan(6);
+});
+
+test('a running tournament is a line on its event’s card, not a card of its own', async ({ as }) => {
+  const admin = await as('admin');
+  const player = await as('user');
+  const id = await tournamentEvent(admin, 'Egykártyás kupa', inHours(94));
+  const { tournament } = await call<{ tournament: { id: string } }>(admin, 'POST', `/events/${id}/tournaments`, {
+    name: 'Esti kör', mode: 'round_robin', formation: 'single', playerIds: ['dev-admin', 'dev-bar', 'dev-player', 'dev-user'], tableIds: ['dev-t1'],
+  });
+  const main = player.locator('main');
+  const card = main.locator('.tile', { hasText: 'Egykártyás kupa' });
+  const line = card.getByRole('link', { name: /^Esti kör · / });
+  for (const path of ['/events?ev=mine', '/events', `/l/${SLUG}?tab=events`]) {
+    await player.goto(`/#${path}`);
+    await expect(line).toBeVisible();
+    await expect(card).toHaveCount(1);
+    await expect(main.locator('.tile', { hasText: 'Esti kör' })).toHaveCount(1);
+  }
+  await player.goto('/#/events?ev=mine');
+  await line.click();
+  await expect(player).toHaveURL(new RegExp(`/e/${id}/t/${tournament.id}`));
+  await player.goBack();
+  // Anywhere else on the card: the event.
+  await card.click({ position: { x: 20, y: 20 } });
+  await expect(player).toHaveURL(new RegExp(`/e/${id}$`));
+
+  // Its event is not in the list (a cup made of a booking has none): the tournament keeps its own card.
+  await player.route('**/api/events', async (r) => {
+    const headers = r.request().headers();
+    delete headers['if-none-match']; // the whole answer, to change it
+    const res = await r.fetch({ headers });
+    await r.fulfill({ response: res, json: ((await res.json()) as Array<{ id: string }>).filter((e) => e.id !== id) });
+  });
+  await player.goto('/#/rules');
+  await player.goto('/#/events?ev=mine');
+  await expect(main.getByRole('heading', { name: 'Most zajlik' })).toBeVisible();
+  await expect(main.locator('a.tile', { hasText: 'Esti kör' })).toHaveCount(1);
+  await call(admin, 'DELETE', `/events/${id}/tournaments/${tournament.id}`);
 });

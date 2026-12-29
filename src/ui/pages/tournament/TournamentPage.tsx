@@ -13,7 +13,7 @@ import { useAsk } from '../../components/Ask';
 import { Away, queueMoves, StaffBreaks } from '../../components/PlayQueue';
 import { Menu } from '../../components/Menu';
 import { Tabs } from '../../components/Tabs';
-import { BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
+import { Button, BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
 import { PageError } from '../../components/NotFound';
 import { useMe, useMedia, usePageTitle } from '../../lib/hooks';
 import { Bracket, MatchGroups, type MatchPlace, type MatchProps, ResultEditor, sideName, StandingsTable, TablePicker, tournamentSummary } from '../../tournament';
@@ -21,6 +21,7 @@ import { CupOver, PastLogin } from '../event';
 import { MyMatchBox } from './MyMatchBox';
 import { fmtSets, lastOf } from './MyMatchCard';
 import { type LiveTournament, useTournament, viewerIn } from './useTournament';
+import { Icon } from '../../components/Icon';
 
 export function TournamentPage() {
   const t = useT();
@@ -93,23 +94,23 @@ export function TournamentPage() {
       {canManage && (
         <div className="row">
           {running && canStartNextRound(tn) && (
-            <button className="btn btn-primary btn-big" disabled={act.busy || disputes.length > 0} onClick={() => step('next')}>
-              {t('tn_next_round')}
-            </button>
+            <Button kind="primary" size="big" disabled={act.busy || disputes.length > 0} onClick={() => step('next')}>
+              <Icon name="play" /> {t('tn_next_round')}
+            </Button>
           )}
           {running ? (
-            <button className={`btn ${complete ? 'btn-primary btn-big' : ''}`} disabled={act.busy} onClick={finish}>
+            <Button kind={complete ? 'primary' : undefined} size={complete ? 'big' : undefined} disabled={act.busy} onClick={finish}>
               {t('tn_finish')}
-            </button>
+            </Button>
           ) : (
-            <button className="btn" disabled={act.busy} onClick={() => step('reopen')}>
+            <Button disabled={act.busy} onClick={() => step('reopen')}>
               {t('tn_reopen')}
-            </button>
+            </Button>
           )}
           {running && !event.cup && (
-            <button className="btn btn-sm" onClick={() => setShowTables((v) => !v)}>
+            <Button size="dense" onClick={() => setShowTables((v) => !v)}>
               {t('tn_tables_btn', { n: tn.tableIds.length })}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -147,9 +148,9 @@ export function TournamentPage() {
       {canManage && (
         <div className="row">
           <span className="grow" />
-          <button className="btn btn-ghost" disabled={act.busy} onClick={remove}>
+          <Button kind="danger" disabled={act.busy} onClick={remove}>
             {t('tn_t_delete')}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -164,7 +165,7 @@ function Disputes({ live, data }: { live: LiveTournament; data: TournamentRes })
   const { act, step, save } = live;
   return (
     <Card className="card-accent">
-      <h2>⚠ {t('tn_disputes_title')}</h2>
+      <h2><Icon name="warn" /> {t('tn_disputes_title')}</h2>
       <p className="muted small">{t('tn_dispute_hint')}</p>
       <ul className="list">
         {disputes.map((mid) => {
@@ -178,14 +179,14 @@ function Disputes({ live, data }: { live: LiveTournament; data: TournamentRes })
                 {([0, 1] as const).map((sd) => {
                   const r = lastOf(reports, mid, sd)!;
                   return (
-                    <button key={sd} className="btn btn-sm" disabled={act.busy} onClick={() => step('result', { matchId: mid, sets: r.sets })}>
+                    <Button key={sd} size="dense" disabled={act.busy} onClick={() => step('result', { matchId: mid, sets: r.sets })}>
                       {t('tn_accept', { name: r.name, score: fmtSets(r.sets) })}
-                    </button>
+                    </Button>
                   );
                 })}
-                <button className="btn btn-sm btn-ghost" onClick={() => setEntering(mid)}>
+                <Button kind="ghost" size="dense" onClick={() => setEntering(mid)}>
                   {t('tn_enter_other')}
-                </button>
+                </Button>
               </div>
               {entering === mid && (
                 <ResultEditor tournament={tn} match={m} onSave={(sets) => void save(mid, sets).then((r) => r && setEntering(null))} onCancel={() => setEntering(null)} />
@@ -229,11 +230,15 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
     if (!x && !canToss) return null;
     return (
       <p className="match-note">
-        {x && t(`tn_toss_short_${tossRule.decides}`, { name: sideName(tn, m.sides[x.winner]) })}{' '}
+        {x && (
+          <>
+            <Icon name="coin" /> {t(`tn_toss_short_${tossRule.decides}`, { name: sideName(tn, m.sides[x.winner]) })}{' '}
+          </>
+        )}
         {canToss && (
-          <button type="button" className="btn-link" disabled={act.busy} onClick={() => void step('toss', { matchId: m.id })}>
-            {x ? t('tn_toss_again') : t('tn_toss_btn')}
-          </button>
+          <Button type="button" kind="link" disabled={act.busy} onClick={() => void step('toss', { matchId: m.id })}>
+            {!x && <Icon name="coin" />} {x ? t('tn_toss_again') : t('tn_toss_btn')}
+          </Button>
         )}
       </p>
     );
@@ -247,7 +252,7 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
       const b = lastOf(reports, m.id, 1)!;
       return (
         <p className="match-note disputed">
-          ⚠ {t('tn_disputed')}: {a.name} {fmtSets(a.sets)} · {b.name} {fmtSets(b.sets)}
+          <Icon name="warn" /> {t('tn_disputed')}: {a.name} {fmtSets(a.sets)} · {b.name} {fmtSets(b.sets)}
         </p>
       );
     }
@@ -255,7 +260,7 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
     if (staff) return <p className="match-note">{t('tn_entered_by', { name: staff.name })}</p>;
     const only = rs.at(-1)!;
     if (single && !lastOf(reports, m.id, only.side === 0 ? 1 : 0)) return <p className="match-note">{t('tn_entered_by', { name: only.name })}</p>;
-    if (settled(m)) return <p className="match-note ok">✓ {t('tn_confirmed')}</p>;
+    if (settled(m)) return <p className="match-note ok"><Icon name="check" /> {t('tn_confirmed')}</p>;
     return <p className="match-note">{t('tn_awaiting', { name: only.name })}</p>;
   };
   const placeOf = (m: Match): MatchPlace | undefined => {
@@ -275,8 +280,8 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
         <Menu
           name={t('more_of', { name: `${x.sides[0]} – ${x.sides[1]}` })}
           items={[
-            can.call && { label: t('pq_call'), icon: '▶', disabled: act.busy, onPick: move('next') },
-            can.later && { label: t('pq_later'), icon: '↓', disabled: act.busy, onPick: move('later') },
+            can.call && { label: t('pq_call'), icon: 'play', disabled: act.busy, onPick: move('next') },
+            can.later && { label: t('pq_later'), icon: 'later', disabled: act.busy, onPick: move('later') },
           ]}
         />
       ),

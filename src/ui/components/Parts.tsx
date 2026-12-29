@@ -1,11 +1,13 @@
 // A list of parts, each with a line on what it is for: a location's management (location/Manage.tsx),
 // the admins' page. A part is opened by its own address (?tab=hours…), as when they were all tabs.
 // On a wide screen the list stays beside the open part.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { type Key, useT } from '../../i18n';
 import type { Tab } from './Tabs';
 import { useMedia } from '../lib/hooks';
+import { Icon } from './Icon';
+import { Button } from './controls';
 
 export type PartGroups = Array<{ title: Key; parts: Array<[id: string, text: Key]> }>;
 
@@ -74,20 +76,22 @@ export function Parts({ title, home, groups, parts, wait }: { title: string; hom
       {waiting && wait}
       {ids.filter((id) => seen.current.has(id) && parts[id]).map((id) => (
         <div key={id} className="stack manage-part" role="region" aria-label={parts[id].label} tabIndex={-1} hidden={id !== open}>
-          <Link
-            className="btn btn-ghost btn-sm self-start manage-back"
+          <Button
+            kind="ghost"
+            size="dense"
+            className="self-start manage-back"
             to={to(home)}
             state={state}
             replace
-            onClick={(e) => {
+            onClick={(e: MouseEvent) => {
               // Opened from the list: the same as the phone's Back.
               if (!state?.fromList) return;
               e.preventDefault();
               nav(-1);
             }}
           >
-            ← {title}
-          </Link>
+            <Icon name="back" /> {title}
+          </Button>
           {parts[id].content}
         </div>
       ))}

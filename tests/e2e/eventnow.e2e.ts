@@ -24,7 +24,7 @@ const fieldTime = (page: Page, ms: number) =>
 async function eventFromNow(admin: Page, name: string): Promise<string> {
   const main = admin.locator('main');
   await admin.goto(`/#/bar/${SLUG}?tab=events`);
-  await admin.getByRole('button', { name: 'Új esemény' }).click();
+  await admin.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
   await admin.locator('input[name=name]').fill(name);
   const next = admin.getByRole('button', { name: /Tovább/ });
   await next.click();
@@ -150,14 +150,14 @@ test('an event from now until it is closed: three sign up, a single-player tourn
     const [scorer, other] = await playingNow(players);
     // Before the match: one of the two tosses the coin. The other's open page shows the same winner
     // (no button any more), and the admin's match list who chooses.
-    await scorer.getByRole('button', { name: '🪙 Pénzfeldobás' }).click();
+    await scorer.getByRole('button', { name: 'Pénzfeldobás' }).click();
     const won = scorer.locator('.toss', { hasText: 'nyerte a sorsolást' });
     await expect(won).toBeVisible();
-    const winner = (await won.innerText()).match(/(\S.*) nyerte a sorsolást/)![1].replace(/^🪙\s*/, '');
+    const winner = (await won.innerText()).match(/(\S.*) nyerte a sorsolást/)![1];
     expect(names).toContain(winner);
     await expect(other.locator('.toss')).toContainText(`${winner} nyerte a sorsolást: ő választ oldalt vagy kezdést.`);
-    await expect(other.getByRole('button', { name: '🪙 Pénzfeldobás' })).toHaveCount(0);
-    await expect(admin.locator('.match-note', { hasText: `🪙 ${winner} választ` })).toBeVisible();
+    await expect(other.getByRole('button', { name: 'Pénzfeldobás' })).toHaveCount(0);
+    await expect(admin.locator('.match-note', { hasText: `${winner} választ` })).toBeVisible();
 
     // One of the two playing enters the result; the admin's and the others' open pages show it.
     await enter(scorer, 3, 'Eredmény beírása');
@@ -184,13 +184,13 @@ test('an event from now: a result confirmed by the other side, and one disputed 
     const [a, b] = await playingNow(players);
     const won = a.locator('.toss', { hasText: 'nyerte a sorsolást' });
     await expect(won).toBeVisible();
-    const winner = (await won.innerText()).match(/(\S.*) nyerte a sorsolást/)![1].replace(/^🪙\s*/, '');
+    const winner = (await won.innerText()).match(/(\S.*) nyerte a sorsolást/)![1];
     expect(names).toContain(winner);
     for (const p of [a, b]) {
       await expect(p.locator('.toss')).toContainText(`${winner} nyerte a sorsolást: ő kezd.`);
-      await expect(p.getByRole('button', { name: '🪙 Pénzfeldobás' })).toHaveCount(0);
+      await expect(p.getByRole('button', { name: 'Pénzfeldobás' })).toHaveCount(0);
     }
-    await expect(admin.locator('.match-note', { hasText: `🪙 ${winner} kezd` })).toBeVisible();
+    await expect(admin.locator('.match-note', { hasText: `${winner} kezd` })).toBeVisible();
 
     // One enters it, it waits for the other, and counts once they confirm.
     await enter(a, 3, 'Eredmény beírása');

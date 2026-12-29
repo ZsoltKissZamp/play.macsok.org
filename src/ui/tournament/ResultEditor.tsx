@@ -6,6 +6,7 @@ import { useT } from '../../i18n';
 import { Dialog } from '../components/Dialog';
 import { useMedia } from '../lib/hooks';
 import { sideName } from './words';
+import { Button } from '../components/controls';
 
 interface EditorProps {
   tournament: Tournament;
@@ -102,13 +103,13 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
   const foot = (
     <>
       {onClear && match.status === 'done' && (
-        <button className="btn btn-ghost" onClick={onClear}>
+        <Button onClick={onClear}>
           {t('tn_clear_result')}
-        </button>
+        </Button>
       )}
-      <button className="btn btn-ghost" onClick={onCancel}>
+      <Button kind="ghost" onClick={onCancel}>
         {t('cancel')}
-      </button>
+      </Button>
     </>
   );
 
@@ -116,19 +117,19 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
     return (
       <Editor name={name} onCancel={onCancel}>
         <div className="row quick-btns center">
-          <button className="btn btn-big btn-primary" onClick={() => onSave([{ a: 1, b: 0 }])}>
+          <Button kind="primary" size="big" onClick={() => onSave([{ a: 1, b: 0 }])}>
             {t('tn_won', { name: nameA })}
-          </button>
+          </Button>
           {settings.allowDraw && (
-            <button className="btn btn-big" onClick={() => onSave([{ a: 0, b: 0 }])}>
+            <Button size="big" onClick={() => onSave([{ a: 0, b: 0 }])}>
               {t('tn_draw_btn')}
-            </button>
+            </Button>
           )}
-          <button className="btn btn-big btn-primary" onClick={() => onSave([{ a: 0, b: 1 }])}>
+          <Button kind="primary" size="big" onClick={() => onSave([{ a: 0, b: 1 }])}>
             {t('tn_won', { name: nameB })}
-          </button>
+          </Button>
         </div>
-        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 'var(--sp-2)' }}>
           {foot}
         </div>
       </Editor>
@@ -172,12 +173,12 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
           </div>
         </div>
       ))}
-      <div className="row" style={{ marginTop: 10 }}>
+      <div className="row" style={{ marginTop: 'var(--sp-2)' }}>
         <span className="err grow">{complete.length > 0 && !check.ok && check.error ? t(check.error.key, check.error.params) : ''}</span>
         {foot}
-        <button className="btn btn-primary" disabled={!check.ok} onClick={save}>
+        <Button kind="primary" disabled={!check.ok} onClick={save}>
           {t('save')}
-        </button>
+        </Button>
       </div>
     </Editor>
   );

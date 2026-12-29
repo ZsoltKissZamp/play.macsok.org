@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { DeletedEvent } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { ErrorBox, fromHere } from '../../components';
+import { Button, ErrorBox, fromHere } from '../../components';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
@@ -28,13 +28,13 @@ export function DeletedEvents({ locationId }: { locationId?: string }) {
                 {e.locationName} · {fmtSpan(t, e.startsAt, e.endsAt)} · {t('admin_deleted')}: {fmtDateTime(t, e.deletedAt)}
               </span>
             </div>
-            <button
-              className="btn btn-sm"
+            <Button
+              size="dense"
               disabled={act.busy}
               onClick={() => void act.run(() => api('POST', `/events/${e.id}/restore`)).then((r) => r && nav(`/e/${e.id}`, { state: fromHere(locationId ? `/admin/l/${locKey(locationId)}?tab=events&ev=past` : '/events?ev=past') }))}
             >
               {t('admin_restore')}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

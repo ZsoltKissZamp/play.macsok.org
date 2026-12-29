@@ -7,6 +7,12 @@ export function fmtDateTime(t: T, ms: number) {
   return new Date(ms).toLocaleString(t.locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+/** "Monday, 28 December" as said there; with the year, if it is not this one. */
+export const fmtDay = (t: T, ms: number) => new Date(ms).toLocaleDateString(t.locale, { weekday: 'long', month: 'long', day: 'numeric', ...otherYear(ms) });
+/** "28 Dec", with the year if it is not this one. */
+export const fmtDayShort = (t: T, ms: number) => new Date(ms).toLocaleDateString(t.locale, { month: 'short', day: 'numeric', ...otherYear(ms) });
+const otherYear = (ms: number) => (new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const });
+
 const pad = (n: number) => String(n).padStart(2, '0');
 const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 

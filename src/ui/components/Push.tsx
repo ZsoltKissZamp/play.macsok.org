@@ -4,6 +4,8 @@ import { disablePush, enablePush, type PushState, pushState } from '../../app/pu
 import { useT } from '../../i18n';
 import { useAction, useMe } from '../lib/hooks';
 import { Card, ErrorBox } from './index';
+import { Icon } from './Icon';
+import { Button } from './controls';
 
 function usePush() {
   const id = useMe()?.user?.id;
@@ -37,14 +39,14 @@ export function PushCard() {
       {state === 'install' && <div className="alert alert-warn">{t('push_install')}</div>}
       {state === 'none' && <p className="muted small">{t('push_none')}</p>}
       {state === 'off' && (
-        <button type="button" className="btn btn-primary self-start" disabled={act.busy} onClick={turnOn}>
+        <Button type="button" kind="primary" className="self-start" disabled={act.busy} onClick={turnOn}>
           {t('push_turn_on')}
-        </button>
+        </Button>
       )}
       {state === 'on' && (
-        <button type="button" className="btn self-start" disabled={act.busy} onClick={turnOff}>
+        <Button type="button" className="self-start" disabled={act.busy} onClick={turnOff}>
           {t('push_turn_off')}
-        </button>
+        </Button>
       )}
       <ErrorBox error={act.error} />
     </Card>
@@ -58,9 +60,9 @@ export function PushOffer() {
   if (state !== 'off') return null;
   return (
     <div className="stack">
-      <button type="button" className="btn btn-sm self-start" disabled={act.busy} onClick={turnOn}>
-        🔔 {t('push_offer')}
-      </button>
+      <Button type="button" size="dense" className="self-start" disabled={act.busy} onClick={turnOn}>
+        <Icon name="bell" /> {t('push_offer')}
+      </Button>
       <ErrorBox error={act.error} />
     </div>
   );

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import type { AdminUserView, SignupStatsRes } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { Card, ErrorBox, fromHere, Loading } from '../../components';
+import { Card, ErrorBox, Loading, Segmented, fromHere } from '../../components';
 import { usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 
@@ -28,13 +28,7 @@ export function SignupSources() {
     <Card>
       <div className="row between">
         <h2>{t('src_title')}</h2>
-        <div className="chips" role="group" aria-label={t('src_title')}>
-          {[30, 0].map((d) => (
-            <button key={d} type="button" className={`chip ${days === d ? 'on' : ''}`} aria-pressed={days === d} onClick={() => setDays(d)}>
-              {t(d ? 'src_30' : 'src_all')}
-            </button>
-          ))}
-        </div>
+        <Segmented label={t('src_title')} value={days} onChange={setDays} options={[[30, t('src_30')], [0, t('src_all')]]} />
       </div>
       <ErrorBox error={r.error} />
       {!r.data ? (

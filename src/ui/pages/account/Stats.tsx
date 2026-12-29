@@ -6,9 +6,10 @@ import { Link, Navigate } from 'react-router-dom';
 import type { PlayedTable, UserStats, UserStatsRes } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT, type T } from '../../../i18n';
-import { BackLink, fromHere, Card, ErrorBox, Loading } from '../../components';
+import { BackLink, Button, Card, ErrorBox, Loading, Segmented, fromHere } from '../../components';
 import { fmtHours as hours } from '../../lib/format';
 import { useMe, usePageTitle, usePoll } from '../../lib/hooks';
+import { Icon } from '../../components/Icon';
 
 type Period = 'all' | 'year' | '30d';
 const DAY = 24 * 60 * 60_000;
@@ -100,9 +101,9 @@ function NoGames({ text }: { text: 'st_first' | 'st_empty' }) {
   return (
     <>
       <p>{t(text)}</p>
-      <Link className="btn btn-primary self-start" to="/">
+      <Button kind="primary" className="self-start" to="/">
         {t('st_find_table')}
-      </Link>
+      </Button>
     </>
   );
 }
@@ -117,9 +118,9 @@ export function StatsCard() {
       <div className="row between">
         <h2>{t('st_title')}</h2>
         {res.data && !isEmpty(res.data.stats) && (
-          <Link className="btn btn-sm" to="/me/stats">
+          <Button size="dense" to="/me/stats">
             {t('st_more')}
-          </Link>
+          </Button>
         )}
       </div>
       {res.error && !res.data ? (
@@ -135,7 +136,7 @@ export function StatsCard() {
       <p className="muted small">{t('st_private')}</p>
       {me?.user?.rankingShown && (
         <Link className="link-line self-start" to="/ranking">
-          {t('feat_ranking')} →
+          {t('feat_ranking')} <Icon name="forward" />
         </Link>
       )}
     </Card>
@@ -163,13 +164,7 @@ export function StatsPage() {
           <h1>{t('st_title')}</h1>
           <p className="muted small">{t('st_private')}</p>
         </div>
-        <div className="seg" role="group" aria-label={t('st_period')}>
-          {periods.map(([p, label]) => (
-            <button key={p} type="button" className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented label={t('st_period')} value={period} onChange={setPeriod} options={periods} />
       </div>
       {res.error && !s && <ErrorBox error={res.error} />}
       {!s ? (

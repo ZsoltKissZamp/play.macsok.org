@@ -5,12 +5,13 @@ import type { MeRes } from '../../../../shared/api';
 import { api, ApiError } from '../../../api';
 import { LANGS, setLang, useT, type Lang } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
-import { Avatar, Card, ErrorBox, PhotoButton } from '../../components';
+import { Avatar, Button, Card, ErrorBox, PhotoButton } from '../../components';
 import { toJpeg } from '../../lib/images';
 import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { MeSwitches } from '../../components/MeSwitches';
 import { PushCard } from '../../components/Push';
 import { Tabs } from '../../components/Tabs';
+import { toast } from '../../components/Toast';
 import { disablePush } from '../../../app/push';
 import { StatsCard } from './Stats';
 import { RankingSettings } from '../location/Ranking';
@@ -18,6 +19,7 @@ import { THEMES, type Theme } from '../../../../shared/types';
 import { getTheme, setTheme } from '../../../app/theme';
 import type { Key } from '../../../i18n';
 import { LOG_RETENTION_DAYS } from '../../../../shared/account/legal';
+import { Icon } from '../../components/Icon';
 
 /** Who they are, then what they come for: their results; what is set rarely, and their data, on tabs. */
 export function ProfilePage() {
@@ -36,21 +38,22 @@ export function ProfilePage() {
           <h1>{user.name}</h1>
           <p className="muted small">{user.email}</p>
         </div>
-        <button
-          className="btn btn-ghost btn-sm"
+        <Button
+          kind="ghost"
+          size="dense"
           disabled={act.busy}
           onClick={() => act.run(async () => (await disablePush().catch(() => undefined), api('POST', '/auth/logout'))).then(() => nav('/'))}
         >
           {t('auth_logout')}
-        </button>
+        </Button>
       </div>
       {user.role === 'admin' && (
         <Link className="card card-link" to="/admin">
           <span className="row">
             <b>{t('role_admin')}</b>
             {!!me.adminTodo && <span className="tab-count">{me.adminTodo}</span>}
-            <span className="push-right" aria-hidden>
-              →
+            <span className="push-right">
+              <Icon name="forward" />
             </span>
           </span>
         </Link>
@@ -93,7 +96,6 @@ export function ProfilePage() {
 function MeCard({ user }: { user: NonNullable<MeRes['user']> }) {
   const t = useT();
   const [name, setName] = useState(user.name);
-  const [saved, setSaved] = useState(false);
   const act = useAction();
   const pic = useAction();
   return (
@@ -114,9 +116,9 @@ function MeCard({ user }: { user: NonNullable<MeRes['user']> }) {
             }
           />
           {user.avatarId && (
-            <button type="button" className="btn btn-sm btn-ghost" disabled={pic.busy} onClick={() => void pic.run(() => api('DELETE', '/me/avatar'))}>
+            <Button type="button" size="dense" disabled={pic.busy} onClick={() => void pic.run(() => api('DELETE', '/me/avatar'))}>
               {t('profile_photo_remove')}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -126,22 +128,17 @@ function MeCard({ user }: { user: NonNullable<MeRes['user']> }) {
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
-          void act.run(() => api('PATCH', '/me', { name })).then((r) => r && setSaved(true));
+          void act.run(() => api('PATCH', '/me', { name })).then((r) => r && toast(t('profile_saved')));
         }}
       >
         <label>
           {t('auth_name')}
-          <input name="name" autoComplete="name" value={name} minLength={2} maxLength={60} onChange={(e) => (setName(e.target.value), setSaved(false))} />
+          <input name="name" autoComplete="name" value={name} minLength={2} maxLength={60} onChange={(e) => setName(e.target.value)} />
         </label>
         <ErrorBox error={act.error} />
-        <div className="row">
-          <button className="btn btn-primary" disabled={act.busy}>
-            {t('save')}
-          </button>
-          <span className="muted" role="status">
-            {saved && t('profile_saved')}
-          </span>
-        </div>
+        <Button kind="primary" className="self-start" disabled={act.busy}>
+          {t('save')}
+        </Button>
       </form>
     </Card>
   );
@@ -249,13 +246,13 @@ function DataCard() {
       <h2>{t('data_title')}</h2>
       <p className="muted">{t('data_text')}</p>
       <p className="row">
-        <a className="btn" href="/api/me/export" download>
+        <Button href="/api/me/export" download>
           {t('data_export')}
-        </a>
+        </Button>
         {!open && (
-          <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>
+          <Button type="button" kind="danger" onClick={() => setOpen(true)}>
             {t('data_delete')}
-          </button>
+          </Button>
         )}
       </p>
       {open && (
@@ -277,12 +274,12 @@ function DataCard() {
           </label>
           <ErrorBox error={act.error} />
           <div className="row">
-            <button className="btn btn-danger" disabled={act.busy || !secret}>
+            <Button kind="destroy" disabled={act.busy || !secret}>
               {t('data_delete')}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => (setOpen(false), setSecret(''))}>
+            </Button>
+            <Button type="button" kind="ghost" onClick={() => (setOpen(false), setSecret(''))}>
               {t('cancel')}
-            </button>
+            </Button>
           </div>
         </form>
       )}

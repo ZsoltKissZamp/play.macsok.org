@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useLocation } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { Dialog } from './Dialog';
+import { Button } from './controls';
 
 interface Question {
   /** "Do you delete it? It can be brought back.": up to its question mark it is the heading. */
@@ -54,9 +55,9 @@ function AskDialog({ q, onClose }: { q: Asked; onClose: () => void }) {
   if (!('yes' in q))
     return (
       <Dialog role="alertdialog" className="modal card ask" title={q.text} onClose={onClose}>
-        <button type="button" className="btn btn-primary self-start" onClick={onClose}>
+        <Button type="button" kind="primary" className="self-start" onClick={onClose}>
           {t('notice_ok')}
-        </button>
+        </Button>
       </Dialog>
     );
   const field = 'field' in q ? q.field : null;
@@ -97,12 +98,12 @@ function AskDialog({ q, onClose }: { q: Asked; onClose: () => void }) {
           </p>
         )}
         <div className="row">
-          <button className={`btn ask-yes ${q.danger ? 'btn-danger' : 'btn-primary'}`} disabled={!!field && !answer.trim()}>
+          <Button kind={q.danger ? 'destroy' : 'primary'} className="ask-yes" disabled={!!field && !answer.trim()}>
             {q.yes}
-          </button>
-          <button type="button" className="btn btn-ghost" data-autofocus={(q.danger && !field) || undefined} onClick={onClose}>
+          </Button>
+          <Button type="button" kind="ghost" data-autofocus={(q.danger && !field) || undefined} onClick={onClose}>
             {q.no ?? t('cancel')}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

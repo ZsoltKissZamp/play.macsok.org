@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { BarStatus, Card, ErrorBox, fromHere, HiddenTag, Loading, SportCounts, SportLabel, useSports } from '../components';
+import { BarStatus, Card, Chip, Empty, ErrorBox, HiddenTag, Loading, SportCounts, SportLabel, fromHere, useSports } from '../components';
 import { InstallHint } from '../components/InstallHint';
 import { OwnLocationCta } from '../components/OwnLocationCta';
 import { ScanTableButton } from '../components/ScanTable';
@@ -11,6 +11,7 @@ import { useMe, usePageTitle, usePoll } from '../lib/hooks';
 import { smallImgUrl } from '../lib/images';
 import { locKey } from '../lib/where';
 import { GamesToConfirm } from './table/game';
+import { Icon } from '../components/Icon';
 
 /** The home page, the same for everybody: the camera for a table's code, and the locations. */
 export function HomePage() {
@@ -51,7 +52,7 @@ export function HomePage() {
       {me?.user && <GamesToConfirm />}
       {!act?.booking && (
         <div className="scan">
-          <ScanTableButton className="btn-big" />
+          <ScanTableButton size="big" />
           <p className="muted small">{t('home_scan_text')}</p>
           {!me?.user && (
             <p className="small">
@@ -63,19 +64,18 @@ export function HomePage() {
       <ErrorBox error={locs.error} />
       {!locs.data && !locs.error && <Loading />}
       {locs.data?.length === 0 && (
-        <Card>
-          <p>{t('home_none')}</p>
+        <Empty text={t('home_none')}>
           <Link className="link-line self-start" to="/events">
-            {t('ev_title')} →
+            {t('ev_title')} <Icon name="forward" />
           </Link>
-        </Card>
+        </Empty>
       )}
       {sports.length > 1 && (
         <div className="chips" role="group" aria-label={t('home_sport_filter')}>
           {[undefined, ...sports].map((s) => (
-            <button key={s ?? 'all'} type="button" className={`chip ${sport === s ? 'on' : ''}`} aria-pressed={sport === s} onClick={() => pickSport(s)}>
+            <Chip key={s ?? 'all'} on={sport === s} onClick={() => pickSport(s)}>
               {s ? <SportLabel sport={s} /> : t('home_sport_all')}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
@@ -100,7 +100,7 @@ export function HomePage() {
       <div className="home-links">
         {me?.user?.rankingShown && (
           <Link className="link-line self-start" to="/ranking">
-            {t('feat_ranking')} →
+            {t('feat_ranking')} <Icon name="forward" />
           </Link>
         )}
         <OwnLocationCta />

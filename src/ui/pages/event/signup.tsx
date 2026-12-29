@@ -3,8 +3,9 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { PlayEventView } from '../../../../shared/api';
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
-import { Card } from '../../components';
+import { Button, Card } from '../../components';
 import { EnterButtons } from '../../components/Enter';
+import { Icon } from '../../components/Icon';
 
 export type Send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
 
@@ -52,16 +53,16 @@ export function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEv
         <EnterButtons next={loginPath} goal={ev.name} />
       ) : ev.myInterest ? (
         <>
-          <div className="alert alert-ok">★ {t('ev_interested_yes')}</div>
-          <button className="btn" disabled={busy} onClick={() => onSend('DELETE', '/interest')}>
+          <div className="alert alert-ok"><Icon name="star" /> {t('ev_interested_yes')}</div>
+          <Button disabled={busy} onClick={() => onSend('DELETE', '/interest')}>
             {t('ev_interest_off')}
-          </button>
+          </Button>
         </>
       ) : (
         ev.interestOpen && (
-          <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/interest')}>
-            ★ {t('ev_interest')}
-          </button>
+          <Button kind="primary" size="big" disabled={busy} onClick={() => onSend('POST', '/interest')}>
+            <Icon name="star" /> {t('ev_interest')}
+          </Button>
         )
       )}
     </Card>
@@ -95,7 +96,7 @@ export function Signup({
       <Card className="card-accent">
         <p>{ev.registrationOpen ? t('ev_login_to_join') : t('ev_reg_closed')}</p>
         {ev.registrationOpen && (
-          <StaysInReach again={(show) => <button type="button" className="btn btn-primary btn-big" onClick={show}>{t('ev_join')}</button>}>
+          <StaysInReach again={(show) => <Button type="button" kind="primary" size="big" onClick={show}>{t('ev_join')}</Button>}>
             <EnterButtons next={loginPath} goal={ev.name} />
           </StaysInReach>
         )}
@@ -107,12 +108,12 @@ export function Signup({
         <h2>{t('ev_invited_title')}</h2>
         {ev.registrationOpen ? (
           <div className="row">
-            <button className="btn btn-primary btn-big" disabled={busy} onClick={join}>
+            <Button kind="primary" size="big" disabled={busy} onClick={join}>
               {t('ev_accept')}
-            </button>
-            <button className="btn btn-big" disabled={busy} onClick={() => ask({ text: t('ev_decline_confirm'), yes: t('ev_decline'), danger: true, onYes: leave })}>
+            </Button>
+            <Button size="big" disabled={busy} onClick={() => ask({ text: t('ev_decline_confirm'), yes: t('ev_decline'), danger: true, onYes: leave })}>
               {t('ev_decline')}
-            </button>
+            </Button>
           </div>
         ) : (
           <p className="muted">{t('ev_reg_closed')}</p>
@@ -125,12 +126,12 @@ export function Signup({
       <Card className="card-accent">
         <h2>{mine.status === 'waitlist' ? t('ev_me_waitlist_pos', { n: mine.position ?? 0 }) : t('ev_me_in_title')}</h2>
         {mine.checkedIn ? (
-          <div className="alert alert-ok">{t('ev_checked_in')}</div>
+          <div className="alert alert-ok"><Icon name="check" /> {t('ev_checked_in')}</div>
         ) : (
           ev.checkInOpen && (
-            <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onSend('POST', '/checkin')}>
+            <Button kind="primary" size="big" disabled={busy} onClick={() => onSend('POST', '/checkin')}>
               {t('ev_checkin')}
-            </button>
+            </Button>
           )
         )}
         {ev.teamForm === 'doubles' && (
@@ -150,9 +151,9 @@ export function Signup({
           </label>
         )}
         {now < ev.startsAt && (
-          <button className="btn btn-sm btn-ghost self-start" disabled={busy} onClick={() => ask({ text: t('ev_leave_confirm'), yes: t('ev_leave'), danger: true, onYes: leave })}>
+          <Button size="dense" className="self-start" disabled={busy} onClick={() => ask({ text: t('ev_leave_confirm'), yes: t('ev_leave'), danger: true, onYes: leave })}>
             {t('ev_leave')}
-          </button>
+          </Button>
         )}
       </Card>
     );
@@ -165,9 +166,9 @@ export function Signup({
     );
   const full = ev.capacity !== null && ev.registered >= ev.capacity;
   const button = (
-    <button type="button" className="btn btn-primary btn-big" disabled={busy} onClick={join}>
+    <Button type="button" kind="primary" size="big" disabled={busy} onClick={join}>
       {full ? t('ev_join_waitlist') : t('ev_join')}
-    </button>
+    </Button>
   );
   return (
     <Card className="card-accent">

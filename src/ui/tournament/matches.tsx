@@ -6,6 +6,7 @@ import type { Match, SetScore, Tournament } from '../../../shared/engine/types';
 import { useT } from '../../i18n';
 import { ResultEditor } from './ResultEditor';
 import { sideName } from './words';
+import { Button } from '../components/controls';
 
 export interface MatchProps {
   t: Tournament;
@@ -144,9 +145,9 @@ export function MatchGroups({ placeOf, roundByRound, ...props }: MatchProps & { 
       {next.length > 0 && <h3 key="next">{t('pq_next')}</h3>}
       {shown.map(row)}
       {shown.length < next.length && (
-        <button key="more" type="button" className="btn btn-sm self-start" onClick={() => setAll(true)}>
+        <Button key="more" type="button" size="dense" className="self-start" onClick={() => setAll(true)}>
           {t('tn_more_matches', { n: next.length - shown.length })}
-        </button>
+        </Button>
       )}
       {running && !now.length && !next.length && <p key="none" className="muted small">{t('pq_none')}</p>}
       {running && byes.filter((m) => m.round === tn.round).map((m) => <MatchRow key={m.id} {...props} m={m} />)}

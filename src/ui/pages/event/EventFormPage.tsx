@@ -14,10 +14,11 @@ import {
 } from '../../../../shared/types';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { Card, ErrorBox, Loading, Steps } from '../../components';
+import { Button, Card, ErrorBox, Loading, Steps } from '../../components';
 import { fromInput, toInput } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { evTypeKey, fmtSpan, modeKey, teamKey } from './common';
+import { Icon } from '../../components/Icon';
 
 interface Form {
   type: EventType;
@@ -280,9 +281,9 @@ function EventForm({
                 <input autoComplete="off" name="endsAt" {...bad('endsAt')} type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
                 {msg('endsAt')}
                 {f.endsAt ? (
-                  <button type="button" className="btn btn-sm btn-ghost self-start" onClick={() => set('endsAt', '')}>
+                  <Button type="button" kind="ghost" size="dense" className="self-start" onClick={() => set('endsAt', '')}>
                     {t('ev_ends_none')}
-                  </button>
+                  </Button>
                 ) : (
                   <span className="muted small">{t('ev_ends_hint', { hours: OPEN_END_MS / 3_600_000 })}</span>
                 )}
@@ -370,20 +371,20 @@ function EventForm({
       {act.error !== 'err_event_table_taken' && <ErrorBox error={act.error} params={act.params} />}
       <div className="row">
         {step > 0 && (
-          <button type="button" className="btn" onClick={() => go(step - 1)}>
-            ← {t('back')}
-          </button>
+          <Button type="button" onClick={() => go(step - 1)}>
+            <Icon name="back" /> {t('back')}
+          </Button>
         )}
         {/* Keyed: a double tap on "Next" must not land on "Create". */}
         {!last && (
-          <button key="next" className={event ? 'btn' : 'btn btn-primary'}>
-            {t('ev_next')} →
-          </button>
+          <Button key="next" kind={event ? undefined : 'primary'}>
+            {t('ev_next')} <Icon name="forward" />
+          </Button>
         )}
         {(last || event) && (
-          <button key="save" type="button" className="btn btn-primary" disabled={act.busy} onClick={() => goTo(step, save)}>
+          <Button key="save" type="button" kind="primary" disabled={act.busy} onClick={() => goTo(step, save)}>
             {event ? t('save') : t('ev_create')}
-          </button>
+          </Button>
         )}
       </div>
       {!event && last && <p className="muted small">{t('ev_create_hint')}</p>}

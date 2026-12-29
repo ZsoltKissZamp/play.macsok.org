@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { type AdminUsersRes, type AdminUserView, type LocationSummary, USER_FILTERS, USER_SORTS, type UserFilter, type UserSort } from '../../../../shared/api';
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { Avatar, ErrorBox, fromHere } from '../../components';
+import { Button, Avatar, ErrorBox, fromHere } from '../../components';
 import { pageIn, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
 import { useMe, usePoll } from '../../lib/hooks';
@@ -12,6 +12,7 @@ import { locKey } from '../../lib/where';
 import { UserDialog } from './UserDialog';
 import { UserLog } from './logs';
 import { sourceText } from './signups';
+import { Icon } from '../../components/Icon';
 
 export function AdminUsers() {
   const t = useT();
@@ -117,19 +118,19 @@ export function AdminUsers() {
                 </div>
                 <div className="user-actions">
                   {(!locked || u.avatarId) && (
-                    <button type="button" className="btn btn-sm" onClick={() => setEditing(u)}>
-                      ✎ {t('ev_edit')}
-                    </button>
+                    <Button type="button" size="dense" onClick={() => setEditing(u)}>
+                      <Icon name="edit" /> {t('ev_edit')}
+                    </Button>
                   )}
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-sm"
+                    size="dense"
                     aria-expanded={logOf === u.id}
                     aria-controls={`log-${u.id}`}
                     onClick={() => setLogOf(logOf === u.id ? null : u.id)}
                   >
-                    {t('admin_log')} {logOf === u.id ? '▴' : '▾'}
-                  </button>
+                    {t('admin_log')} <Icon name={logOf === u.id ? 'up' : 'down'} />
+                  </Button>
                 </div>
                 {logOf === u.id && <UserLog id={u.id} name={u.name} />}
               </li>

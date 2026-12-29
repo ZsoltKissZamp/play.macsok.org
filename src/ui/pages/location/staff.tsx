@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { TAB_FEATURES, tabShown, type Features } from '../../../../shared/location/features';
 import { useT } from '../../../i18n';
 import { type Tab, Tabs } from '../../components/Tabs';
-import { Card, TableDetails } from '../../components';
+import { Button, Card, TableDetails } from '../../components';
 import { DeletedEvents } from '../admin/DeletedEvents';
 import { useAdminParts } from '../admin/locationTabs';
 import { useBarParts } from '../bar';
@@ -14,6 +14,7 @@ import { EventList } from '../event';
 import type { TablesOfStaff } from './Location';
 import { Manage, MANAGE_PARTS } from './Manage';
 import { Photos } from './Photos';
+import { Icon } from '../../components/Icon';
 
 export { DeletedLocation } from '../admin/locationTabs';
 
@@ -76,9 +77,9 @@ export function LocationStaffTabs({
       label: t('manage_tables'),
       content: (
         <>
-          <button type="button" className="btn self-start" onClick={() => bar.print(bar.data?.location.tables.filter((x) => x.active) ?? [])}>
-            <span aria-hidden>🖨</span> {t('print')}: {t('tab_qr')}
-          </button>
+          <Button type="button" className="self-start" onClick={() => bar.print(bar.data?.location.tables.filter((x) => x.active) ?? [])}>
+            <Icon name="print" /> {t('print')}: {t('tab_qr')}
+          </Button>
           <div className="grid">
             {admin.data.location.tables.map((x) => (
               <Card key={x.id}>

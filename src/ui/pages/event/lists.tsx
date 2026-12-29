@@ -4,20 +4,29 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { NowView, PlayEventSummary } from '../../../../shared/api';
 import { ARCHIVE_PAGE } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
-import { type Key, useT } from '../../../i18n';
-import { ErrorBox, fromHere, Loading, Tag } from '../../components';
+import { type Key, type T, useT } from '../../../i18n';
+import { Button, Chip, Empty, ErrorBox, Loading, Tag, fromHere } from '../../components';
+import { EnterButtons } from '../../components/Enter';
 import { fmtTime } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { countLine, evTypeKey, fmtSpan, Podium, statusKey } from './common';
 import { NewEventForm } from './EventFormPage';
+import { Icon } from '../../components/Icon';
 
+type Playing = Extract<NowView, { kind: 'tournament' }>;
+const playing = (now: NowView[] = []) => now.filter((x): x is Playing => x.kind === 'tournament');
+
+/** An event; the viewer's tournaments running at it are lines of its card, each a way to the tournament itself. */
 function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
   const t = useT();
+  const me = useMe();
   const { pathname, search } = useLocation();
+  const state = fromHere(pathname + search);
+  const running = past ? [] : playing(me?.myNow).filter((x) => x.eventId === e.id);
   const tag =
     e.status === 'draft' ? <Tag tone="warn">{t(e.announced ? 'ev_announced' : statusKey(e.status))}</Tag> : e.status === 'cancelled' ? <Tag tone="danger">{t(statusKey(e.status))}</Tag> : null;
-  return (
-    <Link to={`/e/${e.id}`} state={fromHere(pathname + search)} className="card card-link tile">
+  const inside = (
+    <>
       <div className="tile-head">
         <p className="tile-kicker">
           {t(evTypeKey(e.type))}
@@ -25,8 +34,24 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
         </p>
         {tag}
       </div>
-      <h3>{e.name}</h3>
+      <h3>
+        {running.length ? (
+          <Link className="tile-over" to={`/e/${e.id}`} state={state}>
+            {e.name}
+          </Link>
+        ) : (
+          e.name
+        )}
+      </h3>
       <p className="small">{fmtSpan(t, e.startsAt, e.endsAt, e.endOpen)}</p>
+      {running.map((x) => (
+        <Link key={x.tournamentId} className="tile-now" to={nowPath(x)} state={state}>
+          <span>
+            <b>{x.name === e.name ? t('nav_my_tournament') : x.name}</b> · {x.match ? matchLine(t, x.match) : t('nav_my_now')}
+          </span>
+          <Icon name="right" />
+        </Link>
+      ))}
       {past ? (
         e.results.length > 0 && <div className="tile-foot tile-foot-stack">
           {e.results.map((r, i) => (
@@ -39,14 +64,22 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
       ) : (
         <div className="tile-foot">
           <span className="muted">{e.announced ? t('ev_interested_n', { n: e.interested ?? 0 }) : countLine(t, e)}</span>
-          {e.myInterest && <span className="tile-me tile-me-soft">★ {t('ev_interested_me')}</span>}
+          {e.myInterest && <span className="tile-me tile-me-soft"><Icon name="star" /> {t('ev_interested_me')}</span>}
           {e.my && (
             <span className={e.my === 'registered' ? 'tile-me' : 'tile-me tile-me-soft'}>
-              {e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : `✓ ${t('ev_me_in')}`}
+              {e.my === 'waitlist' ? t('ev_me_waitlist') : e.my === 'invited' ? t('ev_me_invited') : <><Icon name="check" /> {t('ev_me_in')}</>}
             </span>
           )}
         </div>
       )}
+    </>
+  );
+  // A link cannot be inside another: with one in it the card is not a link itself, only its name's reaches all over it.
+  return running.length ? (
+    <article className="card card-accent tile">{inside}</article>
+  ) : (
+    <Link to={`/e/${e.id}`} state={state} className="card card-link tile">
+      {inside}
     </Link>
   );
 }
@@ -58,7 +91,7 @@ function NewEvent({ locations }: { locations: Array<{ id: string; name?: string 
   if (!locations.length)
     return (
       <p>
-        {t('home_no_locations')} <Link to="/?tab=locations">{t('admin_locations')}</Link>
+        {t('home_no_locations')} <Link to="/admin?tab=locations">{t('admin_locations')}</Link>
       </p>
     );
   const id = locations.length === 1 ? locations[0].id : chosen;
@@ -89,8 +122,21 @@ type View = keyof typeof VIEWS;
  * The events everywhere, or of one location, by what one looks for: the ones ahead, one's own (from
  * everywhere only) and the past ones (logged in), and a new one, for the organizers of the location (`manage`) or the admins at any of
  * `locations`. Which one is open is in the address (?ev=), like the tab it is on. `pastExtra`: under the past ones.
+ * `intents`: the location has its "who is coming" tab, the way on from an empty list.
  */
-export function EventList({ locationId, manage = false, locations, pastExtra }: { locationId?: string; manage?: boolean; locations?: Array<{ id: string; name: string }>; pastExtra?: ReactNode }) {
+export function EventList({
+  locationId,
+  manage = false,
+  locations,
+  pastExtra,
+  intents = false,
+}: {
+  locationId?: string;
+  manage?: boolean;
+  locations?: Array<{ id: string; name: string }>;
+  pastExtra?: ReactNode;
+  intents?: boolean;
+}) {
   const t = useT();
   const me = useMe();
   const { state } = useLocation();
@@ -115,15 +161,15 @@ export function EventList({ locationId, manage = false, locations, pastExtra }: 
       {views.length > 1 && (
         <div className="chips" role="group" aria-label={t('ev_title')}>
           {views.map((x) => (
-            <button key={x} type="button" className={`chip ${view === x ? 'on' : ''}`} aria-pressed={view === x} onClick={() => go(x)}>
+            <Chip key={x} on={view === x} onClick={() => go(x)}>
               {x === 'new' && '+ '}
               {t(VIEWS[x])}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
-      {view === 'upcoming' && <Upcoming locationId={locationId} />}
-      {view === 'mine' && <Mine />}
+      {view === 'upcoming' && <Upcoming locationId={locationId} intents={intents} onNew={at ? () => go('new') : undefined} />}
+      {view === 'mine' && <Mine onUpcoming={() => go('upcoming')} />}
       {view === 'past' && (
         <>
           <Past key={locationId ?? ''} locationId={locationId} />
@@ -139,9 +185,11 @@ export function EventList({ locationId, manage = false, locations, pastExtra }: 
   );
 }
 
-function Upcoming({ locationId }: { locationId?: string }) {
+/** The way on from an empty list: a new event for who can make one; else what else there is to do there, or for a visitor what they would see logged in. */
+function Upcoming({ locationId, intents, onNew }: { locationId?: string; intents: boolean; onNew?: () => void }) {
   const t = useT();
   const me = useMe();
+  const { state } = useLocation();
   const q = locationId ? `?locationId=${encodeURIComponent(locationId)}` : '';
   const list = usePoll(() => api<PlayEventSummary[]>('GET', `/events${q}`), [q, me?.user?.id], 30000);
   // One that runs late stays until it is closed (the server sends it for a day); the others are among the past ones.
@@ -150,7 +198,27 @@ function Upcoming({ locationId }: { locationId?: string }) {
     <>
       <ErrorBox error={list.error} />
       {!ahead && !list.error && <Loading />}
-      {ahead?.length === 0 && <p className="muted">{t('ev_none')}</p>}
+      {ahead?.length === 0 && (
+        <Empty title={t('ev_none')} text={t(me && !me.user && !locationId ? 'ev_none_guest' : 'ev_none_text')}>
+          {onNew ? (
+            <Button type="button" kind="primary" className="self-start" onClick={onNew}>
+              + {t('ev_new')}
+            </Button>
+          ) : locationId ? (
+            intents && (
+              <Button className="self-start" to="?tab=intents" replace state={state}>
+                {t('loc_intent_title')}
+              </Button>
+            )
+          ) : me?.user ? (
+            <Link className="link-line self-start" to="/">
+              {t('nav_locations')} <Icon name="forward" />
+            </Link>
+          ) : (
+            me && <EnterButtons next="/events" goal={t('ev_title')} />
+          )}
+        </Empty>
+      )}
       <div className="grid">
         {ahead?.map((e) => (
           <EventCard key={e.id} e={e} showLocation={!locationId} />
@@ -183,16 +251,16 @@ function Past({ locationId }: { locationId?: string }) {
     <>
       <ErrorBox error={act.error} params={act.params} />
       {!items && !act.error && <Loading />}
-      {items?.length === 0 && <p className="muted">{t('ev_archive_none')}</p>}
+      {items?.length === 0 && <Empty title={t('ev_archive_none')} text={t('ev_archive_none_text')} />}
       <div className="grid">
         {items?.map((e) => (
           <EventCard key={e.id} e={e} showLocation={!locationId} past />
         ))}
       </div>
       {more && items && (
-        <button className="btn self-start" disabled={act.busy} onClick={() => load(items[items.length - 1].startsAt)}>
+        <Button className="self-start" disabled={act.busy} onClick={() => load(items[items.length - 1].startsAt)}>
           {t('ev_archive_more')}
-        </button>
+        </Button>
       )}
     </>
   );
@@ -201,6 +269,9 @@ function Past({ locationId }: { locationId?: string }) {
 export const NOW_KEYS: Record<NowView['kind'], Key> = { booking: 'nav_my_booking', game: 'nav_my_game', tournament: 'nav_my_tournament' };
 export const nowPath = (x: NowView) => (x.kind === 'tournament' ? `/e/${x.eventId}/t/${x.tournamentId}` : `/t/${encodeURIComponent(x.qrToken)}`);
 
+const matchLine = (t: T, m: NonNullable<Playing['match']>) => `${m.tableName ? `${m.tableName} · ` : ''}${t('ev_my_match_vs', { name: m.opponent })}`;
+
+/** What has no event's card to be on: a booking, a game; a tournament only where its event is not listed. */
 function NowCard({ x }: { x: NowView }) {
   const t = useT();
   const match = x.kind === 'tournament' ? x.match : undefined;
@@ -213,12 +284,7 @@ function NowCard({ x }: { x: NowView }) {
       {x.kind === 'tournament' ? (
         <>
           {x.eventName !== x.name && <p className="small">{x.eventName}</p>}
-          {match && (
-            <p className="small">
-              {match.tableName && <b>{match.tableName} · </b>}
-              {t('ev_my_match_vs', { name: match.opponent })}
-            </p>
-          )}
+          {match && <p className="small">{matchLine(t, match)}</p>}
         </>
       ) : (
         <p className="small">{x.pending ? t('home_pending') : t('until', { time: fmtTime(t, x.endsAt) })}</p>
@@ -227,19 +293,23 @@ function NowCard({ x }: { x: NowView }) {
   );
 }
 
-/** What the user is playing in now, and their events ahead. */
-function Mine() {
+/** What the user is playing in now, and their events ahead: the ones a tournament of theirs runs at first. */
+function Mine({ onUpcoming }: { onUpcoming: () => void }) {
   const t = useT();
   const me = useMe();
   const list = usePoll(() => api<PlayEventSummary[]>('GET', '/events'), [me?.user?.id], 30000);
-  const mine = list.data?.filter((e) => me?.myEvents.includes(e.id));
+  const at = new Set(playing(me?.myNow).map((x) => x.eventId));
+  const mine = list.data?.filter((e) => at.has(e.id) || me?.myEvents.includes(e.id)).sort((a, b) => Number(at.has(b.id)) - Number(at.has(a.id)));
+  // Until the list is here a tournament waits: it is not to jump from one place to the other.
+  const now = me?.myNow.filter((x) => x.kind !== 'tournament' || (mine ? !mine.some((e) => e.id === x.eventId) : !!list.error)) ?? [];
+  const others = list.data?.some((e) => e.status === 'published' && e.endsAt > serverNow());
   return (
     <>
-      {!!me?.myNow.length && (
+      {now.length > 0 && (
         <>
           <h2>{t('nav_my_now')}</h2>
           <div className="grid">
-            {me.myNow.map((x) => (
+            {now.map((x) => (
               <NowCard key={nowPath(x)} x={x} />
             ))}
           </div>
@@ -248,7 +318,16 @@ function Mine() {
       )}
       <ErrorBox error={list.error} />
       {!mine && !list.error && <Loading />}
-      {mine?.length === 0 && <p className="muted">{t('ev_none')}</p>}
+      {mine?.length === 0 && (
+        <Empty title={t('ev_mine_none')} text={t('ev_mine_none_text')}>
+          {/* Not from one empty list to another. */}
+          {others && (
+            <Button type="button" kind="primary" className="self-start" onClick={onUpcoming}>
+              {t('ev_see_upcoming')}
+            </Button>
+          )}
+        </Empty>
+      )}
       <div className="grid">
         {mine?.map((e) => (
           <EventCard key={e.id} e={e} showLocation />

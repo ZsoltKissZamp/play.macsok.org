@@ -3,6 +3,7 @@ import type { TableState } from '../../../shared/api';
 import { useT } from '../../i18n';
 import { stateKey } from '../lib/format';
 import { Tag } from './basics';
+import { Icon } from './Icon';
 
 export function StateBadge({ state }: { state: TableState }) {
   const t = useT();
@@ -18,7 +19,7 @@ export function HiddenBadge({ isPublic }: { isPublic: boolean }) {
 /** A hidden (non-public) location's tag, for the cards. */
 export function HiddenTag({ isPublic }: { isPublic: boolean }) {
   const t = useT();
-  return isPublic ? null : <Tag>🔒 {t('loc_not_public')}</Tag>;
+  return isPublic ? null : <Tag><Icon name="lock" /> {t('loc_not_public')}</Tag>;
 }
 
 /** A user's own location an admin has not approved yet (PLAN.md 13.). */

@@ -1,4 +1,5 @@
 // Every page opens for the people it is for: no "not found", no crash, nothing wider than the phone.
+import type { Page } from '@playwright/test';
 import type { TournamentRes } from '../../shared/api';
 import { call, expect, LOCATION, pick, SLUG, inHours, test, tournamentEvent, type Who } from './fixtures';
 
@@ -200,7 +201,7 @@ test('the admins’ page: opened from the profile or the header, with what waits
   await main.getByRole('link', { name: /^Visszajelzések/ }).click();
   const card = main.locator('.fb-card', { hasText: 'Legyen darts is' });
   await expect(card).toBeVisible();
-  await main.getByRole('link', { name: '← Admin' }).click();
+  await main.getByRole('link', { name: 'Admin' }).click();
   await expect(main.getByRole('link', { name: /^Visszajelzések/ })).toBeFocused();
   // On a wide screen in the header too; the number follows what is done.
   await admin.setViewportSize({ width: 1100, height: 700 });
@@ -302,4 +303,64 @@ test('the locations can be filtered by sport, and "Back" keeps it', async ({ as 
   await expect(tiles).toHaveCount(1);
   await chip('Mind').click();
   await expect(tiles).toHaveCount(2);
+});
+
+test('an empty list says what will be there, and leads on: by who looks at it', async ({ as }) => {
+  const empty = (page: Page) => page.route(/\/api\/events(\?.*)?$/, (r) => r.fulfill({ json: [] }));
+  const guest = await as('guest');
+  await empty(guest);
+  const box = (page: Page) => page.locator('main .empty');
+  await guest.goto('/#/events');
+  await expect(box(guest)).toContainText('Nincs közelgő esemény.');
+  await expect(box(guest)).toContainText('Belépve a meghívásaidat');
+  await box(guest).getByRole('link', { name: 'Van fiókom' }).click();
+  await expect(guest).toHaveURL(/login\?next=%2Fevents/);
+
+  // At a location: to say that one is coming, if it has that tab.
+  await guest.goto(`/#/l/${SLUG}?tab=events`);
+  await box(guest).getByRole('link', { name: 'Jelezd, hogy jössz' }).click();
+  await expect(guest).toHaveURL(/tab=intents/);
+  await guest.route(/\/api\/locations\/[^/]+$/, async (r) => {
+    const res = await r.fetch({ headers: { ...r.request().headers(), 'if-none-match': '' } });
+    const x = await res.json();
+    x.location.features.intents = false;
+    await r.fulfill({ response: res, json: x });
+  });
+  await guest.reload();
+  await guest.goto(`/#/l/${SLUG}?tab=events`);
+  await expect(box(guest)).toBeVisible();
+  await expect(box(guest).getByRole('link')).toHaveCount(0);
+
+  const player = await as('user');
+  await empty(player);
+  await player.goto('/#/events');
+  await expect(box(player)).not.toContainText('Belépve');
+  await expect(box(player).getByRole('link', { name: 'Helyszínek' })).toBeVisible();
+  // One's own: to the ones ahead, but not from one empty list to another.
+  await player.goto('/#/events?ev=mine');
+  await expect(box(player)).toContainText('Most nincs olyan esemény, amelyre jelentkeztél.');
+  await expect(box(player).getByRole('button')).toHaveCount(0);
+  await player.goto('/#/events?ev=past');
+  await expect(box(player)).toContainText('A lezárult események ide kerülnek');
+
+  // Who can make one gets the form.
+  const admin = await as('admin');
+  await empty(admin);
+  await admin.goto('/#/events');
+  await box(admin).getByRole('button', { name: '+ Új esemény' }).click();
+  await expect(admin).toHaveURL(/ev=new/);
+});
+
+test('one signed up for nothing is led to the events ahead', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await tournamentEvent(admin, 'Másoké', inHours(60));
+  const player = await as('user');
+  await player.route(/\/api\/me$/, async (r) => {
+    const res = await r.fetch({ headers: { ...r.request().headers(), 'if-none-match': '' } });
+    await r.fulfill({ response: res, json: { ...(await res.json()), myEvents: [], myNow: [] } }); // nor playing at one
+  });
+  await player.goto('/#/events?ev=mine');
+  await player.locator('main .empty').getByRole('button', { name: 'Közelgő események' }).click();
+  await expect(player.locator('main')).toContainText('Másoké');
+  await call(admin, 'PATCH', `/events/${id}`, { status: 'cancelled' });
 });

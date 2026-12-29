@@ -6,7 +6,7 @@ import type { RankingRes } from '../../../../shared/api';
 import { RANKING_PERIODS, type RankingPeriod } from '../../../../shared/location/ranking';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { Avatar, BackLink, Card, ErrorBox, Loading } from '../../components';
+import { Avatar, BackLink, Button, Card, ErrorBox, Loading, Segmented } from '../../components';
 import { MeSwitches } from '../../components/MeSwitches';
 import { useMe, usePageTitle, usePoll } from '../../lib/hooks';
 
@@ -20,13 +20,7 @@ export function RankingCard({ id }: { id?: string }) {
     <Card>
       <div className="row between">
         {id ? <h2>{t('feat_ranking')}</h2> : <h1>{t('feat_ranking')}</h1>}
-        <div className="seg" role="group" aria-label={t('st_period')}>
-          {RANKING_PERIODS.map((p) => (
-            <button key={p} type="button" className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>
-              {t(p === 'month' ? 'rank_month' : 'st_all')}
-            </button>
-          ))}
-        </div>
+        <Segmented label={t('st_period')} value={period} onChange={setPeriod} options={RANKING_PERIODS.map((p) => [p, t(p === 'month' ? 'rank_month' : 'st_all')] as const)} />
       </div>
       <p className="muted small">{t(id ? 'rank_text' : 'rank_text_all')}</p>
       <ErrorBox error={res.error} />
@@ -81,9 +75,9 @@ export function RankingPage() {
     <div className="stack narrow">
       <BackLink />
       <RankingCard />
-      <Link className="btn self-start" to="/me/stats">
+      <Button className="self-start" to="/me/stats">
         {t('st_title')}
-      </Link>
+      </Button>
     </div>
   );
 }

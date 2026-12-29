@@ -115,3 +115,27 @@ for (const theme of ['light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzin
     await giveBack(player, admin, table);
     expect([...found.values()]).toEqual([]);
   });
+
+test('with the letters set half as big again in the browser everything fits on a phone', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await tournamentEvent(admin, 'Nagybetűs kupa', inHours(52));
+  const table = await seedTable(admin, 'dev-t1');
+  const cup = await call<{ tournament: { id: string } }>(admin, 'POST', `/events/${id}/tournaments`, {
+    name: 'Kupa', mode: 'round_robin', formation: 'single', playerIds: ['dev-admin', 'dev-bar', 'dev-player', 'dev-user'], tableIds: ['dev-t1'],
+  });
+  const bad: string[] = [];
+  await admin.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = '150%')));
+  await admin.reload();
+  expect(await admin.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('24px');
+  for (const path of ['/', `/l/${SLUG}`, `/bar/${SLUG}`, `/t/${table.qrToken}`, `/l/${SLUG}?tab=manage`, `/admin/l/${SLUG}?tab=hours`, `/admin/l/${SLUG}?tab=log`, '/admin?tab=users', '/events', `/e/${id}`, `/e/${id}?tab=people`, `/e/${id}/edit`, `/e/${id}/tournament/new?summary`, `/e/${id}/t/${cup.tournament.id}?tab=matches`, `/e/${id}/t/${cup.tournament.id}?tab=table`, '/profile', '/profile?tab=settings', '/me/stats', '/rules']) {
+    await open(admin, path);
+    await wizardOn(admin, path);
+    const found = await admin.evaluate(() => ({
+      wide: document.documentElement.scrollWidth - innerWidth,
+      cut: [...document.querySelectorAll<HTMLElement>('.nav-bar > *, .btn, .step')].filter((x) => x.offsetWidth && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent),
+    }));
+    if (found.wide > 0 || found.cut.length) bad.push(`${path}: ${found.wide} px wider; cut: ${found.cut.join(', ')}`);
+  }
+  await call(admin, 'DELETE', `/events/${id}/tournaments/${cup.tournament.id}`);
+  expect(bad).toEqual([]);
+});

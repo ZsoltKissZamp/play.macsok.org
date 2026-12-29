@@ -6,7 +6,7 @@ import type { GameFormat } from '../../../../../shared/types';
 import { api, refreshMe } from '../../../../api';
 import { useT } from '../../../../i18n';
 import { useAsk } from '../../../components/Ask';
-import { Card, ErrorBox, gearKey } from '../../../components';
+import { Button, Card, ErrorBox, gearKey } from '../../../components';
 import { useAction, usePoll } from '../../../lib/hooks';
 import { GameLine, PlayerName } from './GameLine';
 import { NewGame } from './NewGame';
@@ -44,8 +44,9 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
       {info.inPlay && !info.mine && (
         <div className="stack">
           {!info.joined && <p>{t('gm_join_text', { name: info.booker })}</p>}
-          <button
-            className={`btn self-start ${info.joined ? '' : 'btn-primary'}`}
+          <Button
+            kind={info.joined ? undefined : 'primary'}
+            className="self-start"
             disabled={act.busy}
             onClick={() =>
               void act.run(() => api<GameRes>(info.joined ? 'DELETE' : 'POST', `${base}/join`)).then(async (r) => {
@@ -57,7 +58,7 @@ export function GameCard({ qr, table, onTable }: { qr: string; table: TableRes['
             }
           >
             {info.joined ? t('gm_leave') : t('gm_join')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -140,9 +141,9 @@ function Players({
                   {p.joinedPlan && <span className="badge badge-free"> {t('gm_joined_plan')}</span>}
                 </span>
                 {g.isBooker && i > 0 && (
-                  <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => send('DELETE', `/players/${encodeURIComponent(p.key)}`)}>
+                  <Button size="dense" disabled={busy} onClick={() => send('DELETE', `/players/${encodeURIComponent(p.key)}`)}>
                     {t('admin_remove')}
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
@@ -162,9 +163,9 @@ function Players({
                 {t('gm_add_local')}
                 <input autoComplete="off" value={local} maxLength={30} placeholder={t('gm_add_local_ph')} onChange={(e) => setLocal(e.target.value)} />
               </label>
-              <button className="btn" disabled={busy || local.trim().length < 2}>
+              <Button disabled={busy || local.trim().length < 2}>
                 {t('gm_add')}
-              </button>
+              </Button>
             </form>
           )}
           {g.isBooker && <p className="muted small">{t('gm_local_hint')}</p>}
@@ -174,14 +175,15 @@ function Players({
                 {t('gm_format')}
                 <FormatSelect value={info.format} disabled={busy} onChange={setFormat} />
               </label>
-              <button
+              <Button
                 type="button"
-                className="btn btn-sm btn-ghost self-start"
+                size="dense"
+                className="self-start"
                 disabled={busy}
                 onClick={() => ask({ text: t('gm_off_confirm'), yes: t('gm_off'), onYes: () => setFormat(null) })}
               >
                 {t('gm_off')}
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -219,16 +221,16 @@ function CupStart({ qr, g, inPlay }: { qr: string; g: GameRes; inPlay: boolean }
       )}
       {start &&
         g.players.length > 1 && (
-          <button type="button" className="btn self-start" disabled={act.busy} onClick={() => open(false)}>
+          <Button type="button" className="self-start" disabled={act.busy} onClick={() => open(false)}>
             {t('ev_tournament_new')}
-          </button>
+          </Button>
         )}
       {start && g.resumable && (
         <>
           <p className="small">{t('cup_resume_text', { names: g.resumable.names.join(', ') })}</p>
-          <button type="button" className="btn self-start" disabled={act.busy} onClick={() => open(true)}>
+          <Button type="button" className="self-start" disabled={act.busy} onClick={() => open(true)}>
             {t('cup_resume')}
-          </button>
+          </Button>
         </>
       )}
       <ErrorBox error={act.error} />

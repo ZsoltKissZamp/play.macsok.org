@@ -4,7 +4,7 @@ import type { UsageRes } from '../../../../shared/api';
 import { USAGE_DAYS } from '../../../../shared/location/usage';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { Card, ErrorBox, Loading } from '../../components';
+import { Card, ErrorBox, Loading, Segmented } from '../../components';
 import { dayName } from '../../components/Hours';
 import { fmtHours } from '../../lib/format';
 import { usePoll } from '../../lib/hooks';
@@ -20,13 +20,7 @@ export function Usage({ id }: { id: string }) {
   const label = { 7: t('us_7d'), 30: t('st_30d'), 90: t('us_90d') };
   return (
     <>
-      <div className="seg self-start" role="group" aria-label={t('st_period')}>
-        {USAGE_DAYS.map((d) => (
-          <button key={d} type="button" className={days === d ? 'on' : ''} aria-pressed={days === d} onClick={() => setDays(d)}>
-            {label[d]}
-          </button>
-        ))}
-      </div>
+      <Segmented className="self-start" label={t('st_period')} value={days} onChange={setDays} options={USAGE_DAYS.map((d) => [d, label[d]] as const)} />
       <ErrorBox error={res.error} />
       {!u ? (
         !res.error && <Loading />

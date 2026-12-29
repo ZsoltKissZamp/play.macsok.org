@@ -5,8 +5,9 @@ import type { LocationView } from '../../../../shared/api';
 import { MAX_LOCATION_PHOTOS, MAX_TABLE_PHOTOS } from '../../../../shared/types';
 import { ApiError, api } from '../../../api';
 import { useT } from '../../../i18n';
+import { toast } from '../../components/Toast';
 import { useAsk } from '../../components/Ask';
-import { Card, ErrorBox, Loading, PhotoButton } from '../../components';
+import { Button, Card, ErrorBox, Loading, PhotoButton, Switch } from '../../components';
 import { useAction, usePoll } from '../../lib/hooks';
 import { imgUrl, smallImgUrl, toJpeg, toSmallJpeg } from '../../lib/images';
 
@@ -32,7 +33,7 @@ export function Photos({ id }: { id: string }) {
       }
     })().catch(() => undefined);
   }, [noSmall, base]);
-  const run = (fn: () => Promise<Res>) => act.run(fn).then((r) => r && res.set(r));
+  const run = (fn: () => Promise<Res>) => act.run(fn).then((r) => (r && res.set(r), r));
   const upload = (f: File, tableId?: string) =>
     run(async () => {
       const [data, small] = await Promise.all([toJpeg(f, 1600), toSmallJpeg(f)]).catch(() => {
@@ -63,13 +64,13 @@ export function Photos({ id }: { id: string }) {
             {i === 0 ? (
               <span className="badge badge-ok">{t('photos_cover')}</span>
             ) : (
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => first(img)}>
+              <Button size="dense" disabled={act.busy} onClick={() => first(img)}>
                 {t('photos_make_first')}
-              </button>
+              </Button>
             )}
-            <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => remove(img)}>
+            <Button kind="danger" size="dense" disabled={act.busy} onClick={() => remove(img)}>
               {t('photos_remove')}
-            </button>
+            </Button>
           </figcaption>
         </figure>
       ))}
@@ -81,15 +82,9 @@ export function Photos({ id }: { id: string }) {
       <ErrorBox error={act.error} params={act.params} />
 
       <Card>
-        <label className="check">
-          <input name="photosPublic"
-            type="checkbox"
-            checked={loc.photosPublic}
-            disabled={act.busy || !loc.public}
-            onChange={(e) => run(() => api<Res>('PATCH', base, { photosPublic: e.target.checked }))}
-          />
+        <Switch name="photosPublic" on={loc.photosPublic} disabled={act.busy || !loc.public} onChange={(on) => void run(() => api<Res>('PATCH', base, { photosPublic: on })).then((r) => r && toast(t('profile_saved')))}>
           {t('photos_public')}
-        </label>
+        </Switch>
         <p className="muted small">{loc.public ? t('photos_public_hint') : t('photos_public_hidden')}</p>
       </Card>
 

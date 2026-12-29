@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { imgUrl, smallImgUrl } from '../lib/images';
 import { Dialog } from './Dialog';
+import { Button } from './controls';
+import { Icon } from './Icon';
 
 /** A whole character: an emoji is more than one code unit, or even a few characters joined. */
 const firstLetter = (w: string) =>
@@ -76,11 +78,11 @@ function Lightbox(p: { ids: string[]; at: number; alt: string; onMove: (i: numbe
         <img src={imgUrl(p.ids[p.at])} alt={p.alt} onClick={(e) => (e.stopPropagation(), n > 1 && step(1))} />
         {n > 1 && (
           <>
-            <button type="button" className="lightbox-prev" aria-label="‹" onClick={(e) => (e.stopPropagation(), step(-1))}>
-              ‹
+            <button type="button" className="lightbox-prev" aria-label={t('photo_prev')} onClick={(e) => (e.stopPropagation(), step(-1))}>
+              <Icon name="left" />
             </button>
-            <button type="button" className="lightbox-next" aria-label="›" onClick={(e) => (e.stopPropagation(), step(1))}>
-              ›
+            <button type="button" className="lightbox-next" aria-label={t('photo_next')} onClick={(e) => (e.stopPropagation(), step(1))}>
+              <Icon name="right" />
             </button>
             <span className="lightbox-count">
               {p.at + 1}/{n}
@@ -96,13 +98,13 @@ function Lightbox(p: { ids: string[]; at: number; alt: string; onMove: (i: numbe
 }
 
 /** A button that picks a picture (on phones: the camera or the gallery). */
-export function PhotoButton({ label, busy, onFile, className = 'btn btn-sm' }: { label: string; busy?: boolean; onFile: (f: File) => void; className?: string }) {
+export function PhotoButton({ label, busy, onFile, className }: { label: string; busy?: boolean; onFile: (f: File) => void; className?: string }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className={className} disabled={busy} onClick={() => input.current?.click()}>
+      <Button type="button" size="dense" className={className} disabled={busy} onClick={() => input.current?.click()}>
         {label}
-      </button>
+      </Button>
       <input
         name="photo"
         ref={input}

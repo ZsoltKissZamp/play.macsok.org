@@ -6,6 +6,7 @@ import { useT, type T } from '../../i18n';
 import { useNow } from '../lib/hooks';
 import { Card } from '.';
 import { ExceptionList } from './HoursExceptions';
+import { Button } from './controls';
 
 /** Monday is 0 (2024-01-01 was a Monday). */
 export const dayName = (t: T, day: number, weekday: 'long' | 'short' = 'long') => new Date(Date.UTC(2024, 0, 1 + day)).toLocaleDateString(t.locale, { weekday, timeZone: 'UTC' });
@@ -121,9 +122,9 @@ export function HoursForm({ hours, busy, onSave }: { hours?: OpeningHours; busy:
             })}
           </div>
           {first && (
-            <button type="button" className="btn btn-sm self-start" onClick={() => setRows(rows.map((r) => (r.on ? { ...r, open: first.open, close: first.close } : r)))}>
+            <Button type="button" size="dense" className="self-start" onClick={() => setRows(rows.map((r) => (r.on ? { ...r, open: first.open, close: first.close } : r)))}>
               {t('hours_same', { time: `${first.open}–${first.close}` })}
-            </button>
+            </Button>
           )}
           <p className="muted small">
             {t('hours_hint')} {t('hours_tz', { tz })}
@@ -135,9 +136,9 @@ export function HoursForm({ hours, busy, onSave }: { hours?: OpeningHours; busy:
           {auto && <p className="muted small">{t('hours_auto_text')}</p>}
         </>
       )}
-      <button className="btn btn-primary self-start" disabled={busy || (use && !first)}>
+      <Button kind="primary" className="self-start" disabled={busy || (use && !first)}>
         {t('save')}
-      </button>
+      </Button>
     </form>
   );
 }

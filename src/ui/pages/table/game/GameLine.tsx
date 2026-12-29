@@ -2,7 +2,7 @@
 import type { GameRowView, MyGamesRes } from '../../../../../shared/api';
 import { api } from '../../../../api';
 import { type Key, useT } from '../../../../i18n';
-import { Card, ErrorBox } from '../../../components';
+import { Button, Card, ErrorBox } from '../../../components';
 import { fmtDateTime } from '../../../lib/format';
 import { useAction, usePoll } from '../../../lib/hooks';
 
@@ -48,18 +48,18 @@ export function GameLine({ g, onChange, where }: { g: GameRowView; onChange: () 
         <div className="row">
           {g.canConfirm && (
             <>
-              <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => run('POST', `/games/${g.id}/confirm`, { ok: true })}>
+              <Button kind="primary" size="dense" disabled={act.busy} onClick={() => run('POST', `/games/${g.id}/confirm`, { ok: true })}>
                 {t('gm_confirm')}
-              </button>
-              <button className="btn btn-sm btn-danger-outline" disabled={act.busy} onClick={() => run('POST', `/games/${g.id}/confirm`, { ok: false })}>
+              </Button>
+              <Button kind="danger" size="dense" disabled={act.busy} onClick={() => run('POST', `/games/${g.id}/confirm`, { ok: false })}>
                 {t('gm_dispute')}
-              </button>
+              </Button>
             </>
           )}
           {g.canDelete && (
-            <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => run('DELETE', `/games/${g.id}`)}>
+            <Button size="dense" disabled={act.busy} onClick={() => run('DELETE', `/games/${g.id}`)}>
               {t('gm_take_back')}
-            </button>
+            </Button>
           )}
         </div>
       )}

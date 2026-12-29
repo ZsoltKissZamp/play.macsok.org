@@ -191,7 +191,7 @@ test('the day of the event: "I’m here", and somebody who did not sign up', asy
   await walkIn.getByRole('button', { name: 'Felveszem (itt van)' }).click();
   await expect(admin.locator('main')).toContainText('Itt van: 2/2');
   // Marked by mistake.
-  await admin.locator('.ev-person', { hasText: 'Játékos' }).getByRole('checkbox').click();
+  await admin.locator('.ev-person', { hasText: 'Játékos' }).getByRole('switch').click();
   await expect(admin.locator('main')).toContainText('Itt van: 1/2');
   // Not in the way of the other tests.
   await call(admin, 'PATCH', `/events/${id}`, { status: 'cancelled' });

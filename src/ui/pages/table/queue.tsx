@@ -4,6 +4,7 @@ import { useT } from '../../../i18n';
 import { PushOffer } from '../../components/Push';
 import { fmtTime } from '../../lib/format';
 import type { OnAction } from './booking';
+import { Button } from '../../components/controls';
 
 export function Status({ res }: { res: TableRes }) {
   const t = useT();
@@ -37,21 +38,21 @@ export function QueueBox({ res, busy, onAction }: { res: TableRes; busy: boolean
         <p className="muted small">{t('t_queue_hold', { n: res.location.settings.queueTtlMin })}</p>
         <PushOffer />
         <div className="row">
-          <button className="btn" disabled={busy} onClick={() => onAction('POST', 'queue')}>
+          <Button disabled={busy} onClick={() => onAction('POST', 'queue')}>
             {t('t_queue_still')}
-          </button>
-          <button className="btn btn-ghost" disabled={busy} onClick={() => onAction('DELETE', 'queue')}>
+          </Button>
+          <Button disabled={busy} onClick={() => onAction('DELETE', 'queue')}>
             {t('t_queue_leave')}
-          </button>
+          </Button>
         </div>
       </div>
     );
   return (
     <div className="stack">
       <p className="muted small">{t('t_queue_text', { n: res.location.settings.offerMin })}</p>
-      <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onAction('POST', 'queue')}>
+      <Button kind="primary" size="big" disabled={busy} onClick={() => onAction('POST', 'queue')}>
         {t('t_queue_join')}
-      </button>
+      </Button>
     </div>
   );
 }

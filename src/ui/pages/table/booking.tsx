@@ -4,7 +4,7 @@ import type { TableRes } from '../../../../shared/api';
 import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../../shared/types';
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
-import { Card, confirmLink, gearKey, Qr } from '../../components';
+import { Button, Card, confirmLink, gearKey, Qr } from '../../components';
 import { fmtLeft, fmtLength, fmtTime } from '../../lib/format';
 import { PushOffer } from '../../components/Push';
 import { useMe, useNow } from '../../lib/hooks';
@@ -38,12 +38,12 @@ export function BookFlow({
         <h3>{t('t_condition_q')}</h3>
         <p className="muted small">{t('t_condition_text')}</p>
         <div className="row">
-          <button className="btn btn-primary btn-big" onClick={() => setCondition('ok')}>
+          <Button kind="primary" size="big" onClick={() => setCondition('ok')}>
             {t('t_condition_ok')}
-          </button>
-          <button className="btn btn-big" onClick={() => setCondition('bad')}>
+          </Button>
+          <Button size="big" onClick={() => setCondition('bad')}>
             {t('t_condition_bad')}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -60,9 +60,10 @@ export function BookFlow({
       <h3>{t('t_choose_length')}</h3>
       <div className="row">
         {BOOKING_MINUTES.map((m) => (
-          <button
+          <Button
             key={m}
-            className="btn btn-primary btn-big"
+            kind="primary"
+            size="big"
             disabled={busy || (condition === 'bad' && !note.trim()) || (until !== undefined && now + m * 60_000 > until)}
             onClick={() =>
               onBook({
@@ -74,7 +75,7 @@ export function BookFlow({
             }
           >
             {t('t_book', { length: fmtLength(t, m) })}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -104,9 +105,9 @@ export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: bo
         <p className="ticket-left">{t('t_pending_expires', { time: fmtLeft(p.expiresAt - now) })}</p>
       </Card>
       <p className="muted small">{t(gearKey('t_pending_text', res.table.sport))}</p>
-      <button className="btn btn-ghost" disabled={busy} onClick={() => ask({ text: t('t_pending_cancel_confirm'), yes: t('t_pending_cancel'), danger: true, onYes: () => void onAction('DELETE', 'book') })}>
+      <Button disabled={busy} onClick={() => ask({ text: t('t_pending_cancel_confirm'), yes: t('t_pending_cancel'), danger: true, onYes: () => void onAction('DELETE', 'book') })}>
         {t('t_pending_cancel')}
-      </button>
+      </Button>
     </>
   );
 }
@@ -145,14 +146,13 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
         ) : (
           <div className="row">
             {fits.map((m, i) => (
-              <button key={m} className={`btn ${i ? '' : 'btn-primary'}`} disabled={busy} onClick={() => onAction('POST', 'extend', { minutes: m })}>
+              <Button key={m} kind={i ? undefined : 'primary'} disabled={busy} onClick={() => onAction('POST', 'extend', { minutes: m })}>
                 {t('t_extend', { length: fmtLength(t, m) })}
-              </button>
+              </Button>
             ))}
           </div>
         )}
-        <button
-          className="btn"
+        <Button
           disabled={busy}
           onClick={() =>
             ask({
@@ -164,7 +164,7 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
           }
         >
           {t('t_end')}
-        </button>
+        </Button>
       </div>
       <PushOffer />
     </>

@@ -1042,7 +1042,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 
 ### P2 – Közepes
 
-#### P2-1. Tokenek a mérethez és a térközhöz
+#### P2-1. Tokenek a mérethez és a térközhöz (kész)
 - **Probléma:** kb. 20 betűméret, 9 lekerekítés, legalább 11 térköz. **[Forráskód]**
 - **Érintett oldal / komponens:** minden oldal / a stílusfájlok
 - **Megoldás:** a 11.2–11.3. fejezet tokenjei.
@@ -1051,8 +1051,9 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P1-13
 - **Fájlok:** `src/ui/styles/*.css`
 - **Fő lépések:** 1. tokenek; 2. fájlonkénti csere képernyőkép-összevetéssel; 3. új „nyers” érték kiszűrése.
+- **Megvalósítva:** a 11.2–11.3. fejezet tokenjei a `themes.css`-ben, a többi stílusfájl ezeket használja. Két tokennel több lett a tervnél: `--fs-2xs` (12 px: alsó sáv, számlálók, táblázatfej) és `--radius-xs` (4 px: sáv, cella). A betűméret `rem`-ben van, és az alap 16 px rögzítése megszűnt, így a böngészőben beállított nagyobb betű érvényesül. A TV-nézet, a poszter és a matrica a saját méreteivel maradt. Egységteszt szűri ki az új nyers értéket, E2E teszt nézi a 150%-os betűt telefonon.
 
-#### P2-2. Közös gomb, szegmens, kapcsoló, üres állapot, értesítés
+#### P2-2. Közös gomb, szegmens, kapcsoló, üres állapot, értesítés (kész)
 - **Probléma:** 33-nál több gombosztály-kombináció, ugyanaz a választás háromféle elemmel, két `.chip`.
 - **Érintett oldal / komponens:** minden oldal / új `Button`, `Segmented`, `Switch`, `EmptyState`, `Toast`
 - **Megoldás:** a 11.4–11.7. fejezet komponensei, fokozatos cserével.
@@ -1061,6 +1062,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P2-1
 - **Fájlok:** `src/ui/components/*`, `parts.css:102`, `tournament.css:2`
 - **Fő lépések:** 1. komponensek; 2. `.chip` egyesítése; 3. oldalankénti csere.
+- **Megvalósítva:** `Button`, `Segmented`, `Chip` és `Switch` a `components/controls.tsx`-ben, a stílusuk egyszer, a `base.css`-ben; `toast()` a `components/Toast.tsx`-ben; az üres állapot (`Empty`) a P2-9-cel készült el. Minden gomb és gombnak látszó link a `Button`-t használja. A végleges művelet piros keretes, telt piros csak a megerősítő ablakban van. Ami koppintásra ment, az kapcsoló; amit az űrlap gombja ment, vagy amit el kell fogadni, az jelölőnégyzet maradt. A „Mentve.” értesítés ott jelenik meg, ahol az oldal mentés után ugyanolyan marad: a profil és a helyszín beállításainál. Visszavonás az értesítésben nincs, mert ahhoz szerveroldali művelet kellene. Egységteszt őrzi, hogy ne kerüljön vissza külön megírt gomb.
 
 #### P2-3. Böngészőablakok kiváltása (kész)
 - **Probléma:** kb. 35 `confirm`, `prompt` és `alert` hívás.
@@ -1073,7 +1075,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fő lépések:** 1. `useConfirm`; 2. csere a játékosoldalakon; 3. csere a kezelői oldalakon; 4. a `dialog` eseményre épülő tesztek átírása.
 - **Megvalósítva:** `src/ui/components/Ask.tsx` (`useAsk`), mind a 34 helyen. A veszélyes műveletnél a gomb piros, és az ablak a „Mégse” gombon indul. Az indoklást kérő ablak üresen nem küldhető el. Az asztal átnevezése helyben történik.
 
-#### P2-4. Saját ikonkészlet
+#### P2-4. Saját ikonkészlet (kész)
 - **Probléma:** az emojik és írásjelek készülékenként eltérnek. **[Forráskód]**
 - **Érintett oldal / komponens:** minden oldal / új `Icon`
 - **Megoldás:** kb. 20 SVG `currentColor` színnel, mellettük felirat.
@@ -1082,8 +1084,9 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P2-2
 - **Fájlok:** `src/ui/components/Icon.tsx` (új), a használó oldalak
 - **Fő lépések:** 1. készlet; 2. csere; 3. ellenőrzés hat megjelenésben.
+- **Megvalósítva:** `Icon` 30 rajzzal, a szöveg színével és méretével, a képernyőolvasó nem olvassa fel. A jelek a fordításokból is kikerültek. Egységteszt őrzi, hogy emoji ne kerüljön vissza. A sportok emojija marad, mert azt az admin is választja, és marad a szabályzaté és a matricáé is, mert a kettő összetartozik, és kinyomtatott matrica már lehet az asztalokon. Nevet kapott a sorrend, a párok és a képnagyító eddig név nélküli gombja.
 
-#### P2-5. Olvasható napló telefonon
+#### P2-5. Olvasható napló telefonon (kész)
 - **Probléma:** szó közbeni törés, 13 sor 2,2 képernyő.
 - **Érintett oldal / komponens:** Napló, felhasználói napló / `EventLog`, `UserLog`
 - **Megoldás:** 640 px alatt kétsoros lista, a szűrők gomb mögött.
@@ -1092,6 +1095,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** nincs
 - **Fájlok:** `admin/logs.tsx`, `parts.css:202`, `pages.css:33`
 - **Fő lépések:** 1. listanézet; 2. szűrő; 3. hosszú nevek próbája.
+- **Megvalósítva:** a helyszín és a felhasználó naplója ugyanaz a naponként tagolt lista (`LogRows`). Telefonon elöl az idő, mellette az asztal és az esemény, alatta a név. Széles képernyőn a helyszín naplója oszlopos. A szűrők telefonon gomb mögött vannak, a „Frissítés” a cím mellett mindig elérhető. Egyszerre legfeljebb 1000 bejegyzés látszik (eddig 300 volt), és ha ennél több van, azt a lap jelzi.
 
 #### P2-6. Gyors versenyindítás és megmaradó piszkozat (kész, az ajánlás szabálya nyitott)
 - **Probléma:** 5,5 képernyőnyi beállítás, elvesző félkész állapot.
@@ -1126,7 +1130,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fő lépések:** 1. fülek; 2. áthelyezés; 3. üres statisztika szövege.
 - **Megvalósítva:** a fejlécben a kép és a név, alatta az „Eredményeim” (statisztika, ranglista), a „Beállítások” (név, kép, értesítések, nyelv, megjelenés) és az „Adataid” fül. A régi `?tab=look` cím a Beállításokat nyitja. A kapcsolók mellett megjelenik, hogy „Mentve.”
 
-#### P2-9. Hasznos üres állapotok
+#### P2-9. Hasznos üres állapotok (kész)
 - **Probléma:** egysoros szürke szövegek teendő nélkül. Az élő kezdőlap is ilyen.
 - **Érintett oldal / komponens:** kezdőlap, Ki jön?, Események, napló / `EmptyState`
 - **Megoldás:** egy mondat arról, mi jelenik majd meg itt, és egy következő lépés.
@@ -1135,6 +1139,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P2-2
 - **Fájlok:** `Home.tsx`, `location/Location.tsx`, `event/lists.tsx`
 - **Fő lépések:** 1. szövegek; 2. gombok; 3. vendég és belépett változat.
+- **Megvalósítva:** közös `Empty` elem (`components/basics.tsx`). Közelgő események: a szervező új eseményt indíthat, a vendég regisztrálhat vagy beléphet, a játékos a helyszínekhez jut, a helyszín oldalán pedig jelezheti, hogy jön (ha ott van ilyen fül). Eseményeim: a közelgőkhöz vezet, de csak ha van ilyen. Elmúlt események és „Ki jön?”: a szöveg megmondja, mi lesz ott. Napló: alapból csak a mai napot mutatja, ezért üresen egy gombbal minden asztal elmúlt 7 napja megnyitható.
 
 #### P2-10. Admin bejárat és tisztább kezdőlap (kész)
 - **Probléma:** N10, 7 fül a kezdőlapon.
@@ -1149,7 +1154,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 
 ### P3 – Alacsony
 
-#### P3-1. Események ismétlés nélkül
+#### P3-1. Események ismétlés nélkül (kész)
 - **Probléma:** futó versenynél ugyanaz az esemény két kártyán.
 - **Érintett oldal / komponens:** `/my-events`, eseménylisták / `MyEventsPage`, `NowCard`
 - **Megoldás:** egy kártya, a futó verseny egy sora benne.
@@ -1158,8 +1163,9 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P1-7
 - **Fájlok:** `event/lists.tsx`
 - **Fő lépések:** 1. összevonás; 2. szűrő; 3. a `/my-events` cím megtartása.
+- **Megvalósítva:** a futó verseny az esemény kártyáján egy külön koppintható sor (asztal, ellenfél), a saját, a közelgő és a helyszín listájában is. A saját listában ezek az események vannak elöl. A „Most zajlik” alatt a foglalás és a játék maradt, verseny csak akkor, ha az eseménye nincs a listában (foglalásból indított kupa). A szűrő és a régi `/my-events` cím a P1-7-tel készült el. A dátum kiemelése a kártya bal szélén (10.7. fejezet 8. pontja) nincs benne.
 
-#### P3-2. Rövidebb új helyszín űrlap
+#### P3-2. Rövidebb új helyszín űrlap (kész)
 - **Probléma:** 32 kezelőelem, vissza link alul.
 - **Érintett oldal / komponens:** `/new-location` / `NewLocation`, `SportCountsField`
 - **Megoldás:** csocsó alapból, más sport gombra.
@@ -1168,8 +1174,9 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** nincs
 - **Fájlok:** `admin/NewLocation.tsx`, `admin/tables.tsx`
 - **Fő lépések:** 1. összecsukás; 2. vissza link felülre; 3. saját `fieldset` stílus.
+- **Megvalósítva:** alapból csak a csocsó léptetője látszik, a többi sportág a „+ További sportágak” gombbal nyílik, a játékos saját helyszínénél és az admin űrlapján is. A „Vissza” felül van. Minden mezőcsoport közös, vékony keretet kapott a böngésző alapértelmezett kerete helyett.
 
-#### P3-3. Betöltési váz és finom visszajelzések
+#### P3-3. Betöltési váz és finom visszajelzések (kész)
 - **Probléma:** a betöltés szövege után ugrik a tartalom. **[Feltételezés:** a zavaró hatást lassú hálózaton kell mérni**]**
 - **Érintett oldal / komponens:** listák, asztal / `Loading`
 - **Megoldás:** váz 300 ms után, gombokon rámutatás és lenyomás.
@@ -1178,8 +1185,10 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P2-1
 - **Fájlok:** `components/basics.tsx`, `base.css`
 - **Fő lépések:** 1. mérés; 2. váz; 3. csökkentett mozgás.
+- **Mérés:** 10 oldal, 390 px, utánzott lassú (400 kbit/s, 400 ms) és gyors 3G (1,6 Mbit/s, 150 ms) hálózaton, tömörített fájlokkal. A feltételezés csak részben igaz: a tartalom alig ugrott, a lábléc igen (feljött a képernyő közepére, majd kiugrott). Az első megnyitáskor a program letöltéséig üres volt a lap.
+- **Megvalósítva:** a fejléc és a váz már az `index.html`-ben benne van, a `look.js` a témát is beállítja előtte: az első kép lassú hálózaton 5,0 helyett 1,4 mp-nél, gyors 3G-n 1,45 helyett 0,49 mp-nél látszik (a kész oldal ugyanakkor, mint eddig). A lábléc mindig az ablak vagy a tartalom alján van. A `Loading` 300 ms után halvány vázat mutat, és az egymás utáni várakozásokat egynek veszi. Az eseményoldalon a később érkező meccsdoboz nem tolja lejjebb a füleket (117 px volt), kivéve, ha a játékosok sorsolnak: annak a gombját az oldal előre nem ismeri. A gombok visszajelzése a P2-2-vel készült el.
 
-#### P3-4. A nem vizsgált részek átnézése
+#### P3-4. A nem vizsgált részek átnézése (a TV-nézet böngészőben kész; iPhone, képernyőolvasó és valódi kivetítő nyitott)
 - **Probléma:** a TV-nézetet, az iPhone-t és a képernyőolvasót ez az audit nem fedte le.
 - **Érintett oldal / komponens:** `/e/:id/tv`, minden fő folyamat / `ScreenPage`
 - **Megoldás:** kézi ellenőrzés, a leletek felvétele ebbe a listába.
@@ -1188,6 +1197,14 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** eszközök. Érdemes korán elkezdeni.
 - **Fájlok:** a leletektől függ
 - **Fő lépések:** 1. iPhone; 2. képernyőolvasó; 3. TV valódi kivetítőn.
+- **TV-nézet, leletek:** 13 helyzet (kezdés előtt, 1–8 asztal, párosok, 8–32 fős ágrajz és tabella, csoportok, eredmény) 1920×1080-on, a kényesebbek 1280×720, 1024×768, 3840×2160 és álló 1080×1920 képernyőn is, utánzott adatokkal, Chromiumban.
+  1. Az első látogatás tájékoztató sávja eltakarta a képernyő alját a QR-kóddal; a tévénél senki sem zárja be.
+  2. A bal oldali lista vége lemaradt (négy páros meccsnél a harmadik asztal már félig, a negyedik egészen).
+  3. A 16–32 fős ágrajz betűi 5–13, a 32 fős tabelláé 9 képpontosak voltak Full HD-n.
+  4. Az első három helyezett egy sorba folyt; a csoportos verseny végén csak a neve látszott, eredmény nélkül.
+  5. A hosszú eseménynév vége lemaradt; a QR-kódok kicsik voltak; álló képernyőn a lap görgetést várt; 4K-n a tabella nagyítása 48 képpontos betűnél megállt.
+- **Megvalósítva (TV-nézet):** a sáv a gombokkal együtt eltűnik, ha 4 mp-ig nem mozog az egér. A bal oldali lista betűi addig csökkennek, amíg minden mostani meccs kifér; ha így sem elég, a várakozók vége marad el, egész sorokban. A nagy ágrajz lapokra bomlik, amelyek 15 mp-enként váltják egymást: csak a most játszott körök, az előttük lévővel; a 16 meccses kör két félben. A hosszú tabella és a csoportok egymás mellé kerülnek, ha úgy nagyobbak a betűk. A végeredmény helyezésenként külön sor, a csoportos versenynél a tabella látszik. Az álló képernyőn minden kifér.
+- **Nyitott:** valódi kivetítő és tévé (olvashatóság, a QR-kód beolvasása távolról), iPhone, képernyőolvasó. 1024×768-on a 32 fős tabella betűi 9–10 képpontosak maradtak.
 
 ---
 
