@@ -119,6 +119,7 @@ export const it: Record<StaffKey, string> = {
   admin_log_empty: 'Nessuna voce.',
   admin_log_empty_text: 'Qui vedi le prenotazioni, le segnalazioni e le modifiche.',
   admin_log_week: 'Tutti i tavoli, ultimi 7 giorni',
+  admin_log_cut: 'Sono mostrate solo le {n} voci più recenti. Per quelle precedenti scegli un periodo più breve.',
   admin_log_by: 'da {name}',
   admin_users: 'Utenti',
   admin_search: 'Cerca',

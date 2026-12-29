@@ -119,6 +119,7 @@ export const hr: Record<StaffKey, string> = {
   admin_log_empty: 'Nema zapisa.',
   admin_log_empty_text: 'Ovdje vidiš rezervacije, prijave problema i promjene.',
   admin_log_week: 'Svi stolovi, zadnjih 7 dana',
+  admin_log_cut: 'Prikazuje se samo {n} najnovijih zapisa. Za starije odaberi kraće razdoblje.',
   admin_log_by: 'izvršitelj: {name}',
   admin_users: 'Korisnici',
   admin_search: 'Traži',

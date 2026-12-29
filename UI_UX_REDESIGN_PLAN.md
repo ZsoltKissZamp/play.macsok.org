@@ -1083,7 +1083,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fájlok:** `src/ui/components/Icon.tsx` (új), a használó oldalak
 - **Fő lépések:** 1. készlet; 2. csere; 3. ellenőrzés hat megjelenésben.
 
-#### P2-5. Olvasható napló telefonon
+#### P2-5. Olvasható napló telefonon (kész)
 - **Probléma:** szó közbeni törés, 13 sor 2,2 képernyő.
 - **Érintett oldal / komponens:** Napló, felhasználói napló / `EventLog`, `UserLog`
 - **Megoldás:** 640 px alatt kétsoros lista, a szűrők gomb mögött.
@@ -1092,6 +1092,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** nincs
 - **Fájlok:** `admin/logs.tsx`, `parts.css:202`, `pages.css:33`
 - **Fő lépések:** 1. listanézet; 2. szűrő; 3. hosszú nevek próbája.
+- **Megvalósítva:** a helyszín és a felhasználó naplója ugyanaz a naponként tagolt lista (`LogRows`). Telefonon elöl az idő, mellette az asztal és az esemény, alatta a név. Széles képernyőn a helyszín naplója oszlopos. A szűrők telefonon gomb mögött vannak, a „Frissítés” a cím mellett mindig elérhető. Egyszerre legfeljebb 1000 bejegyzés látszik (eddig 300 volt), és ha ennél több van, azt a lap jelzi.
 
 #### P2-6. Gyors versenyindítás és megmaradó piszkozat (kész, az ajánlás szabálya nyitott)
 - **Probléma:** 5,5 képernyőnyi beállítás, elvesző félkész állapot.

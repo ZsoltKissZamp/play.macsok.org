@@ -119,6 +119,7 @@ export const sl: Record<StaffKey, string> = {
   admin_log_empty: 'Ni zapisov.',
   admin_log_empty_text: 'Tu vidiš rezervacije, prijave težav in spremembe.',
   admin_log_week: 'Vse mize, zadnjih 7 dni',
+  admin_log_cut: 'Prikazanih je samo {n} najnovejših zapisov. Za starejše izberi krajše obdobje.',
   admin_log_by: 'izvajalec: {name}',
   admin_users: 'Uporabniki',
   admin_search: 'Išči',

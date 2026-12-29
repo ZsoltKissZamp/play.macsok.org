@@ -119,6 +119,7 @@ export const ro: Record<StaffKey, string> = {
   admin_log_empty: 'Nicio înregistrare.',
   admin_log_empty_text: 'Aici vezi rezervările, problemele semnalate și modificările.',
   admin_log_week: 'Toate mesele, ultimele 7 zile',
+  admin_log_cut: 'Se văd doar cele mai recente {n} înregistrări. Pentru cele mai vechi, alege o perioadă mai scurtă.',
   admin_log_by: 'de {name}',
   admin_users: 'Utilizatori',
   admin_search: 'Caută',

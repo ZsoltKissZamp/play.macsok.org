@@ -119,6 +119,7 @@ export const en: Record<StaffKey, string> = {
   admin_log_empty: 'No entries.',
   admin_log_empty_text: 'Bookings, problem reports and changes show up here.',
   admin_log_week: 'Every table, last 7 days',
+  admin_log_cut: 'Only the latest {n} entries are shown. For older ones, choose a shorter period.',
   admin_log_by: 'by {name}',
   admin_users: 'Users',
   admin_search: 'Search',

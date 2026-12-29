@@ -119,6 +119,7 @@ export const sk: Record<StaffKey, string> = {
   admin_log_empty: 'Žiadne záznamy.',
   admin_log_empty_text: 'Tu vidíš rezervácie, nahlásené problémy a zmeny.',
   admin_log_week: 'Všetky stoly, posledných 7 dní',
+  admin_log_cut: 'Zobrazuje sa len {n} najnovších záznamov. Pre staršie zvoľ kratšie obdobie.',
   admin_log_by: 'vykonal(a): {name}',
   admin_users: 'Používatelia',
   admin_search: 'Hľadať',

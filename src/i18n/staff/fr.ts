@@ -119,6 +119,7 @@ export const fr: Record<StaffKey, string> = {
   admin_log_empty: 'Aucune entrée.',
   admin_log_empty_text: 'Les réservations, les signalements et les modifications apparaissent ici.',
   admin_log_week: 'Toutes les tables, 7 derniers jours',
+  admin_log_cut: 'Seules les {n} entrées les plus récentes sont affichées. Pour les plus anciennes, choisis une période plus courte.',
   admin_log_by: 'par {name}',
   admin_users: 'Utilisateurs',
   admin_search: 'Rechercher',
