@@ -130,6 +130,16 @@ export function clearMatch(ev: PlayEvent, tid: Id, matchId: Id, now: number) {
   ev.matchReports = (ev.matchReports ?? []).filter((r) => !(r.tournamentId === tid && r.matchId === matchId));
 }
 
+/**
+ * An organizer replaces a match's result, or clears it (`next` is empty). `seen`: the one they had in
+ * front of them. If another one counts by now, they are told instead: it is not lost without a word.
+ */
+export function checkResultSeen(ev: PlayEvent, tid: Id, matchId: Id, seen: SetScore[], next: SetScore[]) {
+  const m = tournamentOf(ev, tid).matches.find((x) => x.id === matchId);
+  if (m?.status !== 'done' || sameSets(m.sets, seen) || sameSets(m.sets, next)) return;
+  throw new Fail('err_result_changed', 409, { score: m.sets.map((s) => `${s.a}:${s.b}`).join(', ') });
+}
+
 /** A new round waits for the disputes to be settled. */
 export function checkNoDisputes(ev: PlayEvent, tid: Id) {
   if (disputedMatches(ev, tid).length) fail('err_disputed');

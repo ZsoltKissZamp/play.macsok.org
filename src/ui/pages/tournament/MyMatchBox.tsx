@@ -46,7 +46,7 @@ export function MyMatchBox({ live, data, userId, children }: { live: LiveTournam
         tableName={(id) => tables.find((x) => x.id === id)?.name ?? '?'}
         busy={live.act.busy}
         onEnter={() => setEntering(m.id)}
-        onConfirm={(sets) => void live.save(m.id, sets)}
+        onConfirm={(sets) => live.save(m.id, sets, m.sets)}
         onToss={() => void live.step('toss', { matchId: m.id })}
       >
         {brk}
@@ -57,8 +57,8 @@ export function MyMatchBox({ live, data, userId, children }: { live: LiveTournam
           key={m.id}
           tournament={tn}
           match={m}
-          onSave={(sets) => void live.save(m.id, sets).then((r) => r && setEntering(null))}
-          onClear={canManage ? () => void live.step('clear', { matchId: m.id }).then((r) => r && setEntering(null)) : undefined}
+          onSave={(sets, seen) => live.save(m.id, sets, seen, () => setEntering(null))}
+          onClear={canManage ? (seen) => live.clear(m.id, seen, () => setEntering(null)) : undefined}
           onCancel={() => setEntering(null)}
         />
       )}

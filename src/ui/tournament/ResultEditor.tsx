@@ -11,8 +11,9 @@ import { Button } from '../components/controls';
 interface EditorProps {
   tournament: Tournament;
   match: Match;
-  onSave(sets: SetScore[]): void;
-  onClear?(): void;
+  /** `seen`: the result there was when the editor opened (none: empty), which this one replaces. */
+  onSave(sets: SetScore[], seen: SetScore[]): void;
+  onClear?(seen: SetScore[]): void;
   onCancel(): void;
 }
 
@@ -69,6 +70,8 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
   const { settings } = tn;
   const maxSets = settings.winningSets * 2 - 1;
   const [sets, setSets] = useState<Partial[]>(() => (match.sets.length ? match.sets.map((s) => ({ ...s })) : [{ a: null, b: null }]));
+  // The match is followed live underneath: another organizer may enter a result meanwhile.
+  const [seen] = useState(match.sets);
   const complete = sets.filter((s): s is SetScore => s.a !== null && s.b !== null);
   const check = useMemo(() => evaluateSets(complete, settings), [complete, settings]);
 
@@ -99,14 +102,14 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
       }),
     );
   const save = () => {
-    if (check.ok) onSave(complete);
+    if (check.ok) onSave(complete, seen);
     return check.ok;
   };
   const name = `${nameA} – ${nameB}, ${t('tn_enter_result')}`;
   const foot = (
     <>
       {onClear && match.status === 'done' && (
-        <Button onClick={onClear}>
+        <Button onClick={() => onClear(seen)}>
           {t('tn_clear_result')}
         </Button>
       )}
@@ -120,15 +123,15 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
     return (
       <Editor name={name} onCancel={onCancel}>
         <div className="row quick-btns center">
-          <Button kind="primary" size="big" onClick={() => onSave([{ a: 1, b: 0 }])}>
+          <Button kind="primary" size="big" onClick={() => onSave([{ a: 1, b: 0 }], seen)}>
             {t('tn_won', { name: nameA })}
           </Button>
           {settings.allowDraw && (
-            <Button size="big" onClick={() => onSave([{ a: 0, b: 0 }])}>
+            <Button size="big" onClick={() => onSave([{ a: 0, b: 0 }], seen)}>
               {t('tn_draw_btn')}
             </Button>
           )}
-          <Button kind="primary" size="big" onClick={() => onSave([{ a: 0, b: 1 }])}>
+          <Button kind="primary" size="big" onClick={() => onSave([{ a: 0, b: 1 }], seen)}>
             {t('tn_won', { name: nameB })}
           </Button>
         </div>

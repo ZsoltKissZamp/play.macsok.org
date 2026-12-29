@@ -7,6 +7,6 @@ export { MAX_INTERESTED, setAnnounced, interestOpen, addInterest, removeInterest
 export { holdOf, applyHold, checkHoldFree, wrongHolds } from './hold';
 export { promote, registrationOpen, register, leave, removeParticipant, invite, reminderDue, setPartner, checkInOpen, checkIn, addWalkIn } from './players';
 export { parseTournamentInput, addTournament, tournamentOf, changeTournament, removeTournament, podiumOf, tournamentSummary, withoutUserIds } from './tournaments';
-export { sideOf, reportsOf, disputedMatches, type ReportOutcome, resultConfirmOf, reportResult, setResultConfirm, clearMatch, checkNoDisputes, myMatch, OVERRUN_MS, tournamentsNow } from './results';
+export { sideOf, reportsOf, disputedMatches, type ReportOutcome, resultConfirmOf, reportResult, setResultConfirm, clearMatch, checkResultSeen, checkNoDisputes, myMatch, OVERRUN_MS, tournamentsNow } from './results';
 export { tossRuleOf, parseTossRule, tossesOf, tossOf, tossCoin, autoToss } from './toss';
 export { eventSummary, eventView } from './views';

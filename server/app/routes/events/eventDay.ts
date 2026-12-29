@@ -211,16 +211,21 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     const { ev: old, doc, u } = await needManager(c);
     const tid = c.req.param('tid');
     const action = c.req.param('action');
-    const b = ((await c.req.json().catch(() => null)) ?? {}) as { matchId?: unknown; sets?: unknown; tableIds?: unknown };
+    const b = ((await c.req.json().catch(() => null)) ?? {}) as { matchId?: unknown; sets?: unknown; seen?: unknown; tableIds?: unknown };
     const t = now();
     const matchId = () => (isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request'));
     // Results go through the entries (they settle disputes); the rest is the engine's.
     if (action === 'result' || action === 'clear') {
       const id = matchId();
       const sets = action === 'result' ? cleanSets(b.sets) : [];
-      const { ev } = await changeEvent(old.id, (ev) =>
-        action === 'result' ? E.reportResult(ev, tid, id, u, sets, true, t) : E.clearMatch(ev, tid, id, t),
-      );
+      // The result it replaces, as the organizer saw it: none is an empty list.
+      const none = Array.isArray(b.seen) && !b.seen.length;
+      const seen = b.seen === undefined ? undefined : none ? [] : cleanSets(b.seen);
+      const { ev } = await changeEvent(old.id, (ev) => {
+        if (seen) E.checkResultSeen(ev, tid, id, seen, sets);
+        if (action === 'result') E.reportResult(ev, tid, id, u, sets, true, t);
+        else E.clearMatch(ev, tid, id, t);
+      });
       await logEvent('match_result', ev, u.id, { tournamentId: tid, matchId: id, sets: action === 'result' ? sets : null, staff: true });
       return c.json(await tournamentRes(old.id, tid, u));
     }

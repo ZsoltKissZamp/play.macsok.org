@@ -90,6 +90,8 @@ export interface PlayEventView {
   me?: PlayEventParticipantView;
   /** Admins and the location's bar users: edit, publish, remove participants. */
   canManage: boolean;
+  /** For organizers: sent back with the form, it tells whether the fields changed since it was opened. */
+  editedAt?: number;
   /** Players may say "I am here" now. */
   checkInOpen: boolean;
   /** How many on the list are here. */

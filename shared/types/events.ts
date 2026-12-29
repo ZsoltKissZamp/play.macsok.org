@@ -96,6 +96,8 @@ export interface PlayEvent {
   organizerId: Id;
   createdAt: number;
   updatedAt: number;
+  /** The organizers' last change of the fields (never the same twice): a form opened before it is not saved over it. */
+  editedAt?: number;
   participants: Participant[];
   /** The secret of the invitation link and QR code: whoever opens it may sign up. */
   inviteToken?: string;

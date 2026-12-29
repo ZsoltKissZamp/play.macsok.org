@@ -89,11 +89,16 @@ export function createEvent(input: EventInput, loc: LocationDoc, organizerId: Id
   return { id, locationId: loc.id, ...input, status: 'draft', organizerId, createdAt: now, updatedAt: now, participants: [] };
 }
 
-export function updateEvent(ev: PlayEvent, input: EventInput, now: number): Participant[] {
+/** When the organizers last changed the fields. Sign-ups and the event's state do not count: they lose nobody's work. */
+export const editedAtOf = (ev: PlayEvent) => ev.editedAt ?? ev.createdAt;
+
+/** `seen`: the editedAt of the form that is saved; without it, it is written over whatever is there. */
+export function updateEvent(ev: PlayEvent, input: EventInput, now: number, seen?: number): Participant[] {
   if (ev.status === 'finished' || ev.status === 'cancelled') fail('err_event_closed');
+  if (seen !== undefined && seen !== editedAtOf(ev)) fail('err_event_changed', 409);
   // Put off after the reminder went out: there is another one before the new time.
   if (input.startsAt !== ev.startsAt && input.startsAt - now > DAY) delete ev.remindedAt;
-  Object.assign(ev, input, { updatedAt: now });
+  Object.assign(ev, input, { updatedAt: now, editedAt: Math.max(now, editedAtOf(ev) + 1) });
   if (!input.endOpen) delete ev.endOpen;
   if (ev.teamForm !== 'doubles') for (const p of ev.participants) delete p.partnerId;
   // Invitation only: not shown ahead, nobody to sign up from interest.

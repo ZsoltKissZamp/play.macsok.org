@@ -19,9 +19,9 @@ export interface MatchProps {
   mineId?: string;
   editingId: string | null;
   setEditing(id: string | null): void;
-  onSave(matchId: string, sets: SetScore[]): void;
+  onSave(matchId: string, sets: SetScore[], seen: SetScore[]): void;
   /** Organizers only: take a result back. */
-  onClear?(matchId: string): void;
+  onClear?(matchId: string, seen: SetScore[]): void;
 }
 
 export const isMine = (tn: Tournament, m: Match, userId?: string) =>
@@ -97,8 +97,8 @@ export function MatchRow({
         <ResultEditor
           tournament={tn}
           match={m}
-          onSave={(sets) => onSave(m.id, sets)}
-          onClear={onClear && (() => onClear(m.id))}
+          onSave={(sets, seen) => onSave(m.id, sets, seen)}
+          onClear={onClear && ((seen) => onClear(m.id, seen))}
           onCancel={() => setEditing(null)}
         />
       )}
