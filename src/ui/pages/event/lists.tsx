@@ -5,7 +5,8 @@ import type { NowView, PlayEventSummary } from '../../../../shared/api';
 import { ARCHIVE_PAGE } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { ErrorBox, fromHere, Loading, Tag } from '../../components';
+import { Empty, ErrorBox, fromHere, Loading, Tag } from '../../components';
+import { EnterButtons } from '../../components/Enter';
 import { fmtTime } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { countLine, evTypeKey, fmtSpan, Podium, statusKey } from './common';
@@ -58,7 +59,7 @@ function NewEvent({ locations }: { locations: Array<{ id: string; name?: string 
   if (!locations.length)
     return (
       <p>
-        {t('home_no_locations')} <Link to="/?tab=locations">{t('admin_locations')}</Link>
+        {t('home_no_locations')} <Link to="/admin?tab=locations">{t('admin_locations')}</Link>
       </p>
     );
   const id = locations.length === 1 ? locations[0].id : chosen;
@@ -89,8 +90,21 @@ type View = keyof typeof VIEWS;
  * The events everywhere, or of one location, by what one looks for: the ones ahead, one's own (from
  * everywhere only) and the past ones (logged in), and a new one, for the organizers of the location (`manage`) or the admins at any of
  * `locations`. Which one is open is in the address (?ev=), like the tab it is on. `pastExtra`: under the past ones.
+ * `intents`: the location has its "who is coming" tab, the way on from an empty list.
  */
-export function EventList({ locationId, manage = false, locations, pastExtra }: { locationId?: string; manage?: boolean; locations?: Array<{ id: string; name: string }>; pastExtra?: ReactNode }) {
+export function EventList({
+  locationId,
+  manage = false,
+  locations,
+  pastExtra,
+  intents = false,
+}: {
+  locationId?: string;
+  manage?: boolean;
+  locations?: Array<{ id: string; name: string }>;
+  pastExtra?: ReactNode;
+  intents?: boolean;
+}) {
   const t = useT();
   const me = useMe();
   const { state } = useLocation();
@@ -122,8 +136,8 @@ export function EventList({ locationId, manage = false, locations, pastExtra }: 
           ))}
         </div>
       )}
-      {view === 'upcoming' && <Upcoming locationId={locationId} />}
-      {view === 'mine' && <Mine />}
+      {view === 'upcoming' && <Upcoming locationId={locationId} intents={intents} onNew={at ? () => go('new') : undefined} />}
+      {view === 'mine' && <Mine onUpcoming={() => go('upcoming')} />}
       {view === 'past' && (
         <>
           <Past key={locationId ?? ''} locationId={locationId} />
@@ -139,9 +153,11 @@ export function EventList({ locationId, manage = false, locations, pastExtra }: 
   );
 }
 
-function Upcoming({ locationId }: { locationId?: string }) {
+/** The way on from an empty list: a new event for who can make one; else what else there is to do there, or for a visitor what they would see logged in. */
+function Upcoming({ locationId, intents, onNew }: { locationId?: string; intents: boolean; onNew?: () => void }) {
   const t = useT();
   const me = useMe();
+  const { state } = useLocation();
   const q = locationId ? `?locationId=${encodeURIComponent(locationId)}` : '';
   const list = usePoll(() => api<PlayEventSummary[]>('GET', `/events${q}`), [q, me?.user?.id], 30000);
   // One that runs late stays until it is closed (the server sends it for a day); the others are among the past ones.
@@ -150,7 +166,27 @@ function Upcoming({ locationId }: { locationId?: string }) {
     <>
       <ErrorBox error={list.error} />
       {!ahead && !list.error && <Loading />}
-      {ahead?.length === 0 && <p className="muted">{t('ev_none')}</p>}
+      {ahead?.length === 0 && (
+        <Empty title={t('ev_none')} text={t(me && !me.user && !locationId ? 'ev_none_guest' : 'ev_none_text')}>
+          {onNew ? (
+            <button type="button" className="btn btn-primary self-start" onClick={onNew}>
+              + {t('ev_new')}
+            </button>
+          ) : locationId ? (
+            intents && (
+              <Link className="btn self-start" to="?tab=intents" replace state={state}>
+                {t('loc_intent_title')}
+              </Link>
+            )
+          ) : me?.user ? (
+            <Link className="link-line self-start" to="/">
+              {t('nav_locations')} →
+            </Link>
+          ) : (
+            me && <EnterButtons next="/events" goal={t('ev_title')} />
+          )}
+        </Empty>
+      )}
       <div className="grid">
         {ahead?.map((e) => (
           <EventCard key={e.id} e={e} showLocation={!locationId} />
@@ -183,7 +219,7 @@ function Past({ locationId }: { locationId?: string }) {
     <>
       <ErrorBox error={act.error} params={act.params} />
       {!items && !act.error && <Loading />}
-      {items?.length === 0 && <p className="muted">{t('ev_archive_none')}</p>}
+      {items?.length === 0 && <Empty title={t('ev_archive_none')} text={t('ev_archive_none_text')} />}
       <div className="grid">
         {items?.map((e) => (
           <EventCard key={e.id} e={e} showLocation={!locationId} past />
@@ -228,11 +264,12 @@ function NowCard({ x }: { x: NowView }) {
 }
 
 /** What the user is playing in now, and their events ahead. */
-function Mine() {
+function Mine({ onUpcoming }: { onUpcoming: () => void }) {
   const t = useT();
   const me = useMe();
   const list = usePoll(() => api<PlayEventSummary[]>('GET', '/events'), [me?.user?.id], 30000);
   const mine = list.data?.filter((e) => me?.myEvents.includes(e.id));
+  const others = list.data?.some((e) => e.status === 'published' && e.endsAt > serverNow());
   return (
     <>
       {!!me?.myNow.length && (
@@ -248,7 +285,16 @@ function Mine() {
       )}
       <ErrorBox error={list.error} />
       {!mine && !list.error && <Loading />}
-      {mine?.length === 0 && <p className="muted">{t('ev_none')}</p>}
+      {mine?.length === 0 && (
+        <Empty title={t('ev_mine_none')} text={t('ev_mine_none_text')}>
+          {/* Not from one empty list to another. */}
+          {others && (
+            <button type="button" className="btn btn-primary self-start" onClick={onUpcoming}>
+              {t('ev_see_upcoming')}
+            </button>
+          )}
+        </Empty>
+      )}
       <div className="grid">
         {mine?.map((e) => (
           <EventCard key={e.id} e={e} showLocation />

@@ -62,6 +62,21 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <section className={`card ${className}`}>{children}</section>;
 }
 
+/** In place of an empty list: what will be here, and under it the next step (`children`). */
+export function Empty({ title, text, children }: { title?: string; text?: string; children?: ReactNode }) {
+  return (
+    <Card className="empty">
+      {title && (
+        <p>
+          <b>{title}</b>
+        </p>
+      )}
+      {text && <p className={title ? 'muted' : ''}>{text}</p>}
+      {children}
+    </Card>
+  );
+}
+
 export function Loading() {
   const t = useT();
   return <p className="muted loading">{t('loading')}</p>;

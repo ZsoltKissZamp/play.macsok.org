@@ -6,7 +6,7 @@ import { agree, call, expect, inHours, LOCATION, pick, SLUG, test, tournamentEve
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
   const page = await as('pult');
   await page.goto(`/#/bar/${SLUG}?tab=events`);
-  await page.getByRole('button', { name: 'Új esemény' }).click();
+  await page.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
   await page.locator('input[name=name]').fill('E2E kupa');
   const next = page.getByRole('button', { name: /Tovább/ });
   await next.click();
@@ -452,7 +452,7 @@ test('a new event from the admin pages: for a chosen location, or on the locatio
 
   await page.goto(`/#/admin/l/${SLUG}?tab=events`);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Új esemény' }).click();
+  await page.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
   await page.locator('input[name=name]').fill('Admin kupa');
   const next = page.getByRole('button', { name: /Tovább/ });
   await next.click();

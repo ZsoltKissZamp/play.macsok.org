@@ -117,6 +117,8 @@ export const ro: Record<StaffKey, string> = {
   admin_log_from: 'De la',
   admin_log_to: 'Până la',
   admin_log_empty: 'Nicio înregistrare.',
+  admin_log_empty_text: 'Aici vezi rezervările, problemele semnalate și modificările.',
+  admin_log_week: 'Toate mesele, ultimele 7 zile',
   admin_log_by: 'de {name}',
   admin_users: 'Utilizatori',
   admin_search: 'Caută',

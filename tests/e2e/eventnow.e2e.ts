@@ -24,7 +24,7 @@ const fieldTime = (page: Page, ms: number) =>
 async function eventFromNow(admin: Page, name: string): Promise<string> {
   const main = admin.locator('main');
   await admin.goto(`/#/bar/${SLUG}?tab=events`);
-  await admin.getByRole('button', { name: 'Új esemény' }).click();
+  await admin.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
   await admin.locator('input[name=name]').fill(name);
   const next = admin.getByRole('button', { name: /Tovább/ });
   await next.click();

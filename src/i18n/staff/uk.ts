@@ -117,6 +117,8 @@ export const uk: Record<StaffKey, string> = {
   admin_log_from: 'Від',
   admin_log_to: 'До',
   admin_log_empty: 'Записів немає.',
+  admin_log_empty_text: 'Тут видно бронювання, повідомлення про проблеми та зміни.',
+  admin_log_week: 'Усі столи, останні 7 днів',
   admin_log_by: 'виконавець: {name}',
   admin_users: 'Користувачі',
   admin_search: 'Пошук',

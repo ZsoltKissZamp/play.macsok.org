@@ -117,6 +117,8 @@ export const nl: Record<StaffKey, string> = {
   admin_log_from: 'Van',
   admin_log_to: 'Tot',
   admin_log_empty: 'Geen regels.',
+  admin_log_empty_text: 'Hier zie je reserveringen, probleemmeldingen en wijzigingen.',
+  admin_log_week: 'Alle tafels, laatste 7 dagen',
   admin_log_by: 'door {name}',
   admin_users: 'Gebruikers',
   admin_search: 'Zoeken',

@@ -1126,7 +1126,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fő lépések:** 1. fülek; 2. áthelyezés; 3. üres statisztika szövege.
 - **Megvalósítva:** a fejlécben a kép és a név, alatta az „Eredményeim” (statisztika, ranglista), a „Beállítások” (név, kép, értesítések, nyelv, megjelenés) és az „Adataid” fül. A régi `?tab=look` cím a Beállításokat nyitja. A kapcsolók mellett megjelenik, hogy „Mentve.”
 
-#### P2-9. Hasznos üres állapotok
+#### P2-9. Hasznos üres állapotok (kész)
 - **Probléma:** egysoros szürke szövegek teendő nélkül. Az élő kezdőlap is ilyen.
 - **Érintett oldal / komponens:** kezdőlap, Ki jön?, Események, napló / `EmptyState`
 - **Megoldás:** egy mondat arról, mi jelenik majd meg itt, és egy következő lépés.
@@ -1135,6 +1135,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P2-2
 - **Fájlok:** `Home.tsx`, `location/Location.tsx`, `event/lists.tsx`
 - **Fő lépések:** 1. szövegek; 2. gombok; 3. vendég és belépett változat.
+- **Megvalósítva:** közös `Empty` elem (`components/basics.tsx`). Közelgő események: a szervező új eseményt indíthat, a vendég regisztrálhat vagy beléphet, a játékos a helyszínekhez jut, a helyszín oldalán pedig jelezheti, hogy jön (ha ott van ilyen fül). Eseményeim: a közelgőkhöz vezet, de csak ha van ilyen. Elmúlt események és „Ki jön?”: a szöveg megmondja, mi lesz ott. Napló: alapból csak a mai napot mutatja, ezért üresen egy gombbal minden asztal elmúlt 7 napja megnyitható.
 
 #### P2-10. Admin bejárat és tisztább kezdőlap (kész)
 - **Probléma:** N10, 7 fül a kezdőlapon.

@@ -306,6 +306,12 @@ test('the log and the utilisation show what was booked; where the users came fro
   await panel.locator('input[name=to]').fill('2020-01-02');
   await expect(panel).toContainText('Nincs bejegyzés.');
   await panel.getByRole('button', { name: 'Frissítés' }).click();
+  // The way out of the empty list: every table, the last week.
+  const week = panel.getByRole('button', { name: 'Minden asztal, az elmúlt 7 nap' });
+  await week.click();
+  await expect(panel.locator('tr', { hasText: 'Felhasználó' }).first()).toContainText(table.name);
+  await expect(panel.locator('select[name=tableId]')).toHaveValue('');
+  await expect(week).toHaveCount(0);
 
   await admin.goto(`/#/admin/l/${SLUG}?tab=usage`);
   await expect(panel).toContainText('Asztalonként');

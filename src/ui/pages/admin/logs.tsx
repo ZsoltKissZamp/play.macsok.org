@@ -16,6 +16,9 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
   const [to, setTo] = useState(today);
   const [filtering, setFiltering] = useState(false);
   const paging = usePaging(25);
+  // Opens on today only: from an empty list the way on is to look further back, at every table.
+  const week = toDay(dayStart(today, -6));
+  const narrow = !!tableId || !(from <= week && (!to || to >= today));
   const log = usePoll(() => {
     const p = new URLSearchParams();
     if (tableId) p.set('tableId', tableId);
@@ -55,7 +58,26 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
         </button>
       </div>
       <ErrorBox error={log.error} />
-      {log.data?.length === 0 && <p className="muted">{t('admin_log_empty')}</p>}
+      {log.data?.length === 0 && (
+        <>
+          <p>
+            {t('admin_log_empty')} <span className="muted">{t('admin_log_empty_text')}</span>
+          </p>
+          {narrow && (
+            <button
+              type="button"
+              className="btn self-start"
+              onClick={() => {
+                setTableId('');
+                setFrom(week);
+                setTo(today);
+              }}
+            >
+              {t('admin_log_week')}
+            </button>
+          )}
+        </>
+      )}
       <table className="log log-of-place">
         <tbody>
           {pageOf(log.data ?? [], paging).map((e, i) => (

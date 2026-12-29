@@ -177,7 +177,7 @@ export function LocationPage() {
         </>
       ),
     },
-    { id: 'events', label: t('ev_title'), content: <EventList locationId={loc.id} /> },
+    { id: 'events', label: t('ev_title'), content: <EventList locationId={loc.id} intents={tabShown(loc.features, 'intents')} /> },
   ];
 
   // The name; beside it, for who works the bar, its buttons (staff.tsx).

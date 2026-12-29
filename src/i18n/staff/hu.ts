@@ -126,6 +126,8 @@ export const hu = {
   admin_log_from: 'Ettől',
   admin_log_to: 'Eddig',
   admin_log_empty: 'Nincs bejegyzés.',
+  admin_log_empty_text: 'Itt látod a foglalásokat, a hibajelzéseket és a változtatásokat.',
+  admin_log_week: 'Minden asztal, az elmúlt 7 nap',
   admin_log_by: 'végezte: {name}',
   admin_users: 'Felhasználók',
   admin_search: 'Keresés',

@@ -117,6 +117,8 @@ export const cs: Record<StaffKey, string> = {
   admin_log_from: 'Od',
   admin_log_to: 'Do',
   admin_log_empty: 'Žádné záznamy.',
+  admin_log_empty_text: 'Tady vidíš rezervace, nahlášené problémy a změny.',
+  admin_log_week: 'Všechny stoly, posledních 7 dní',
   admin_log_by: 'provedl(a): {name}',
   admin_users: 'Uživatelé',
   admin_search: 'Hledat',

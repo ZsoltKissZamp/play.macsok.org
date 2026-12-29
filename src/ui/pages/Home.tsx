@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { BarStatus, Card, ErrorBox, fromHere, HiddenTag, Loading, SportCounts, SportLabel, useSports } from '../components';
+import { BarStatus, Card, Empty, ErrorBox, fromHere, HiddenTag, Loading, SportCounts, SportLabel, useSports } from '../components';
 import { InstallHint } from '../components/InstallHint';
 import { OwnLocationCta } from '../components/OwnLocationCta';
 import { ScanTableButton } from '../components/ScanTable';
@@ -63,12 +63,11 @@ export function HomePage() {
       <ErrorBox error={locs.error} />
       {!locs.data && !locs.error && <Loading />}
       {locs.data?.length === 0 && (
-        <Card>
-          <p>{t('home_none')}</p>
+        <Empty text={t('home_none')}>
           <Link className="link-line self-start" to="/events">
             {t('ev_title')} →
           </Link>
-        </Card>
+        </Empty>
       )}
       {sports.length > 1 && (
         <div className="chips" role="group" aria-label={t('home_sport_filter')}>

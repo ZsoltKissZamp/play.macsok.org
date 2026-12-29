@@ -117,6 +117,8 @@ export const fr: Record<StaffKey, string> = {
   admin_log_from: 'Du',
   admin_log_to: 'Au',
   admin_log_empty: 'Aucune entrée.',
+  admin_log_empty_text: 'Les réservations, les signalements et les modifications apparaissent ici.',
+  admin_log_week: 'Toutes les tables, 7 derniers jours',
   admin_log_by: 'par {name}',
   admin_users: 'Utilisateurs',
   admin_search: 'Rechercher',
