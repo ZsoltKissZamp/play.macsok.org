@@ -5,7 +5,7 @@ import { evaluateSets } from '../../shared/engine/result';
 import { settingsFor, unitOf } from '../../shared/engine/sports';
 import { computeStandings } from '../../shared/engine/standings';
 import { createTournament, recordResult } from '../../shared/engine/tournament';
-import { DEFAULT_OPTIONS, DEFAULT_SETTINGS, type SetScore } from '../../shared/engine/types';
+import { DEFAULT_OPTIONS, DEFAULT_SETTINGS, type MatchSettings, type SetScore } from '../../shared/engine/types';
 import { matchOutcome } from '../../shared/account/stats';
 import { type Sport, SPORTS } from '../../shared/types';
 
@@ -51,6 +51,23 @@ describe("a sport's rules", () => {
     expect(ok(set(11, 9), set(11, 9)).error?.key).toBe('err_need_sets');
     // Switched off: any score is taken.
     expect(evaluateSets([set(11, 10), set(11, 10), set(11, 10)], { ...s, winBy: 1 }).ok).toBe(true);
+  });
+
+  it('two ahead in the deciding set only: the others end as without the rule', () => {
+    const s: MatchSettings = { ...DEFAULT_SETTINGS, goalsToWin: 5, winningSets: 2, winBy: 2, winByIn: 'last' };
+    const ok = (...x: SetScore[]) => evaluateSets(x, s);
+    expect(ok(set(5, 4), set(5, 4))).toMatchObject({ ok: true, winner: 0 });
+    expect(ok(set(5, 4), set(4, 5)).error?.key).toBe('err_need_sets');
+    for (const last of [set(6, 4), set(5, 3), set(7, 5)]) expect(ok(set(5, 4), set(4, 5), last)).toMatchObject({ ok: true, winner: 0 });
+    for (const last of [set(5, 4), set(6, 5), set(7, 4)]) expect(ok(set(5, 4), set(4, 5), last).error).toEqual({ key: 'err_last_set_by_two', params: { n: 5 } });
+    // In each set, as before.
+    expect(evaluateSets([set(5, 4), set(5, 4)], { ...s, winByIn: undefined }).error?.key).toBe('err_set_by_two');
+    // To three sets: the fifth is the deciding one, not the third.
+    const long = { ...s, winningSets: 3 };
+    expect(evaluateSets([set(5, 4), set(4, 5), set(5, 4), set(5, 4)], long)).toMatchObject({ ok: true, winner: 0 });
+    expect(evaluateSets([set(5, 4), set(4, 5), set(5, 4), set(4, 5), set(5, 4)], long).error?.key).toBe('err_last_set_by_two');
+    // The winner only: no scores to look at.
+    expect(evaluateSets([set(1, 0)], { ...s, scoring: 'quick' }).ok).toBe(true);
   });
 
   it('where sets count, they go before the points; a table tennis point is no goal', () => {

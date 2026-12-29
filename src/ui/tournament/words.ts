@@ -8,7 +8,7 @@ import { formationLabel, modeLabel } from './labels';
 export function settingsSummary(t: T, s: MatchSettings, sport: Sport): string {
   const parts = [
     s.scoring === 'quick' ? t('tn_sum_quick') : t(`tn_sum_${unitOf(sport)}`, { n: s.goalsToWin }),
-    s.scoring === 'goals' && s.winBy === 2 ? t('tn_sum_by_two') : null,
+    s.scoring === 'goals' && s.winBy === 2 ? t(s.winByIn === 'last' && s.winningSets > 1 ? 'tn_sum_by_two_last' : 'tn_sum_by_two') : null,
     s.scoring === 'goals' && s.winningSets > 1 ? t('tn_sum_sets', { n: s.winningSets }) : null,
     s.allowDraw ? t('tn_sum_draw') : null,
   ];

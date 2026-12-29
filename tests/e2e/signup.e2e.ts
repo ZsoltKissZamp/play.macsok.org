@@ -196,3 +196,33 @@ test('the day of the event: "I’m here", and somebody who did not sign up', asy
   // Not in the way of the other tests.
   await call(admin, 'PATCH', `/events/${id}`, { status: 'cancelled' });
 });
+
+test('an invitation opens on answering it, for the organizer and the bar too', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await makeEvent(admin, 'Meghívós kupa', inHours(67), { access: 'invite' });
+  const { event } = await call<{ event: { inviteToken: string } }>(admin, 'POST', `/events/${id}/invite-link`);
+  for (const who of ['admin', 'pult'] as const) {
+    const page = await as(who);
+    // Without an invitation the organizer still starts at who comes.
+    if (who === 'admin') {
+      await page.goto(`/#/e/${id}`);
+      await expect(page.getByRole('tab', { name: 'Résztvevők' })).toHaveAttribute('aria-selected', 'true');
+    }
+    // From that very page too.
+    await page.goto(`/?e=${id}&i=${event.inviteToken}`);
+    await expect(page.getByRole('tab', { name: 'Adatok' })).toHaveAttribute('aria-selected', 'true');
+    const join = page.getByRole('button', { name: 'Jelentkezem' });
+    await expect(join).toBeInViewport();
+    await join.click();
+    await expect(page.locator('main')).toContainText('Jelentkeztél – várunk!');
+    await expect(page.getByRole('tab', { name: 'Adatok' })).toHaveAttribute('aria-selected', 'true');
+  }
+
+  // Invited by name: the same without the link.
+  const second = await makeEvent(admin, 'Névre szóló kupa', inHours(69), { access: 'invite' });
+  const me = await call<{ user: { id: string } }>(admin, 'GET', '/me');
+  await call(admin, 'POST', `/events/${second}/invite`, { userIds: [me.user.id] });
+  await admin.goto(`/#/e/${second}`);
+  await expect(admin.getByRole('tab', { name: 'Adatok' })).toHaveAttribute('aria-selected', 'true');
+  await expect(admin.getByRole('button', { name: 'Elfogadom' })).toBeInViewport();
+});

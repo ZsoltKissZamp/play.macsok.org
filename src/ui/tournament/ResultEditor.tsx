@@ -1,6 +1,6 @@
 // Entering a match's result: under the match on a wide screen, a sheet from the bottom on a phone.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { endsByTwo, evaluateSets } from '../../../shared/engine/result';
+import { endsByTwo, evaluateSets, setByTwo } from '../../../shared/engine/result';
 import type { Match, SetScore, Tournament } from '../../../shared/engine/types';
 import { useT } from '../../i18n';
 import { Dialog } from '../components/Dialog';
@@ -72,6 +72,9 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
   const complete = sets.filter((s): s is SetScore => s.a !== null && s.b !== null);
   const check = useMemo(() => evaluateSets(complete, settings), [complete, settings]);
 
+  /** Whether this row's set is won two ahead: with the rule for the deciding set, as the ones before it ended. */
+  const twoAhead = (i: number) => setByTwo(settings, sets.slice(0, i).filter((s): s is SetScore => s.a !== null && s.b !== null));
+
   // Show the next set row once the previous one is filled and the match is still open.
   useEffect(() => {
     const last = sets[sets.length - 1];
@@ -86,7 +89,7 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
         if (k !== i) return s;
         const other = side === 'a' ? 'b' : 'a';
         const next = { ...s, [side]: v };
-        if (settings.winBy === 2) {
+        if (twoAhead(i)) {
           next[other] = byTwo(v, s[other], settings.goalsToWin);
           return next;
         }
@@ -136,8 +139,8 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
     );
 
   // Two ahead: past the target as far as the set has gone, and one step on.
-  const top = (s: Partial) => (settings.winBy === 2 ? Math.max(settings.goalsToWin, s.a ?? 0, s.b ?? 0) + 2 : settings.goalsToWin);
-  const scores = (s: Partial) => Array.from({ length: top(s) + 1 }, (_, i) => i);
+  const top = (s: Partial, i: number) => (twoAhead(i) ? Math.max(settings.goalsToWin, s.a ?? 0, s.b ?? 0) + 2 : settings.goalsToWin);
+  const scores = (s: Partial, i: number) => Array.from({ length: top(s, i) + 1 }, (_, v) => v);
   return (
     <Editor name={name} onCancel={onCancel} onEnter={save}>
       <div className="who">
@@ -150,7 +153,7 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
           <div>
             <div className="score-name">{nameA}</div>
             <div className="score-btns" role="group" aria-label={nameA}>
-              {scores(s).map((v) => (
+              {scores(s, i).map((v) => (
                 <button key={v} type="button" className={s.a === v ? 'on' : ''} aria-pressed={s.a === v} onClick={() => pick(i, 'a', v)}>
                   {v}
                 </button>
@@ -164,7 +167,7 @@ export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel 
           <div>
             <div className="score-name">{nameB}</div>
             <div className="score-btns b" role="group" aria-label={nameB}>
-              {scores(s).map((v) => (
+              {scores(s, i).map((v) => (
                 <button key={v} type="button" className={s.b === v ? 'on' : ''} aria-pressed={s.b === v} onClick={() => pick(i, 'b', v)}>
                   {v}
                 </button>

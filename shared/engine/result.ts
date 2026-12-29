@@ -14,6 +14,14 @@ export function endsByTwo(s: SetScore, target: number): boolean {
   return high === target ? low <= target - 2 : high > target && high - low === 2;
 }
 
+/** Whether the set after these has to be won by two: each of them, or only the one that decides the match. */
+export function setByTwo(settings: MatchSettings, before: SetScore[]): boolean {
+  if (settings.winBy !== 2 || settings.scoring !== 'goals') return false;
+  if (settings.winByIn !== 'last') return true;
+  const oneShort = settings.winningSets - 1;
+  return before.filter((s) => s.a > s.b).length === oneShort && before.filter((s) => s.b > s.a).length === oneShort;
+}
+
 /**
  * Decides the winner of a match from its set scores.
  * In 'quick' scoring a set is just 1:0, 0:1 or (if allowed) 0:0 for a draw.
@@ -23,12 +31,13 @@ export function evaluateSets(sets: SetScore[], settings: MatchSettings): ResultC
   let wonA = 0;
   let wonB = 0;
   let drawnSets = 0;
-  for (const s of sets) {
+  for (const [i, s] of sets.entries()) {
     if (s.a < 0 || s.b < 0 || !Number.isInteger(s.a) || !Number.isInteger(s.b)) {
       return { ok: false, winner: null, error: msg('err_bad_score') };
     }
-    if (settings.winBy === 2 && settings.scoring === 'goals' && !endsByTwo(s, settings.goalsToWin)) {
-      return { ok: false, winner: null, error: msg('err_set_by_two', { n: settings.goalsToWin }) };
+    if (setByTwo(settings, sets.slice(0, i)) && !endsByTwo(s, settings.goalsToWin)) {
+      const onlyLast = settings.winByIn === 'last' && settings.winningSets > 1;
+      return { ok: false, winner: null, error: msg(onlyLast ? 'err_last_set_by_two' : 'err_set_by_two', { n: settings.goalsToWin }) };
     }
     if (s.a > s.b) wonA++;
     else if (s.b > s.a) wonB++;

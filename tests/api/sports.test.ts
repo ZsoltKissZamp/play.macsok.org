@@ -32,6 +32,12 @@ it('a tournament has the sport of its tables, and its rules', async () => {
   expect((await make({ tableIds: [foos, ping1] })).json.error).toBe('err_table_sports');
   // The two points can be switched off; left out, the sport's rules apply.
   expect((await make({ tableIds: [ping1], settings: { winBy: 1 } })).json.tournament.settings.winBy).toBeUndefined();
+  // Two ahead in the deciding set only; a single set is that one itself.
+  const rule = async (settings: object) => (await make({ tableIds: [ping1], settings })).json.tournament.settings;
+  expect(await rule({ winBy: 2, winByIn: 'last', winningSets: 2 })).toMatchObject({ winBy: 2, winByIn: 'last' });
+  expect(await rule({ winBy: 2, winByIn: 'last', winningSets: 1 })).not.toHaveProperty('winByIn');
+  expect(await rule({ winBy: 1, winByIn: 'last', winningSets: 2 })).not.toHaveProperty('winByIn');
+  expect(await rule({ winBy: 2, winByIn: 'first', winningSets: 2 })).not.toHaveProperty('winByIn');
   const tn = (await make({ tableIds: [ping1] })).json.tournament;
   expect(tn).toMatchObject({ sport: 'table_tennis', settings: { goalsToWin: 11, winningSets: 3, winBy: 2 } });
 
