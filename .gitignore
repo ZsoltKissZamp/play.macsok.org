@@ -6,3 +6,12 @@ server-data.json
 test-results/
 coverage/
 playwright-report/
+# Secrets: the live settings are environment variables in Plesk.
+.env
+.env.*
+!.env.example
+# Claude Code: what is personal or only of this computer.
+.claude/settings.local.json
+.claude/worktrees/
+.claude/agent-memory-local/
+CLAUDE.local.md

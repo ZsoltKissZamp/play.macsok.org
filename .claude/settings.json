@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run test:db)",
+      "Bash(npm run coverage)",
+      "Bash(npm run build)",
+      "Bash(npm run build:server)",
+      "Bash(npm run e2e)",
+      "Bash(npx tsc -b)",
+      "Bash(npx vitest run *)",
+      "Bash(npx playwright test *)",
+      "Bash(node --test .claude/hooks/selftest.mjs)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(git restore *)",
+      "Bash(git checkout -- *)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear)",
+      "Bash(git branch -D *)",
+      "Bash(git rebase *)",
+      "Bash(npm run seed)",
+      "Bash(npm install *)",
+      "Bash(npm uninstall *)",
+      "Bash(npm update *)",
+      "Bash(gh api *)",
+      "Bash(gh secret *)",
+      "Bash(gh repo *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(sftp *)",
+      "Bash(rsync *)",
+      "Bash(mysql *)",
+      "Bash(mariadb *)",
+      "Bash(mysqldump *)",
+      "Edit(/.github/workflows/**)",
+      "Edit(/public/.htaccess)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/hooks/**)",
+      "Read(*.sql)",
+      "Read(*.sql.gz)",
+      "Read(*.dump)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Read(*.pem)",
+      "Read(*.key)",
+      "Read(~/.ssh/**)",
+      "Edit(.env)",
+      "Edit(.env.*)",
+      "Edit(!.env.example)",
+      "Edit(*.pem)",
+      "Edit(*.key)",
+      "Edit(/dist/**)",
+      "Edit(/dist-server/**)",
+      "Edit(/coverage/**)",
+      "Edit(/test-results/**)",
+      "Edit(/node_modules/**)",
+      "Edit(/package-lock.json)",
+      "Edit(/server-data.json)",
+      "Bash(gh pr merge *)",
+      "Bash(gh workflow run *)",
+      "Bash(gh run rerun *)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/quality-gate.mjs", "start"],
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-files.mjs"],
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"],
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/typecheck.mjs"],
+            "timeout": 40
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/quality-gate.mjs", "stop"],
+            "timeout": 120,
+            "statusMessage": "Lezáró ellenőrzés: típusok és érintett tesztek"
+          }
+        ]
+      }
+    ]
+  }
+}
