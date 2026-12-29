@@ -7,7 +7,7 @@ import { LOG_RETENTION_DAYS, MIN_AGE, NOTICE_VERSION, OPERATOR, TERMS_VERSION } 
 import { api } from '../../../api';
 import { useT, type Lang } from '../../../i18n';
 import type { LegalSource, LegalTexts } from '../../../legal/types';
-import { BackLink, Card, ErrorBox } from '../../components';
+import { Button, BackLink, Card, ErrorBox } from '../../components';
 import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 
 const SOURCES: Partial<Record<Lang, () => Promise<{ default: LegalSource }>>> = {
@@ -126,9 +126,9 @@ export function FirstVisitNotice() {
           <span className="row notice-links" onClick={close}>
             <LegalLinks />
           </span>
-          <button className="btn btn-sm" onClick={close}>
+          <Button size="dense" onClick={close}>
             {t('notice_ok')}
-          </button>
+          </Button>
         </div>
       </div>
     </section>
@@ -183,13 +183,14 @@ export function TermsGate() {
       <p>{t('terms_gate_text')}</p>
       <LegalChecks value={c} onChange={setC} />
       <ErrorBox error={act.error} />
-      <button
-        className="btn btn-primary btn-big"
+      <Button
+        kind="primary"
+        size="big"
         disabled={!allChosen(c) || act.busy}
         onClick={() => act.run(() => api('POST', '/terms/accept', { version: TERMS_VERSION, ageOk: true }))}
       >
         {t('rules_accept')}
-      </button>
+      </Button>
     </Card>
   );
 }

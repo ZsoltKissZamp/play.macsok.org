@@ -5,6 +5,7 @@ import { scannedRoute } from '../../app/links';
 import { useT } from '../../i18n';
 import { Scanner } from './Scanner';
 import { Icon } from './Icon';
+import { Button } from './controls';
 
 /** For a button that opens the camera; `window` goes beside it. */
 export function useScanTable() {
@@ -28,14 +29,14 @@ export function useScanTable() {
   };
 }
 
-export function ScanTableButton({ className = '' }: { className?: string }) {
+export function ScanTableButton({ size }: { size?: 'big' }) {
   const t = useT();
   const scan = useScanTable();
   return (
     <>
-      <button type="button" className={`btn btn-primary ${className}`} onClick={scan.open}>
+      <Button type="button" kind="primary" size={size} onClick={scan.open}>
         <Icon name="scan" /> {t('home_scan_button')}
-      </button>
+      </Button>
       {scan.window}
     </>
   );

@@ -1,9 +1,8 @@
 // Small parts the event pages share: links, words, the podium.
-import { Link } from 'react-router-dom';
 import type { Placing } from '../../../../shared/api';
 import type { EventMode, EventStatus, EventType, TeamForm } from '../../../../shared/types';
 import { type Key, type T, useT } from '../../../i18n';
-import { Card } from '../../components';
+import { Button, Card } from '../../components';
 import { fmtDateTime, fmtTime } from '../../lib/format';
 
 /** The link in an event's QR code; with the invitation's secret, its invitation link. */
@@ -55,9 +54,9 @@ export function PastLogin({ next }: { next: string }) {
   return (
     <Card className="narrow">
       <p>{t('ev_past_login')}</p>
-      <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent(next)}`}>
+      <Button kind="primary" to={`/login?next=${encodeURIComponent(next)}`}>
         {t('auth_login')}
-      </Link>
+      </Button>
     </Card>
   );
 }

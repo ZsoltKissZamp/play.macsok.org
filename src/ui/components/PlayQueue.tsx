@@ -9,6 +9,7 @@ import { useT } from '../../i18n';
 import { Card, ErrorBox } from '.';
 import { fmtTime } from '../lib/format';
 import { useAction } from '../lib/hooks';
+import { Button } from './controls';
 
 type Send = (method: 'POST' | 'DELETE', path: string, body?: unknown) => void;
 interface QueueProps {
@@ -64,14 +65,14 @@ export function PlayQueue({ eventId, q, canManage, ownBreak = true, onChange }: 
         {canManage && (
           <span className="pq-actions">
             {can.call && (
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => move(x.matchId, 'next')}>
+              <Button size="dense" disabled={act.busy} onClick={() => move(x.matchId, 'next')}>
                 {t('pq_call')}
-              </button>
+              </Button>
             )}
             {can.later && (
-              <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => move(x.matchId, 'later')}>
+              <Button kind="ghost" size="dense" disabled={act.busy} onClick={() => move(x.matchId, 'later')}>
                 {t('pq_later')}
-              </button>
+              </Button>
             )}
           </span>
         )}
@@ -109,23 +110,22 @@ export function MyBreak({ eventId, q, onChange }: QueueProps) {
       {q.breakUntil ? (
         <>
           <b>{t('pq_on_break', { time: fmtTime(t, q.breakUntil) })}</b>
-          <button className="btn btn-primary" disabled={act.busy} onClick={() => send('DELETE', '/break')}>
+          <Button kind="primary" disabled={act.busy} onClick={() => send('DELETE', '/break')}>
             {t('pq_back')}
-          </button>
+          </Button>
         </>
       ) : (
         <>
-          <button className="btn btn-sm" aria-expanded={asking} onClick={() => setAsking(!asking)}>
+          <Button size="dense" aria-expanded={asking} onClick={() => setAsking(!asking)}>
             {t('pq_break')}
-          </button>
+          </Button>
           {asking &&
             (q.breaksLeft > 0 ? (
               <>
                 <div className="row">
                   {BREAK_MINUTES.map((n) => (
-                    <button
+                    <Button
                       key={n}
-                      className="btn"
                       disabled={act.busy}
                       onClick={() => {
                         setAsking(false);
@@ -133,7 +133,7 @@ export function MyBreak({ eventId, q, onChange }: QueueProps) {
                       }}
                     >
                       {t('pq_minutes', { n })}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 <p className="muted small">
@@ -167,9 +167,9 @@ export function StaffBreaks({ eventId, q, onChange }: QueueProps) {
                 <span>
                   <b>{b.name}</b> <span className="muted">{t('until', { time: fmtTime(t, b.until) })}</span>
                 </span>
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => send('DELETE', `/participants/${b.userId}/break`)}>
+                <Button size="dense" disabled={act.busy} onClick={() => send('DELETE', `/participants/${b.userId}/break`)}>
                   {t('pq_end')}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -186,14 +186,14 @@ export function StaffBreaks({ eventId, q, onChange }: QueueProps) {
           ))}
         </select>
         {BREAK_MINUTES.map((n) => (
-          <button
+          <Button
             key={n}
-            className="btn btn-sm"
+            size="dense"
             disabled={act.busy || !free.some((p) => p.userId === who)}
             onClick={() => send('POST', `/participants/${who}/break`, { minutes: n })}
           >
             {t('pq_minutes', { n })}
-          </button>
+          </Button>
         ))}
       </div>
       <ErrorBox error={act.error} params={act.params} />

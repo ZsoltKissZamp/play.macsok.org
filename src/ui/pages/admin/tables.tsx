@@ -4,7 +4,7 @@ import type { AdminLocationRes, TableTypesRes, TableView } from '../../../../sha
 import { type EquipmentItem, type Sport, TABLE_INFO_LIMITS } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { ErrorBox, useSports } from '../../components';
+import { Button, ErrorBox, useSports } from '../../components';
 import { useAction } from '../../lib/hooks';
 import { TypeRequestForm } from './tableTypes';
 
@@ -44,9 +44,9 @@ export function AddTableForm({ locationId, count, max, onAdded }: { locationId: 
           {t('tbl_sport')}
           <SportSelect value={sport} onChange={setSport} />
         </label>
-        <button className="btn btn-primary" disabled={act.busy || full}>
+        <Button kind="primary" disabled={act.busy || full}>
           {t('admin_add_table')}
-        </button>
+        </Button>
       </form>
       {max !== undefined && <p className="muted small">{t('off_tables_max', { n: max })}</p>}
       <ErrorBox error={act.error} />
@@ -71,12 +71,12 @@ export function RenameTable({ name: old, busy, onSave, onCancel }: { name: strin
         <input autoComplete="off" name="tableName" value={name} autoFocus onChange={(e) => setName(e.target.value)} />
       </label>
       <div className="row">
-        <button className="btn btn-primary" disabled={busy || !name.trim() || name.trim() === old}>
+        <Button kind="primary" disabled={busy || !name.trim() || name.trim() === old}>
           {t('save')}
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+        </Button>
+        <Button type="button" kind="ghost" onClick={onCancel}>
           {t('cancel')}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -103,9 +103,9 @@ export function SportCountsField({ label, max, value, onChange }: { label: strin
             <div key={sport} className={`row between ${n ? 'on' : ''}`} role="group" aria-label={name}>
               <span>{name}</span>
               <span className="row">
-                <button type="button" className="btn btn-sm" aria-label={`${name} −1`} disabled={!n} onClick={() => set(sport, n - 1)}>
+                <Button type="button" size="dense" aria-label={`${name} −1`} disabled={!n} onClick={() => set(sport, n - 1)}>
                   −
-                </button>
+                </Button>
                 <input
                   autoComplete="off"
                   name={`count_${sport}`}
@@ -115,9 +115,9 @@ export function SportCountsField({ label, max, value, onChange }: { label: strin
                   onFocus={(e) => e.target.select()}
                   onChange={(e) => set(sport, Number(e.target.value.replace(/\D/g, '')))}
                 />
-                <button type="button" className="btn btn-sm" aria-label={`${name} +1`} disabled={total >= max} onClick={() => set(sport, n + 1)}>
+                <Button type="button" size="dense" aria-label={`${name} +1`} disabled={total >= max} onClick={() => set(sport, n + 1)}>
                   +
-                </button>
+                </Button>
               </span>
             </div>
           );
@@ -204,9 +204,9 @@ export function TableInfoForm({
       {!asking ? (
         <p className="muted small">
           {t('tt_request_hint')}{' '}
-          <button type="button" className="btn-link" onClick={() => setAsking(true)}>
+          <Button type="button" kind="link" onClick={() => setAsking(true)}>
             {t('tt_request')}
-          </button>
+          </Button>
         </p>
       ) : (
         <TypeRequestForm
@@ -238,15 +238,15 @@ export function TableInfoForm({
                 onChange={(e) => setItem(i, { count: Math.max(1, Math.min(TABLE_INFO_LIMITS.count, Math.floor(Number(e.target.value) || 1))) })}
               />
             </label>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setItems(items.filter((_, j) => j !== i))}>
+            <Button type="button" kind="ghost" size="dense" onClick={() => setItems(items.filter((_, j) => j !== i))}>
               {t('admin_remove')}
-            </button>
+            </Button>
           </div>
         ))}
         {items.length < TABLE_INFO_LIMITS.items && (
-          <button type="button" className="btn btn-sm self-start" onClick={() => setItems([...items, { name: '', count: 1 }])}>
+          <Button type="button" size="dense" className="self-start" onClick={() => setItems([...items, { name: '', count: 1 }])}>
             + {t('tbl_add_item')}
-          </button>
+          </Button>
         )}
       </fieldset>
       <label>
@@ -254,12 +254,12 @@ export function TableInfoForm({
         <textarea autoComplete="off" name="note" rows={2} maxLength={TABLE_INFO_LIMITS.note} placeholder={t('tbl_note_ph')} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="row">
-        <button className="btn btn-primary" disabled={busy}>
+        <Button kind="primary" disabled={busy}>
           {t('save')}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
+        </Button>
+        <Button type="button" onClick={onCancel}>
           {t('cancel')}
-        </button>
+        </Button>
       </div>
     </form>
   );

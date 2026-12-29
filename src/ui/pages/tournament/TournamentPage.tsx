@@ -13,7 +13,7 @@ import { useAsk } from '../../components/Ask';
 import { Away, queueMoves, StaffBreaks } from '../../components/PlayQueue';
 import { Menu } from '../../components/Menu';
 import { Tabs } from '../../components/Tabs';
-import { BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
+import { Button, BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
 import { PageError } from '../../components/NotFound';
 import { useMe, useMedia, usePageTitle } from '../../lib/hooks';
 import { Bracket, MatchGroups, type MatchPlace, type MatchProps, ResultEditor, sideName, StandingsTable, TablePicker, tournamentSummary } from '../../tournament';
@@ -94,23 +94,23 @@ export function TournamentPage() {
       {canManage && (
         <div className="row">
           {running && canStartNextRound(tn) && (
-            <button className="btn btn-primary btn-big" disabled={act.busy || disputes.length > 0} onClick={() => step('next')}>
+            <Button kind="primary" size="big" disabled={act.busy || disputes.length > 0} onClick={() => step('next')}>
               <Icon name="play" /> {t('tn_next_round')}
-            </button>
+            </Button>
           )}
           {running ? (
-            <button className={`btn ${complete ? 'btn-primary btn-big' : ''}`} disabled={act.busy} onClick={finish}>
+            <Button kind={complete ? 'primary' : undefined} size={complete ? 'big' : undefined} disabled={act.busy} onClick={finish}>
               {t('tn_finish')}
-            </button>
+            </Button>
           ) : (
-            <button className="btn" disabled={act.busy} onClick={() => step('reopen')}>
+            <Button disabled={act.busy} onClick={() => step('reopen')}>
               {t('tn_reopen')}
-            </button>
+            </Button>
           )}
           {running && !event.cup && (
-            <button className="btn btn-sm" onClick={() => setShowTables((v) => !v)}>
+            <Button size="dense" onClick={() => setShowTables((v) => !v)}>
               {t('tn_tables_btn', { n: tn.tableIds.length })}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -148,9 +148,9 @@ export function TournamentPage() {
       {canManage && (
         <div className="row">
           <span className="grow" />
-          <button className="btn btn-ghost" disabled={act.busy} onClick={remove}>
+          <Button kind="danger" disabled={act.busy} onClick={remove}>
             {t('tn_t_delete')}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -179,14 +179,14 @@ function Disputes({ live, data }: { live: LiveTournament; data: TournamentRes })
                 {([0, 1] as const).map((sd) => {
                   const r = lastOf(reports, mid, sd)!;
                   return (
-                    <button key={sd} className="btn btn-sm" disabled={act.busy} onClick={() => step('result', { matchId: mid, sets: r.sets })}>
+                    <Button key={sd} size="dense" disabled={act.busy} onClick={() => step('result', { matchId: mid, sets: r.sets })}>
                       {t('tn_accept', { name: r.name, score: fmtSets(r.sets) })}
-                    </button>
+                    </Button>
                   );
                 })}
-                <button className="btn btn-sm btn-ghost" onClick={() => setEntering(mid)}>
+                <Button kind="ghost" size="dense" onClick={() => setEntering(mid)}>
                   {t('tn_enter_other')}
-                </button>
+                </Button>
               </div>
               {entering === mid && (
                 <ResultEditor tournament={tn} match={m} onSave={(sets) => void save(mid, sets).then((r) => r && setEntering(null))} onCancel={() => setEntering(null)} />
@@ -236,9 +236,9 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
           </>
         )}
         {canToss && (
-          <button type="button" className="btn-link" disabled={act.busy} onClick={() => void step('toss', { matchId: m.id })}>
+          <Button type="button" kind="link" disabled={act.busy} onClick={() => void step('toss', { matchId: m.id })}>
             {!x && <Icon name="coin" />} {x ? t('tn_toss_again') : t('tn_toss_btn')}
-          </button>
+          </Button>
         )}
       </p>
     );

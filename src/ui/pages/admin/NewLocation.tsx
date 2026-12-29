@@ -5,7 +5,7 @@ import type { AdminLocationRes, AdminUsersRes } from '../../../../shared/api';
 import { MAX_NEW_TABLES } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { Card, ErrorBox } from '../../components';
+import { Button, Card, ErrorBox } from '../../components';
 import { useAction, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
@@ -16,9 +16,9 @@ export function NewLocation() {
   return open ? (
     <NewLocationForm onClose={() => setOpen(false)} />
   ) : (
-    <button type="button" className="btn btn-primary self-start" onClick={() => setOpen(true)}>
+    <Button type="button" kind="primary" className="self-start" onClick={() => setOpen(true)}>
       + {t('admin_new_location')}
-    </button>
+    </Button>
   );
 }
 
@@ -81,12 +81,12 @@ function NewLocationForm({ onClose }: { onClose: () => void }) {
         <p className="muted small">{t('admin_new_location_hint')}</p>
         <ErrorBox error={act.error} />
         <div className="row">
-          <button className="btn btn-primary" disabled={act.busy}>
+          <Button kind="primary" disabled={act.busy}>
             {t('admin_create')}
-          </button>
-          <button type="button" className="btn" onClick={onClose}>
+          </Button>
+          <Button type="button" onClick={onClose}>
             {t('cancel')}
-          </button>
+          </Button>
         </div>
       </form>
     </Card>

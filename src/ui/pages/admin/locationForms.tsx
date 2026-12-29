@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { Settings } from '../../../../shared/types';
 import { type Key, useT } from '../../../i18n';
+import { Button } from '../../components/controls';
 
 const SETTING_KEYS: Array<keyof Settings> = ['extendWindowMin', 'maxTotalMin', 'offerMin', 'queueTtlMin', 'ballGraceMin', 'confirmMin'];
 
@@ -24,9 +25,9 @@ export function EmailAdd({ name, label, busy, onAdd }: { name: string; label: st
         {label}
         <input autoComplete="off" name={name} type="email" value={email} required onChange={(e) => setEmail(e.target.value)} />
       </label>
-      <button className="btn btn-primary" disabled={busy}>
+      <Button kind="primary" disabled={busy}>
         {t('admin_add')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -51,9 +52,9 @@ export function DetailsForm({ name: n0, address: a0, busy, onSave }: { name: str
         {t('admin_address')}
         <input autoComplete="off" name="address" value={address} onChange={(e) => setAddress(e.target.value)} />
       </label>
-      <button className="btn" disabled={busy}>
+      <Button disabled={busy}>
         {t('save')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -83,9 +84,9 @@ export function SettingsForm({ settings, busy, onSave }: { settings: Settings; b
           </label>
         ))}
       </div>
-      <button className="btn" disabled={busy}>
+      <Button disabled={busy}>
         {t('save')}
-      </button>
+      </Button>
     </form>
   );
 }

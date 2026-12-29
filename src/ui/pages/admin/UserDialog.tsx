@@ -5,7 +5,7 @@ import { type Role, ROLES } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
-import { Avatar, ErrorBox } from '../../components';
+import { Button, Avatar, ErrorBox } from '../../components';
 import { Dialog } from '../../components/Dialog';
 import { useAction } from '../../lib/hooks';
 import { Icon } from '../../components/Icon';
@@ -48,9 +48,9 @@ export function UserDialog({
           <h2>{user.name}</h2>
           <div className="muted small user-email">{user.email}</div>
         </div>
-        <button type="button" className="btn btn-sm btn-ghost user-dialog-close" aria-label={t('close')} onClick={onClose}>
+        <Button type="button" kind="ghost" size="dense" className="user-dialog-close" aria-label={t('close')} onClick={onClose}>
           <Icon name="close" />
-        </button>
+        </Button>
       </div>
       <ErrorBox error={act.error} params={act.params} />
       {!locked && (
@@ -61,9 +61,9 @@ export function UserDialog({
       )}
       {user.avatarId && (
         <section className="manage-section">
-          <button
+          <Button
             type="button"
-            className="btn btn-sm"
+            size="dense"
             disabled={act.busy}
             onClick={() =>
               ask({
@@ -75,7 +75,7 @@ export function UserDialog({
             }
           >
             {t('admin_avatar_remove')}
-          </button>
+          </Button>
         </section>
       )}
       {!locked && (
@@ -86,9 +86,9 @@ export function UserDialog({
                 {t('admin_banned')}
                 {user.banNote && `: ${user.banNote}`}
               </span>
-              <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => void save('POST', 'ban', { banned: false })}>
+              <Button type="button" size="dense" disabled={act.busy} onClick={() => void save('POST', 'ban', { banned: false })}>
                 {t('admin_unban')}
-              </button>
+              </Button>
             </>
           ) : (
             <>
@@ -96,14 +96,15 @@ export function UserDialog({
                 {t('admin_ban_note')}
                 <input autoComplete="off" name="banNote" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
               </label>
-              <button
+              <Button
                 type="button"
-                className="btn btn-sm btn-danger-outline"
+                kind="danger"
+                size="dense"
                 disabled={act.busy}
                 onClick={() => void save('POST', 'ban', { banned: true, note: note.trim() })}
               >
                 {t('admin_ban')}
-              </button>
+              </Button>
             </>
           )}
         </section>
@@ -154,9 +155,9 @@ function RoleEditor({
           ))}
         </fieldset>
       )}
-      <button
+      <Button
         type="button"
-        className="btn btn-primary"
+        kind="primary"
         disabled={!changed || busy || (role === 'bar' && barOf.length === 0)}
         onClick={() =>
           role === 'admin'
@@ -165,7 +166,7 @@ function RoleEditor({
         }
       >
         {t('save')}
-      </button>
+      </Button>
     </div>
   );
 }

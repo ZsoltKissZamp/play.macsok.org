@@ -4,7 +4,7 @@ import type { TournamentRes } from '../../../../shared/api';
 import type { Match, SetScore, TossRule, Tournament } from '../../../../shared/engine/types';
 import { serverNow } from '../../../api';
 import { useT } from '../../../i18n';
-import { Card } from '../../components';
+import { Button, Card } from '../../components';
 import { PushOffer } from '../../components/Push';
 import { sideName } from '../../tournament';
 import { Icon } from '../../components/Icon';
@@ -85,9 +85,9 @@ export function MyMatchCard({
         ) : (
           rule.mode === 'button' && (
             <div className="stack">
-              <button className="btn self-start" disabled={busy} onClick={onToss}>
+              <Button className="self-start" disabled={busy} onClick={onToss}>
                 <Icon name="coin" /> {t('tn_toss_btn')}
-              </button>
+              </Button>
               <p className="muted small">{t(`tn_toss_hint_${rule.decides}`)}</p>
             </div>
           )
@@ -96,12 +96,12 @@ export function MyMatchCard({
         <>
           <p>{t('tn_other_reported', { name: theirs.name, score: fmtSets(theirs.sets) })}</p>
           <div className="row">
-            <button className="btn btn-primary btn-big" disabled={busy} onClick={() => onConfirm(theirs.sets)}>
+            <Button kind="primary" size="big" disabled={busy} onClick={() => onConfirm(theirs.sets)}>
               {t('tn_confirm')}
-            </button>
-            <button className="btn btn-big" disabled={busy} onClick={onEnter}>
+            </Button>
+            <Button size="big" disabled={busy} onClick={onEnter}>
               {t('tn_enter_other')}
-            </button>
+            </Button>
           </div>
         </>
       ) : mine && theirs ? (
@@ -112,29 +112,29 @@ export function MyMatchCard({
             {mine.name}: {fmtSets(mine.sets)} · {theirs.name}: {fmtSets(theirs.sets)}
           </p>
           <div className="row">
-            <button className="btn" disabled={busy} onClick={() => onConfirm(theirs.sets)}>
+            <Button disabled={busy} onClick={() => onConfirm(theirs.sets)}>
               {t('tn_accept', { name: theirs.name, score: fmtSets(theirs.sets) })}
-            </button>
-            <button className="btn" disabled={busy} onClick={onEnter}>
+            </Button>
+            <Button disabled={busy} onClick={onEnter}>
               {t('tn_enter_other')}
-            </button>
+            </Button>
           </div>
         </>
       ) : mine ? (
         <>
           <p className="muted">{t('tn_reported_wait', { score: fmtSets(mine.sets) })}</p>
           <div className="row">
-            <button className="btn btn-sm" disabled={busy} onClick={onEnter}>
+            <Button size="dense" disabled={busy} onClick={onEnter}>
               {t('tn_enter_other')}
-            </button>
+            </Button>
           </div>
         </>
       ) : (
         m.status === 'pending' &&
         m.tableId && (
-          <button className="btn btn-primary btn-big" disabled={busy} onClick={onEnter}>
+          <Button kind="primary" size="big" disabled={busy} onClick={onEnter}>
             {t('tn_enter_result')}
-          </button>
+          </Button>
         )
       )}
       {children}

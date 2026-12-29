@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { Icon } from './Icon';
+import { Button } from './controls';
 
 const SIZES = [5, 10, 25, 50];
 
@@ -45,31 +46,32 @@ export function Pager({ paging, total, busy = false }: { paging: Paging; total: 
   return (
     <nav className="pager" aria-label={t('pg_label')}>
       <div className="pager-pages">
-        <button type="button" className="btn btn-sm" aria-label={t('pg_prev')} disabled={busy || page === 0} onClick={() => paging.go(page - 1)}>
+        <Button type="button" size="dense" aria-label={t('pg_prev')} disabled={busy || page === 0} onClick={() => paging.go(page - 1)}>
           <Icon name="left" />
-        </button>
+        </Button>
         {pageNumbers(page, pages).map((n, i) =>
           n === null ? (
             <span key={`gap${i}`} className="muted" aria-hidden>
               …
             </span>
           ) : (
-            <button
+            <Button
               key={n}
               type="button"
-              className={`btn btn-sm ${n === page ? 'btn-primary' : ''}`}
+              kind={n === page ? 'primary' : undefined}
+              size="dense"
               aria-label={t('pg_page', { n: n + 1 })}
               aria-current={n === page ? 'page' : undefined}
               disabled={busy && n !== page}
               onClick={() => paging.go(n)}
             >
               {n + 1}
-            </button>
+            </Button>
           ),
         )}
-        <button type="button" className="btn btn-sm" aria-label={t('pg_next')} disabled={busy || page >= pages - 1} onClick={() => paging.go(page + 1)}>
+        <Button type="button" size="dense" aria-label={t('pg_next')} disabled={busy || page >= pages - 1} onClick={() => paging.go(page + 1)}>
           <Icon name="right" />
-        </button>
+        </Button>
       </div>
       <label className="check user-sort">
         {t('pg_size')}

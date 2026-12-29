@@ -1,7 +1,8 @@
 // The plain parts of every page: cards, errors, going back, steps.
 import type { ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '../../i18n';
+import { Button } from './controls';
 import { Icon } from './Icon';
 
 /** For a link out of a list: the opened page's "← Back" leads to the list again. */
@@ -13,18 +14,18 @@ export function BackLink({ to, fallback = '/' }: { to?: string; fallback?: strin
   const t = useT();
   const nav = useNavigate();
   const from = (useLocation().state as { from?: unknown } | null)?.from;
-  const cls = 'btn btn-ghost btn-sm back-link no-print';
+  const look = { kind: 'ghost', size: 'dense', className: 'back-link no-print' } as const;
   if (to)
     return (
-      <Link className={cls} to={typeof from === 'string' ? from : to}>
+      <Button {...look} to={typeof from === 'string' ? from : to}>
         <Icon name="back" /> {t('back')}
-      </Link>
+      </Button>
     );
   const hasHistory = (window.history.state?.idx ?? 0) > 0;
   return (
-    <button type="button" className={cls} onClick={() => (hasHistory ? nav(-1) : nav(fallback))}>
+    <Button {...look} type="button" onClick={() => (hasHistory ? nav(-1) : nav(fallback))}>
       <Icon name="back" /> {t('back')}
-    </button>
+    </Button>
   );
 }
 

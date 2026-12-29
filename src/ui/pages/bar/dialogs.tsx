@@ -4,7 +4,7 @@ import type { ConfirmView, TableView } from '../../../../shared/api';
 import { LOCK_MINUTES, LOCK_REASONS, type LockReason, REJECT_REASONS, type RejectReason } from '../../../../shared/types';
 import { api, ApiError } from '../../../api';
 import { useT } from '../../../i18n';
-import { Avatar, ErrorBox, Gallery, gearKey, Loading, SportIcon } from '../../components';
+import { Button, Avatar, ErrorBox, Gallery, gearKey, Loading, SportIcon } from '../../components';
 import { Dialog } from '../../components/Dialog';
 import { fmtLength, fmtTime, lockKey } from '../../lib/format';
 
@@ -54,17 +54,17 @@ export function ConfirmDialog({ id, token, busy, post, onClose }: { id: string; 
           {view.conditionImageId && <Gallery ids={[view.conditionImageId]} alt={t('bar_reports')} small noSmall />}
           {view.overdueBalls > 0 && <div className="alert alert-danger">{t('bar_confirm_overdue')}</div>}
           {view.banned && <div className="alert alert-danger">{t('bar_confirm_banned')}</div>}
-          <button className="btn btn-primary btn-big" disabled={busy || blocked} onClick={() => post(path, { approve: true }).then((ok) => ok && onClose())}>
+          <Button kind="primary" size="big" disabled={busy || blocked} onClick={() => post(path, { approve: true }).then((ok) => ok && onClose())}>
             <SportIcon sport={view.sport} /> {t(gearKey('bar_approve', view.sport))}
-          </button>
-          <button className="btn btn-danger" disabled={busy} onClick={() => setRejecting(true)}>
+          </Button>
+          <Button kind="danger" disabled={busy} onClick={() => setRejecting(true)}>
             {t('bar_reject')}
-          </button>
+          </Button>
         </div>
       )}
-      <button className="btn btn-ghost" onClick={onClose}>
+      <Button kind="ghost" onClick={onClose}>
         {t('cancel')}
-      </button>
+      </Button>
     </Dialog>
   );
 }
@@ -107,13 +107,13 @@ export function CodeDialog({
           />
         </label>
         <ErrorBox error={error} />
-        <button className="btn btn-primary btn-big" disabled={busy || code.length !== 4}>
+        <Button kind="primary" size="big" disabled={busy || code.length !== 4}>
           <SportIcon sport={table.sport} /> {t(gearKey('bar_approve', table.sport))}
-        </button>
+        </Button>
       </form>
-      <button className="btn btn-ghost" onClick={onCancel}>
+      <Button kind="ghost" onClick={onCancel}>
         {t('cancel')}
-      </button>
+      </Button>
     </Dialog>
   );
 }
@@ -149,12 +149,12 @@ export function RejectDialog({
         <input autoComplete="off" name="note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="row">
-        <button className="btn btn-danger" disabled={busy} onClick={() => onReject(reason, note.trim())}>
+        <Button kind="destroy" disabled={busy} onClick={() => onReject(reason, note.trim())}>
           {t('bar_reject')}
-        </button>
-        <button className="btn btn-ghost" onClick={onCancel}>
+        </Button>
+        <Button kind="ghost" onClick={onCancel}>
           {t('cancel')}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );
@@ -203,12 +203,12 @@ export function LockDialog({
         <input autoComplete="off" name="note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="row">
-        <button className="btn btn-danger" disabled={busy} onClick={() => onLock(reason, note.trim(), minutes || undefined)}>
+        <Button kind="destroy" disabled={busy} onClick={() => onLock(reason, note.trim(), minutes || undefined)}>
           {t('bar_lock')}
-        </button>
-        <button className="btn btn-ghost" onClick={onCancel}>
+        </Button>
+        <Button kind="ghost" onClick={onCancel}>
           {t('cancel')}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

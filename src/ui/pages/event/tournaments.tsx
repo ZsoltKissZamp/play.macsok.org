@@ -5,7 +5,7 @@ import type { CupView, PlayEventRes, PlayEventView } from '../../../../shared/ap
 import { pages } from '../../../app/lazyPages';
 import { useT } from '../../../i18n';
 import { PlayQueue } from '../../components/PlayQueue';
-import { BackLink, Card, SportLabel } from '../../components';
+import { Button, BackLink, Card, SportLabel } from '../../components';
 import { fmtTime } from '../../lib/format';
 import { modeLabel } from '../../tournament/labels';
 import { locKey } from '../../lib/where';
@@ -26,9 +26,9 @@ export function MyMatch({ ev }: { ev: PlayEventView }) {
     </p>
     <h2>{ev.myMatch.tableName ? t('tn_my_match_table', { table: ev.myMatch.tableName }) : t('tn_my_match_wait')}</h2>
     <p>{t('ev_my_match_vs', { name: ev.myMatch.opponent })}</p>
-    <Link className="btn btn-primary btn-big" to={`/e/${ev.id}/t/${ev.myMatch.tournamentId}`}>
+    <Button kind="primary" size="big" to={`/e/${ev.id}/t/${ev.myMatch.tournamentId}`}>
       {t('ev_my_match_open')}
-    </Link>
+    </Button>
   </Card>
   );
 }
@@ -41,15 +41,15 @@ export function TournamentList({ ev, canStart }: { ev: PlayEventView; canStart: 
     <div className="row between">
       <h2>{t('ev_tournaments')}</h2>
       {canStart && (
-        <Link className="btn btn-sm btn-primary" to={`/e/${ev.id}/tournament/new`}>
+        <Button kind="primary" size="dense" to={`/e/${ev.id}/tournament/new`}>
           {t('ev_tournament_new')}
-        </Link>
+        </Button>
       )}
     </div>
     {ev.canManage && !ev.cup && ev.status === 'published' && (
-      <Link className="btn btn-sm self-start" to={`/e/${ev.id}/tv`}>
+      <Button size="dense" className="self-start" to={`/e/${ev.id}/tv`}>
         <Icon name="screen" /> {t('tv_open')}
-      </Link>
+      </Button>
     )}
     {ev.tournaments.length === 0 && <p className="muted small">{t('ev_tournament_none')}</p>}
     <ul className="list">

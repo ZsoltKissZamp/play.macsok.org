@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import type { PlayEventRes } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, Loading, Qr } from '../../components';
+import { Button, BackLink, Loading, Qr } from '../../components';
 import { PageError } from '../../components/NotFound';
 import { usePageTitle, usePoll } from '../../lib/hooks';
 import { eventLink, evTypeKey, fmtSpan } from './common';
@@ -23,9 +23,9 @@ export function EventPosterPage() {
     <div className="stack poster-page">
       <div className="row no-print">
         <BackLink to={`/e/${ev.id}`} />
-        <button className="btn btn-sm btn-primary" onClick={() => print()}>
+        <Button kind="primary" size="dense" onClick={() => print()}>
           {t('print')}
-        </button>
+        </Button>
       </div>
       <div className="poster">
         <div className="sticker-brand">

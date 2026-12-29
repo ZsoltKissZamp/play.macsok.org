@@ -5,7 +5,7 @@ import type { NowView, PlayEventSummary } from '../../../../shared/api';
 import { ARCHIVE_PAGE } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { Empty, ErrorBox, fromHere, Loading, Tag } from '../../components';
+import { Button, Chip, Empty, ErrorBox, Loading, Tag, fromHere } from '../../components';
 import { EnterButtons } from '../../components/Enter';
 import { fmtTime } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
@@ -130,10 +130,10 @@ export function EventList({
       {views.length > 1 && (
         <div className="chips" role="group" aria-label={t('ev_title')}>
           {views.map((x) => (
-            <button key={x} type="button" className={`chip ${view === x ? 'on' : ''}`} aria-pressed={view === x} onClick={() => go(x)}>
+            <Chip key={x} on={view === x} onClick={() => go(x)}>
               {x === 'new' && '+ '}
               {t(VIEWS[x])}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
@@ -170,14 +170,14 @@ function Upcoming({ locationId, intents, onNew }: { locationId?: string; intents
       {ahead?.length === 0 && (
         <Empty title={t('ev_none')} text={t(me && !me.user && !locationId ? 'ev_none_guest' : 'ev_none_text')}>
           {onNew ? (
-            <button type="button" className="btn btn-primary self-start" onClick={onNew}>
+            <Button type="button" kind="primary" className="self-start" onClick={onNew}>
               + {t('ev_new')}
-            </button>
+            </Button>
           ) : locationId ? (
             intents && (
-              <Link className="btn self-start" to="?tab=intents" replace state={state}>
+              <Button className="self-start" to="?tab=intents" replace state={state}>
                 {t('loc_intent_title')}
-              </Link>
+              </Button>
             )
           ) : me?.user ? (
             <Link className="link-line self-start" to="/">
@@ -227,9 +227,9 @@ function Past({ locationId }: { locationId?: string }) {
         ))}
       </div>
       {more && items && (
-        <button className="btn self-start" disabled={act.busy} onClick={() => load(items[items.length - 1].startsAt)}>
+        <Button className="self-start" disabled={act.busy} onClick={() => load(items[items.length - 1].startsAt)}>
           {t('ev_archive_more')}
-        </button>
+        </Button>
       )}
     </>
   );
@@ -290,9 +290,9 @@ function Mine({ onUpcoming }: { onUpcoming: () => void }) {
         <Empty title={t('ev_mine_none')} text={t('ev_mine_none_text')}>
           {/* Not from one empty list to another. */}
           {others && (
-            <button type="button" className="btn btn-primary self-start" onClick={onUpcoming}>
+            <Button type="button" kind="primary" className="self-start" onClick={onUpcoming}>
               {t('ev_see_upcoming')}
-            </button>
+            </Button>
           )}
         </Empty>
       )}

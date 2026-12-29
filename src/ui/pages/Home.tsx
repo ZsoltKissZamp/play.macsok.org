@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { LocationSummary } from '../../../shared/api';
 import { api } from '../../api';
 import { useT } from '../../i18n';
-import { BarStatus, Card, Empty, ErrorBox, fromHere, HiddenTag, Loading, SportCounts, SportLabel, useSports } from '../components';
+import { BarStatus, Card, Chip, Empty, ErrorBox, HiddenTag, Loading, SportCounts, SportLabel, fromHere, useSports } from '../components';
 import { InstallHint } from '../components/InstallHint';
 import { OwnLocationCta } from '../components/OwnLocationCta';
 import { ScanTableButton } from '../components/ScanTable';
@@ -52,7 +52,7 @@ export function HomePage() {
       {me?.user && <GamesToConfirm />}
       {!act?.booking && (
         <div className="scan">
-          <ScanTableButton className="btn-big" />
+          <ScanTableButton size="big" />
           <p className="muted small">{t('home_scan_text')}</p>
           {!me?.user && (
             <p className="small">
@@ -73,9 +73,9 @@ export function HomePage() {
       {sports.length > 1 && (
         <div className="chips" role="group" aria-label={t('home_sport_filter')}>
           {[undefined, ...sports].map((s) => (
-            <button key={s ?? 'all'} type="button" className={`chip ${sport === s ? 'on' : ''}`} aria-pressed={sport === s} onClick={() => pickSport(s)}>
+            <Chip key={s ?? 'all'} on={sport === s} onClick={() => pickSport(s)}>
               {s ? <SportLabel sport={s} /> : t('home_sport_all')}
-            </button>
+            </Chip>
           ))}
         </div>
       )}

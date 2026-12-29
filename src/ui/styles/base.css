@@ -126,21 +126,48 @@ input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; min-hei
   text-decoration: none; color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
 }
 .btn:disabled { opacity: .45; cursor: default; }
+/* Under the pointer, and pressed: the same on every control; its colours, and so its words, stay as they are. */
+@media (hover: hover) { :is(.btn, .chip, .seg button):not(:disabled):hover { box-shadow: inset 0 0 0 1px currentColor; } }
+:is(.btn, .chip):not(:disabled):active { transform: translateY(1px); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.btn-destroy { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
-.btn-danger-text { color: var(--danger); }
-.btn-danger-outline { background: transparent; border-color: var(--danger); color: var(--danger); }
-.btn-sm { min-height: var(--h-dense); padding: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
-/* Only an icon: its name is the aria-label (and the title, on hover). */
-.btn-icon { min-width: 48px; min-height: 48px; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xl); line-height: 1; }
+.btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+.btn-dense { min-height: var(--h-dense); padding: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
 .btn-big { padding: var(--sp-4) var(--sp-4); font-size: var(--fs-lg); flex: 1 1 auto; min-height: var(--h-big); }
+
+/* ---------- the other controls (controls.tsx) ---------- */
+/* One of many, or any number of them. */
+.chips, .people { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.chip { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--h-dense); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--radius-full); background: var(--field); color: var(--text); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip:disabled { opacity: .5; cursor: not-allowed; }
+/* One of a few: as wide as its words, and where that is too much, they go on in the next line. */
+.seg { display: inline-flex; max-width: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-s); overflow: hidden; background: var(--field); }
+details > .seg { margin-bottom: var(--sp-2); }
+.seg button { flex: 0 1 auto; min-width: 0; min-height: var(--h-dense); padding: var(--sp-2) var(--sp-3); border: 0; background: transparent; font-size: var(--fs-sm); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line-strong); }
+.seg button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.seg button.on { background: var(--accent); color: var(--on-accent); }
+.seg button:disabled { cursor: default; }
+/* On or off, saved at once: the track with its knob, then the words. */
+.switch { display: inline-flex; flex-direction: row; align-items: center; gap: var(--sp-2); min-height: var(--h-control); font-size: var(--fs-md); font-weight: 600; cursor: pointer; }
+.switch:has(:disabled) { opacity: .45; cursor: default; }
+.switch input { appearance: none; position: relative; width: 48px; height: 28px; border: 2px solid var(--muted); border-radius: var(--radius-full); background: var(--card); cursor: inherit; }
+.switch input::after { content: ''; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+.switch input:checked { background: var(--accent); border-color: var(--accent); }
+.switch input:checked::after { left: 24px; background: var(--on-accent); }
+.switch input:focus-visible { border-radius: var(--radius-full); }
+@media (forced-colors: active) { .switch input::after { background: ButtonText; } .switch input:checked::after { background: Highlight; } }
+/* What has just been done, said for a moment over what is fixed to the bottom. */
+.toasts { position: fixed; inset: auto 0 calc(var(--nav, 0px) + 72px); z-index: 60; display: flex; justify-content: center; padding: 0 var(--sp-3); pointer-events: none; }
+.toast { margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-s); background: var(--text); color: var(--bg); box-shadow: var(--shadow-pop); font-weight: 600; }
 
 /* A finger needs more room than a mouse. */
 @media (pointer: coarse) {
   .btn, .step, .foot a, .link-line, .foot select { min-height: var(--h-control); }
-  .btn-sm { min-width: var(--h-control); }
-  label.check, .check-row { min-height: var(--h-control); }
+  .btn-dense { min-width: var(--h-control); }
+  .chip, .seg button, label.check, .check-row { min-height: var(--h-control); }
 }
 
 /* ---------- states ---------- */

@@ -155,13 +155,14 @@ test('the profile: name, picture, look, language; the data downloaded, the accou
   await main.getByRole('tab', { name: 'Beállítások' }).click();
   // A switch is saved at the tap, and says so.
   await main.getByLabel('Kérek e-mailt az eseményeimről').click();
-  await expect(main.locator('li').getByRole('status')).toHaveText('Mentve.');
+  await expect(page.locator('.toasts')).toHaveText('Mentve.');
+  await expect(page.locator('.toast')).toHaveCount(0); // a moment later it is gone
   await page.goto('/#/rules');
   await page.goto('/#/profile?tab=look'); // the look's old tab
   await expect(main.getByLabel('Kérek e-mailt az eseményeimről')).not.toBeChecked();
   await main.getByLabel('Név').fill('Távozó Tomi');
   await main.getByRole('button', { name: 'Mentés' }).click();
-  await expect(main).toContainText('Mentve.');
+  await expect(page.locator('.toasts')).toHaveText('Mentve.');
   await expect(page.locator('header')).toContainText('Távozó Tomi');
 
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64');

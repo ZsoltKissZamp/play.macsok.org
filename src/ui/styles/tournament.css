@@ -1,19 +1,6 @@
 /* ---------- tournaments (from Sevent) ---------- */
-.chip {
-  border: 1px solid var(--line-strong); background: var(--field); border-radius: var(--radius-full); padding: var(--sp-2) var(--sp-3); cursor: pointer;
-  min-height: 40px; display: inline-flex; align-items: center; gap: var(--sp-2);
-}
-.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
-.chip .tag { font-size: var(--fs-2xs); color: var(--muted); }
-.chip:disabled { opacity: .5; cursor: not-allowed; }
-.people { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .table-group { display: grid; gap: var(--sp-2); }
 .table-group p { margin: 0; }
-.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-s); overflow: hidden; background: var(--field); }
-.seg button { border: 0; background: transparent; padding: var(--sp-2) var(--sp-3); cursor: pointer; min-height: 40px; }
-.seg button + button { border-left: 1px solid var(--line); }
-.seg button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-.seg button.on { background: var(--accent); color: var(--on-accent); }
 .badge-ok { background: var(--ok-soft); color: var(--ok); }
 .badge-warn { background: var(--warn-soft); color: var(--warn); }
 

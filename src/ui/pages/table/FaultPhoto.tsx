@@ -28,7 +28,7 @@ export function FaultPhoto({ photo, busy, onChange }: { photo: string | null; bu
           </button>
         </div>
       ) : (
-        <PhotoButton className="btn btn-sm self-start" label={t('fb_add_image')} busy={busy || act.busy} onFile={pick} />
+        <PhotoButton className="self-start" label={t('fb_add_image')} busy={busy || act.busy} onFile={pick} />
       )}
       <ErrorBox error={act.error} />
     </>

@@ -3,6 +3,7 @@ import { useT } from '../../i18n';
 import { canAddToHomeScreen, thisDevice } from '../../app/install';
 import { noticeSeen } from '../pages/info/Legal';
 import { Icon } from './Icon';
+import { Button } from './controls';
 
 const KEY = 'play_install_hint';
 
@@ -32,9 +33,9 @@ export function InstallHint() {
       <div className="row install-head">
         <img src="/apple-touch-icon.png" alt="" width="40" height="40" className="install-icon" />
         <strong>{t('install_title')}</strong>
-        <button type="button" className="btn btn-sm btn-ghost install-close" onClick={close} aria-label={t('close')}>
+        <Button type="button" kind="ghost" size="dense" className="install-close" onClick={close} aria-label={t('close')}>
           <Icon name="close" />
-        </button>
+        </Button>
       </div>
       <p className="muted small">{t('install_text')}</p>
       <ol className="install-steps">

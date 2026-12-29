@@ -1053,7 +1053,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fő lépések:** 1. tokenek; 2. fájlonkénti csere képernyőkép-összevetéssel; 3. új „nyers” érték kiszűrése.
 - **Megvalósítva:** a 11.2–11.3. fejezet tokenjei a `themes.css`-ben, a többi stílusfájl ezeket használja. Két tokennel több lett a tervnél: `--fs-2xs` (12 px: alsó sáv, számlálók, táblázatfej) és `--radius-xs` (4 px: sáv, cella). A betűméret `rem`-ben van, és az alap 16 px rögzítése megszűnt, így a böngészőben beállított nagyobb betű érvényesül. A TV-nézet, a poszter és a matrica a saját méreteivel maradt. Egységteszt szűri ki az új nyers értéket, E2E teszt nézi a 150%-os betűt telefonon.
 
-#### P2-2. Közös gomb, szegmens, kapcsoló, üres állapot, értesítés
+#### P2-2. Közös gomb, szegmens, kapcsoló, üres állapot, értesítés (kész)
 - **Probléma:** 33-nál több gombosztály-kombináció, ugyanaz a választás háromféle elemmel, két `.chip`.
 - **Érintett oldal / komponens:** minden oldal / új `Button`, `Segmented`, `Switch`, `EmptyState`, `Toast`
 - **Megoldás:** a 11.4–11.7. fejezet komponensei, fokozatos cserével.
@@ -1062,6 +1062,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P2-1
 - **Fájlok:** `src/ui/components/*`, `parts.css:102`, `tournament.css:2`
 - **Fő lépések:** 1. komponensek; 2. `.chip` egyesítése; 3. oldalankénti csere.
+- **Megvalósítva:** `Button`, `Segmented`, `Chip` és `Switch` a `components/controls.tsx`-ben, a stílusuk egyszer, a `base.css`-ben; `toast()` a `components/Toast.tsx`-ben; az üres állapot (`Empty`) a P2-9-cel készült el. Minden gomb és gombnak látszó link a `Button`-t használja. A végleges művelet piros keretes, telt piros csak a megerősítő ablakban van. Ami koppintásra ment, az kapcsoló; amit az űrlap gombja ment, vagy amit el kell fogadni, az jelölőnégyzet maradt. A „Mentve.” értesítés ott jelenik meg, ahol az oldal mentés után ugyanolyan marad: a profil és a helyszín beállításainál. Visszavonás az értesítésben nincs, mert ahhoz szerveroldali művelet kellene. Egységteszt őrzi, hogy ne kerüljön vissza külön megírt gomb.
 
 #### P2-3. Böngészőablakok kiváltása (kész)
 - **Probléma:** kb. 35 `confirm`, `prompt` és `alert` hívás.

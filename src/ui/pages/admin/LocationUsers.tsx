@@ -4,7 +4,7 @@ import type { LocationUserView } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
-import { Avatar, Card, ErrorBox } from '../../components';
+import { Button, Avatar, Card, ErrorBox } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
@@ -59,13 +59,13 @@ export function LocationUsers({ id }: { id: string }) {
             </div>
             {!u.locked &&
               (u.bannedHere ? (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => unban(u)}>
+                <Button size="dense" disabled={act.busy} onClick={() => unban(u)}>
                   {t('admin_unban')}
-                </button>
+                </Button>
               ) : (
-                <button className="btn btn-sm btn-danger-outline" disabled={act.busy} onClick={() => ban(u)}>
+                <Button kind="danger" size="dense" disabled={act.busy} onClick={() => ban(u)}>
                   {t('admin_ban')}
-                </button>
+                </Button>
               ))}
           </li>
         ))}

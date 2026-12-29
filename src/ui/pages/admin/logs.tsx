@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import type { EventView } from '../../../../shared/api';
 import { api, serverNow } from '../../../api';
 import { type Key, useT } from '../../../i18n';
-import { Card, ErrorBox, Gallery, Loading } from '../../components';
+import { Button, Card, ErrorBox, Gallery, Loading } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { dayStart, fmtDay, fmtDayShort, fmtTime, toDay } from '../../lib/format';
 import { usePoll } from '../../lib/hooks';
@@ -34,14 +34,14 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
     <Card>
       <div className="row between">
         <h2>{t('admin_log')}</h2>
-        <button type="button" className="btn btn-sm" onClick={() => log.reload()}>
+        <Button type="button" size="dense" onClick={() => log.reload()}>
           {t('refresh')}
-        </button>
+        </Button>
       </div>
       {/* On a phone the filters are behind a button that says what they are set to. */}
-      <button type="button" className="btn log-filter" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
+      <Button type="button" className="log-filter" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
         <b>{t('log_filter')}:</b> {[tables.find((x) => x.id === tableId)?.name ?? t('admin_log_all'), span].filter(Boolean).join(' · ')}
-      </button>
+      </Button>
       <div className={`form-row log-filters ${filtering ? 'on' : ''}`}>
         <label>
           {t('admin_log_table')}
@@ -72,9 +72,9 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
             {t('admin_log_empty')} <span className="muted">{t('admin_log_empty_text')}</span>
           </p>
           {narrow && (
-            <button
+            <Button
               type="button"
-              className="btn self-start"
+              className="self-start"
               onClick={() => {
                 setTableId('');
                 setFrom(week);
@@ -82,7 +82,7 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
               }}
             >
               {t('admin_log_week')}
-            </button>
+            </Button>
           )}
         </>
       )}
@@ -181,9 +181,9 @@ export function UserLog({ id, name }: { id: string; name: string }) {
         }}
       />
       {log.data && log.data.length >= limit && limit < USER_LOG_MAX && (
-        <button type="button" className="btn btn-sm" onClick={() => setLimit(Math.min(limit * 2, USER_LOG_MAX))}>
+        <Button type="button" size="dense" onClick={() => setLimit(Math.min(limit * 2, USER_LOG_MAX))}>
           {t('ev_archive_more')}
-        </button>
+        </Button>
       )}
     </section>
   );

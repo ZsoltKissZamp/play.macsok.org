@@ -1,13 +1,13 @@
 // The event on a TV or projector (/e/:id/tv): who plays where, who is next, how the tournaments
 // stand. Nothing to press: it follows the event by itself, whoever the browser is logged in as.
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import type { ScreenRes } from '../../../../shared/api';
 import { modeById } from '../../../../shared/engine/modes';
 import type { Tournament } from '../../../../shared/engine/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { Loading, Qr } from '../../components';
+import { Button, Loading, Qr } from '../../components';
 import { PageError } from '../../components/NotFound';
 import { fmtTime } from '../../lib/format';
 import { useNow, usePageTitle, usePoll } from '../../lib/hooks';
@@ -65,12 +65,12 @@ export function ScreenPage() {
       <header>
         <h1>{s.name}</h1>
         <span className="tv-controls">
-          <button type="button" className="btn btn-sm" onClick={() => void toggleFull()}>
+          <Button type="button" size="dense" onClick={() => void toggleFull()}>
             {t('tv_full')}
-          </button>
-          <Link className="btn btn-sm" to={`/e/${encodeURIComponent(id)}${invite ? `?i=${encodeURIComponent(invite)}` : ''}`}>
+          </Button>
+          <Button size="dense" to={`/e/${encodeURIComponent(id)}${invite ? `?i=${encodeURIComponent(invite)}` : ''}`}>
             {t('close')}
-          </Link>
+          </Button>
         </span>
         {res.error && <span className="tv-offline"><Icon name="warn" /> {t('err_network')}</span>}
         <span className="tv-clock">{fmtTime(t, now)}</span>

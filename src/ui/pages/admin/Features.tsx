@@ -2,7 +2,7 @@
 // (shared/location/features.ts).
 import { DESCRIBED, TAB_FEATURES, type Feature, type Features } from '../../../../shared/location/features';
 import { useT } from '../../../i18n';
-import { Card } from '../../components';
+import { Card, Switch } from '../../components';
 
 /** `tabs`: the labels of the tabs that can be hidden, by id (as the page names them). */
 export function FeaturesCard({
@@ -18,10 +18,9 @@ export function FeaturesCard({
 }) {
   const t = useT();
   const check = (f: Feature, label: string) => (
-    <label className="check">
-      <input name={`feat_${f}`} type="checkbox" checked={features[f]} disabled={busy} onChange={(e) => onChange({ [f]: e.target.checked })} />
-      <b>{label}</b>
-    </label>
+    <Switch name={`feat_${f}`} on={features[f]} disabled={busy} onChange={(on) => onChange({ [f]: on })}>
+      {label}
+    </Switch>
   );
   return (
     <>

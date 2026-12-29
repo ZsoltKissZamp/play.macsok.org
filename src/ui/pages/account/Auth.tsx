@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { Card, ErrorBox } from '../../components';
+import { Button, Card, ErrorBox } from '../../components';
 import { enterPath, type EnterState } from '../../components/Enter';
 import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { forgetReturn, insidePath, keepReturn, readReturn } from '../../../app/afterVerify';
@@ -24,7 +24,7 @@ function GoogleLogin({ next }: { next: string }) {
   return (
     <>
       {failed && <ErrorBox error="err_google" />}
-      <a className="btn btn-big btn-google" href={`/api/auth/google/start?next=${encodeURIComponent(next)}&lang=${t.lang}${src ? `&src=${encodeURIComponent(src)}` : ''}`}>
+      <Button size="big" className="google" href={`/api/auth/google/start?next=${encodeURIComponent(next)}&lang=${t.lang}${src ? `&src=${encodeURIComponent(src)}` : ''}`}>
         <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden>
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
@@ -32,7 +32,7 @@ function GoogleLogin({ next }: { next: string }) {
           <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
         </svg>
         {t('auth_google')}
-      </a>
+      </Button>
       {inAppBrowser() && <p className="muted small">{t('auth_google_in_app')}</p>}
       <div className="or">
         <span>{t('auth_or')}</span>
@@ -103,9 +103,9 @@ export function LoginPage() {
           <input name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <ErrorBox error={act.error} />
-        <button className="btn btn-primary btn-big" disabled={act.busy}>
+        <Button kind="primary" size="big" disabled={act.busy}>
           {t('auth_login')}
-        </button>
+        </Button>
       </form>
       <p>
         <Link className="link-line" to="/forgot">{t('auth_forgot')}</Link>
@@ -156,9 +156,9 @@ export function RegisterPage() {
         </label>
         <LegalChecks value={legal} onChange={setLegal} />
         <ErrorBox error={act.error} />
-        <button className="btn btn-primary btn-big" disabled={act.busy || !allChosen(legal)}>
+        <Button kind="primary" size="big" disabled={act.busy || !allChosen(legal)}>
           {t('auth_register')}
-        </button>
+        </Button>
       </form>
     </Card>
   );
@@ -189,9 +189,9 @@ export function ForgotPage() {
             <input autoComplete="email" name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <ErrorBox error={act.error} />
-          <button className="btn btn-primary" disabled={act.busy}>
+          <Button kind="primary" disabled={act.busy}>
             {t('auth_forgot_send')}
-          </button>
+          </Button>
         </form>
       )}
     </Card>
@@ -221,9 +221,9 @@ export function ResetPage() {
           <span className="hint">{t('auth_password_hint')}</span>
         </label>
         <ErrorBox error={act.error} />
-        <button className="btn btn-primary" disabled={act.busy}>
+        <Button kind="primary" disabled={act.busy}>
           {t('save')}
-        </button>
+        </Button>
       </form>
     </Card>
   );
@@ -251,9 +251,9 @@ export function VerifyPage() {
       </h1>
       <ErrorBox error={act.error} />
       {done && back && (
-        <Link className="btn btn-primary btn-big" to={back.path} onClick={forgetReturn}>
+        <Button kind="primary" size="big" to={back.path} onClick={forgetReturn}>
           {back.name ? t('verify_back', { name: back.name }) : t('verify_go_on')}
-        </Link>
+        </Button>
       )}
       <Link className="link-line" to="/?tab=locations">{t('nav_locations')}</Link>
     </Card>

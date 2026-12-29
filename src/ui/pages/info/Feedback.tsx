@@ -1,14 +1,14 @@
 // Feedback: a logged-in user writes what is wrong or what they would like, with screenshots if
 // they want; the admins read it on their own page.
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import type { AdminFeedbackView } from '../../../../shared/api';
 import { OPERATOR } from '../../../../shared/account/legal';
 import { FEEDBACK_KINDS, MAX_FEEDBACK_IMAGES, MAX_FEEDBACK_TEXT, type FeedbackKind } from '../../../../shared/types';
 import { ApiError, api } from '../../../api';
 import { useT, type Key } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
-import { Avatar, BackLink, Card, ErrorBox, Gallery, Loading, PhotoButton } from '../../components';
+import { Avatar, BackLink, Button, Card, ErrorBox, Gallery, Loading, PhotoButton, Segmented } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
 import { fmtDateTime } from '../../lib/format';
 import { type Poll, useAction, useMe, usePageTitle } from '../../lib/hooks';
@@ -37,9 +37,9 @@ export function FeedbackPage() {
       <Card className="narrow">
         <h1>{t('fb_title')}</h1>
         <p>{t('fb_login', { email: OPERATOR.email })}</p>
-        <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent('/feedback')}`}>
+        <Button kind="primary" to={`/login?next=${encodeURIComponent('/feedback')}`}>
           {t('nav_login')}
-        </Link>
+        </Button>
       </Card>
     );
 
@@ -50,8 +50,7 @@ export function FeedbackPage() {
         <div className="alert alert-ok">{t('fb_thanks')}</div>
         <div className="row">
           {from && <BackLink to={from} />}
-          <button
-            className="btn"
+          <Button
             onClick={() => {
               setText('');
               setImages([]);
@@ -59,7 +58,7 @@ export function FeedbackPage() {
             }}
           >
             {t('fb_another')}
-          </button>
+          </Button>
         </div>
       </Card>
     );
@@ -91,16 +90,10 @@ export function FeedbackPage() {
             send();
           }}
         >
-          <fieldset className="fb-kinds">
-            <legend>{t('fb_kind')}</legend>
-            <div className="chips">
-              {FEEDBACK_KINDS.map((k) => (
-                <button key={k} type="button" className={`chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>
-                  {t(kindKey(k))}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          <div className="fb-kinds">
+            <span aria-hidden>{t('fb_kind')}</span>
+            <Segmented className="self-start" label={t('fb_kind')} value={kind} onChange={setKind} options={FEEDBACK_KINDS.map((k) => [k, t(kindKey(k))] as const)} />
+          </div>
           <label>
             {t('fb_text')}
             <textarea autoComplete="off"
@@ -130,12 +123,12 @@ export function FeedbackPage() {
                 ))}
               </div>
             )}
-            {images.length < MAX_FEEDBACK_IMAGES && <PhotoButton className="btn btn-sm self-start" label={t('fb_add_image')} busy={act.busy} onFile={addImage} />}
+            {images.length < MAX_FEEDBACK_IMAGES && <PhotoButton className="self-start" label={t('fb_add_image')} busy={act.busy} onFile={addImage} />}
           </div>
           <ErrorBox error={act.error} params={act.params} />
-          <button className="btn btn-primary btn-big" type="submit" disabled={act.busy || len < 3}>
+          <Button kind="primary" size="big" type="submit" disabled={act.busy || len < 3}>
             {t('fb_send')}
-          </button>
+          </Button>
           <p className="muted small">{t('fb_privacy')}</p>
         </form>
       </Card>
@@ -191,21 +184,22 @@ export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
             {f.device && <p className="muted break">{f.device}</p>}
             <div className="row">
               {f.doneAt ? (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => change(() => api('PATCH', `/admin/feedback/${f.id}`, { done: false }))}>
+                <Button size="dense" disabled={act.busy} onClick={() => change(() => api('PATCH', `/admin/feedback/${f.id}`, { done: false }))}>
                   {t('admin_feedback_reopen')}
-                </button>
+                </Button>
               ) : (
-                <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => change(() => api('PATCH', `/admin/feedback/${f.id}`, { done: true }))}>
+                <Button kind="primary" size="dense" disabled={act.busy} onClick={() => change(() => api('PATCH', `/admin/feedback/${f.id}`, { done: true }))}>
                   <Icon name="check" /> {t('admin_feedback_done')}
-                </button>
+                </Button>
               )}
               {f.user && (
-                <a className="btn btn-sm btn-ghost" href={`mailto:${f.user.email}?subject=${encodeURIComponent('MACSOK Play – ' + t('admin_feedback'))}`}>
+                <Button kind="ghost" size="dense" href={`mailto:${f.user.email}?subject=${encodeURIComponent('MACSOK Play – ' + t('admin_feedback'))}`}>
                   {t('admin_feedback_reply')}
-                </a>
+                </Button>
               )}
-              <button
-                className="btn btn-sm btn-danger-text"
+              <Button
+                kind="danger"
+                size="dense"
                 disabled={act.busy}
                 onClick={() =>
                   ask({
@@ -217,7 +211,7 @@ export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
                 }
               >
                 {t('admin_feedback_delete')}
-              </button>
+              </Button>
             </div>
           </Card>
         ))

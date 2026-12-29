@@ -137,6 +137,7 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   // Renamed: the admins are to look at it.
   await main.locator('input[name=name]').fill('Klára Klubja');
   await main.locator('form', { has: owner.locator('input[name=name]') }).getByRole('button', { name: 'Mentés' }).click();
+  await expect(owner.locator('.toasts')).toHaveText('Mentve.');
   await expect(main.locator('h1')).toContainText('Klára Klubja');
   await admin.goto('/#/admin?tab=locations');
   await admin.locator('.card', { hasText: 'Változott hivatalos helyszínek (1)' }).getByRole('link', { name: 'Klára Klubja' }).click();

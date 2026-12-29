@@ -13,7 +13,7 @@ import { tabShown } from '../../../../shared/location/features';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
-import { BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../../components';
+import { Button, BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../../components';
 import { PageError } from '../../components/NotFound';
 import { fmtLength, fmtTime, lockKey } from '../../lib/format';
 import { useAction, useMe, usePageTitle, usePoll } from '../../lib/hooks';
@@ -134,16 +134,17 @@ export function LocationPage() {
                     </span>
                     <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at), length: fmtLength(t, i.minutes) })}</span>
                     {i.mine ? (
-                      <button
-                        className="btn btn-sm"
+                      <Button
+                        size="dense"
                         disabled={act.busy}
                         onClick={() => act.run(() => api<Res>('DELETE', `/locations/${id}/intents/${i.id}`)).then((r) => r && res.set(r))}
                       >
                         {t('loc_intent_remove')}
-                      </button>
+                      </Button>
                     ) : (
-                      <button
-                        className={`btn btn-sm ${i.joined ? '' : 'btn-primary'}`}
+                      <Button
+                        kind={i.joined ? undefined : 'primary'}
+                        size="dense"
                         disabled={act.busy}
                         aria-pressed={i.joined}
                         onClick={() =>
@@ -151,7 +152,7 @@ export function LocationPage() {
                         }
                       >
                         {i.joined ? t('loc_join_leave') : t('loc_join')}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {i.joiners.length > 0 && <p className="muted small">{t('loc_joiners', { names: i.joiners.join(', ') })}</p>}
@@ -205,9 +206,9 @@ export function LocationPage() {
           <Card>
             <h2>{t('bar_login_title')}</h2>
             <p>{t('bar_login_text')}</p>
-            <Link className="btn btn-primary self-start" to={`/login?next=${encodeURIComponent(`/l/${locKey(id)}`)}`}>
+            <Button kind="primary" className="self-start" to={`/login?next=${encodeURIComponent(`/l/${locKey(id)}`)}`}>
               {t('auth_login')}
-            </Link>
+            </Button>
           </Card>
         ))}
     </>
@@ -281,9 +282,9 @@ function IntentForm({ busy, onSend }: { busy: boolean; onSend: (at: number, minu
           </select>
         </label>
       </div>
-      <button className="btn btn-primary" disabled={busy || !time} onClick={submit}>
+      <Button kind="primary" disabled={busy || !time} onClick={submit}>
         {t('loc_intent_send')}
-      </button>
+      </Button>
     </Card>
   );
 }

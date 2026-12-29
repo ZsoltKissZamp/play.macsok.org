@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { Dialog } from './Dialog';
+import { Button } from './controls';
 
 interface Detector {
   detect(source: CanvasImageSource): Promise<Array<{ rawValue: string }>>;
@@ -104,9 +105,9 @@ export function Scanner({
       )}
       <canvas ref={canvas} hidden />
       {error && <div className="alert alert-danger">{t(error as never)}</div>}
-      <button className="btn" onClick={onClose}>
+      <Button onClick={onClose}>
         {t('close')}
-      </button>
+      </Button>
     </Dialog>
   );
 }
