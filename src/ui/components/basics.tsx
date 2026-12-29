@@ -1,5 +1,5 @@
 // The plain parts of every page: cards, errors, going back, steps.
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { Button } from './controls';
@@ -79,7 +79,35 @@ export function Empty({ title, text, children }: { title?: string; text?: string
   );
 }
 
+/** So long nothing is said: what comes sooner is only a flash. */
+const QUIET_MS = 300;
+// One after the other (the app, the page, its data) they are one wait: it began with the first, on
+// opening the app with index.html's own.
+let began = 0;
+let waiting = 0;
+let ended = Infinity;
+
+/** In place of what is on its way: its faint outline, cards on a page and lines in a card. */
 export function Loading() {
   const t = useT();
-  return <p className="muted loading">{t('loading')}</p>;
+  const [quiet] = useState(() => {
+    const now = performance.now();
+    if (!waiting && now - ended > 100) began = now;
+    return Math.max(0, QUIET_MS - (now - began));
+  });
+  useEffect(() => {
+    waiting++;
+    return () => {
+      waiting--;
+      ended = performance.now();
+    };
+  }, []);
+  return (
+    <div className="loading" style={{ animationDelay: `${quiet}ms` }}>
+      <span className="sr-only">{t('loading')}</span>
+      <i />
+      <i />
+      <i />
+    </div>
+  );
 }

@@ -1176,7 +1176,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fő lépések:** 1. összecsukás; 2. vissza link felülre; 3. saját `fieldset` stílus.
 - **Megvalósítva:** alapból csak a csocsó léptetője látszik, a többi sportág a „+ További sportágak” gombbal nyílik, a játékos saját helyszínénél és az admin űrlapján is. A „Vissza” felül van. Minden mezőcsoport közös, vékony keretet kapott a böngésző alapértelmezett kerete helyett.
 
-#### P3-3. Betöltési váz és finom visszajelzések
+#### P3-3. Betöltési váz és finom visszajelzések (kész)
 - **Probléma:** a betöltés szövege után ugrik a tartalom. **[Feltételezés:** a zavaró hatást lassú hálózaton kell mérni**]**
 - **Érintett oldal / komponens:** listák, asztal / `Loading`
 - **Megoldás:** váz 300 ms után, gombokon rámutatás és lenyomás.
@@ -1185,6 +1185,8 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P2-1
 - **Fájlok:** `components/basics.tsx`, `base.css`
 - **Fő lépések:** 1. mérés; 2. váz; 3. csökkentett mozgás.
+- **Mérés:** 10 oldal, 390 px, utánzott lassú (400 kbit/s, 400 ms) és gyors 3G (1,6 Mbit/s, 150 ms) hálózaton, tömörített fájlokkal. A feltételezés csak részben igaz: a tartalom alig ugrott, a lábléc igen (feljött a képernyő közepére, majd kiugrott). Az első megnyitáskor a program letöltéséig üres volt a lap.
+- **Megvalósítva:** a fejléc és a váz már az `index.html`-ben benne van, a `look.js` a témát is beállítja előtte: az első kép lassú hálózaton 5,0 helyett 1,4 mp-nél, gyors 3G-n 1,45 helyett 0,49 mp-nél látszik (a kész oldal ugyanakkor, mint eddig). A lábléc mindig az ablak vagy a tartalom alján van. A `Loading` 300 ms után halvány vázat mutat, és az egymás utáni várakozásokat egynek veszi. Az eseményoldalon a később érkező meccsdoboz nem tolja lejjebb a füleket (117 px volt), kivéve, ha a játékosok sorsolnak: annak a gombját az oldal előre nem ismeri. A gombok visszajelzése a P2-2-vel készült el.
 
 #### P3-4. A nem vizsgált részek átnézése
 - **Probléma:** a TV-nézetet, az iPhone-t és a képernyőolvasót ez az audit nem fedte le.

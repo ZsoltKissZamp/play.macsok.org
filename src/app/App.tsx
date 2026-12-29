@@ -45,7 +45,7 @@ export function App({ me }: { me: Promise<unknown> }) {
     <HashRouter>
       <AskProvider>
         <Header />
-        <main className="main">{ready ? <SafeGate /> : null}</main>
+        <main className="main">{ready ? <SafeGate /> : <Loading />}</main>
         <Footer />
         <FirstVisitNotice />
         <Toasts />

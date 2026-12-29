@@ -31,3 +31,10 @@ describe('looks', () => {
     expect(contrast(of('side-strong'), of('side'))).toBeGreaterThanOrEqual(3);
   });
 });
+
+it('the look before the app is here is the one the app keeps', () => {
+  const start = readFileSync('public/look.js', 'utf8');
+  const kept = readFileSync('src/app/theme.ts', 'utf8').match(/STORE_KEY = '(\w+)'/)![1];
+  expect(start).toContain(`localStorage.getItem('${kept}')`);
+  expect(readFileSync('index.html', 'utf8')).toContain('<script src="/look.js"></script>');
+});

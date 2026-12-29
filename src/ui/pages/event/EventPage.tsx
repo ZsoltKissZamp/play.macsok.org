@@ -288,8 +288,8 @@ export function EventPage() {
 
       <ErrorBox error={act.error} params={act.params} />
       {tid && (
-        <Suspense fallback={<MyMatch ev={ev} />}>
-          <MyMatchHere key={tid} eventId={ev.id} tid={tid} wait={<MyMatch ev={ev} />} />
+        <Suspense fallback={<MyMatch ev={ev} onChange={res.set} />}>
+          <MyMatchHere key={tid} eventId={ev.id} tid={tid} wait={<MyMatch ev={ev} onChange={res.set} />} />
         </Suspense>
       )}
       {signupOnTop && signup}

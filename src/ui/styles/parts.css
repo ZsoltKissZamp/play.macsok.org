@@ -62,10 +62,6 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .notice-box p { margin: 0; font-size: var(--fs-xs); line-height: 1.4; flex: 1 1 320px; }
 .notice-box > .row { justify-content: space-between; flex-wrap: nowrap; gap: var(--sp-4); flex: 1 1 auto; min-width: 0; }
 .notice-links { min-width: 0; gap: 0 var(--sp-3); font-size: var(--fs-xs); }
-/* At the bottom of the window on a short page too. */
-#root:has(> .notice) { display: flex; flex-direction: column; min-height: 100dvh; }
-#root:has(> .notice) > :is(.main, .foot) { width: 100%; }
-#root > .notice { margin-top: auto; }
 /* What the keyboard goes to is not left behind it. */
 :root:has(.notice) { scroll-padding-bottom: calc(150px + var(--nav, 0px)); }
 
