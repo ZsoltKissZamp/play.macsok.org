@@ -112,6 +112,23 @@ describe('at the same moment', () => {
     expect(events).toHaveLength(1);
     expect(new Set(started.map((r) => r.eventId))).toEqual(new Set(events));
   });
+
+  for (const [right, url, kind] of [['barOf', 'bar-users', 'role'], ['managerOf', 'managers', 'manager']] as const)
+    it(`${right}: a right taken at five locations, twice at each, is gone everywhere, and logged once for each`, async () => {
+      const s = setup();
+      const boss = await s.player('boss');
+      await s.player('anna');
+      const places: string[] = [];
+      for (let i = 0; i < 5; i++) places.push((await klub(boss, `Klub ${i}`)).id);
+      for (const id of places) await ok(boss('POST', `/api/admin/locations/${id}/${url}`, { email: 'anna@x.hu' }));
+      const anna = (await s.storage.getUserByEmail('anna@x.hu'))!;
+      expect(anna[right]).toHaveLength(5);
+      const logged = (await s.storage.events({ kinds: [kind] })).length;
+      await atOnce(10, (i) => ok(boss('DELETE', `/api/admin/locations/${places[i % 5]}/${url}/${anna.id}`)));
+      const after = (await s.storage.getUser(anna.id))!;
+      expect([after[right], after.role ?? 'user']).toEqual([undefined, 'user']);
+      expect(await s.storage.events({ kinds: [kind] })).toHaveLength(logged + 5);
+    });
 });
 
 /**
@@ -149,17 +166,6 @@ describe('at the same moment, known to be wrong', () => {
     const events = await Promise.all(two.map((e) => s.storage.getPlayEvent(e.id)));
     return { published: events.filter((e) => e!.status === 'published').length, holds: (await s.storage.getLocation(loc.id))!.eventHolds?.length };
   }, { published: 1, holds: 1 });
-
-  for (const [right, url] of [['barOf', 'bar-users'], ['managerOf', 'managers']] as const)
-    knownBug('DATA-004', `${right}: a right taken at two locations is gone at both`, async (s, boss, i) => {
-      const two = [await klub(boss, `Egy ${i}`), await klub(boss, `Kettő ${i}`)];
-      const email = `anna${i}@x.hu`;
-      await s.player(`anna${i}`);
-      for (const l of two) await ok(boss('POST', `/api/admin/locations/${l.id}/${url}`, { email }));
-      const { id } = (await s.storage.getUserByEmail(email))!;
-      await atOnce(2, (k) => ok(boss('DELETE', `/api/admin/locations/${two[k].id}/${url}/${id}`)));
-      return (await s.storage.getUser(id))![right]?.length ?? 0;
-    }, 0);
 
   knownBug('DATA-010', 'two own locations asked for: one is made', async (s, _boss, i) => {
     const p = await s.player(`anna${i}`);
