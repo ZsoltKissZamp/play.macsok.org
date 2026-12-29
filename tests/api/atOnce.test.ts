@@ -165,7 +165,8 @@ describe('at the same moment', () => {
       expect(told.filter((x) => x === 200).length).toBeLessThanOrEqual(1);
       expect((await bookings()).map((b) => b.status)).toEqual(told.map((x) => (x === 200 ? 'active' : 'pending')));
       // Taken back, it waits as it did: approved now, or refused if the other runs.
-      const again = await approve(boss, two[0].id, asked[0]);
+      const waits = told[0] === 200 ? 1 : 0;
+      const again = await approve(boss, two[waits].id, asked[waits]);
       expect(again.status).toBe(told.includes(200) ? 409 : 200);
       expect((await bookings()).filter((b) => b.status === 'active')).toHaveLength(1);
       expect(await s.storage.events({ kinds: ['approve'] })).toHaveLength(i + 1);
