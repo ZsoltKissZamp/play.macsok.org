@@ -21,13 +21,15 @@ function openRequest(doc: LocationDoc, bookingId: Id, now: number): Booking {
 
 /**
  * The bar approves a request (from its QR code, or with its four-digit code): the clock starts
- * now and the ball is out. The player is checked again (ban, balls not brought back).
+ * now and the ball is out. The player is checked again (ban, balls not brought back, and a booking
+ * that runs elsewhere: two asked for at the same moment both got through).
  */
 export function approve(doc: LocationDoc, bookingId: Id, user: User, activity: Activity, now: number, code?: string): Booking {
   const b = openRequest(doc, bookingId, now);
   if (code !== undefined && code !== b.confirmCode) fail('err_bad_confirm');
   checkTableOpen(doc, tableOf(doc, b.tableId), now);
   checkPlayer(user, activity, doc);
+  if (activity.booking && !activity.booking.pending) fail('err_booking_elsewhere', 409);
   checkBeforeEvent(doc, b.tableId, now + (b.minutes ?? 30) * MIN, now);
   b.status = 'active';
   b.approvedAt = now;
@@ -38,6 +40,12 @@ export function approve(doc: LocationDoc, bookingId: Id, user: User, activity: A
   delete b.confirmToken;
   delete b.confirmCode;
   return b;
+}
+
+/** Takes an approval back as if it had not been given: `asked`, the request as it was, waits again. */
+export function takeBackApproval(doc: LocationDoc, asked: Booking) {
+  const i = doc.bookings.findIndex((b) => b.id === asked.id && b.endedAt === undefined);
+  if (i >= 0) doc.bookings[i] = asked;
 }
 
 /** The bar turns a request down: the table is free again (or offered to the queue). */

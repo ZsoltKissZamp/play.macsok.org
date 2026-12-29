@@ -43,6 +43,22 @@ async function gameOn(s: Setup, boss: Req, i = 0) {
   return { loc, a, url: `/api/t/${qr}/game`, result: { sides: players.map((p) => [p.key]), score: [10, 3] } };
 }
 
+/**
+ * A player who asked for a table at two new locations at once, and got both. Whether two requests really
+ * miss each other depends on the machine, so the first booking is out of sight while the second is made.
+ */
+async function askedAtTwo(s: Setup, boss: Req, i: number) {
+  const two = [await klub(boss, `Egy ${i}`), await klub(boss, `Kettő ${i}`)];
+  const p = await s.player(`anna${i}`);
+  const first = await ok(book(p, two[0].tables[0].qrToken!));
+  const hidden = (await s.storage.updateLocation(two[0].id, (doc) => doc.bookings.splice(0)))!.result;
+  const second = await ok(book(p, two[1].tables[0].qrToken!));
+  await s.storage.updateLocation(two[0].id, (doc) => void doc.bookings.push(...hidden));
+  const asked = [first, second];
+  const bookings = async () => (await Promise.all(two.map((l) => s.storage.getLocation(l.id)))).flatMap((d) => d!.bookings);
+  return { two, asked, bookings };
+}
+
 describe('at the same moment', () => {
   it('eight ask for one table: one gets it, and the bar’s two approvals start one booking', async () => {
     const s = setup();
@@ -129,6 +145,33 @@ describe('at the same moment', () => {
     }
   });
 
+  it('a table asked for at two locations: the bar of the second is told why, and gives no ball', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    for (let i = 0; i < ROUNDS; i++) {
+      const { two, asked, bookings } = await askedAtTwo(s, boss, i);
+      await ok(approve(boss, two[0].id, asked[0]));
+      expect(await approve(boss, two[1].id, asked[1])).toMatchObject({ status: 409, json: { error: 'err_booking_elsewhere' } });
+      expect((await bookings()).map((b) => [b.status, b.ball])).toEqual([['active', 'out'], ['pending', 'none']]);
+    }
+  });
+
+  it('the two bars approve at once: never two bookings, and what a bar was told is so', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    for (let i = 0; i < ROUNDS; i++) {
+      const { two, asked, bookings } = await askedAtTwo(s, boss, i);
+      const told = (await atOnce(2, (k) => approve(boss, two[k].id, asked[k]))).map((r) => r.status);
+      expect(told.filter((x) => x === 200).length).toBeLessThanOrEqual(1);
+      expect((await bookings()).map((b) => b.status)).toEqual(told.map((x) => (x === 200 ? 'active' : 'pending')));
+      // Taken back, it waits as it did: approved now, or refused if the other runs.
+      const again = await approve(boss, two[0].id, asked[0]);
+      expect(again.status).toBe(told.includes(200) ? 409 : 200);
+      expect((await bookings()).filter((b) => b.status === 'active')).toHaveLength(1);
+      expect(await s.storage.events({ kinds: ['approve'] })).toHaveLength(i + 1);
+    }
+  });
+
   for (const [right, url, kind] of [['barOf', 'bar-users', 'role'], ['managerOf', 'managers', 'manager']] as const)
     it(`${right}: a right taken at five locations, twice at each, is gone everywhere, and logged once for each`, async () => {
       const s = setup();
@@ -164,16 +207,6 @@ function knownBug<R>(task: string, name: string, play: (s: Setup, boss: Req, i: 
 }
 
 describe('at the same moment, known to be wrong', () => {
-  // Whether the second is refused when it is asked for or when the bar approves it, is up to the fix.
-  knownBug('DATA-002', 'a table asked for at two locations: one booking runs', async (s, boss, i) => {
-    const two = [await klub(boss, `Egy ${i}`), await klub(boss, `Kettő ${i}`)];
-    const p = await s.player(`anna${i}`);
-    const asked = await atOnce(2, (k) => book(p, two[k].tables[0].qrToken!));
-    for (const k of [0, 1]) if (asked[k].status === 200) await approve(boss, two[k].id, asked[k].json);
-    const docs = await Promise.all(two.map((l) => s.storage.getLocation(l.id)));
-    return docs.flatMap((d) => d!.bookings).filter((b) => b.status === 'active').length;
-  }, 1);
-
   knownBug('DATA-010', 'two own locations asked for: one is made', async (s, _boss, i) => {
     const p = await s.player(`anna${i}`);
     const { id } = (await s.storage.getUserByEmail(`anna${i}@x.hu`))!;

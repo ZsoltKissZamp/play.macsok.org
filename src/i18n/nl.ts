@@ -269,6 +269,7 @@ export const nl: Record<BaseKey, string> = {
   err_table_busy: 'Iemand heeft de tafel intussen genomen.',
   err_table_offered: 'De tafel wordt nu aangeboden aan de speler in de rij.',
   err_has_booking: 'Je hebt al een lopende reservering.',
+  err_booking_elsewhere: 'De speler heeft al een lopende reservering op een andere locatie.',
   err_in_queue: 'Je staat in de rij op een andere locatie.',
   err_ball_overdue: 'Je hebt een bal of materiaal niet teruggebracht – breng het terug naar de bar.',
   err_not_yours: 'Dit is niet jouw reservering (of ze is afgelopen).',

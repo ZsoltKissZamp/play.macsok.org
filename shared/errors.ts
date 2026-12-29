@@ -21,6 +21,7 @@ export const ERR_KEYS = [
   'err_table_busy',
   'err_table_offered',
   'err_has_booking',
+  'err_booking_elsewhere',
   'err_in_queue',
   'err_ball_overdue',
   'err_not_yours',

@@ -269,6 +269,7 @@ export const hr: Record<BaseKey, string> = {
   err_table_busy: 'Netko je u međuvremenu uzeo stol.',
   err_table_offered: 'Stol je sada ponuđen igraču iz reda.',
   err_has_booking: 'Već imaš rezervaciju u tijeku.',
+  err_booking_elsewhere: 'Igrač već ima rezervaciju u tijeku na drugoj lokaciji.',
   err_in_queue: 'Čekaš u redu na drugoj lokaciji.',
   err_ball_overdue: 'Imaš lopticu ili opremu koja nije vraćena – vrati je na šank.',
   err_not_yours: 'Ovo nije tvoja rezervacija (ili je završila).',

@@ -269,6 +269,7 @@ export const sr: Record<BaseKey, string> = {
   err_table_busy: 'Neko je u međuvremenu uzeo sto.',
   err_table_offered: 'Sto je sada ponuđen igraču iz reda.',
   err_has_booking: 'Već imaš rezervaciju u toku.',
+  err_booking_elsewhere: 'Igrač već ima rezervaciju u toku na drugoj lokaciji.',
   err_in_queue: 'Čekaš u redu na drugoj lokaciji.',
   err_ball_overdue: 'Imaš lopticu ili opremu koja nije vraćena – vrati je na šank.',
   err_not_yours: 'Ovo nije tvoja rezervacija (ili se završila).',

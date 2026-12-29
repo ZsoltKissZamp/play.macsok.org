@@ -269,6 +269,7 @@ export const ro: Record<BaseKey, string> = {
   err_table_busy: 'Între timp altcineva a rezervat masa.',
   err_table_offered: 'Masa este acum oferită celui de la coadă.',
   err_has_booking: 'Ai deja o rezervare în curs.',
+  err_booking_elsewhere: 'Jucătorul are deja o rezervare în curs în altă locație.',
   err_in_queue: 'Ești la coadă la altă locație.',
   err_ball_overdue: 'Ai o minge sau un echipament nereturnat – du-l înapoi la bar.',
   err_not_yours: 'Nu este rezervarea ta (sau s-a terminat).',
