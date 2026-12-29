@@ -1,5 +1,5 @@
-# Is the live site up? GitHub mails when it is not. The call also wakes the server, which then does its
-# hourly round (reminders, clearing up).
+# Is the live site up, with its database (503 without)? GitHub mails when it is not. The call also wakes
+# the server, which then does its hourly round (reminders, clearing up).
 name: Health
 
 on:

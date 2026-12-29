@@ -48,6 +48,7 @@ for (const f of files)
     return sha(Buffer.from(await r.arrayBuffer())) === sha(readFileSync(join(root, f))) ? '' : 'not the same file';
   });
 const status = (path, want, init) => check(path, async () => ((s) => (s === want ? '' : `${s}, not ${want}`))((await get(path, init)).status));
+await check('/api/health', async () => ((r) => (r.ok ? '' : `${r.status}, the database does not answer`))(await get('/api/health')));
 await status('/', 200);
 await status('/api/me', 200);
 await status('/api/locations', 200);
@@ -55,5 +56,5 @@ await status('/api/cron', 404);
 for (const p of ['users', 'signups', 'locations', 'feedback']) await status(`/api/admin/${p}`, 401);
 
 for (const p of problems) console.error(`live: ${p}`);
-console.log(`live: ${files.length} files and 8 addresses looked at, ${problems.length} wrong`);
+console.log(`live: ${files.length} files and 9 addresses looked at, ${problems.length} wrong`);
 process.exit(problems.length ? 1 : 0);
