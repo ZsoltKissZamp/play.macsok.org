@@ -39,6 +39,7 @@ paths:
 - Változtató kérésnek JSON törzse van (`{}` is jó): ez véd a más oldalról küldött űrlapoktól. Kivételt ne vegyél fel.
 - A `middleware.ts` sorrendje számít (méretkorlát, fejlécek, ETag, tömörítés, esedékes teendők).
 - Külső szolgáltatás hibája (levél, push, Google) nem buktathatja el a műveletet: `mailQuietly`, illetve naplózás `play: ` kezdetű üzenettel.
+- Levelet a válasz után küldj (`mailLater`, `mailAdmins`), hogy a lassú levelezés ne tartsa fel a kérést. Csak a megerősítő levelet várjuk meg.
 - Időt a `now()` ad, ne `Date.now()`: a tesztek saját órát használnak.
 - A listák dokumentumai közösek és fagyasztottak. Aki módosítaná, `structuredClone`-t készít.
 - Ugyanazt egy kérésen belül egyszer olvasd be. Új olvasás a gyakori lekérésekben (`/api/me`, `/api/t/:qr`, `/api/bar/:id`…) elbuktatja a `tests/api/queries.test.ts` tesztet; a számot csak indokolt esetben emeld.

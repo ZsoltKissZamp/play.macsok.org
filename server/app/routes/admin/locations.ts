@@ -32,7 +32,7 @@ import type { Ctx } from '../../context';
 
 export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   const {
-    cfg, storage, mailQuietly, mailAdmins, now, roleOf, isAdmin, log, needActive, loadDoc, update, needAdmin, needLocalAdmin,
+    cfg, storage, mailLater, mailAdmins, now, roleOf, isAdmin, log, needActive, loadDoc, update, needAdmin, needLocalAdmin,
     recheckHours, timeZone, names, adminRes, visitorsOf, adminChange,
   } = ctx;
 
@@ -264,7 +264,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const { doc } = await update(doc0.id, (d) => O.requestOfficial(d, by.id, note, now()));
     await log({ kind: 'location_request', locationId: doc.id, by: by.id, data: note ? { note } : undefined });
     const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/admin?tab=locations`);
-    await mailAdmins({ replyTo: by.email, ...m });
+    mailAdmins({ replyTo: by.email, ...m });
     return c.json(await adminRes(doc, by));
   });
 
@@ -284,7 +284,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const owner = doc.createdBy ? await storage.getUser(doc.createdBy) : null;
     if (owner && wantsMail(owner)) {
       const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/l/${doc.slug ?? doc.id}?tab=details` });
-      await mailQuietly({ to: owner.email, ...m });
+      mailLater([{ to: owner.email, ...m }]);
     }
     return c.json(await adminRes(doc, admin));
   });

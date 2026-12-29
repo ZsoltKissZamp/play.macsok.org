@@ -2,6 +2,7 @@
 // written to the server's log, and nothing is a 500.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pushService } from '../helpers/push';
+import { aUser } from '../helpers/docs';
 import { requestOf } from './endpoints';
 import { T, world } from './world';
 
@@ -42,6 +43,54 @@ describe('the mail server is away', () => {
     w.failing.mail = false;
     expect((await cron()).reminded).toBe(0);
   });
+});
+
+describe('the mail server is slow', () => {
+  /** Mails that arrive when the test lets them. */
+  function slowMailer() {
+    const under: Array<{ to: string; arrive: () => void }> = [];
+    const mailer = (m: { to: string }) => new Promise<void>((arrive) => void under.push({ to: m.to, arrive }));
+    return { under, mailer };
+  }
+
+  it('fifty people are told of a cancelled event: the organizer does not wait, and they go a few at a time', async () => {
+    const { under, mailer } = slowMailer();
+    const w = await world('manager', { mailer });
+    const people = Array.from({ length: 50 }, (_, i) => aUser(`p${i}`));
+    for (const u of people) await w.storage.createUser(u);
+    const participants = people.map((u) => ({ userId: u.id, name: u.name, status: 'registered' as const, at: T }));
+    await w.storage.updatePlayEvent('ahead', (ev) => void (ev.participants = participants));
+
+    expect((await w.as('manager', 'POST', '/api/events/ahead/delete', {})).status).toBe(200);
+    expect(under).toHaveLength(3);
+    // Each that arrives makes room for the next, until all have gone, once each.
+    const sent: string[] = [];
+    while (under.length) {
+      expect(under.length).toBeLessThanOrEqual(3);
+      const { to, arrive } = under.shift()!;
+      sent.push(to);
+      arrive();
+      await new Promise((r) => setImmediate(r));
+    }
+    expect(sent.sort()).toEqual(people.map((u) => u.email).sort());
+  });
+
+  it('a forgotten password: answered at once, so the time does not tell that there is such an account', async () => {
+    const { under, mailer } = slowMailer();
+    const w = await world('guest', { mailer });
+    const { email } = (await w.storage.getUser('mate'))!;
+    expect((await w.as('guest', 'POST', '/api/auth/forgot', { email })).status).toBe(200);
+    expect(under.map((m) => m.to)).toEqual([email]);
+  });
+
+  for (const name of ['POST /api/feedback', 'POST /api/admin/locations/:id/official-request', 'POST /api/admin/locations/:id/official', 'POST /api/table-types'])
+    it(`${name}: does not wait for the mail`, async () => {
+      const { under, mailer } = slowMailer();
+      const w = await world('manager', { mailer });
+      const { method, path, body } = await requestOf(name, w);
+      expect((await w.as(name.endsWith('/official') ? 'admin' : 'manager', method, path, body)).status).toBe(200);
+      expect(under).toHaveLength(1);
+    });
 });
 
 it('the push services are away: the device stays, the bar is not held up', async () => {
