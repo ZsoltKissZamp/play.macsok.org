@@ -305,6 +305,9 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 - Szervezhet: admin bárhol, pultos a saját helyszínén.
 - Nyílt jelentkezés azonnali, létszám felett várólista; lemondáskor a várólista első tagja automatikusan bekerül. Pár opcionálisan jelölhető, kölcsönös megerősítéssel; pár nélkül a verseny sorsol.
 - Meghívás csak regisztrált felhasználóknak (kereső, e-mail, meghívólink és meghívó-QR).
+  2026-12-29: a kereső névrészletre vagy a teljes e-mail-címre ad találatot. A cím egy részletére
+  nem, mert abból betűnként ki lehetne olvasni mások címét. Piszkozatnál nem keres, és
+  felhasználónként 10 perc alatt 300 keresés után várni kell.
 - Az esemény asztalai az előkészítés kezdetétől a végéig „Zárolt – Rendezvény”; foglalás csak akkor jöhet létre (és hosszabbítás csak addig), ha előtte véget ér. Számolt állapot, cron nélkül.
 - Nem publikus helyszín rejtve marad; a meghívottak csak az eseményt látják.
 
@@ -778,3 +781,10 @@ A 69 böngészős teszt egymás után kb. 7 perc, ezért a CI-ben párhuzamosan 
 3. 22.1 – kész.
 4. 23. 2. és 3. köre – kész.
 5. 22.2 – kész; 23. 4. és 5. köre – kész.
+
+## 24. Döntések (2026-12-29)
+
+- **A nyilvános tornák neveinek belépés nélkül is látszaniuk kell** a versenyoldalon és a kivetítőn. A működés ma is ilyen; az adatvédelmi tájékoztató szövegét kell hozzá igazítani. Teendő: PRIV-001.
+- **Az esemény kezdetével a futó foglalás lejár, az asztal az eseményé.** A kezdet itt az asztal lefoglalásának kezdete, az előkészítési idővel együtt, ahogy az új foglalásoknál ma is. Még nincs megvalósítva. Teendő: DATA-007.
+
+A teendők leírása: [docs/app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md](docs/app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md).

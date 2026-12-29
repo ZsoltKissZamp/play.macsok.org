@@ -417,7 +417,7 @@ export const nl: Record<BaseKey, string> = {
   ev_decline_confirm: 'De uitnodiging afslaan?',
   ev_invite: 'Uitnodigen',
   ev_invite_search: 'Zoek een geregistreerde speler',
-  ev_invite_search_ph: 'naam of e-mail',
+  ev_invite_search_ph: 'naam of volledig e-mailadres',
   ev_invite_btn: 'Uitnodigen',
   ev_invite_emails: 'Uitnodigen per e-mail (gescheiden door komma’s)',
   ev_invite_send: 'Uitnodigingen versturen',

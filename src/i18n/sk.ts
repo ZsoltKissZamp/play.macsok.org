@@ -417,7 +417,7 @@ export const sk: Record<BaseKey, string> = {
   ev_decline_confirm: 'Odmietnuť pozvánku?',
   ev_invite: 'Pozvať',
   ev_invite_search: 'Nájsť registrovaného hráča',
-  ev_invite_search_ph: 'meno alebo e-mail',
+  ev_invite_search_ph: 'meno alebo celý e-mail',
   ev_invite_btn: 'Pozvať',
   ev_invite_emails: 'Pozvať e-mailom (oddelené čiarkami)',
   ev_invite_send: 'Poslať pozvánky',

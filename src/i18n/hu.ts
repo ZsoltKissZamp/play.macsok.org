@@ -431,7 +431,7 @@ export const hu = {
   ev_decline_confirm: 'Biztosan visszautasítod a meghívást?',
   ev_invite: 'Meghívás',
   ev_invite_search: 'Regisztrált játékos keresése',
-  ev_invite_search_ph: 'név vagy e-mail',
+  ev_invite_search_ph: 'név vagy teljes e-mail-cím',
   ev_invite_btn: 'Meghívom',
   ev_invite_emails: 'Meghívás e-mail-címmel (vesszővel elválasztva)',
   ev_invite_send: 'Meghívók küldése',

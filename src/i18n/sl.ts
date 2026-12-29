@@ -417,7 +417,7 @@ export const sl: Record<BaseKey, string> = {
   ev_decline_confirm: 'Želiš zavrniti vabilo?',
   ev_invite: 'Vabljenje',
   ev_invite_search: 'Poišči registriranega igralca',
-  ev_invite_search_ph: 'ime ali e-naslov',
+  ev_invite_search_ph: 'ime ali celoten e-naslov',
   ev_invite_btn: 'Povabi',
   ev_invite_emails: 'Povabi po e-pošti (ločeno z vejico)',
   ev_invite_send: 'Pošlji vabila',

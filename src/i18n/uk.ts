@@ -417,7 +417,7 @@ export const uk: Record<BaseKey, string> = {
   ev_decline_confirm: 'Відхилити запрошення?',
   ev_invite: 'Запросити',
   ev_invite_search: 'Знайти зареєстрованого гравця',
-  ev_invite_search_ph: 'ім’я або ел. пошта',
+  ev_invite_search_ph: 'ім’я або повна ел. пошта',
   ev_invite_btn: 'Запросити',
   ev_invite_emails: 'Запросити ел. поштою (через кому)',
   ev_invite_send: 'Надіслати запрошення',

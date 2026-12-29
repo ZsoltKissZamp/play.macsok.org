@@ -43,8 +43,10 @@ export interface Storage {
   updateUser(id: Id, fn: (u: User) => User): Promise<User | null>;
   /** Removes the account for good (the user asked; their traces elsewhere are anonymised first). */
   deleteUser(id: Id): Promise<void>;
-  /** Newest first; `q` matches name or email. */
+  /** For the admins. Newest first; `q` matches name or email. */
   listUsers(q?: string, limit?: number): Promise<User[]>;
+  /** For anyone else who searches: by name only, as a match on a part of an email gives the email away. Newest first. */
+  usersByName(q: string, limit: number): Promise<User[]>;
 
   /** Read only, as the events' list: the documents may be shared between requests (frozen). */
   listLocations(): Promise<LocationDoc[]>;

@@ -274,7 +274,7 @@ export function WalkInBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: P
           ))}
         </ul>
       )}
-      <ErrorBox error={act.error} />
+      <ErrorBox error={act.error ?? found.error} />
     </Card>
   );
 }
@@ -340,7 +340,7 @@ export function InviteBox({ ev, onChange }: { ev: PlayEventView; onChange: (r: P
           {result.notFound.length > 0 && <div>{t('ev_invite_not_found', { emails: result.notFound.join(', ') })}</div>}
         </div>
       )}
-      <ErrorBox error={act.error} />
+      <ErrorBox error={act.error ?? found.error} />
 
       <h3>{t('ev_invite_link')}</h3>
       <p className="muted small">{t('ev_invite_link_hint')}</p>

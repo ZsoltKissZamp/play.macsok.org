@@ -417,7 +417,7 @@ export const sr: Record<BaseKey, string> = {
   ev_decline_confirm: 'Odbiti pozivnicu?',
   ev_invite: 'Pozivanje',
   ev_invite_search: 'Pronađi registrovanog igrača',
-  ev_invite_search_ph: 'ime ili e-pošta',
+  ev_invite_search_ph: 'ime ili cela e-pošta',
   ev_invite_btn: 'Pozovi',
   ev_invite_emails: 'Pozovi e-poštom (odvojeno zarezom)',
   ev_invite_send: 'Pošalji pozivnice',
