@@ -374,6 +374,7 @@ export const hu = {
   ev_full: 'Betelt – a várólistára még felkerülhetsz, és ha valaki visszalép, automatikusan bekerülsz.',
   ev_join: 'Jelentkezem',
   ev_join_waitlist: 'Feliratkozom a várólistára',
+  ev_public_names: 'A versenyeken a neved és az eredményeid az esemény végéig belépés nélkül is látszanak.',
   ev_leave: 'Visszalépek',
   ev_leave_confirm: 'Biztosan visszalépsz? A helyed a várólistán következőé lesz.',
   ev_manage: 'Szervezés',

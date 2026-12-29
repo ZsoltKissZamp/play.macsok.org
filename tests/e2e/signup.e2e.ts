@@ -22,11 +22,15 @@ test('signing up is on top, stays in reach when scrolled away; the event passed 
   const guest = await as('guest');
   await guest.goto(`/#/e/${id}`);
   await expect(guest.getByRole('link', { name: 'Új vagyok, regisztrálok' })).toBeInViewport();
+  // Said before signing up: the names in its tournaments are public.
+  const open = 'A versenyeken a neved és az eredményeid az esemény végéig belépés nélkül is látszanak.';
+  await expect(guest.locator('main')).toContainText(open);
   const player = await as('jatekos');
   await player.goto(`/#/e/${id}`);
   const join = player.getByRole('button', { name: 'Jelentkezem' });
   await expect(join).toBeInViewport();
   await expect(join).toHaveCount(1);
+  await expect(player.locator('main')).toContainText(open);
   await player.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(player.locator('.in-reach')).toBeVisible();
   await player.locator('.in-reach').getByRole('button', { name: 'Jelentkezem' }).click();
@@ -118,6 +122,7 @@ test('by invitation only: found by name, by email, or with the link', async ({ a
   const yes = await as('jatekos');
   await yes.goto(`/#/e/${id}`);
   await expect(yes.locator('main')).toContainText('Meghívtak erre az eseményre');
+  await expect(yes.locator('main')).not.toContainText('belépés nélkül is látszanak');
   await yes.getByRole('button', { name: 'Elfogadom, jövök' }).click();
   await expect(yes.locator('main')).toContainText('Jelentkeztél – várunk!');
 

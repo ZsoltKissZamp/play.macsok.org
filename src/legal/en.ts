@@ -62,7 +62,9 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
         {
           h: '8. Events and tournaments',
           ul: [
-            'The names of those who sign up for an event are seen by the other participants and the organiser; tournament results and placings are visible to the participants and signed-in users.',
+            'The names of those who sign up for an event are seen by signed-in users.',
+            'In the tournaments of public events the players’ names, the matches, results and placings are visible to anyone until the end of the event, without signing in too, for example on the tournament’s page and on the screen at the venue; after the event only to signed-in users.',
+            'At an event by invitation all this is seen only by the participants, those invited, the organisers and those who have the invitation link.',
             'Match results are entered by the players as the event is set up (confirmed by both sides, or one entry is enough); in a dispute the organiser decides.',
           ],
         },
@@ -133,6 +135,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
           ul: [
             'The bar sees your name and profile picture when approving your booking.',
             'Signed-in players see your name in planned arrivals, among event participants and in tournaments.',
+            'If you play in a tournament of a public event, anyone can see your name, matches, results and placing until the end of the event, without signing in too.',
             'Your stats are seen only by you. If you ask to be on the venues’ rankings, logged-in players see your name, profile picture, and the number of your matches and wins there, at the venues that have a ranking, and the same added up over these venues on the home page.',
             'Your feedback is seen only by the operator’s admins.',
             'Venue admins and the operator’s admins see the log of their own venue; a venue admin also sees the names and profile pictures (not the email addresses) of those who have been there, so they can bar them from the venue. The operator’s admins can also view a single user’s log, across all venues.',

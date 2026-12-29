@@ -90,8 +90,9 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
 
   async function tournamentRes(x: Parameters<typeof current>[0], tid: Id, u: User | null): Promise<TournamentRes> {
     const { ev, doc } = await current(x);
+    const tn = E.tournamentOf(ev, tid);
     return {
-      tournament: E.tournamentOf(ev, tid),
+      tournament: u ? tn : E.withoutUserIds(tn),
       event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status, cup: C.cupView(ev, doc, now()) },
       // A booking's tournament has the booked table only.
       tables: doc.tables.map((t) => ({
@@ -139,7 +140,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
       open: ev.access === 'open' && doc.public && ev.status === 'published',
       now: q?.now.map(row) ?? [],
       next: q?.next.map(row) ?? [],
-      tournaments: running.length ? running : all,
+      tournaments: (running.length ? running : all).map(E.withoutUserIds),
       podiums: running.length ? {} : Object.fromEntries(all.map((t) => [t.id, E.podiumOf(t)])),
       tables: doc.tables.map((t) => ({ id: t.id, name: t.name })),
       version: ev.updatedAt,

@@ -360,6 +360,7 @@ export const nl: Record<BaseKey, string> = {
   ev_full: 'Vol – je kunt op de wachtlijst en schuift automatisch door als iemand afhaakt.',
   ev_join: 'Meld me aan',
   ev_join_waitlist: 'Op de wachtlijst',
+  ev_public_names: 'Bij de toernooien zijn je naam en je resultaten tot het einde van het evenement ook zonder inloggen te zien.',
   ev_leave: 'Afmelden',
   ev_leave_confirm: 'Afmelden voor het evenement? Je plek gaat naar de volgende op de wachtlijst.',
   ev_manage: 'Organiseren',

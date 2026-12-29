@@ -360,6 +360,7 @@ export const sk: Record<BaseKey, string> = {
   ev_full: 'Plno – môžeš sa zapísať na čakaciu listinu a automaticky postúpiť, keď niekto odstúpi.',
   ev_join: 'Prihlás ma',
   ev_join_waitlist: 'Na čakaciu listinu',
+  ev_public_names: 'V turnajoch sú tvoje meno a výsledky do konca podujatia viditeľné aj bez prihlásenia.',
   ev_leave: 'Odhlásiť sa',
   ev_leave_confirm: 'Odhlásiť sa z podujatia? Tvoje miesto prejde na ďalšieho z čakacej listiny.',
   ev_manage: 'Organizovať',

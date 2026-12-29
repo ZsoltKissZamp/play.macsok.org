@@ -139,6 +139,9 @@ export function podiumOf(t: Tournament): Placing[] {
   return rows.filter((r) => r.place <= 3).sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
 }
 
+/** For who is not logged in: the names are public, the users' ids behind them are not. */
+export const withoutUserIds = (t: Tournament): Tournament => ({ ...t, participants: t.participants.map((p) => ({ ...p, playerIds: p.playerIds.map(() => '') })) });
+
 export const tournamentSummary = (t: Tournament): TournamentSummary => ({
   id: t.id,
   name: t.name,

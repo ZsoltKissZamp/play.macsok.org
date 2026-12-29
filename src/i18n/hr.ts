@@ -360,6 +360,7 @@ export const hr: Record<BaseKey, string> = {
   ev_full: 'Puno – možeš na listu čekanja i automatski ulaziš ako netko odustane.',
   ev_join: 'Prijavi me',
   ev_join_waitlist: 'Na listu čekanja',
+  ev_public_names: 'Na turnirima se tvoje ime i rezultati do kraja događaja vide i bez prijave.',
   ev_leave: 'Odjavi me',
   ev_leave_confirm: 'Odjaviti se s događaja? Tvoje mjesto dobiva sljedeći s liste čekanja.',
   ev_manage: 'Organizacija',
