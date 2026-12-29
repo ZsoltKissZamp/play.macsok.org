@@ -80,7 +80,9 @@ export function middleware(app: Hono, ctx: Ctx) {
   });
 
   app.use('/api/*', async (c, next) => {
-    await catchUp();
+    const caughtUp = catchUp();
+    // The health check does not wait for it: without the database it would not answer in time.
+    if (c.req.path !== '/api/health') await caughtUp;
     await next();
     // After the change this request made (the bar ended a booking: the next one's turn).
     void pushDue(c.req.method !== 'GET');

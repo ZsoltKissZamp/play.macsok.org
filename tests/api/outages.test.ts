@@ -85,6 +85,46 @@ describe('Google', () => {
   });
 });
 
+describe('the health check', () => {
+  const ask = async (w: Awaited<ReturnType<typeof world>>) => {
+    const r = await w.as('guest', 'GET', '/api/health');
+    return [r.status, r.text];
+  };
+
+  it('the database refuses: 503 with the release and no details; well again in a few seconds', async () => {
+    const w = await world('guest', { version: 'abc1234' });
+    const { ping } = w.storage;
+    w.storage.ping = () => Promise.reject(new Error('ER_SECRET at 10.0.0.5'));
+    expect(await ask(w)).toEqual([503, '{"ok":false,"version":"abc1234"}']);
+    expect(said()).toContain('ER_SECRET');
+    w.storage.ping = ping;
+    w.tick(5000);
+    expect(await ask(w)).toEqual([200, '{"ok":true,"version":"abc1234"}']);
+  });
+
+  it('the database does not answer at all, not even to what is due before a request: 503 in time', async () => {
+    const w = await world('guest');
+    const never = () => new Promise<never>(() => undefined);
+    w.storage.ping = never;
+    w.storage.listLocations = never;
+    const asked = Date.now();
+    expect(await ask(w)).toEqual([503, '{"ok":false}']);
+    expect(Date.now() - asked).toBeLessThan(3000);
+  });
+
+  it('asked often, the database is asked once in five seconds', async () => {
+    const w = await world('guest');
+    const ping = vi.spyOn(w.storage, 'ping');
+    await Promise.all(Array.from({ length: 10 }, () => ask(w)));
+    w.tick(4999);
+    await ask(w);
+    expect(ping).toHaveBeenCalledTimes(1);
+    w.tick(1);
+    await ask(w);
+    expect(ping).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('the storage fails', () => {
   it('a message, and nothing of what went wrong', async () => {
     const w = await world('player');

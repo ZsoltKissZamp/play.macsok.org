@@ -31,6 +31,8 @@ export interface StoredImage {
 }
 
 export interface Storage {
+  /** Resolves if the storage answers, rejects if it does not. */
+  ping(): Promise<void>;
   /** False if the email is taken. */
   createUser(u: User): Promise<boolean>;
   getUser(id: Id): Promise<User | null>;

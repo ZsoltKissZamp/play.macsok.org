@@ -9,6 +9,10 @@ const ids = (list: Array<{ id: string }>) => list.map((x) => x.id);
 
 export function storageContract(name: string, make: () => Promise<Storage>) {
   describe(`storage: ${name}`, () => {
+    it('answers when asked whether it is there', async () => {
+      await expect((await make()).ping()).resolves.toBeUndefined();
+    });
+
     it('users: kept whole, found by id, email and Google account', async () => {
       const s = await make();
       const u = aUser('anna', { email: 'Anna.Kiss@X.hu', name: 'Őrült Űr 🏓 "\\\'%_', googleSub: 'g1', managerOf: ['l1'], lang: 'uk' });

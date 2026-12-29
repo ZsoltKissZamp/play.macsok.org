@@ -79,6 +79,7 @@ export function memoryStorage(file?: string): Storage {
   };
 
   return {
+    ping: async () => undefined,
     createUser: (u) =>
       serial(() => {
         if ([...users.values()].some((x) => norm(x.email) === norm(u.email))) return false;

@@ -161,6 +161,9 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
   };
 
   return {
+    async ping() {
+      await pool.query({ sql: 'SELECT 1', timeout: 2000 });
+    },
     async createUser(u) {
       try {
         await pool.query('INSERT INTO play_users (id, email, name, created_at, data, google_sub) VALUES (?, ?, ?, ?, ?, ?)', [

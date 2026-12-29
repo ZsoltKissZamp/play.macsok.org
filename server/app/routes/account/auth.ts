@@ -13,9 +13,13 @@ import { body, EMAIL_RE, GOOGLE_COOKIE, isStr, MIN, SESSION_COOKIE } from '../..
 import type { Ctx } from '../../context';
 
 export function authRoutes(app: Hono, ctx: Ctx) {
-  const { cfg, storage, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail } = ctx;
+  const { cfg, storage, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
 
-  app.get('/api/health', (c) => c.json({ ok: true, ...(cfg.version ? { version: cfg.version } : {}) }));
+  /** Can the site be used? 503 without the database; the release that runs is told either way. */
+  app.get('/api/health', async (c) => {
+    const ok = await databaseUp();
+    return c.json({ ok, ...(cfg.version ? { version: cfg.version } : {}) }, ok ? 200 : 503);
+  });
 
   /** Where a new user came from (PLAN.md 17): the client's token, with its ids looked up. */
   async function signupSource(x: unknown): Promise<User['source']> {
