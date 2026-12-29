@@ -33,6 +33,8 @@ it('the rules of a match in a line', () => {
   const sum = (s: Partial<MatchSettings>, sport: Sport = 'foosball') => settingsSummary(t, { ...rules, ...s }, sport);
   expect(sum({})).toBe(t('tn_sum_goals', { n: 10 }));
   expect(sum({ winBy: 2, winningSets: 3, allowDraw: true }).split(', ')).toHaveLength(4);
+  expect(sum({ winBy: 2, winByIn: 'last', winningSets: 2 })).toContain(t('tn_sum_by_two_last'));
+  expect(sum({ winBy: 2, winByIn: 'last' })).toContain(t('tn_sum_by_two'));
   expect(sum({ scoring: 'quick', winBy: 2, winningSets: 3 })).toBe(t('tn_sum_quick'));
 });
 

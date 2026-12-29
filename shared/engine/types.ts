@@ -28,6 +28,8 @@ export interface MatchSettings {
   winningSets: number;
   /** A set is won only this far ahead (table tennis: 11:9, 12:10). 1 or missing: one is enough, and any score is taken. */
   winBy?: 1 | 2;
+  /** With winBy 2: only the deciding set (the last one there can be) is won two ahead, the others as without it. */
+  winByIn?: 'last';
   allowDraw: boolean;
   pointsWin: number;
   pointsDraw: number;

@@ -37,11 +37,12 @@ export function SettingsForm({
       </select>
     </div>
   );
-  const byTwo = value.scoring === 'goals' && unit !== 'games' && unit !== 'legs';
+  const canByTwo = value.scoring === 'goals' && unit !== 'games' && unit !== 'legs';
+  const byTwo = value.winBy !== 2 ? 'no' : value.winByIn === 'last' && value.winningSets > 1 ? 'last' : 'all';
   // Rarely changed: folded, unless one of them is not as usual already.
   const [open] = useState(() => {
     const usual = settingsFor(sport);
-    return (['winBy', 'pointsWin', 'pointsDraw', 'rateByes'] as const).some((k) => value[k] !== usual[k]);
+    return (['pointsWin', 'pointsDraw', 'rateByes'] as const).some((k) => value[k] !== usual[k]);
   });
   return (
     <div className="stack">
@@ -65,31 +66,35 @@ export function SettingsForm({
           {t('tn_set_allow_draw')}
         </label>
       )}
-      {(byTwo || usesPoints) && (
+      {canByTwo && (
+        <div className="row between">
+          <span aria-hidden="true">{t('tn_set_by_two')}</span>
+          <select
+            name="winBy"
+            aria-label={t('tn_set_by_two')}
+            value={byTwo}
+            onChange={(e) => {
+              const v = e.target.value;
+              onChange({ ...value, winBy: v === 'no' ? 1 : 2, winByIn: v === 'last' ? 'last' : undefined, ...(v === 'no' ? {} : { allowDraw: false }) });
+            }}
+          >
+            <option value="no">{t('tn_by_two_no')}</option>
+            <option value="all">{t('tn_by_two_all')}</option>
+            {/* A single set is the deciding one itself. */}
+            {value.winningSets > 1 && <option value="last">{t('tn_by_two_last')}</option>}
+          </select>
+        </div>
+      )}
+      {usesPoints && (
         <details className="more-rules" open={open}>
           <summary>{t('tn_more_rules')}</summary>
           <div className="stack">
-            {byTwo && (
-              <label className="check">
-                <input
-                  name="winBy"
-                  type="checkbox"
-                  checked={value.winBy === 2}
-                  onChange={(e) => onChange({ ...value, winBy: e.target.checked ? 2 : 1, ...(e.target.checked ? { allowDraw: false } : {}) })}
-                />
-                {t('tn_set_by_two')}
-              </label>
-            )}
-            {usesPoints && (
-              <>
-                {number('pointsWin', t('tn_set_pts_win'), 1, 5)}
-                {allowsDraw && value.allowDraw && number('pointsDraw', t('tn_set_pts_draw'), 0, 3)}
-                <label className="check">
-                  <input name="rateByes" type="checkbox" checked={value.rateByes} onChange={(e) => set('rateByes', e.target.checked)} />
-                  {t('tn_set_rate_byes')}
-                </label>
-              </>
-            )}
+            {number('pointsWin', t('tn_set_pts_win'), 1, 5)}
+            {allowsDraw && value.allowDraw && number('pointsDraw', t('tn_set_pts_draw'), 0, 3)}
+            <label className="check">
+              <input name="rateByes" type="checkbox" checked={value.rateByes} onChange={(e) => set('rateByes', e.target.checked)} />
+              {t('tn_set_rate_byes')}
+            </label>
           </div>
         </details>
       )}

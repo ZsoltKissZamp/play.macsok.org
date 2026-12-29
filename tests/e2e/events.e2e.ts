@@ -56,7 +56,7 @@ test('a table tennis tournament: its own tables, rules and sets two points ahead
   await next.click();
   await expect(page.locator('select[name=goalsToWin]')).toHaveValue('11');
   await expect(page.locator('select[name=winningSets]')).toHaveValue('3');
-  await expect(page.locator('input[name=winBy]')).toBeChecked();
+  await expect(page.locator('select[name=winBy]')).toHaveValue('all');
   await expect(page.locator('main')).toContainText('11 pontig');
   await page.getByRole('button', { name: /Verseny indítása/ }).click();
   await expect(page.locator('main')).toContainText('Ping-pong · Körmérkőzés');
@@ -75,6 +75,46 @@ test('a table tennis tournament: its own tables, rules and sets two points ahead
   await expect(page.locator('main')).toContainText('Szett +/−');
   // Not in the way of the other tests.
   await call(page, 'PATCH', `/admin/locations/${LOCATION}/tables/${table}`, { active: false });
+});
+
+test('two ahead in the deciding set only: 5:4, 4:5, then 6:4', async ({ as }) => {
+  const page = await as('admin');
+  const id = await tournamentEvent(page, 'Döntő szettes kupa', inHours(45));
+  await page.goto(`/#/e/${id}/tournament/new`);
+  const next = page.getByRole('button', { name: /Tovább/ });
+  await next.click();
+  await page.getByRole('button', { name: 'Módosítom' }).click();
+  await page.locator('.mode', { hasText: 'Körmérkőzés' }).first().click();
+  await next.click();
+  await page.locator('select[name=goalsToWin]').selectOption('5');
+  const rule = page.locator('select[name=winBy]');
+  await page.locator('select[name=winningSets]').selectOption('1');
+  await expect(rule.locator('option')).toHaveCount(2);
+  await page.locator('select[name=winningSets]').selectOption('2');
+  await rule.selectOption({ label: 'csak a döntő szettben' });
+  await expect(page.locator('main')).toContainText('a döntő szett két különbséggel');
+  await page.getByRole('button', { name: /Verseny indítása/ }).click();
+  await page.locator('.match').first().click();
+  const row = (set: number) => page.locator('.score-row').nth(set);
+  const press = (set: number, side: number, score: number) => row(set).locator('.score-btns').nth(side).getByRole('button', { name: String(score), exact: true }).click();
+  const save = page.locator('.editor').getByRole('button', { name: 'Mentés' });
+  // The loser's 4 gives the winner's 5; two such sets are the match already.
+  await press(0, 1, 4);
+  await expect(row(0).locator('.mid')).toContainText('5:4');
+  await press(1, 1, 4);
+  await expect(row(1).locator('.mid')).toContainText('5:4');
+  await expect(save).toBeEnabled();
+  await expect(page.locator('.score-row')).toHaveCount(2);
+  // The second one lost: the deciding set, where 4 means 6.
+  await press(1, 1, 5);
+  await press(1, 0, 4);
+  await expect(row(1).locator('.mid')).toContainText('4:5');
+  await expect(save).toBeDisabled();
+  await press(2, 1, 4);
+  await expect(row(2).locator('.mid')).toContainText('6:4');
+  await save.click();
+  await expect(page.locator('.editor')).toHaveCount(0);
+  await expect(page.locator('main')).toContainText(/5\s*:\s*4.*4\s*:\s*5.*6\s*:\s*4/s);
 });
 
 test('the tournament’s tables: the event’s own first, the others apart, in the wizard and while it runs', async ({ as }) => {

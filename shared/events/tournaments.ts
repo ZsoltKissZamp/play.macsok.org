@@ -29,11 +29,13 @@ function parseSettings(raw: unknown, sport: Sport): MatchSettings {
   const b = (raw ?? {}) as Partial<Record<keyof MatchSettings, unknown>>;
   const d = settingsFor(sport);
   const winBy = b.winBy === undefined ? d.winBy : b.winBy;
+  const winningSets = between(b.winningSets, 1, 5, d.winningSets);
   return {
     scoring: b.scoring === 'quick' ? 'quick' : 'goals',
     goalsToWin: between(b.goalsToWin, 1, 21, d.goalsToWin),
-    winningSets: between(b.winningSets, 1, 5, d.winningSets),
-    ...(winBy === 2 ? { winBy } : {}),
+    winningSets,
+    // A single set is the deciding one itself.
+    ...(winBy === 2 ? { winBy, ...(b.winByIn === 'last' && winningSets > 1 ? { winByIn: 'last' as const } : {}) } : {}),
     allowDraw: b.allowDraw === true,
     pointsWin: between(b.pointsWin, 1, 5, d.pointsWin),
     pointsDraw: between(b.pointsDraw, 0, 3, d.pointsDraw),
