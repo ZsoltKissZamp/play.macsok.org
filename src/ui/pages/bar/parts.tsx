@@ -18,6 +18,7 @@ import { fmtDateTime, fmtLeft, fmtLength, fmtTime, lockKey } from '../../lib/for
 import { useAction, useMe, useNow, usePoll } from '../../lib/hooks';
 import { CodeDialog, ConfirmDialog, LockDialog, type Post, RejectDialog } from './dialogs';
 import { Icon } from '../../components/Icon';
+import { Stale } from '../../components/Stale';
 
 /** What the bar adds to a location's page. */
 export interface BarParts {
@@ -91,7 +92,12 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
         { replace: true },
       );
   };
-  const error = <ErrorBox error={act.error ?? res.error} />;
+  const top = (
+    <>
+      <Stale trouble={res.trouble} />
+      <ErrorBox error={act.error} />
+    </>
+  );
 
   const running = tables.filter((tb) => tb.state === 'busy').length;
   /** Its words stay ("open"), the switch says yes or no. Closing ends bookings: asked first. */
@@ -379,5 +385,5 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
     ),
   };
 
-  return { data, openSwitch, actions, top: error, work, count, print: setPrinting, dialogs, tabs: { reports }, reload };
+  return { data, openSwitch, actions, top, work, count, print: setPrinting, dialogs, tabs: { reports }, reload };
 }

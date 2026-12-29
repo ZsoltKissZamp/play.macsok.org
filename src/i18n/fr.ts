@@ -246,6 +246,7 @@ export const fr: Record<BaseKey, string> = {
 
   err_server: 'Erreur du serveur. Réessaie plus tard.',
   err_network: 'Impossible de joindre le serveur.',
+  stale: 'Impossible de joindre le serveur. Dernière mise à jour : {time}.',
   err_bad_request: 'Requête invalide.',
   err_not_found: 'Introuvable.',
   nf_title: 'Cette page est introuvable',

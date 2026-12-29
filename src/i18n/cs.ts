@@ -246,6 +246,7 @@ export const cs: Record<BaseKey, string> = {
 
   err_server: 'Chyba serveru. Zkus to později.',
   err_network: 'Server není dostupný.',
+  stale: 'Server není dostupný. Poslední aktualizace: {time}.',
   err_bad_request: 'Neplatný požadavek.',
   err_not_found: 'Nenalezeno.',
   nf_title: 'Tato stránka nebyla nalezena',

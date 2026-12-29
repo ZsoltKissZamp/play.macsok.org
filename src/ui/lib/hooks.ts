@@ -44,6 +44,15 @@ export function useNow(ms = 1000): number {
 /** A server that cannot be reached is asked less and less often, down to once a minute. */
 export const pollDelay = (everyMs: number, failures: number) => Math.min(everyMs * 2 ** failures, Math.max(everyMs, 60_000));
 
+/** The server was not reached or could not answer; anything else is its answer: no. */
+const noAnswer = (status: number) => status === 0 || status === 429 || status >= 500;
+
+/** So many questions in a row without an answer before the page says so: a single lost one is nothing. */
+const LOST_AFTER = 2;
+
+/** Why what is on the page may be old: refused (`error`), or the server cannot be reached (`since`: its last answer). */
+export type Trouble = { error: string } | { since: number };
+
 /**
  * Loads data and reloads it every `everyMs` while the page is visible. `set` lets an action
  * put a fresher answer in place right away. Data that did not change is the same object (src/api),
@@ -54,34 +63,48 @@ export type Poll<T> = ReturnType<typeof usePoll<T>>;
 export function usePoll<T>(load: () => Promise<T>, deps: unknown[], everyMs = 8000) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [trouble, setTrouble] = useState<Trouble | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
   // Only the last question's answer counts: one that comes late (the page before, or from before an
   // action's own answer) would put old data back.
   const asked = useRef(0);
   const failures = useRef(0);
+  const answeredAt = useRef(0);
+  const answered = useCallback((next: T | null) => {
+    failures.current = 0;
+    answeredAt.current = serverNow();
+    setData(next);
+    setError(null);
+    setTrouble(null);
+  }, []);
   const reload = useCallback(async () => {
     const mine = ++asked.current;
     try {
       const next = await loadRef.current();
       failures.current = 0;
-      if (mine !== asked.current) return;
-      setData(next);
-      setError(null);
+      if (mine === asked.current) answered(next);
     } catch (e) {
-      const status = e instanceof ApiError ? e.status : 500;
-      failures.current = status === 0 || status === 429 || status >= 500 ? failures.current + 1 : 0;
-      if (mine === asked.current) setError(e instanceof ApiError ? e.key : 'err_server');
+      const { key, status } = e instanceof ApiError ? e : { key: 'err_server', status: 500 };
+      const lost = noAnswer(status);
+      failures.current = lost ? failures.current + 1 : 0;
+      if (mine !== asked.current) return;
+      setError(key);
+      if (!lost) setTrouble({ error: key });
+      else if (failures.current >= LOST_AFTER) setTrouble({ since: answeredAt.current });
     }
-  }, []);
-  const set = useCallback((next: T | null) => {
-    asked.current++;
-    setData(next);
-    setError(null);
-  }, []);
+  }, [answered]);
+  const set = useCallback(
+    (next: T | null) => {
+      asked.current++;
+      answered(next);
+    },
+    [answered],
+  );
   useEffect(() => {
     setData(null);
     setError(null);
+    setTrouble(null);
     failures.current = 0;
     void reload();
     if (!everyMs) return;
@@ -111,7 +134,7 @@ export function usePoll<T>(load: () => Promise<T>, deps: unknown[], everyMs = 80
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  return { data, error, reload, set };
+  return { data, error, trouble, reload, set };
 }
 
 /** Runs one action at a time, keeping its error. */

@@ -15,6 +15,7 @@ import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Button, BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../../components';
 import { PageError } from '../../components/NotFound';
+import { Stale } from '../../components/Stale';
 import { fmtLength, fmtTime, lockKey } from '../../lib/format';
 import { useAction, useMe, usePageTitle, usePoll } from '../../lib/hooks';
 import { EventList } from '../event';
@@ -217,7 +218,7 @@ export function LocationPage() {
   return (
     <div className="stack">
       <BackLink to="/?tab=locations" />
-      <ErrorBox error={res.error} />
+      <Stale trouble={res.trouble} />
       {canEdit || canBar ? (
         <Suspense
           fallback={

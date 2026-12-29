@@ -13,6 +13,7 @@ paths:
 - A művelet válasza a friss nézet: tedd be a `usePoll` `set` függvényével, ne kérdezz újra.
 - Változatlan adat ugyanaz az objektum (ETag), ezért a lekérdezés nem rajzol újra. Ami az órától függ, az `useNow`-t használjon. Időhöz a `serverNow()` kell, a telefon órája téves lehet.
 - Hibát az `ErrorBox` mutat, a szerver kulcsából. A hálózati hiba is ide jön (`err_network`).
+- Folyamatosan frissülő oldal, ha már van rajta adat: `<Stale trouble={res.trouble} />`. Két egymás utáni sikertelen kérés után a fejlécben szól, hogy régi az adat, és magától eltűnik. Az oldal ilyenkor ne cserélje le a tartalmát.
 - A megnyitott fül a címben van (`?tab=`), hogy a link megosztható legyen.
 
 - `useMemo`, `useCallback`, `memo` csak mért lassúságnál, vagy ha egy hook függősége miatt azonosnak kell maradnia. Az okot a kód mutassa.

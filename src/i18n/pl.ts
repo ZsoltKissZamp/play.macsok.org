@@ -246,6 +246,7 @@ export const pl: Record<BaseKey, string> = {
 
   err_server: 'Błąd serwera. Spróbuj później.',
   err_network: 'Nie można połączyć się z serwerem.',
+  stale: 'Nie można połączyć się z serwerem. Ostatnia aktualizacja: {time}.',
   err_bad_request: 'Nieprawidłowe żądanie.',
   err_not_found: 'Nie znaleziono.',
   nf_title: 'Nie znaleziono tej strony',

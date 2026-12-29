@@ -246,6 +246,7 @@ export const sk: Record<BaseKey, string> = {
 
   err_server: 'Chyba servera. Skús to neskôr.',
   err_network: 'Server nie je dostupný.',
+  stale: 'Server nie je dostupný. Posledná aktualizácia: {time}.',
   err_bad_request: 'Neplatná požiadavka.',
   err_not_found: 'Nenájdené.',
   nf_title: 'Táto stránka sa nenašla',

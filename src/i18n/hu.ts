@@ -260,6 +260,7 @@ export const hu = {
   // errors
   err_server: 'Szerverhiba. Próbáld újra később.',
   err_network: 'Nincs kapcsolat a szerverrel.',
+  stale: 'A szerver nem elérhető. Utolsó frissítés: {time}.',
   err_bad_request: 'Hibás kérés.',
   err_not_found: 'Nem található.',
   nf_title: 'Ez az oldal nem található',
