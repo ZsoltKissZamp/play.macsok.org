@@ -84,6 +84,12 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect(ids(await s.listUsers('_'))).toEqual(['u3']);
       expect(ids(await s.listUsers('\\'))).toEqual(['u3']);
       expect(ids(await s.listUsers("' OR 1=1 --"))).toEqual([]);
+      // By name only: what is in the email finds nobody.
+      expect(ids(await s.usersByName('kiss', 5))).toEqual(['u1']);
+      expect(ids(await s.usersByName(' KISS ', 5))).toEqual(['u1']);
+      expect(ids(await s.usersByName('x.hu', 5))).toEqual([]);
+      expect(ids(await s.usersByName('%', 5))).toEqual(['u2']);
+      expect(ids(await s.usersByName('a', 1))).toEqual(['u2']);
     });
 
     it('locations: changed all or nothing; the list sees every change and is read only', async () => {

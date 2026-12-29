@@ -106,8 +106,22 @@ test('by invitation only: found by name, by email, or with the link', async ({ a
   const id = await makeEvent(admin, 'Zártkörű kupa', inHours(64), { access: 'invite' });
   await admin.goto(`/#/e/${id}?tab=people`);
   const box = admin.locator('.card', { has: admin.getByRole('heading', { name: 'Meghívás', exact: true }) });
-  await box.locator('input[name=q]').fill('Játék');
-  await box.getByRole('button', { name: 'Meghívom' }).click();
+  const search = box.locator('input[name=q]');
+  const found = box.getByRole('button', { name: 'Meghívom' });
+  // By email only when it is the whole address.
+  await search.fill('jatekos@example.com');
+  await expect(found).toHaveCount(1);
+  const asked = admin.waitForResponse((r) => r.url().endsWith('/candidates?q=jatekos%40'));
+  await search.fill('jatekos@');
+  await asked;
+  await expect(found).toHaveCount(0);
+  // Too many searches: it says so, and goes away with the next one that works.
+  await admin.route('**/candidates?q=xx', (r) => r.fulfill({ status: 429, json: { error: 'err_rate_limit' } }));
+  await search.fill('xx');
+  await expect(box.getByRole('alert')).toContainText('Túl sok próbálkozás');
+  await search.fill('Játék');
+  await expect(box.getByRole('alert')).toHaveCount(0);
+  await found.click();
   await expect(box).toContainText('1 meghívó elküldve.');
   await box.locator('textarea[name=emails]').fill('pult@example.com, nincs@example.com');
   await box.getByRole('button', { name: 'Meghívók küldése' }).click();

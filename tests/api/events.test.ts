@@ -281,6 +281,40 @@ describe('API: events', () => {
     expect((await cili<PlayEventRes>('GET', url)).json.event.gone).toBeUndefined();
   });
 
+  it('the search for players to invite does not give away emails: a name, or the whole address', async () => {
+    const s = setup();
+    type Res = { location: { id: string } };
+    const boss = await s.player('boss');
+    const id = (await boss<Res>('POST', '/api/admin/locations', { name: 'Klub', public: true })).json.location.id;
+    const t0 = Date.UTC(2026, 11, 7, 17, 0);
+    const made = async (c: typeof boss, locationId: string) =>
+      (await c<PlayEventRes>('POST', '/api/events', { locationId, type: 'tournament', name: 'Kupa', startsAt: t0 + 3600_000, endsAt: t0 + 4 * 3600_000, tableIds: [], teamForm: 'single', access: 'open' })).json.event;
+    const ev = await made(boss, id);
+    const bea = await s.player('bea');
+    await bea('PATCH', '/api/me', { name: 'Kovács Beáta' });
+    const find = async (c: typeof boss, eventId: string, q: string) =>
+      (await c<Array<{ name: string }>>('GET', `/api/events/${eventId}/candidates?q=${encodeURIComponent(q)}`)).json.map((u) => u.name);
+
+    // Nobody can be invited to a draft, so nobody is searched for there.
+    expect(await find(boss, ev.id, 'Kov')).toEqual([]);
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    expect(await find(boss, ev.id, 'Kov')).toEqual(['Kovács Beáta']);
+    expect(await find(boss, ev.id, ' BEA@x.hu ')).toEqual(['Kovács Beáta']);
+    for (const part of ['bea@', 'bea@x', 'bea@x.h', 'ea@x.hu', '@x.hu', 'x.hu', 'bea@x.hu.', '%@x.hu', 'bea@x_hu']) expect(await find(boss, ev.id, part), part).toEqual([]);
+
+    // The owner of a location that nobody approved has drafts only.
+    const pali = await s.player('pali');
+    const own = (await pali<Res>('POST', '/api/locations', { name: 'Pali pincéje' })).json.location.id;
+    const draft = await made(pali, own);
+    for (const q of ['Kov', 'bea@x.hu']) expect(await find(pali, draft.id, q), q).toEqual([]);
+
+    // Asked too often: not for a while. The other actions go on.
+    let last = 200;
+    for (let i = 0; i < 300 && last === 200; i++) last = (await boss('GET', `/api/events/${ev.id}/candidates?q=Kov`)).status;
+    expect(last).toBe(429);
+    expect((await boss('POST', `/api/events/${ev.id}/invite`, { emails: ['bea@x.hu'] })).status).toBe(200);
+  });
+
   it('an unofficial location only has drafts (PLAN.md 13.7c): published once approved; running ones go on', async () => {
     const s = setup();
     const boss = await s.player('boss');

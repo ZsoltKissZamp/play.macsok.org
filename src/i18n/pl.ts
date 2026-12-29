@@ -417,7 +417,7 @@ export const pl: Record<BaseKey, string> = {
   ev_decline_confirm: 'Odrzucić zaproszenie?',
   ev_invite: 'Zaproś',
   ev_invite_search: 'Znajdź zarejestrowanego gracza',
-  ev_invite_search_ph: 'imię lub e-mail',
+  ev_invite_search_ph: 'imię lub pełny e-mail',
   ev_invite_btn: 'Zaproś',
   ev_invite_emails: 'Zaproś e-mailem (oddzielone przecinkami)',
   ev_invite_send: 'Wyślij zaproszenia',

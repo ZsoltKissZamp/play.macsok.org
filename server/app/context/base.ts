@@ -20,6 +20,8 @@ export function base(cfg: AppConfig) {
   const mailLimit = rateLimiter(5, 60 * MIN);
   const actionLimit = rateLimiter(120, MIN);
   const uploadLimit = rateLimiter(40, 60 * MIN);
+  /** The search asks at every key press, and a full tournament is checked in one after the other. */
+  const searchLimit = rateLimiter(300, 10 * MIN);
 
   /** Sends an email; one that fails is only logged: it does not fail the action. */
   async function mailQuietly(m: Mail) {
@@ -148,7 +150,7 @@ export function base(cfg: AppConfig) {
   }
 
   return {
-    cfg, storage, mailQuietly, mailAdmins, signer, now, timeZone, admins, authLimit, mailLimit, actionLimit, uploadLimit, ip, limit,
+    cfg, storage, mailQuietly, mailAdmins, signer, now, timeZone, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
     cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };

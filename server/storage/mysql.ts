@@ -216,6 +216,13 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         : await pool.query<Rows>('SELECT data FROM play_users ORDER BY created_at DESC LIMIT ?', [limit]);
       return rows.map(userOf);
     },
+    async usersByName(q, limit) {
+      const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE name LIKE ? ORDER BY created_at DESC LIMIT ?', [
+        `%${likeEscape(q.trim())}%`,
+        limit,
+      ]);
+      return rows.map(userOf);
+    },
 
     async listLocations() {
       const [rows] = await pool.query<Rows>('SELECT id, updated_at FROM play_locations');

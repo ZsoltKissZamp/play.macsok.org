@@ -417,7 +417,7 @@ export const en: Record<BaseKey, string> = {
   ev_decline_confirm: 'Decline the invitation?',
   ev_invite: 'Invite',
   ev_invite_search: 'Find a registered player',
-  ev_invite_search_ph: 'name or email',
+  ev_invite_search_ph: 'name or full email address',
   ev_invite_btn: 'Invite',
   ev_invite_emails: 'Invite by email (comma separated)',
   ev_invite_send: 'Send invitations',

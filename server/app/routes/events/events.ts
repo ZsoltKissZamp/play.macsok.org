@@ -14,7 +14,7 @@ import type { Ctx } from '../../context';
 
 export function eventsRoutes(app: Hono, ctx: Ctx) {
   const {
-    storage, now, actionLimit, limit, currentUser, needUser, isAdmin, needAdmin, liveLocations, loadDoc, needLocalAdmin, canManage, linkOk,
+    storage, now, actionLimit, searchLimit, limit, currentUser, needUser, isAdmin, needAdmin, liveLocations, loadDoc, needLocalAdmin, canManage, linkOk,
     canSeeEvent, loadEvent, needManager, changeEvent, syncHold, eventRes, logEvent, mailEvent, ids, noteVisit,
   } = ctx;
 
@@ -250,13 +250,19 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     return c.json(await eventRes(ev.id, u));
   });
 
-  /** Registered users to invite: by name or email (organizers only; no emails shown). */
+  /**
+   * Registered users to invite: by a part of the name, or by the whole email (organizers only).
+   * A part of an email finds nobody: anyone can organize, and could read an address out letter by letter.
+   */
   app.get('/api/events/:id/candidates', async (c) => {
-    const { ev } = await needManager(c);
+    const { u, ev } = await needManager(c);
     const q = (c.req.query('q') ?? '').trim();
-    if (q.length < 2) return c.json([]);
+    // Players are added to a published event only, so a draft needs no search.
+    if (q.length < 2 || ev.status !== 'published') return c.json([]);
+    limit(searchLimit(u.id));
     const taken = new Set(ev.participants.filter((p) => E.isActive(p) || p.status === 'invited').map((p) => p.userId));
-    const users = await storage.listUsers(q, 20);
+    const exact = EMAIL_RE.test(q) ? await storage.getUserByEmail(q) : null;
+    const users = exact ? [exact] : await storage.usersByName(q, 20);
     return c.json(users.filter((x) => x.status !== 'banned' && x.verified && !taken.has(x.id)).map((x) => ({ id: x.id, name: x.name })));
   });
 

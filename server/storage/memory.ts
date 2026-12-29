@@ -129,6 +129,14 @@ export function memoryStorage(file?: string): Storage {
         .slice(0, limit)
         .map(clone);
     },
+    async usersByName(q, limit) {
+      const s = q.trim().toLowerCase();
+      return [...users.values()]
+        .filter((u) => u.name.toLowerCase().includes(s))
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, limit)
+        .map(clone);
+    },
 
     async listLocations() {
       return [...locations.values()].map((x) => deepFreeze(clone(x)));

@@ -417,7 +417,7 @@ export const ro: Record<BaseKey, string> = {
   ev_decline_confirm: 'Sigur refuzi invitația?',
   ev_invite: 'Invitații',
   ev_invite_search: 'Caută un jucător înregistrat',
-  ev_invite_search_ph: 'nume sau e-mail',
+  ev_invite_search_ph: 'nume sau e-mail complet',
   ev_invite_btn: 'Invită',
   ev_invite_emails: 'Invitație după e-mail (separate prin virgulă)',
   ev_invite_send: 'Trimite invitațiile',
