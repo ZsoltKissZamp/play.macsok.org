@@ -15,7 +15,7 @@ import type { Ctx } from '../../context';
 export function eventsRoutes(app: Hono, ctx: Ctx) {
   const {
     storage, now, actionLimit, searchLimit, limit, currentUser, needUser, isAdmin, needAdmin, liveLocations, loadDoc, needLocalAdmin, canManage, linkOk,
-    canSeeEvent, loadEvent, needManager, changeEvent, syncHold, eventRes, logEvent, mailEvent, ids, noteVisit,
+    canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, eventRes, logEvent, mailEvent, ids, noteVisit,
   } = ctx;
 
   // Upcoming and running events (and those of the last day), optionally of one location.
@@ -95,18 +95,15 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
         const v = await storage.getUser(x.userId);
         if (v) interested.set(v.id, v);
       }
-    const { ev, result } = await changeEvent(old.id, (ev) => {
+    const { ev, result } = await changeWithTables(old, (ev) => {
       const up = input ? E.updateEvent(ev, input, t) : [];
       if (announce !== undefined && announce !== !!ev.announced) E.setAnnounced(ev, announce, t);
       const wasDraft = ev.status === 'draft';
       if (status && status !== ev.status) E.setStatus(ev, status, t);
       const auto = wasDraft && ev.status === 'published' ? E.signUpInterested(ev, interested, t, (id) => L.bannedHere(doc, id)) : null;
-      const h = E.holdOf(ev);
-      if (h) E.checkHoldFree(doc, h);
       return { up, auto };
     });
     const { up, auto } = result;
-    await syncHold(ev);
     if (announce !== undefined && announce !== !!old.announced) await logEvent('event_announce', ev, u.id, { on: announce });
     if (input || status) await logEvent('event_change', ev, u.id, { change: status ?? 'edit', promoted: ids(up) });
     if (auto) {

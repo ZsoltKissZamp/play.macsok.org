@@ -174,6 +174,61 @@ describe('the health check', () => {
   });
 });
 
+describe('publishing an event stops half way', () => {
+  const HOUR = 3600_000;
+  /** A draft for a table that is free then, and who holds that table. */
+  async function draft() {
+    const w = await world('manager');
+    await w.storage.updatePlayEvent('draft', (ev) => void Object.assign(ev, { tableIds: ['mine'], startsAt: T + 24 * HOUR }));
+    const holds = async () => (await w.storage.getLocation('l1'))!.eventHolds?.filter((h) => h.tableIds.includes('mine')).map((h) => h.eventId) ?? [];
+    const cron = () => w.as('guest', 'GET', '/api/cron?key=cron-secret-cron-secret');
+    const publish = () => w.as('manager', 'PATCH', '/api/events/draft', { status: 'published' });
+    return { w, holds, cron, publish };
+  }
+
+  it('the event is not written: its tables are given back at once', async () => {
+    const { w, holds, publish } = await draft();
+    const { updatePlayEvent } = w.storage;
+    w.storage.updatePlayEvent = () => Promise.reject(new Error('the disk is full'));
+    expect((await publish()).status).toBe(500);
+    expect(await holds()).toEqual([]);
+    w.storage.updatePlayEvent = updatePlayEvent;
+    expect((await publish()).status).toBe(200);
+    expect(await holds()).toEqual(['draft']);
+  });
+
+  it('the server stops before that: the hourly round frees the tables, and writes it down', async () => {
+    const { w, holds, cron, publish } = await draft();
+    const { updatePlayEvent, getPlayEvent } = w.storage;
+    let gone = false;
+    w.storage.updatePlayEvent = () => ((gone = true), Promise.reject(new Error('stopped')));
+    w.storage.getPlayEvent = (id) => (gone ? Promise.reject(new Error('stopped')) : getPlayEvent(id));
+    expect((await publish()).status).toBe(500);
+    expect(await holds()).toEqual(['draft']);
+    Object.assign(w.storage, { updatePlayEvent, getPlayEvent });
+    await cron();
+    expect(await holds()).toEqual([]);
+    const written = async () => (await w.storage.events({ kinds: ['event_change'] })).filter((e) => e.by === 'system').map((e) => e.data);
+    expect(await written()).toContainEqual({ eventId: 'draft', name: 'draft', change: 'holds' });
+    const before = (await written()).length;
+    await cron();
+    expect(await written()).toHaveLength(before);
+  });
+
+  it('a published event without its tables gets them back; not one that another event has', async () => {
+    const { w, holds, cron, publish } = await draft();
+    await publish();
+    await w.storage.updateLocation('l1', (d) => void (d.eventHolds = []));
+    await cron();
+    expect(await holds()).toEqual(['draft']);
+    await w.storage.updateLocation('l1', (d) => void (d.eventHolds = d.eventHolds!.map((h) => ({ ...h, eventId: 'joined' }))));
+    await w.storage.updatePlayEvent('joined', (ev) => void Object.assign(ev, { name: 'Másik', tableIds: ['mine'] }));
+    await cron();
+    expect(await holds()).toEqual(['joined']);
+    expect(said()).toContain('err_event_table_taken');
+  });
+});
+
 describe('the storage fails', () => {
   it('a message, and nothing of what went wrong', async () => {
     const w = await world('player');

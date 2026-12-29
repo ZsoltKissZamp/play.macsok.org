@@ -13,7 +13,25 @@ import type { locations } from './locations';
 type Base = ReturnType<typeof base>;
 
 export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof locations>) {
-  const { storage, now, log, mailEvent, ids, dropFeedback } = ctx;
+  const { storage, now, log, mailEvent, ids, dropFeedback, liveLocations, takeTables } = ctx;
+
+  /** An event and the hold on its tables are written one after the other: puts right what stopped in between. */
+  async function fixHolds() {
+    const docs = await liveLocations();
+    const events = await storage.listPlayEvents();
+    for (const doc of docs)
+      for (const id of E.wrongHolds(doc, events.filter((ev) => ev.locationId === doc.id), now())) {
+        const ev = await storage.getPlayEvent(id); // as it is by now
+        if (!ev) continue;
+        try {
+          await takeTables(ev);
+          await log({ kind: 'event_change', locationId: doc.id, by: 'system', data: { eventId: ev.id, name: ev.name, change: 'holds' } });
+        } catch (e) {
+          // Another event has the tables: the organizers have to decide.
+          console.error(`play: the tables of event ${ev.id}`, e);
+        }
+      }
+  }
 
   /** Safe to call as often as wanted, by two servers too: every event is reminded once. */
   async function doChores() {
@@ -46,6 +64,7 @@ export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof
       }
     // Feedback goes after the same time.
     for (const f of await storage.listFeedback({ limit: 100_000 })) if (f.createdAt < t - LOG_RETENTION_DAYS * DAY) await dropFeedback(f);
+    await fixHolds();
     return { reminded, purged, locals };
   }
 
