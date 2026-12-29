@@ -91,6 +91,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 .foot select { width: auto; padding: var(--sp-2) var(--sp-2); font-size: var(--fs-sm); }
 
 /* ---------- forms ---------- */
+/* Fields that belong together, in a thin frame; `plain`: only under their name. */
+fieldset { min-width: 0; margin: 0; padding: var(--sp-2) var(--sp-3) var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-s); }
+legend { padding: 0 var(--sp-1); font-size: var(--fs-sm); font-weight: 550; }
+fieldset.plain { padding: 0; border: 0; }
+.plain > legend { margin-bottom: var(--sp-1); padding: 0; }
 label { display: flex; flex-direction: column; gap: var(--sp-1); font-weight: 550; font-size: var(--fs-sm); }
 input, select, textarea {
   border: 1px solid var(--line-strong); border-radius: var(--radius-s); padding: var(--sp-2) var(--sp-3); background: var(--field); font-weight: 400; font-size: var(--fs-md); width: 100%; min-height: var(--h-control);

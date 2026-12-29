@@ -269,6 +269,7 @@ export const cs: Record<StaffKey, string> = {
   tt_reason_prompt: 'Důvod (žadatel ho uvidí):',
   sp_title: 'Sporty',
   sp_new: 'Nový sport',
+  sp_more: 'Další sporty',
   sp_name: 'Název sportu',
   sp_icon: 'Ikona',
   sp_hint: 'Název se takto zobrazí ve všech jazycích. Pravidla turnajů nastavuje pořadatel.',

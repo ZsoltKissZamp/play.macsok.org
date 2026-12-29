@@ -97,8 +97,13 @@ test('a user’s own location: asked for, refused, approved, renamed, revoked, d
   await main.getByLabel('Név').fill('Klára Garázsa');
   await main.getByLabel('Cím').fill('Garázs utca 1.');
   await main.getByRole('button', { name: 'Csocsó +1' }).click();
+  // Foosball alone is in sight; the others are a tap away, and stay when set back to none.
+  await expect(main.locator('.sport-counts').getByRole('group')).toHaveCount(1);
+  await main.getByRole('button', { name: '+ További sportágak' }).click();
+  await expect(main.getByRole('group', { name: 'Ping-pong' })).toBeFocused();
   await main.getByRole('button', { name: 'Ping-pong +1' }).click();
   await main.getByRole('button', { name: 'Ping-pong −1' }).click();
+  await expect(main.getByRole('group', { name: 'Ping-pong' })).toBeVisible();
   await main.getByRole('button', { name: 'Létrehozás' }).click();
   await expect(main.locator('h1')).toContainText('Klára Garázsa');
   const setup = owner.url();

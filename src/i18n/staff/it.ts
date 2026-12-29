@@ -269,6 +269,7 @@ export const it: Record<StaffKey, string> = {
   tt_reason_prompt: 'Motivo (il richiedente lo vede):',
   sp_title: 'Sport',
   sp_new: 'Nuovo sport',
+  sp_more: 'Altri sport',
   sp_name: 'Nome dello sport',
   sp_icon: 'Icona',
   sp_hint: 'Il nome appare così in tutte le lingue. Le regole dei tornei le imposta l’organizzatore.',

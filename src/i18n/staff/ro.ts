@@ -269,6 +269,7 @@ export const ro: Record<StaffKey, string> = {
   tt_reason_prompt: 'Motiv (solicitantul îl vede):',
   sp_title: 'Sporturi',
   sp_new: 'Sport nou',
+  sp_more: 'Mai multe sporturi',
   sp_name: 'Numele sportului',
   sp_icon: 'Pictogramă',
   sp_hint: 'Numele apare așa în toate limbile. Regulile turneelor le stabilește organizatorul.',

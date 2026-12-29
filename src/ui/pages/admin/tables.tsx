@@ -1,5 +1,5 @@
 // A table's details, a new table, and how many tables of each sport a new location has.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AdminLocationRes, TableTypesRes, TableView } from '../../../../shared/api';
 import { type EquipmentItem, type Sport, TABLE_INFO_LIMITS } from '../../../../shared/types';
 import { api } from '../../../api';
@@ -82,25 +82,35 @@ export function RenameTable({ name: old, busy, onSave, onCancel }: { name: strin
   );
 }
 
-/** How many tables of each sport a new location has: 2 ping-pong, 1 foosball… */
+/** How many tables of each sport a new location has: foosball, which most have, and the others behind a button. */
 export function SportCountsField({ label, max, value, onChange }: { label: string; max: number; value: CountBySport; onChange: (c: CountBySport) => void }) {
+  const t = useT();
   const sports = useSports();
   const total = sportRows(value).reduce((n, x) => n + x.count, 0);
+  const list = useRef<HTMLDivElement>(null);
+  const [all, setAll] = useState(false);
+  // Asked for, the others stay: one set back to none is not to disappear from under the finger.
+  const shown = sports.ids.filter((x) => all || x === 'foosball' || value[x]);
+  const before = useRef(0);
+  useEffect(() => {
+    // The button is gone: on to the first of what it opened.
+    if (all) list.current?.querySelectorAll<HTMLElement>('[role="group"]')[before.current]?.focus();
+  }, [all]);
   const set = (sport: Sport, n: number) => {
     const now = value[sport] ?? 0;
     onChange({ ...value, [sport]: Math.max(0, Math.min(now + max - total, Math.floor(n) || 0)) });
   };
   return (
-    <fieldset className="stack">
+    <fieldset className="stack plain">
       <legend>
         {label}: {total}
       </legend>
-      <div className="sport-counts">
-        {sports.ids.map((sport) => {
+      <div className="sport-counts" ref={list}>
+        {shown.map((sport) => {
           const n = value[sport] ?? 0;
           const name = sports.name(sport);
           return (
-            <div key={sport} className={`row between ${n ? 'on' : ''}`} role="group" aria-label={name}>
+            <div key={sport} className={`row between ${n ? 'on' : ''}`} role="group" aria-label={name} tabIndex={-1}>
               <span>{name}</span>
               <span className="row">
                 <Button type="button" size="dense" aria-label={`${name} −1`} disabled={!n} onClick={() => set(sport, n - 1)}>
@@ -123,6 +133,19 @@ export function SportCountsField({ label, max, value, onChange }: { label: strin
           );
         })}
       </div>
+      {shown.length < sports.ids.length && (
+        <Button
+          type="button"
+          size="dense"
+          className="self-start"
+          onClick={() => {
+            before.current = shown.length;
+            setAll(true);
+          }}
+        >
+          + {t('sp_more')}
+        </Button>
+      )}
     </fieldset>
   );
 }

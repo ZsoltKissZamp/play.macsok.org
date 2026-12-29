@@ -269,6 +269,7 @@ export const sk: Record<StaffKey, string> = {
   tt_reason_prompt: 'Dôvod (žiadateľ ho uvidí):',
   sp_title: 'Športy',
   sp_new: 'Nový šport',
+  sp_more: 'Ďalšie športy',
   sp_name: 'Názov športu',
   sp_icon: 'Ikona',
   sp_hint: 'Názov sa takto zobrazí vo všetkých jazykoch. Pravidlá turnajov nastavuje organizátor.',

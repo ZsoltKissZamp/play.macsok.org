@@ -280,6 +280,7 @@ export const hu = {
   tt_reason_prompt: 'Indoklás (a kérő látja):',
   sp_title: 'Sportágak',
   sp_new: 'Új sportág',
+  sp_more: 'További sportágak',
   sp_name: 'A sportág neve',
   sp_icon: 'Ikon',
   sp_hint: 'A név minden nyelven így jelenik meg. A versenyek szabályait a szervező állítja be.',

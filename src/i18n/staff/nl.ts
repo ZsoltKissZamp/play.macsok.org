@@ -269,6 +269,7 @@ export const nl: Record<StaffKey, string> = {
   tt_reason_prompt: 'Reden (de aanvrager ziet die):',
   sp_title: 'Sporten',
   sp_new: 'Nieuwe sport',
+  sp_more: 'Meer sporten',
   sp_name: 'Naam van de sport',
   sp_icon: 'Pictogram',
   sp_hint: 'De naam verschijnt zo in elke taal. De organisator bepaalt de toernooiregels.',

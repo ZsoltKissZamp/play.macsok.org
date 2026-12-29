@@ -1165,7 +1165,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Fő lépések:** 1. összevonás; 2. szűrő; 3. a `/my-events` cím megtartása.
 - **Megvalósítva:** a futó verseny az esemény kártyáján egy külön koppintható sor (asztal, ellenfél), a saját, a közelgő és a helyszín listájában is. A saját listában ezek az események vannak elöl. A „Most zajlik” alatt a foglalás és a játék maradt, verseny csak akkor, ha az eseménye nincs a listában (foglalásból indított kupa). A szűrő és a régi `/my-events` cím a P1-7-tel készült el. A dátum kiemelése a kártya bal szélén (10.7. fejezet 8. pontja) nincs benne.
 
-#### P3-2. Rövidebb új helyszín űrlap
+#### P3-2. Rövidebb új helyszín űrlap (kész)
 - **Probléma:** 32 kezelőelem, vissza link alul.
 - **Érintett oldal / komponens:** `/new-location` / `NewLocation`, `SportCountsField`
 - **Megoldás:** csocsó alapból, más sport gombra.
@@ -1174,6 +1174,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** nincs
 - **Fájlok:** `admin/NewLocation.tsx`, `admin/tables.tsx`
 - **Fő lépések:** 1. összecsukás; 2. vissza link felülre; 3. saját `fieldset` stílus.
+- **Megvalósítva:** alapból csak a csocsó léptetője látszik, a többi sportág a „+ További sportágak” gombbal nyílik, a játékos saját helyszínénél és az admin űrlapján is. A „Vissza” felül van. Minden mezőcsoport közös, vékony keretet kapott a böngésző alapértelmezett kerete helyett.
 
 #### P3-3. Betöltési váz és finom visszajelzések
 - **Probléma:** a betöltés szövege után ugrik a tartalom. **[Feltételezés:** a zavaró hatást lassú hálózaton kell mérni**]**

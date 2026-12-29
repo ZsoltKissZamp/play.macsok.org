@@ -269,6 +269,7 @@ export const hr: Record<StaffKey, string> = {
   tt_reason_prompt: 'Razlog (vidi ga podnositelj zahtjeva):',
   sp_title: 'Sportovi',
   sp_new: 'Novi sport',
+  sp_more: 'Više sportova',
   sp_name: 'Naziv sporta',
   sp_icon: 'Ikona',
   sp_hint: 'Naziv se ovako prikazuje na svim jezicima. Pravila turnira postavlja organizator.',

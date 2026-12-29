@@ -24,6 +24,7 @@ export function NewOwnLocationPage() {
   if (me?.ownLocationId) return <Navigate to={`/l/${locKey(me.ownLocationId)}?tab=details`} replace />;
   return (
     <div className="stack narrow">
+      <BackLink to="/" />
       <h1>{t('own_create')}</h1>
       <p className="muted">{t('own_create_text')}</p>
       {me?.user && !me.user.verified && <p className="alert alert-warn">{t('err_not_verified')}</p>}
@@ -56,7 +57,6 @@ export function NewOwnLocationPage() {
           </Button>
         </form>
       </Card>
-      <BackLink to="/" />
     </div>
   );
 }
