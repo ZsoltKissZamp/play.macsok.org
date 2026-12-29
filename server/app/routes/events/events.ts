@@ -82,6 +82,8 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     const status = b.status as PlayEvent['status'] | undefined;
     if (status !== undefined && !['draft', 'published', 'finished', 'cancelled'].includes(status)) fail('err_bad_request');
     if (b.announced !== undefined && typeof b.announced !== 'boolean') fail('err_bad_request');
+    if (b.editedAt !== undefined && typeof b.editedAt !== 'number') fail('err_bad_request');
+    const seen = b.editedAt as number | undefined;
     // An unofficial location's events stay drafts (PLAN.md 13.7c); one already published runs on.
     if (status === 'published' && old.status !== 'published' && !O.isOfficial(doc)) fail('err_event_not_official', 403);
     // More than a day only at a public location: one drafted before it was hidden cannot be published.
@@ -96,7 +98,7 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
         if (v) interested.set(v.id, v);
       }
     const { ev, result } = await changeWithTables(old, (ev) => {
-      const up = input ? E.updateEvent(ev, input, t) : [];
+      const up = input ? E.updateEvent(ev, input, t, seen) : [];
       if (announce !== undefined && announce !== !!ev.announced) E.setAnnounced(ev, announce, t);
       const wasDraft = ev.status === 'draft';
       if (status && status !== ev.status) E.setStatus(ev, status, t);

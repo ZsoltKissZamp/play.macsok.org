@@ -118,6 +118,8 @@ function EventForm({
   const nav = useNavigate();
   const act = useAction();
   const [f, setF] = useState<Form>(() => (event ? formOf(event) : newForm()));
+  // What the form was filled from: if the event was changed since, the server does not save over it.
+  const [editedAt, setEditedAt] = useState(event?.editedAt);
   const [step, setStep] = useState(0);
   // The steps left (or saved) once: all their mistakes show.
   const [tried, setTried] = useState<number[]>([]);
@@ -125,7 +127,11 @@ function EventForm({
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const loc = bar.location;
   const tables = loc.tables.filter((x) => x.active);
-  const save = () =>
+  const fill = (ev: PlayEventView) => {
+    setF(formOf(ev));
+    setEditedAt(ev.editedAt);
+  };
+  const save = (overwrite = false) =>
     act
       .run(() => {
         const body = {
@@ -144,14 +150,20 @@ function EventForm({
           teamForm: f.teamForm,
           mode: f.mode || null,
           access: f.access,
+          editedAt: overwrite ? undefined : editedAt,
         };
         return event ? api<PlayEventRes>('PATCH', `/events/${event.id}`, body) : api<PlayEventRes>('POST', '/events', body);
       })
       .then((r) => {
         if (!r) return;
+        fill(r.event); // the form stays in the page, out of sight
         if (onSaved) onSaved(r);
         else nav(`/e/${r.event.id}`);
       });
+
+  /** Another organizer's changes instead of what is typed here. */
+  const loadFresh = (id: string) =>
+    act.run(() => api<PlayEventRes>('GET', `/events/${id}`)).then((r) => r && fill(r.event));
 
   const errors = checkEventForm(
     {
@@ -369,6 +381,16 @@ function EventForm({
         </>
       )}
       {act.error !== 'err_event_table_taken' && <ErrorBox error={act.error} params={act.params} />}
+      {event && act.error === 'err_event_changed' && (
+        <div className="row">
+          <Button type="button" disabled={act.busy} onClick={() => void loadFresh(event.id)}>
+            {t('ev_load_fresh')}
+          </Button>
+          <Button type="button" kind="danger" disabled={act.busy} onClick={() => goTo(step, () => void save(true))}>
+            {t('overwrite')}
+          </Button>
+        </div>
+      )}
       <div className="row">
         {step > 0 && (
           <Button type="button" onClick={() => go(step - 1)}>

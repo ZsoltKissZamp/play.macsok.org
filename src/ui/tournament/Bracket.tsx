@@ -161,10 +161,11 @@ export function Bracket(props: MatchProps & { sections?: Section[]; brief?: bool
       ))}
       {editing && (
         <ResultEditor
+          key={editing.id}
           tournament={tn}
           match={editing}
-          onSave={(sets) => props.onSave(editing.id, sets)}
-          onClear={props.onClear && (() => props.onClear!(editing.id))}
+          onSave={(sets, seen) => props.onSave(editing.id, sets, seen)}
+          onClear={props.onClear && ((seen) => props.onClear!(editing.id, seen))}
           onCancel={() => setEditing(null)}
         />
       )}

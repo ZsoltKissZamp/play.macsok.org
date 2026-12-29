@@ -5,6 +5,7 @@ import { sportOf } from '../location/tableInfo';
 import { queueView } from './playQueue';
 import type { Id, LocationDoc, Participant, PlayEvent } from '../types';
 import { byAt, counts, isActive, isInvited } from './common';
+import { editedAtOf } from './editing';
 import { interestOpen } from './interest';
 import { checkInOpen, registrationOpen } from './players';
 import { myMatch, resultConfirmOf } from './results';
@@ -102,6 +103,7 @@ export function eventView(
     participants: viewerId ? list : undefined,
     me: viewerId ? participantViews(ev, true).find((p) => p.userId === viewerId) : undefined,
     canManage,
+    editedAt: canManage ? editedAtOf(ev) : undefined,
     inviteToken: canManage ? ev.inviteToken : undefined,
     resultConfirm: resultConfirmOf(ev),
     announced: ev.status === 'draft' && !!ev.announced,

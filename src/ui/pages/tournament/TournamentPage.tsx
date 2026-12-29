@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { TournamentRes } from '../../../../shared/api';
 import { modeById } from '../../../../shared/engine/modes';
 import { canStartNextRound, isComplete, roundComplete } from '../../../../shared/engine/tournament';
-import type { Match, SetScore } from '../../../../shared/engine/types';
+import type { Match } from '../../../../shared/engine/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
@@ -164,7 +164,7 @@ function Disputes({ live, data }: { live: LiveTournament; data: TournamentRes })
   const t = useT();
   const { tournament: tn, disputes, reports } = data;
   const [entering, setEntering] = useState<string | null>(null);
-  const { act, step, save } = live;
+  const { act, save } = live;
   return (
     <Card className="card-accent">
       <h2><Icon name="warn" /> {t('tn_disputes_title')}</h2>
@@ -181,7 +181,7 @@ function Disputes({ live, data }: { live: LiveTournament; data: TournamentRes })
                 {([0, 1] as const).map((sd) => {
                   const r = lastOf(reports, mid, sd)!;
                   return (
-                    <Button key={sd} size="dense" disabled={act.busy} onClick={() => step('result', { matchId: mid, sets: r.sets })}>
+                    <Button key={sd} size="dense" disabled={act.busy} onClick={() => save(mid, r.sets, m.sets)}>
                       {t('tn_accept', { name: r.name, score: fmtSets(r.sets) })}
                     </Button>
                   );
@@ -191,7 +191,7 @@ function Disputes({ live, data }: { live: LiveTournament; data: TournamentRes })
                 </Button>
               </div>
               {entering === mid && (
-                <ResultEditor tournament={tn} match={m} onSave={(sets) => void save(mid, sets).then((r) => r && setEntering(null))} onCancel={() => setEntering(null)} />
+                <ResultEditor tournament={tn} match={m} onSave={(sets, seen) => save(mid, sets, seen, () => setEntering(null))} onCancel={() => setEntering(null)} />
               )}
             </li>
           );
@@ -298,8 +298,8 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
     // One editor: a tab opened before stays in the page, out of sight.
     editingId: id === open || (wide && !mode.bracket) ? editingId : null,
     setEditing,
-    onSave: (matchId: string, sets: SetScore[]) => void live.save(matchId, sets).then((r) => r && setEditing(null)),
-    onClear: canManage ? (matchId: string) => void step('clear', { matchId }).then((r) => r && setEditing(null)) : undefined,
+    onSave: (matchId, sets, seen) => live.save(matchId, sets, seen, () => setEditing(null)),
+    onClear: canManage ? (matchId, seen) => live.clear(matchId, seen, () => setEditing(null)) : undefined,
   });
   const matches = <MatchGroups {...props('matches')} placeOf={placeOf} roundByRound={mode.roundByRound} />;
   if (wide && !mode.bracket)

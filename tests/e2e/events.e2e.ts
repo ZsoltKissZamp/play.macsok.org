@@ -334,6 +334,69 @@ test('the result entered on the event’s page; a break asked for there; the org
   await call(admin, 'DELETE', `/events/${id}/tournaments/${tournament.id}`);
 });
 
+test('two organizers with the same thing open: the second one is asked before the first one’s change is lost', async ({ as }) => {
+  const [admin, bar] = [await as('admin'), await as('pult')];
+  const id = await tournamentEvent(admin, 'Közös kupa', inHours(90));
+  const name = (p: Page) => p.locator('input[name=name]');
+  const save = (p: Page) => p.locator('.ev-form').getByRole('button', { name: 'Mentés' }).click();
+  for (const p of [admin, bar]) {
+    await p.goto(`/#/e/${id}?tab=edit`);
+    await expect(name(p)).toHaveValue('Közös kupa');
+  }
+  await admin.locator('input[name=fee]').fill('1000 Ft');
+  await save(admin);
+  await expect(admin.getByRole('tab', { name: 'Adatok' })).toHaveAttribute('aria-selected', 'true');
+
+  // What was typed stays until they choose; the fresh data has the other one's change, and can be saved.
+  await name(bar).fill('Pultos kupa');
+  await save(bar);
+  await expect(bar.getByRole('alert')).toContainText('közben más is módosította');
+  await expect(name(bar)).toHaveValue('Pultos kupa');
+  await bar.getByRole('button', { name: 'Friss adatok betöltése' }).click();
+  await expect(name(bar)).toHaveValue('Közös kupa');
+  await expect(bar.locator('input[name=fee]')).toHaveValue('1000 Ft');
+  await name(bar).fill('Pultos kupa');
+  await save(bar);
+  await expect(bar.locator('main h1')).toContainText('Pultos kupa');
+
+  // The first one's form is still in the page, now the old one: written over, if they say so.
+  await admin.getByRole('tab', { name: 'Szervezés' }).click();
+  await admin.getByRole('link', { name: 'Szerkesztés' }).click();
+  await name(admin).fill('Admin kupa');
+  await save(admin);
+  await admin.getByRole('button', { name: 'Felülírás' }).click();
+  await expect(admin.locator('main h1')).toContainText('Admin kupa');
+
+  // The same match open at both.
+  const { tournament } = await call<TournamentRes>(admin, 'POST', `/events/${id}/tournaments`, {
+    name: 'Közös', mode: 'round_robin', formation: 'single', playerIds: ['dev-player', 'dev-user'], tableIds: ['dev-t1'],
+  });
+  const enter = async (p: Page, score: number) => {
+    await p.locator('.editor .score-btns').nth(1).getByRole('button', { name: String(score), exact: true }).click();
+    await p.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+  };
+  for (const p of [admin, bar]) {
+    await p.goto(`/#/e/${id}/t/${tournament.id}`);
+    await p.locator('.match').first().click();
+    await expect(p.locator('.editor')).toBeVisible();
+  }
+  // The bar saves before the admin's result gets to its page: no news for it from here on.
+  await bar.route(/\/tournaments\/[^/]+\?v=/, () => undefined);
+  await enter(admin, 2);
+  await expect(admin.locator('.editor')).toHaveCount(0);
+  await enter(bar, 4);
+  await expect(bar.getByRole('alertdialog')).toContainText('közben más eredményt írtak be: 7:2');
+  await bar.getByRole('alertdialog').getByRole('button', { name: 'Mégse' }).click();
+  const now = await call<TournamentRes>(admin, 'GET', `/events/${id}/tournaments/${tournament.id}`);
+  expect(now.tournament.matches[0].sets).toEqual([{ a: 7, b: 2 }]);
+  await bar.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+  await agree(bar, 'Így is folytatod?', 'Felülírás');
+  await expect(bar.locator('.editor')).toHaveCount(0);
+  await admin.getByText('Lejátszott').click();
+  await expect(admin.locator('.match').first()).toContainText('7:4');
+  await call(admin, 'PATCH', `/events/${id}`, { status: 'cancelled' });
+});
+
 test('two players enter their result: corrected, confirmed, disputed and settled', async ({ as }) => {
   const admin = await as('admin');
   const id = await tournamentEvent(admin, 'Telefonos kupa', inHours(60));

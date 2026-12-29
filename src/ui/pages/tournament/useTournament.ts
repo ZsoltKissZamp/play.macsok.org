@@ -3,7 +3,9 @@ import { useRef, useState } from 'react';
 import type { TournamentRes } from '../../../../shared/api';
 import type { Match, SetScore } from '../../../../shared/engine/types';
 import { isLocalId } from '../../../../shared/games/cup';
-import { api } from '../../../api';
+import { api, ApiError } from '../../../api';
+import { useT } from '../../../i18n';
+import { useAsk } from '../../components/Ask';
 import { useAction, usePoll } from '../../lib/hooks';
 import { fmtSets, lastOf } from './MyMatchCard';
 
@@ -23,19 +25,36 @@ export function useTournament(eventId: string, tid: string, userId?: string) {
     4000,
   );
   const act = useAction();
+  const t = useT();
+  const ask = useAsk();
   const [outcome, setOutcome] = useState<string | null>(null);
+  const send = async (action: string, body?: unknown) => {
+    const r = await api<TournamentRes & { outcome?: string }>('POST', `${base}/${action}`, body ?? {});
+    last.current = r;
+    res.set(r);
+    setOutcome(r.outcome ?? null);
+    return r;
+  };
   /** An action of the tournament; its answer is the fresh tournament. */
-  const step = (action: string, body?: unknown) =>
+  const step = (action: string, body?: unknown) => act.run(() => send(action, body));
+  /** `seen`: the result it replaces. If another one was entered meanwhile, they are asked, and only a yes replaces it. */
+  const replace = (action: string, body: { matchId: string; sets?: SetScore[]; seen?: SetScore[] }, yes: string, done?: () => void): Promise<void> =>
     act.run(async () => {
-      const r = await api<TournamentRes & { outcome?: string }>('POST', `${base}/${action}`, body ?? {});
-      last.current = r;
-      res.set(r);
-      setOutcome(r.outcome ?? null);
-      return r;
+      try {
+        await send(action, body);
+      } catch (e) {
+        if (!(e instanceof ApiError && e.key === 'err_result_changed')) throw e;
+        ask({ text: t('tn_replace_ask', e.params), yes, danger: true, onYes: () => void replace(action, { ...body, seen: undefined }, yes, done) });
+        return;
+      }
+      done?.();
     });
-  /** An organizer's result stands, a player's is a report. */
-  const save = (matchId: string, sets: SetScore[]) => step(res.data?.canManage ? 'result' : 'report', { matchId, sets });
-  return { base, res, act, step, save, outcome };
+  /** An organizer's result stands, a player's is a report. `done`: once it is saved. */
+  const save = (matchId: string, sets: SetScore[], seen: SetScore[], done?: () => void) =>
+    void replace(res.data?.canManage ? 'result' : 'report', { matchId, sets, seen }, t('overwrite'), done);
+  /** An organizer takes a result back. */
+  const clear = (matchId: string, seen: SetScore[], done?: () => void) => void replace('clear', { matchId, seen }, t('tn_clear_result'), done);
+  return { base, res, act, step, save, clear, outcome };
 }
 export type LiveTournament = ReturnType<typeof useTournament>;
 
