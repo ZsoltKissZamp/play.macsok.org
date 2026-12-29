@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#17201c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="MACSOK Play" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <title>MACSOK Play</title>
+    <!-- The look before anything is drawn: not a white page first for who has a dark one. -->
+    <script src="/look.js"></script>
+    <script type="module" crossorigin src="/assets/index-DcPuBQLN.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BZB4SN1V.css">
+  </head>
+  <body>
+    <!-- Until the app is downloaded: its header, and that something is coming. The app draws over it (App.tsx, Loading). -->
+    <div id="root">
+      <header class="top-bar">
+        <div class="top">
+          <span class="brand">
+            <svg class="brand-icon" viewBox="0 0 64 64" width="36" height="36" aria-hidden="true">
+              <rect x="6" y="14" width="52" height="36" rx="5" class="brand-table" />
+              <path d="M32 14v36" class="brand-line" stroke-width="2.5" />
+              <circle cx="32" cy="32" r="7" fill="none" class="brand-line" stroke-width="2.5" />
+              <circle cx="41.5" cy="26" r="4" class="brand-ball" />
+            </svg>
+            MACSOK Play
+          </span>
+        </div>
+      </header>
+      <main class="main">
+        <div class="loading" aria-hidden="true"><i></i><i></i><i></i></div>
+      </main>
+    </div>
+  </body>
+</html>
