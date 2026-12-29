@@ -42678,17 +42678,30 @@ var Signer = class {
     return sha2562(value).slice(0, 16) === bound;
   }
 };
-function rateLimiter(max, windowMs) {
+function rateLimiter(max, windowMs, maxKeys = 1e4) {
   const hits = /* @__PURE__ */ new Map();
+  function makeRoom(now) {
+    for (const [key2, times] of hits) {
+      if (times[times.length - 1] > now - windowMs) break;
+      hits.delete(key2);
+    }
+    if (hits.size < maxKeys) return;
+    let oldest;
+    for (const [key2, times] of hits) {
+      oldest ??= key2;
+      if (times.length >= max) continue;
+      oldest = key2;
+      break;
+    }
+    if (oldest !== void 0) hits.delete(oldest);
+  }
   return (key2, now = Date.now()) => {
     const recent = (hits.get(key2) ?? []).filter((t) => t > now - windowMs);
-    if (recent.length >= max) {
-      hits.set(key2, recent);
-      return false;
-    }
+    if (recent.length >= max) return false;
     recent.push(now);
+    hits.delete(key2);
+    if (hits.size >= maxKeys) makeRoom(now);
     hits.set(key2, recent);
-    if (hits.size > 1e4) hits.clear();
     return true;
   };
 }
@@ -44191,6 +44204,11 @@ function decodeJwt(jwt) {
   }
 }
 
+// server/storage/util.ts
+var norm = (email) => email.trim().toLowerCase();
+var worksAt = (u, locationId) => !!u.barOf?.includes(locationId) || !!u.managerOf?.includes(locationId);
+var likeEscape = (s) => s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+
 // server/app/routes/account/auth.ts
 function authRoutes(app, ctx) {
   const { cfg, storage, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
@@ -44246,7 +44264,7 @@ function authRoutes(app, ctx) {
     const b = await body(c);
     limit(authLimit(ip(c)));
     if (!isStr(b.email) || typeof b.password !== "string") return fail("err_bad_login", 401);
-    limit(authLimit(b.email.toLowerCase()));
+    limit(authLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
     if (!u || !await checkPassword(b.password, u.passwordHash)) return fail("err_bad_login", 401);
     login(c, u);
@@ -44354,7 +44372,7 @@ function authRoutes(app, ctx) {
     const b = await body(c);
     limit(authLimit(ip(c)));
     if (!isStr(b.email)) return fail("err_bad_email");
-    limit(mailLimit(b.email.toLowerCase()));
+    limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
     if (u) await sendMail(u, "reset");
     return c.json({ ok: true });
@@ -47196,11 +47214,6 @@ function docCache(load, max) {
     }
   };
 }
-
-// server/storage/util.ts
-var norm = (email) => email.trim().toLowerCase();
-var worksAt = (u, locationId) => !!u.barOf?.includes(locationId) || !!u.managerOf?.includes(locationId);
-var likeEscape = (s) => s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 // server/storage/memory.ts
 function memoryStorage(file) {
