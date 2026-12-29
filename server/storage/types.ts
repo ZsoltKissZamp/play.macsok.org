@@ -61,7 +61,8 @@ export interface Storage {
   /** By start time: oldest first, or newest first with `newestFirst` (the archive). */
   listPlayEvents(q?: PlayEventQuery): Promise<PlayEvent[]>;
   getPlayEvent(id: Id): Promise<PlayEvent | null>;
-  createPlayEvent(ev: PlayEvent): Promise<void>;
+  /** False if there is one with this id: that one stays as it is. */
+  createPlayEvent(ev: PlayEvent): Promise<boolean>;
   /** Changes one event atomically, like updateLocation. */
   updatePlayEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R } | null>;
 
@@ -93,8 +94,8 @@ export interface Storage {
   listSports(): Promise<CustomSport[]>;
   putSport(s: CustomSport): Promise<void>;
 
-  /** Games played at bookings (PLAN.md 16.), newest first. */
-  createGame(g: Game): Promise<void>;
+  /** Games played at bookings (PLAN.md 16.), newest first. False if there is one with this id: that one stays as it is. */
+  createGame(g: Game): Promise<boolean>;
   getGame(id: Id): Promise<Game | null>;
   updateGame<R>(id: Id, fn: (g: Game) => R): Promise<{ game: Game; result: R } | null>;
   listGames(q: GameQuery): Promise<Game[]>;

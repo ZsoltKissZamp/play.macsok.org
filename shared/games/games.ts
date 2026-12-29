@@ -149,6 +149,22 @@ export function parseResult(b: { sides?: unknown; score?: unknown }): ResultInpu
   return { sides: [sides[0] as string[], sides[1] as string[]], score: [score[0] as number, score[1] as number] };
 }
 
+const RESULT_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+
+/** The id a page gives to the result it sends, so that the same one sent again is known; none from an older page. */
+export function parseResultId(id: unknown): Id | undefined {
+  if (id === undefined) return undefined;
+  return typeof id === 'string' && RESULT_ID.test(id) ? id : fail('err_bad_request');
+}
+
+/** A result whose id is known has to be the very same one, sent again: else it would be lost without a word. */
+export function checkSameResult(g: Game, b: Booking | undefined, reporter: Id, input: ResultInput, now: number) {
+  session(b, now);
+  const content = (sides: string[][], score: number[]) => JSON.stringify([sides, score]);
+  const kept = content(g.sides.map((side) => side.map((p) => p.key)), g.score);
+  if (g.bookingId !== b!.id || g.reportedBy !== reporter || kept !== content(input.sides, input.score)) fail('err_bad_request');
+}
+
 /**
  * Who may confirm a game: the registered players on the other side than whoever entered it (if
  * they did not play: anyone registered in it), never the one who entered it.

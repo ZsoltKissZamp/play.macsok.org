@@ -22,7 +22,7 @@ import type { Ctx } from '../../context';
 
 export function gamesRoutes(app: Hono, ctx: Ctx) {
   const {
-    storage, now, actionLimit, limit, log, needUser, needActive, liveLocations, update, changeEvent, statsCache,
+    storage, now, actionLimit, limit, log, needUser, needActive, liveLocations, loadDoc, update, changeEvent, statsCache,
     tableByQr, tableRes,
   } = ctx;
 
@@ -82,6 +82,19 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
     return list.find((ev) => C.canResume(ev, b, doc, t)) ?? null;
   }
 
+  /** Takes over the booker's unfinished tournaments; the id of their event. */
+  async function resumeCupAt(locationId: Id, b: Booking): Promise<Id> {
+    const old = (await resumable(b)) ?? fail('err_cup_resume');
+    const doc = await loadDoc(locationId);
+    await changeEvent(old.id, (ev) => C.resumeCup(ev, b, doc, now()));
+    // Started anew in the meantime: that one stays.
+    const linked = await update(locationId, (d) => {
+      const x = d.bookings.find((y) => y.id === b.id);
+      return x ? C.linkCup(x, old.id) : old.id;
+    });
+    return linked.result;
+  }
+
   /** A change to the game at the table's booking; `booker`: only its booker may. */
   async function gameAction<R>(c: Context, booker: boolean, fn: (d: LocationDoc, b: Booking | undefined, u: User, t: number) => R) {
     const u = await needActive(c);
@@ -132,32 +145,14 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
    */
   app.post('/api/t/:qr/game/cup', async (c) => {
     const resume = (await body<{ resume?: unknown }>(c)).resume === true;
-    const r = await gameAction(c, true, (d, b, _u, t) => {
+    const r = await gameAction(c, true, (_d, b, _u, t) => {
       if (!b?.game || !L.isRunning(b, t)) fail('err_no_game');
-      return d.id;
+      return resume ? b!.cupId : C.linkCup(b!, randomUUID());
     });
-    const b = r.b!;
-    let id = b.cupId;
-    if (!id) {
-      const t = now();
-      if (resume) {
-        const old = (await resumable(b)) ?? fail('err_cup_resume');
-        id = old.id;
-        await changeEvent(id, (ev) => C.resumeCup(ev, b, r.doc, t));
-      } else {
-        const ev = C.createCup(r.doc, b, t, randomUUID());
-        id = ev.id;
-        await storage.createPlayEvent(ev);
-      }
-      const eventId = id;
-      // Pressed twice: the first one stays.
-      const linked = await update(r.doc.id, (d) => {
-        const x = d.bookings.find((y) => y.id === b.id);
-        return x ? (x.cupId ??= eventId) : eventId;
-      });
-      id = linked.result;
-    }
-    return c.json({ eventId: id });
+    const eventId = r.out ?? (await resumeCupAt(r.doc.id, r.b!));
+    // Every time: it is missing if the server stopped after the link. The one that is there stays.
+    await storage.createPlayEvent(C.createCup(r.doc, r.b!, now(), eventId));
+    return c.json({ eventId });
   });
 
   app.delete('/api/t/:qr/game/join', async (c) => {
@@ -185,17 +180,23 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
 
   // A result: by the booker or a registered player of the game; the other side's registered player confirms.
   app.post('/api/t/:qr/game/results', async (c) => {
-    const input = G.parseResult(await body<{ sides?: unknown; score?: unknown }>(c));
-    const r = await gameAction(c, false, (d, b, u, t) => G.recordResult(d, b, u.id, input, t, randomUUID()));
-    await storage.createGame(r.out);
-    await log({
-      kind: 'game_result',
-      locationId: r.doc.id,
-      tableId: r.tableId,
-      by: r.u.id,
-      bookingId: r.b?.id,
-      data: { gameId: r.out.id, score: r.out.score, status: r.out.status },
-    });
+    const b0 = await body<{ sides?: unknown; score?: unknown; id?: unknown }>(c);
+    const input = G.parseResult(b0);
+    const id = G.parseResultId(b0.id) ?? randomUUID();
+    const sentBefore = await storage.getGame(id);
+    const r = await gameAction(c, false, (d, b, u, t) =>
+      sentBefore ? G.checkSameResult(sentBefore, b, u.id, input, t) : G.recordResult(d, b, u.id, input, t, id),
+    );
+    // Two of the same at once: both get here, one is kept.
+    if (r.out && (await storage.createGame(r.out)))
+      await log({
+        kind: 'game_result',
+        locationId: r.doc.id,
+        tableId: r.tableId,
+        by: r.u.id,
+        bookingId: r.b?.id,
+        data: { gameId: r.out.id, score: r.out.score, status: r.out.status },
+      });
     return c.json(await gameRes(r.b!, r.u));
   });
 

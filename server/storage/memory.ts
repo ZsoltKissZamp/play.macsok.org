@@ -182,8 +182,10 @@ export function memoryStorage(file?: string): Storage {
     },
     createPlayEvent: (ev) =>
       serial(() => {
+        if (playEvents.has(ev.id)) return false;
         playEvents.set(ev.id, clone(ev));
         save();
+        return true;
       }),
     updatePlayEvent: (id, fn) =>
       serial(() => {
@@ -291,8 +293,10 @@ export function memoryStorage(file?: string): Storage {
 
     createGame: (g) =>
       serial(() => {
+        if (games.has(g.id)) return false;
         games.set(g.id, clone(g));
         save();
+        return true;
       }),
     async getGame(id) {
       const g = games.get(id);

@@ -90,6 +90,28 @@ describe('at the same moment', () => {
     await atOnce(2, (i) => ok(a('POST', `${url}/results`, { ...result, id: `00000000-0000-4000-8000-00000000000${i}` })));
     expect(await s.storage.listGames({})).toHaveLength(2);
   });
+
+  it('one result sent ten times is one game, in the log too; so it is when sent again later', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const { a, url, result } = await gameOn(s, boss);
+    const sent = { ...result, id: '00000000-0000-4000-8000-000000000001' };
+    const answers = await atOnce(10, () => ok(a<GameRes>('POST', `${url}/results`, sent)));
+    expect(answers.map((r) => r.games.length)).toEqual(Array(10).fill(1));
+    expect((await ok(a<GameRes>('POST', `${url}/results`, sent))).games).toHaveLength(1);
+    expect(await s.storage.listGames({})).toHaveLength(1);
+    expect(await s.storage.events({ kinds: ['game_result'] })).toHaveLength(1);
+  });
+
+  it('tournaments started ten times at a booking are one event', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const { a, url } = await gameOn(s, boss);
+    const started = await atOnce(10, () => ok(a<{ eventId: string }>('POST', `${url}/cup`, {})));
+    const events = (await s.storage.listPlayEvents()).map((e) => e.id);
+    expect(events).toHaveLength(1);
+    expect(new Set(started.map((r) => r.eventId))).toEqual(new Set(events));
+  });
 });
 
 /**
@@ -109,19 +131,6 @@ function knownBug<R>(task: string, name: string, play: (s: Setup, boss: Req, i: 
 }
 
 describe('at the same moment, known to be wrong', () => {
-  knownBug('DATA-001', 'one result sent twice is one game', async (s, boss, i) => {
-    const { loc, a, url, result } = await gameOn(s, boss, i);
-    await atOnce(2, () => ok(a('POST', `${url}/results`, { ...result, id: `00000000-0000-4000-8000-00000000000${i}` })));
-    return (await s.storage.listGames({ locationId: loc.id })).length;
-  }, 1);
-
-  knownBug('DATA-001', 'tournaments started twice at a booking are one event', async (s, boss, i) => {
-    const { loc, a, url } = await gameOn(s, boss, i);
-    const started = await atOnce(2, () => ok(a<{ eventId: string }>('POST', `${url}/cup`, {})));
-    const events = (await s.storage.listPlayEvents()).filter((e) => e.locationId === loc.id).map((e) => e.id);
-    return { events: events.length, answers: new Set(started.map((r) => r.eventId)).size };
-  }, { events: 1, answers: 1 });
-
   // Whether the second is refused when it is asked for or when the bar approves it, is up to the fix.
   knownBug('DATA-002', 'a table asked for at two locations: one booking runs', async (s, boss, i) => {
     const two = [await klub(boss, `Egy ${i}`), await klub(boss, `Kettő ${i}`)];

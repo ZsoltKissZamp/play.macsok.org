@@ -13,7 +13,7 @@ argument-hint: "<a funkció leírása vagy a feladat azonosítója>"
 ## Munkafolyamat
 
 ### 1. Megértés
-- Keresd meg a döntést: `grep -n -i "<téma>" PLAN.md README.md`. Ha a kérés ellentmond neki, kérdezz, mielőtt kódot írsz.
+- Keresd meg a döntést: `grep -n -i "<téma>" docs/PLAN.md README.md`. Ha a kérés ellentmond neki, kérdezz, mielőtt kódot írsz.
 - Keresd meg a leghasonlóbb kész funkciót, és kövesd végig: `shared/` → `server/app/routes/` → `src/ui/pages/` → tesztek. Az új ennek a mintáját követi.
 - Írd le magadnak: ki használja (vendég, játékos, pult, helyszín-admin, admin), mit lát, mit nem tehet, mi történik két egyidejű kérésnél és kapcsolat nélkül.
 

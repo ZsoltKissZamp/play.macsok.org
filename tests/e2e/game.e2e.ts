@@ -104,6 +104,16 @@ test('a game for the stats: chosen at booking, joined, played, confirmed, disput
   await expect(games(booker).filter({ hasText: 'nem számít' })).toHaveCount(2);
   await expect(games(booker)).toHaveCount(3);
 
+  // The connection is gone just after it was saved: entered again, it is still one game.
+  await booker.route(/\/game$/, (r) => r.abort());
+  await booker.route(/\/game\/results$/, async (r) => (await r.fetch(), await r.abort()), { times: 1 });
+  await enter(booker, ['Játékos'], 9, ['Felhasználó'], 8);
+  await expect(card(booker).getByRole('alert')).toContainText('Nincs kapcsolat a szerverrel');
+  await expect(games(booker)).toHaveCount(3);
+  await enter(booker, ['Játékos'], 9, ['Felhasználó'], 8);
+  await expect(games(booker)).toHaveCount(4);
+  await booker.unroute(/\/game$/);
+
   // One without an account: the game counts at once, as played only.
   await players(booker);
   const add = card(booker).getByLabel('Lokális játékos');
@@ -124,7 +134,7 @@ test('a game for the stats: chosen at booking, joined, played, confirmed, disput
   expect(drawn).not.toContain('');
   for (const [i, n] of ['10', '8'].entries()) await card(booker).locator('.gm-sides input').nth(i).fill(n);
   await card(booker).getByRole('button', { name: 'Eredmény mentése' }).click();
-  await expect(games(booker)).toHaveCount(5);
+  await expect(games(booker)).toHaveCount(6);
 
   // Taken off by the booker; then the game is turned off, and on again.
   await card(booker).locator('li', { hasText: 'Mari' }).getByRole('button', { name: 'Eltávolítás' }).click();

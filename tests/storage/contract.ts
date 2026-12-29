@@ -160,7 +160,8 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       const s = await make();
       const e2 = anEvent('e2', 'l1', 2000, { name: 'Kupa 🏆' });
       await s.createPlayEvent(e2);
-      await s.createPlayEvent(anEvent('e1', 'l1', 1000));
+      expect(await s.createPlayEvent(anEvent('e1', 'l1', 1000))).toBe(true);
+      expect(await s.createPlayEvent(anEvent('e1', 'l2', 9000))).toBe(false); // the first one stays
       await s.createPlayEvent(anEvent('e3', 'l2', 3000));
       expect(await s.getPlayEvent('e2')).toEqual(e2);
       expect(await s.getPlayEvent('e9')).toBeNull();
@@ -246,7 +247,8 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
     it('games: newest first, by player, booking, place and time; nicknames cleared after their time', async () => {
       const s = await make();
       const g1 = aGame('g1', ['u1'], 10);
-      await s.createGame(g1);
+      expect(await s.createGame(g1)).toBe(true);
+      expect(await s.createGame({ ...g1, score: [0, 0] })).toBe(false); // the first one stays
       await s.createGame(aGame('g2', ['u1', 'u2'], 20, { bookingId: 'b2', locationId: 'l2' }));
       await s.createGame(aGame('g3', ['u11'], 30));
       expect(await s.getGame('g1')).toEqual(g1);

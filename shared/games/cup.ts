@@ -22,6 +22,9 @@ const FORMS: Record<string, TeamForm> = { singles: 'single', doubles: 'doubles',
 
 const tableName = (loc: LocationDoc, id: Id) => loc.tables.find((t) => t.id === id)?.name ?? '?';
 
+/** The id of the event for the booking's tournaments: kept before the event is made, so that pressed twice it is one. */
+export const linkCup = (b: Booking, id: Id): Id => (b.cupId ??= id);
+
 export function createCup(loc: LocationDoc, b: Booking, now: number, id: Id): PlayEvent {
   if (!b.game || !isRunning(b, now)) fail('err_no_game');
   const ev: PlayEvent = {
