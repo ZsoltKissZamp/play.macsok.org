@@ -71,18 +71,35 @@ export class Signer {
   }
 }
 
-/** A small in-memory limiter: at most `max` hits per key in `windowMs`. */
-export function rateLimiter(max: number, windowMs: number) {
+/** A small in-memory limiter: at most `max` hits per key in `windowMs`. Remembers `maxKeys` keys. */
+export function rateLimiter(max: number, windowMs: number, maxKeys = 10_000) {
+  // In the order of their last hit: the expired ones are at the front.
   const hits = new Map<string, number[]>();
+
+  function makeRoom(now: number) {
+    for (const [key, times] of hits) {
+      if (times[times.length - 1] > now - windowMs) break;
+      hits.delete(key);
+    }
+    if (hits.size < maxKeys) return;
+    // A blocked key goes last: a flood of other keys must not let it try again.
+    let oldest: string | undefined;
+    for (const [key, times] of hits) {
+      oldest ??= key;
+      if (times.length >= max) continue;
+      oldest = key;
+      break;
+    }
+    if (oldest !== undefined) hits.delete(oldest);
+  }
+
   return (key: string, now = Date.now()): boolean => {
     const recent = (hits.get(key) ?? []).filter((t) => t > now - windowMs);
-    if (recent.length >= max) {
-      hits.set(key, recent);
-      return false;
-    }
+    if (recent.length >= max) return false;
     recent.push(now);
+    hits.delete(key);
+    if (hits.size >= maxKeys) makeRoom(now);
     hits.set(key, recent);
-    if (hits.size > 10_000) hits.clear();
     return true;
   };
 }
