@@ -113,6 +113,22 @@ describe('at the same moment', () => {
     expect(new Set(started.map((r) => r.eventId))).toEqual(new Set(events));
   });
 
+  it('two events published for the same table: one is, and holds it; the other stays a draft', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    for (let i = 0; i < ROUNDS; i++) {
+      const loc = await klub(boss, `Klub ${i}`);
+      const extra = { tableIds: [loc.tables[0].id] };
+      const two = [await makeEvent(boss, loc.id, extra), await makeEvent(boss, loc.id, extra)];
+      const answers = await atOnce(2, (k) => publish(boss, two[k].id));
+      expect(answers.map((r) => r.status).sort()).toEqual([200, 400]);
+      const events = await Promise.all(two.map((e) => s.storage.getPlayEvent(e.id)));
+      expect(events.map((e) => e!.status)).toEqual(answers.map((r) => (r.status === 200 ? 'published' : 'draft')));
+      const held = (await s.storage.getLocation(loc.id))!.eventHolds!.map((h) => h.eventId);
+      expect(held).toEqual(events.filter((e) => e!.status === 'published').map((e) => e!.id));
+    }
+  });
+
   for (const [right, url, kind] of [['barOf', 'bar-users', 'role'], ['managerOf', 'managers', 'manager']] as const)
     it(`${right}: a right taken at five locations, twice at each, is gone everywhere, and logged once for each`, async () => {
       const s = setup();
@@ -157,15 +173,6 @@ describe('at the same moment, known to be wrong', () => {
     const docs = await Promise.all(two.map((l) => s.storage.getLocation(l.id)));
     return docs.flatMap((d) => d!.bookings).filter((b) => b.status === 'active').length;
   }, 1);
-
-  knownBug('DATA-003', 'two events published for the same table: one holds it', async (s, boss, i) => {
-    const loc = await klub(boss, `Klub ${i}`);
-    const extra = { tableIds: [loc.tables[0].id] };
-    const two = [await makeEvent(boss, loc.id, extra), await makeEvent(boss, loc.id, extra)];
-    await atOnce(2, (k) => publish(boss, two[k].id));
-    const events = await Promise.all(two.map((e) => s.storage.getPlayEvent(e.id)));
-    return { published: events.filter((e) => e!.status === 'published').length, holds: (await s.storage.getLocation(loc.id))!.eventHolds?.length };
-  }, { published: 1, holds: 1 });
 
   knownBug('DATA-010', 'two own locations asked for: one is made', async (s, _boss, i) => {
     const p = await s.player(`anna${i}`);

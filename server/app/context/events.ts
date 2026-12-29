@@ -97,6 +97,36 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
   /** Puts the event's hold on its tables (or takes it off) in the location's document. */
   const syncHold = (ev: PlayEvent) => update(ev.locationId, (doc) => E.applyHold(doc, ev));
 
+  /** The tables of an event, if nobody else's event has them. */
+  const takeTables = (ev: PlayEvent) =>
+    update(ev.locationId, (doc) => {
+      const hold = E.holdOf(ev);
+      if (hold) E.checkHoldFree(doc, hold);
+      E.applyHold(doc, ev);
+    });
+
+  /**
+   * A change after which the event may hold other tables, or hold them at another time. The event and
+   * the location are two documents: the tables are taken first, checked under the location's lock, so
+   * of two events at once one gets them. If the event is not written then, they are given back; if the
+   * server stops in between, the hourly round does that (chores.ts). `change` runs twice, first on a copy.
+   */
+  async function changeWithTables<R>(old: PlayEvent, change: (ev: PlayEvent) => R) {
+    const planned = structuredClone(old);
+    change(planned);
+    const holds = !!E.holdOf(planned);
+    if (holds) await takeTables(planned);
+    try {
+      const r = await changeEvent(old.id, change);
+      await syncHold(r.ev);
+      return r;
+    } catch (e) {
+      const stored = holds && (await storage.getPlayEvent(old.id).catch(() => null));
+      if (stored) await syncHold(stored).catch(() => undefined);
+      throw e;
+    }
+  }
+
   /** An event with its location as they are now; not read again where the request has just read them. */
   async function current(x: Id | { ev: PlayEvent; doc: LocationDoc }): Promise<{ ev: PlayEvent; doc: LocationDoc }> {
     if (typeof x !== 'string') return x;
@@ -143,5 +173,5 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
 
   const ids = (ps: Participant[]) => ps.map((p) => p.userId);
 
-  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, syncHold, current, eventRes, logEvent, mailEvent, ids };
+  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, takeTables, current, eventRes, logEvent, mailEvent, ids };
 }

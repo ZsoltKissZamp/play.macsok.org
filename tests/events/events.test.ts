@@ -419,6 +419,19 @@ describe('events', () => {
     expect(E.setResultConfirm(ev, 'both', T0 + 3)).toBe(0);
   });
 
+  it('the holds that are not as the events say: missing, left behind, out of date; not what is over', () => {
+    const d = doc();
+    const ev = published(d);
+    expect(E.wrongHolds(d, [ev], T0)).toEqual(['ev1']);
+    E.applyHold(d, ev);
+    expect(E.wrongHolds(d, [ev], T0)).toEqual([]);
+    expect(E.wrongHolds(d, [{ ...ev, setupMin: ev.setupMin + 5 }], T0)).toEqual(['ev1']);
+    expect(E.wrongHolds(d, [{ ...ev, status: 'cancelled' }], T0)).toEqual(['ev1']);
+    expect(E.wrongHolds({ ...d, eventHolds: [] }, [ev], ev.endsAt)).toEqual([]);
+    // Tournaments at a booking: the table is the booking's.
+    expect(E.wrongHolds({ ...d, eventHolds: [] }, [{ ...ev, booking: { id: 'b1', tableId: 't1' } }], T0)).toEqual([]);
+  });
+
   it('two events cannot hold the same table at once', () => {
     const d = doc();
     E.applyHold(d, published(d));

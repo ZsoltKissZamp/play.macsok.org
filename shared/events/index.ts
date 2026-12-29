@@ -4,7 +4,7 @@
 export { isActive, isSignedUp, isInvited } from './common';
 export { type EventInput, parseEventInput, createEvent, updateEvent, setStatus } from './editing';
 export { MAX_INTERESTED, setAnnounced, interestOpen, addInterest, removeInterest, signUpInterested } from './interest';
-export { holdOf, applyHold, checkHoldFree } from './hold';
+export { holdOf, applyHold, checkHoldFree, wrongHolds } from './hold';
 export { promote, registrationOpen, register, leave, removeParticipant, invite, reminderDue, setPartner, checkInOpen, checkIn, addWalkIn } from './players';
 export { parseTournamentInput, addTournament, tournamentOf, changeTournament, removeTournament, podiumOf, tournamentSummary, withoutUserIds } from './tournaments';
 export { sideOf, reportsOf, disputedMatches, type ReportOutcome, resultConfirmOf, reportResult, setResultConfirm, clearMatch, checkNoDisputes, myMatch, OVERRUN_MS, tournamentsNow } from './results';
