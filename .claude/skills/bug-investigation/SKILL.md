@@ -13,7 +13,7 @@ argument-hint: "<mi történt, hol, kivel, mikor; hibaüzenet>"
 ## Munkafolyamat
 
 1. **Keresd meg a kódot** a hibaüzenetből. A képernyőn látott szöveg → kulcs (`grep -rn "<szöveg>" src/i18n`) → `err_…` kulcsnál az a szabály, amelyik adja (`grep -rn "err_…" shared server`).
-2. **Nézd meg, szándékos-e:** `grep -n -i "<téma>" PLAN.md`, és `git log -S "<részlet>" --oneline -- <fájl>`.
+2. **Nézd meg, szándékos-e:** `grep -n -i "<téma>" docs/PLAN.md`, és `git log -S "<részlet>" --oneline -- <fájl>`.
 3. **Reprodukáld a legolcsóbb szinten,** ahol a hiba még látszik:
 
    | Szint | Hogyan |

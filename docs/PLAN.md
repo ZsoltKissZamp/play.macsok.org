@@ -789,4 +789,4 @@ A 69 böngészős teszt egymás után kb. 7 perc, ezért a CI-ben párhuzamosan 
 - **A nyilvános tornák neveinek belépés nélkül is látszaniuk kell** a versenyoldalon és a kivetítőn. A működés ma is ilyen; az adatvédelmi tájékoztató szövegét kell hozzá igazítani. Teendő: PRIV-001.
 - **Az esemény kezdetével a futó foglalás lejár, az asztal az eseményé.** A kezdet itt az asztal lefoglalásának kezdete, az előkészítési idővel együtt, ahogy az új foglalásoknál ma is. Még nincs megvalósítva. Teendő: DATA-007.
 
-A teendők leírása: [docs/app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md](docs/app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md).
+A teendők leírása: [app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md](app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md).

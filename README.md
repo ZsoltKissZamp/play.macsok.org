@@ -1,6 +1,6 @@
 # MACSOK Play – play.macsok.org
 
-Ingyenes csocsóasztal-foglalás a helyszínen. A játékos beszkenneli az asztal QR-kódját, és ha az asztal szabad, lefoglalja 30 vagy 60 percre. A labdát a pultnál kapja meg, és a foglalás végén vissza kell vinnie. Előre csak jelezni lehet, hogy valaki jön; az asztalt mindig az kapja, aki már ott van. A terv és a döntések: [PLAN.md](PLAN.md).
+Ingyenes csocsóasztal-foglalás a helyszínen. A játékos beszkenneli az asztal QR-kódját, és ha az asztal szabad, lefoglalja 30 vagy 60 percre. A labdát a pultnál kapja meg, és a foglalás végén vissza kell vinnie. Előre csak jelezni lehet, hogy valaki jön; az asztalt mindig az kapja, aki már ott van. A terv és a döntések: [PLAN.md](docs/PLAN.md).
 
 Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös szabálylogika (`shared/`). Ugyanaz a felépítés, mint a Seventnél.
 
@@ -65,7 +65,7 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 - Admin: helyszínek, asztalok (átnevezés, ki- és bekapcsolás, új QR-kód), nyomtatható QR-matricák, beállítások, napló (ki, mikor, melyik asztalnál, név szerint), felhasználók: szerepkör és tiltás.
 - Nyelvek: hu (forrás), ro, en, de, es, fr, it, pt, nl, pl, cs, sk, hr, sr (latin betűs), sl, uk – a felület, a levelek és az értesítések is. Az első látogató a böngészője nyelvét kapja; ha az nincs meg, angolt. Akinek a fiókjában nincs nyelv, magyar levelet kap. Új nyelv: `src/i18n/<kód>.ts` + `LANGS` (`src/i18n/index.ts`) + `server/mail/`; a fordító ellenőrzi, hogy minden kulcs megvan, a teszt pedig a `{paraméterek}`et. Minden nyelv külön fájl (chunk): a böngésző csak a használtat tölti le.
 
-A 2. fázis tervei a [PLAN.md](PLAN.md)-ben vannak: statisztika.
+A 2. fázis tervei a [PLAN.md](docs/PLAN.md)-ben vannak: statisztika.
 
 ## Fejlesztés
 
