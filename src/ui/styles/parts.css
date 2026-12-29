@@ -171,6 +171,14 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .tile-kicker { margin: 0; font-size: var(--fs-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); overflow-wrap: anywhere; }
 .tile-foot { margin-top: auto; padding-top: var(--sp-2); border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; font-size: var(--fs-sm); }
 .tile > .tile-foot { margin-top: auto; }
+/* An event with a tournament running: its name's link reaches over the whole card, the tournament's own line is above it. */
+.tile:has(> h3 > .tile-over) { position: relative; }
+.tile-over { color: inherit; text-decoration: none; }
+.tile-over::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
+.tile-over:hover::after { outline: 2px solid var(--accent-soft); }
+.tile-now { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: var(--h-control); padding: var(--sp-1) var(--sp-3); border-radius: var(--radius-s); background: var(--accent-soft); color: var(--accent); font-size: var(--fs-sm); text-decoration: none; }
+.tile-now > span { min-width: 0; overflow-wrap: anywhere; }
+.tile-now:hover { text-decoration: underline; }
 .tile-foot-stack { flex-direction: column; align-items: flex-start; }
 .tile-foot-stack p { margin: 0; }
 .tile-me { font-weight: 650; color: var(--ok); white-space: nowrap; }

@@ -1154,7 +1154,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 
 ### P3 – Alacsony
 
-#### P3-1. Események ismétlés nélkül
+#### P3-1. Események ismétlés nélkül (kész)
 - **Probléma:** futó versenynél ugyanaz az esemény két kártyán.
 - **Érintett oldal / komponens:** `/my-events`, eseménylisták / `MyEventsPage`, `NowCard`
 - **Megoldás:** egy kártya, a futó verseny egy sora benne.
@@ -1163,6 +1163,7 @@ Nehézség: **S** (néhány fájl, elszigetelt), **M** (több komponens vagy fol
 - **Függőségek:** P1-7
 - **Fájlok:** `event/lists.tsx`
 - **Fő lépések:** 1. összevonás; 2. szűrő; 3. a `/my-events` cím megtartása.
+- **Megvalósítva:** a futó verseny az esemény kártyáján egy külön koppintható sor (asztal, ellenfél), a saját, a közelgő és a helyszín listájában is. A saját listában ezek az események vannak elöl. A „Most zajlik” alatt a foglalás és a játék maradt, verseny csak akkor, ha az eseménye nincs a listában (foglalásból indított kupa). A szűrő és a régi `/my-events` cím a P1-7-tel készült el. A dátum kiemelése a kártya bal szélén (10.7. fejezet 8. pontja) nincs benne.
 
 #### P3-2. Rövidebb új helyszín űrlap
 - **Probléma:** 32 kezelőelem, vissza link alul.

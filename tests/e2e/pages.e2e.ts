@@ -357,7 +357,7 @@ test('one signed up for nothing is led to the events ahead', async ({ as }) => {
   const player = await as('user');
   await player.route(/\/api\/me$/, async (r) => {
     const res = await r.fetch({ headers: { ...r.request().headers(), 'if-none-match': '' } });
-    await r.fulfill({ response: res, json: { ...(await res.json()), myEvents: [] } });
+    await r.fulfill({ response: res, json: { ...(await res.json()), myEvents: [], myNow: [] } }); // nor playing at one
   });
   await player.goto('/#/events?ev=mine');
   await player.locator('main .empty').getByRole('button', { name: 'Közelgő események' }).click();

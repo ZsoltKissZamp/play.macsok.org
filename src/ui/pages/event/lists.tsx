@@ -4,7 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { NowView, PlayEventSummary } from '../../../../shared/api';
 import { ARCHIVE_PAGE } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
-import { type Key, useT } from '../../../i18n';
+import { type Key, type T, useT } from '../../../i18n';
 import { Button, Chip, Empty, ErrorBox, Loading, Tag, fromHere } from '../../components';
 import { EnterButtons } from '../../components/Enter';
 import { fmtTime } from '../../lib/format';
@@ -13,13 +13,20 @@ import { countLine, evTypeKey, fmtSpan, Podium, statusKey } from './common';
 import { NewEventForm } from './EventFormPage';
 import { Icon } from '../../components/Icon';
 
+type Playing = Extract<NowView, { kind: 'tournament' }>;
+const playing = (now: NowView[] = []) => now.filter((x): x is Playing => x.kind === 'tournament');
+
+/** An event; the viewer's tournaments running at it are lines of its card, each a way to the tournament itself. */
 function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; showLocation: boolean; past?: boolean }) {
   const t = useT();
+  const me = useMe();
   const { pathname, search } = useLocation();
+  const state = fromHere(pathname + search);
+  const running = past ? [] : playing(me?.myNow).filter((x) => x.eventId === e.id);
   const tag =
     e.status === 'draft' ? <Tag tone="warn">{t(e.announced ? 'ev_announced' : statusKey(e.status))}</Tag> : e.status === 'cancelled' ? <Tag tone="danger">{t(statusKey(e.status))}</Tag> : null;
-  return (
-    <Link to={`/e/${e.id}`} state={fromHere(pathname + search)} className="card card-link tile">
+  const inside = (
+    <>
       <div className="tile-head">
         <p className="tile-kicker">
           {t(evTypeKey(e.type))}
@@ -27,8 +34,24 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
         </p>
         {tag}
       </div>
-      <h3>{e.name}</h3>
+      <h3>
+        {running.length ? (
+          <Link className="tile-over" to={`/e/${e.id}`} state={state}>
+            {e.name}
+          </Link>
+        ) : (
+          e.name
+        )}
+      </h3>
       <p className="small">{fmtSpan(t, e.startsAt, e.endsAt, e.endOpen)}</p>
+      {running.map((x) => (
+        <Link key={x.tournamentId} className="tile-now" to={nowPath(x)} state={state}>
+          <span>
+            <b>{x.name === e.name ? t('nav_my_tournament') : x.name}</b> · {x.match ? matchLine(t, x.match) : t('nav_my_now')}
+          </span>
+          <Icon name="right" />
+        </Link>
+      ))}
       {past ? (
         e.results.length > 0 && <div className="tile-foot tile-foot-stack">
           {e.results.map((r, i) => (
@@ -49,6 +72,14 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
           )}
         </div>
       )}
+    </>
+  );
+  // A link cannot be inside another: with one in it the card is not a link itself, only its name's reaches all over it.
+  return running.length ? (
+    <article className="card card-accent tile">{inside}</article>
+  ) : (
+    <Link to={`/e/${e.id}`} state={state} className="card card-link tile">
+      {inside}
     </Link>
   );
 }
@@ -238,6 +269,9 @@ function Past({ locationId }: { locationId?: string }) {
 export const NOW_KEYS: Record<NowView['kind'], Key> = { booking: 'nav_my_booking', game: 'nav_my_game', tournament: 'nav_my_tournament' };
 export const nowPath = (x: NowView) => (x.kind === 'tournament' ? `/e/${x.eventId}/t/${x.tournamentId}` : `/t/${encodeURIComponent(x.qrToken)}`);
 
+const matchLine = (t: T, m: NonNullable<Playing['match']>) => `${m.tableName ? `${m.tableName} · ` : ''}${t('ev_my_match_vs', { name: m.opponent })}`;
+
+/** What has no event's card to be on: a booking, a game; a tournament only where its event is not listed. */
 function NowCard({ x }: { x: NowView }) {
   const t = useT();
   const match = x.kind === 'tournament' ? x.match : undefined;
@@ -250,12 +284,7 @@ function NowCard({ x }: { x: NowView }) {
       {x.kind === 'tournament' ? (
         <>
           {x.eventName !== x.name && <p className="small">{x.eventName}</p>}
-          {match && (
-            <p className="small">
-              {match.tableName && <b>{match.tableName} · </b>}
-              {t('ev_my_match_vs', { name: match.opponent })}
-            </p>
-          )}
+          {match && <p className="small">{matchLine(t, match)}</p>}
         </>
       ) : (
         <p className="small">{x.pending ? t('home_pending') : t('until', { time: fmtTime(t, x.endsAt) })}</p>
@@ -264,20 +293,23 @@ function NowCard({ x }: { x: NowView }) {
   );
 }
 
-/** What the user is playing in now, and their events ahead. */
+/** What the user is playing in now, and their events ahead: the ones a tournament of theirs runs at first. */
 function Mine({ onUpcoming }: { onUpcoming: () => void }) {
   const t = useT();
   const me = useMe();
   const list = usePoll(() => api<PlayEventSummary[]>('GET', '/events'), [me?.user?.id], 30000);
-  const mine = list.data?.filter((e) => me?.myEvents.includes(e.id));
+  const at = new Set(playing(me?.myNow).map((x) => x.eventId));
+  const mine = list.data?.filter((e) => at.has(e.id) || me?.myEvents.includes(e.id)).sort((a, b) => Number(at.has(b.id)) - Number(at.has(a.id)));
+  // Until the list is here a tournament waits: it is not to jump from one place to the other.
+  const now = me?.myNow.filter((x) => x.kind !== 'tournament' || (mine ? !mine.some((e) => e.id === x.eventId) : !!list.error)) ?? [];
   const others = list.data?.some((e) => e.status === 'published' && e.endsAt > serverNow());
   return (
     <>
-      {!!me?.myNow.length && (
+      {now.length > 0 && (
         <>
           <h2>{t('nav_my_now')}</h2>
           <div className="grid">
-            {me.myNow.map((x) => (
+            {now.map((x) => (
               <NowCard key={nowPath(x)} x={x} />
             ))}
           </div>
