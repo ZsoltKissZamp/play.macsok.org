@@ -206,8 +206,9 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     if (!isStr(b.email)) return fail('err_bad_email');
     limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
-    if (u) await sendMail(u, 'reset');
-    return c.json({ ok: true }); // the same answer either way: no way to probe for accounts
+    // The same answer either way, and as soon: no way to probe for accounts.
+    if (u) void sendMail(u, 'reset');
+    return c.json({ ok: true });
   });
 
   app.post('/api/auth/reset', async (c) => {

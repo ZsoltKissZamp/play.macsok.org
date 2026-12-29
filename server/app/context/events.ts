@@ -13,7 +13,7 @@ import type { base } from './base';
 import type { push } from './push';
 
 export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
-  const { cfg, storage, mailQuietly, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
+  const { cfg, storage, mailLater, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
 
   /** Admins, the location's local admins and its bar users organize its events. */
   const canManage = (u: User | null, doc: LocationDoc) =>
@@ -121,7 +121,8 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
   const OWN_STEP: EventMailKind[] = ['joined', 'waitlist'];
 
   /**
-   * Event emails (and notifications), each in its reader's language. A failed mail does not fail the action.
+   * Event emails (and notifications), each in its reader's language. They go after the answer, and a
+   * failed one does not fail the action.
    * Those who switched the emails off get only the invitations by email (the notification still goes).
    */
   async function mailEvent(kind: EventMailKind, ev: PlayEvent, userIds: Id[], by?: string) {
@@ -136,9 +137,8 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
         (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, timeZone), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
         12 * 3600,
       );
-    for (const u of await storage.getUsers([...new Set(userIds)])) {
-      if (wantsMail(u, kind === 'invite')) await mailQuietly({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone) });
-    }
+    const readers = (await storage.getUsers([...new Set(userIds)])).filter((u) => wantsMail(u, kind === 'invite'));
+    mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone) })));
   }
 
   const ids = (ps: Participant[]) => ps.map((p) => p.userId);

@@ -9,8 +9,8 @@ import { fetchTransport } from '../../server/push';
 const closing: Array<() => void> = [];
 afterEach(() => closing.splice(0).forEach((f) => f()));
 
-/** An SMTP server that takes one mail at a time and keeps what it was told. */
-async function smtp(answer = '250 OK') {
+/** An SMTP server that takes one mail at a time and keeps what it was told; `answer`: to the mail (null: none). */
+async function smtp(answer: string | null = '250 OK') {
   const lines: string[] = [];
   const server = createServer((s) => {
     let data = false;
@@ -22,7 +22,7 @@ async function smtp(answer = '250 OK') {
       for (const line of all) {
         lines.push(line);
         if (data) {
-          if (line === '.') (data = false), s.write(`${answer}\r\n`);
+          if (line === '.') (data = false), answer && s.write(`${answer}\r\n`);
         } else if (line === 'DATA') (data = true), s.write('354 go on\r\n');
         else if (line.startsWith('EHLO')) s.write('250-test\r\n250 AUTH PLAIN\r\n');
         else if (line.startsWith('AUTH')) s.write('235 yes\r\n');
@@ -59,6 +59,21 @@ describe('sending an email', () => {
   it('a refused one is an error: the caller writes it down', async () => {
     const { port } = await smtp('554 no');
     await expect(createMailer({ SMTP_HOST: '127.0.0.1', SMTP_PORT: port })({ to: 'anna@x.hu', subject: 'x', text: 'x' })).rejects.toThrow('554');
+  });
+
+  it('a server that takes the call and says nothing: given up in time', async () => {
+    const silent = createServer((s) => void s.on('error', () => undefined));
+    await new Promise<void>((r) => silent.listen(0, '127.0.0.1', r));
+    closing.push(() => silent.close());
+    const port = String((silent.address() as AddressInfo).port);
+    const send = createMailer({ SMTP_HOST: '127.0.0.1', SMTP_PORT: port }, { connect: 100, answer: 100 });
+    await expect(send({ to: 'anna@x.hu', subject: 'x', text: 'x' })).rejects.toThrow(/timeout|greeting/i);
+  });
+
+  it('a server that goes silent on the way: given up in time', async () => {
+    const { port } = await smtp(null);
+    const send = createMailer({ SMTP_HOST: '127.0.0.1', SMTP_PORT: port }, { connect: 1000, answer: 100 });
+    await expect(send({ to: 'anna@x.hu', subject: 'x', text: 'x' })).rejects.toThrow(/timeout/i);
   });
 
   it('without a server it is printed', async () => {

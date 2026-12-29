@@ -18,7 +18,10 @@ export type Mailer = (m: Mail) => Promise<void>;
  */
 export const wantsMail = (u: { status: 'active' | 'banned'; mailOff?: true }, always = false) => u.status !== 'banned' && (always || !u.mailOff);
 
-export function createMailer(env: NodeJS.ProcessEnv): Mailer {
+/** How long a mail server may take, in ms: to be reached and greet, and to answer each step after that. */
+const PATIENCE = { connect: 10_000, answer: 20_000 };
+
+export function createMailer(env: NodeJS.ProcessEnv, patience = PATIENCE): Mailer {
   if (!env.SMTP_HOST) {
     return async (m) => console.log(`play: mail to ${m.to}: ${m.subject}\n${m.text}\n`);
   }
@@ -27,6 +30,9 @@ export function createMailer(env: NodeJS.ProcessEnv): Mailer {
     host: env.SMTP_HOST,
     port,
     secure: port === 465,
+    connectionTimeout: patience.connect,
+    greetingTimeout: patience.connect,
+    socketTimeout: patience.answer,
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } : undefined,
   });
   const from = env.MAIL_FROM ?? env.SMTP_USER ?? 'play@macsok.org';

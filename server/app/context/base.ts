@@ -7,7 +7,7 @@ import { fail } from '../../../shared/errors';
 import * as L from '../../../shared/logic';
 import type { Id, LocationDoc, LogEvent, Role, User } from '../../../shared/types';
 import { rateLimiter, Signer } from '../../auth';
-import type { Mail } from '../../mail';
+import { createOutbox, type Mail } from '../../mail';
 import { type AppConfig, COOKIE_DAYS, MIN, SESSION_COOKIE, type Staff } from '../config';
 
 export function base(cfg: AppConfig) {
@@ -32,10 +32,11 @@ export function base(cfg: AppConfig) {
     }
   }
 
-  /** To each admin (ADMIN_EMAILS); a reply goes to `replyTo`, who asked. */
-  async function mailAdmins(m: Omit<Mail, 'to'>) {
-    for (const to of admins) await mailQuietly({ to, ...m });
-  }
+  /** Sends them after the answer: a slow mail server does not hold up who did something. */
+  const mailLater = createOutbox(mailQuietly);
+
+  /** To each admin (ADMIN_EMAILS), later; a reply goes to `replyTo`, who asked. */
+  const mailAdmins = (m: Omit<Mail, 'to'>) => mailLater([...admins].map((to) => ({ to, ...m })));
 
   /**
    * The client's address, for the rate limits. The proxy in front (Plesk's nginx) appends the
@@ -150,7 +151,7 @@ export function base(cfg: AppConfig) {
   }
 
   return {
-    cfg, storage, mailQuietly, mailAdmins, signer, now, timeZone, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
+    cfg, storage, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
     cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };
