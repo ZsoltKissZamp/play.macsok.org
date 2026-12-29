@@ -10,6 +10,7 @@ import { checkPassword, hashPassword } from '../../../auth';
 import { authUrl, type GoogleFlow, identify, newFlow } from '../../../google';
 import { isMailLang } from '../../../mail';
 import { body, EMAIL_RE, GOOGLE_COOKIE, isStr, MIN, SESSION_COOKIE } from '../../config';
+import { norm } from '../../../storage/util';
 import type { Ctx } from '../../context';
 
 export function authRoutes(app: Hono, ctx: Ctx) {
@@ -74,7 +75,8 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     const b = await body<{ email?: string; password?: string }>(c);
     limit(authLimit(ip(c)));
     if (!isStr(b.email) || typeof b.password !== 'string') return fail('err_bad_login', 401);
-    limit(authLimit(b.email.toLowerCase()));
+    // By the address as it is looked up: spaces around it must not start a new count.
+    limit(authLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
     if (!u || !(await checkPassword(b.password, u.passwordHash))) return fail('err_bad_login', 401);
     login(c, u);
@@ -202,7 +204,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     const b = await body<{ email?: string }>(c);
     limit(authLimit(ip(c)));
     if (!isStr(b.email)) return fail('err_bad_email');
-    limit(mailLimit(b.email.toLowerCase()));
+    limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
     if (u) await sendMail(u, 'reset');
     return c.json({ ok: true }); // the same answer either way: no way to probe for accounts

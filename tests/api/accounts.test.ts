@@ -7,6 +7,32 @@ import { INTENT_MINUTES } from '../../shared/types';
 import { setup, TERMS } from './setup';
 
 describe('API: accounts', () => {
+  it('an account has one limit, however its address is written and wherever the tries come from', async () => {
+    const s = setup();
+    await s.player('anna');
+    let tries = 0;
+    /** The same address, written otherwise each time, always from another network. */
+    const ask = async (path: string, body: object = {}) => {
+      const i = tries++;
+      const email = `${' '.repeat(i % 7)}${i % 2 ? 'Anna@X.hu' : 'anna@x.hu'}${'\t'.repeat(i % 5)}`;
+      const headers = { 'content-type': 'application/json', 'x-forwarded-for': `192.0.2.${i}` };
+      return (await s.app.request(path, { method: 'POST', headers, body: JSON.stringify({ email, ...body }) })).status;
+    };
+    const times = async (n: number, one: () => Promise<number>) => {
+      const codes: number[] = [];
+      for (let i = 0; i < n; i++) codes.push(await one());
+      return codes;
+    };
+
+    const logins = await times(22, () => ask('/api/auth/login', { password: 'nem ez az' }));
+    expect(logins).toEqual([...Array(20).fill(401), 429, 429]);
+
+    const before = s.mails.length;
+    const forgotten = await times(7, () => ask('/api/auth/forgot'));
+    expect(forgotten).toEqual([...Array(5).fill(200), 429, 429]);
+    expect(s.mails.length - before).toBe(5);
+  });
+
   it('admins promote others; the server’s admins and oneself cannot be changed', async () => {
     const s = setup();
     const boss = await s.player('boss');
