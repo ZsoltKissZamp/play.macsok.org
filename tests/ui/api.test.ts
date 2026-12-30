@@ -6,6 +6,7 @@ import { pollDelay } from '../../src/ui/lib/hooks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 const answer = (body: unknown, headers: Record<string, string>, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers });
@@ -25,6 +26,27 @@ it('asks with the tag of the answer it has; "not changed" gives the same object 
   expect(await api('GET', '/x')).toMatchObject({ n: 2 });
   expect(fetched.mock.calls.map((c) => c[1].headers['if-none-match'])).toEqual([undefined, 'W/"a"', 'W/"a"']);
   await expect(api('GET', '/x')).rejects.toBeInstanceOf(ApiError);
+});
+
+it('an answer that is not JSON is not a lost connection, in Safari either', async () => {
+  // Safari's error for an empty body is no SyntaxError, only called one.
+  vi.spyOn(Response.prototype, 'json').mockImplementation(async function (this: Response) {
+    const text = await this.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new DOMException('The string did not match the expected pattern.', 'SyntaxError');
+    }
+  });
+  const fetched = vi.fn();
+  fetched.mockResolvedValueOnce(answer({ n: 1 }, { etag: 'W/"s"' }));
+  fetched.mockResolvedValueOnce(answer(null, { etag: 'W/"s"' }, 304));
+  fetched.mockResolvedValueOnce(new Response('<h1>Bad gateway</h1>', { status: 502 }));
+  vi.stubGlobal('fetch', fetched);
+  const first = await api('GET', '/safari');
+  expect(first).toEqual({ n: 1 });
+  expect(await api('GET', '/safari')).toBe(first);
+  await expect(api('GET', '/safari')).rejects.toMatchObject({ key: 'err_server', status: 502 });
 });
 
 it('a server that cannot be reached is asked less often, down to a minute; slower polls stay as they are', () => {

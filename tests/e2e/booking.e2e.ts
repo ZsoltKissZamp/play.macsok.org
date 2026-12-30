@@ -1,5 +1,14 @@
-// Booking a table: the player asks, the bar approves with the code, the ball goes back.
-import { agree, bookingAt, call, expect, LOCATION, playing, type SeedTable, SLUG, test } from './fixtures';
+// Booking a table: the player asks, the bar approves with the code, the ball goes back. And when
+// something comes in between: no network, a second phone, a lost session, a double tap, a refresh.
+import type { Page } from '@playwright/test';
+import { agree, bookingAt, call, expect, giveBack, LOCATION, mailedLink, newPerson, playing, seedTable, type SeedTable, SLUG, test } from './fixtures';
+
+/** The table's page, up to the choice of the length; the first length's button. */
+async function readyToBook(page: Page, table: SeedTable) {
+  await page.goto(`/#/t/${table.qrToken}`);
+  await page.getByRole('button', { name: 'Igen, rendben van' }).click();
+  return page.getByRole('button', { name: /^Foglalás:/ }).first();
+}
 
 test('a booking from the QR code to the returned ball', async ({ as }) => {
   const admin = await as('admin');
@@ -104,4 +113,89 @@ test('a table switched off while somebody plays: the admin is told, the player f
   await expect(player.getByRole('button', { name: /^Foglalás:/ })).toHaveCount(0);
   await call(admin, 'POST', `/bar/${LOCATION}/bookings/${id}/ball`, { ball: 'back' });
   await expect(player.locator('main')).toContainText('Ilyen asztal nincs');
+});
+
+test('the network goes before the bar approves: the code stays to be shown, and the booking is there when it is back', async ({ as }) => {
+  const [admin, player] = [await as('admin'), await as('jatekos')];
+  const table = await seedTable(admin, 'dev-t1');
+  await (await readyToBook(player, table)).click();
+  await expect(player.locator('.ticket-pending')).toBeVisible();
+  const code = (await player.locator('.ticket-code').innerText()).match(/\d{4}/)![0];
+
+  await player.context().setOffline(true);
+  await call(admin, 'POST', `/bar/${LOCATION}/bookings/${await bookingAt(admin, table)}/approve`, { code });
+  // Looked at again, twice: one lost question is not talked about.
+  for (let i = 0; i < 2; i++) await player.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(player.locator('header .strip-stale')).toBeVisible();
+  await expect(player.locator('.ticket-code')).toContainText(code);
+
+  await player.context().setOffline(false);
+  await expect(player.locator('.ticket-ball')).toBeVisible();
+  await expect(player.locator('.ticket-pending')).toHaveCount(0);
+  await giveBack(player, admin, table);
+});
+
+test('two phones with one account: both show the one request, and it is withdrawn on both', async ({ as }) => {
+  const [admin, first, second] = [await as('admin'), await as('jatekos'), await as('jatekos')];
+  const [table, another] = [await seedTable(admin, 'dev-t1'), await seedTable(admin, 'dev-t2')];
+  const bookAnother = await readyToBook(second, another);
+  await (await readyToBook(first, table)).click();
+  const code = await first.locator('.ticket-code').innerText();
+
+  await bookAnother.click();
+  await expect(second.locator('main .alert-danger')).toHaveText('Már van futó foglalásod.');
+  await second.goto(`/#/t/${table.qrToken}`);
+  await expect(second.locator('.ticket-code')).toHaveText(code);
+
+  await second.getByRole('button', { name: 'Visszavonom a kérést' }).click();
+  await second.getByRole('alertdialog').getByRole('button', { name: 'Visszavonom a kérést' }).click();
+  await expect(second.locator('.ticket-pending')).toHaveCount(0);
+  await expect(first.locator('.ticket-pending')).toHaveCount(0);
+});
+
+test('the password changed on another phone: booking says that a login is needed, and offers it', async ({ as }) => {
+  const [admin, player, another] = [await as('admin'), await as('guest'), await as('guest')];
+  const email = await newPerson(player, 'Kiléptetett Kata');
+  await player.goto(await mailedLink(email, 'verify'));
+  await expect(player.locator('header')).toContainText('Kiléptetett Kata');
+  const book = await readyToBook(player, await seedTable(admin, 'dev-t1'));
+
+  await call(another, 'POST', '/auth/forgot', { email });
+  const token = new URL(await mailedLink(email, 'reset')).searchParams.get('reset');
+  await call(another, 'POST', '/auth/reset', { token, password: 'masik-jelszo' });
+
+  await book.click();
+  await expect(player.locator('main .alert-danger')).toHaveText('Ehhez be kell lépned.');
+  await expect(player.locator('main').getByRole('link', { name: 'Van fiókom' })).toBeVisible();
+  await expect(player.locator('header')).not.toContainText('Kiléptetett Kata');
+});
+
+test('a double tap asks for the table once', async ({ as }) => {
+  const table = await seedTable(await as('admin'), 'dev-t1');
+  const player = await as('jatekos');
+  const book = await readyToBook(player, table);
+  let asked = 0;
+  player.on('request', (r) => void (r.url().endsWith('/book') && asked++));
+  await book.dblclick();
+  await expect(player.locator('.ticket-pending')).toBeVisible();
+  await expect(player.locator('main .alert-danger')).toHaveCount(0);
+  expect(asked).toBe(1);
+  await call(player, 'DELETE', `/t/${table.qrToken}/book`);
+});
+
+test('the page loaded again while the request is on its way: it is there, once', async ({ as }) => {
+  const table = await seedTable(await as('admin'), 'dev-t1');
+  const player = await as('jatekos');
+  const book = await readyToBook(player, table);
+  let made = () => {};
+  const booked = new Promise<void>((ok) => (made = ok));
+  // The server has it, the page does not know yet.
+  await player.route('**/book', async (r) => (await r.fetch(), made()), { times: 1 });
+  await book.click();
+  await booked;
+  await expect(player.locator('.ticket-pending')).toHaveCount(0);
+  await player.reload();
+  await expect(player.locator('.ticket-pending')).toBeVisible();
+  await expect(player.getByRole('button', { name: /^Foglalás:/ })).toHaveCount(0);
+  await call(player, 'DELETE', `/t/${table.qrToken}/book`);
 });

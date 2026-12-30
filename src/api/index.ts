@@ -34,6 +34,15 @@ const UPLOAD_BYTES_PER_MS = 25;
 const unsure = new Set<() => void>();
 export const onUnsure = (f: () => void) => (unsure.add(f), () => void unsure.delete(f));
 
+/** What is not JSON is null. */
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 /** One question and its whole answer, within the time limit. An answer that is not JSON is null. */
 async function request(method: Method, path: string, headers: Record<string, string>, body?: string): Promise<{ res: Response; json: unknown }> {
   const limit = method === 'GET' ? READ_LIMIT : CHANGE_LIMIT + (body?.length ?? 0) / UPLOAD_BYTES_PER_MS;
@@ -42,11 +51,9 @@ async function request(method: Method, path: string, headers: Record<string, str
   let res: Response | undefined;
   try {
     res = await fetch(`/api${path}`, { method, headers, credentials: 'same-origin', body, signal: giveUp.signal });
-    const json: unknown = await res.json().catch((e: unknown) => {
-      if (e instanceof SyntaxError) return null;
-      throw e; // broken off halfway
-    });
-    return { res, json };
+    // Not res.json(): by its error one cannot tell in every browser what is not JSON ("304" has nothing in it) from what broke off halfway.
+    const text = await res.text();
+    return { res, json: parsed(text) };
   } catch {
     const reached = !!res || giveUp.signal.aborted;
     if (method === 'GET' || !reached) throw new ApiError('err_network', 0);
@@ -68,6 +75,8 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   const json = had && res.status === 304 ? had.json : answer.json;
   if (!res.ok && res.status !== 304) {
     const e = json as { error?: string; params?: Record<string, string | number> } | null;
+    // The session ended meanwhile (a new password on another phone): the page is to offer the login, not wait for the next look.
+    if (e?.error === 'err_login_required' && me?.user) void refreshMe().catch(() => undefined);
     throw new ApiError(e?.error ?? 'err_server', res.status, e?.params);
   }
   const now = Number(res.headers.get('server-now')) || (json as { serverNow?: unknown } | null)?.serverNow;
