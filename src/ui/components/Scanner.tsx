@@ -1,7 +1,7 @@
 // The QR scanner (the bar's, and the players', from every page): the back camera, read with the browser's own BarcodeDetector where
 // there is one (Chrome on Android), otherwise with jsQR (loaded only when needed, e.g. Safari).
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '../../i18n';
+import { errorText, useT } from '../../i18n';
 import { Dialog } from './Dialog';
 import { Button } from './controls';
 
@@ -104,7 +104,7 @@ export function Scanner({
         </div>
       )}
       <canvas ref={canvas} hidden />
-      {error && <div className="alert alert-danger">{t(error as never)}</div>}
+      {error && <div className="alert alert-danger">{errorText(t, error)}</div>}
       <Button onClick={onClose}>
         {t('close')}
       </Button>

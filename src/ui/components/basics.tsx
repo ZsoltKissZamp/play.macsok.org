@@ -1,7 +1,7 @@
 // The plain parts of every page: cards, errors, going back, steps.
 import { type ReactNode, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useT } from '../../i18n';
+import { errorText, useT } from '../../i18n';
 import { Button } from './controls';
 import { Icon } from './Icon';
 
@@ -34,7 +34,7 @@ export function ErrorBox({ error, params }: { error: string | null | undefined; 
   if (!error) return null;
   return (
     <div className="alert alert-danger" role="alert">
-      {t(error as never, params)}
+      {errorText(t, error, params)}
     </div>
   );
 }

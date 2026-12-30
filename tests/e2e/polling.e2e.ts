@@ -93,3 +93,37 @@ test('what was typed stays when the connection goes and comes back', async ({ as
   await expect(stale(player)).toHaveCount(0);
   await expect(player.locator('textarea[name=note]')).toHaveValue('Laza a kapus rúdja');
 });
+
+test('a booking whose answer is lost: the button comes back, and the page shows that it was made', async ({ as }) => {
+  const table = await seedTable(await as('admin'), 'dev-t1');
+  const player = await as('jatekos');
+  await player.clock.install();
+  await player.goto(`/#/t/${table.qrToken}`);
+  await player.getByRole('button', { name: 'Igen, rendben van' }).click();
+  const book = player.getByRole('button', { name: /^Foglalás:/ }).first();
+  const lost = player.locator('main').getByText('Nem kaptunk választ, de lehet, hogy sikerült.');
+
+  // It never got to the server.
+  await player.route('**/book', () => undefined, { times: 1 });
+  await book.click();
+  await expect(book).toBeDisabled();
+  await player.clock.fastForward(31_000);
+  await expect(lost).toBeVisible();
+  await expect(book).toBeEnabled();
+
+  // An error the open page does not know: a sentence, not its key.
+  await player.route('**/book', (r) => r.fulfill({ status: 400, json: { error: 'err_from_tomorrow' } }), { times: 1 });
+  await book.click();
+  await expect(player.locator('main .alert-danger')).toHaveText('Szerverhiba. Próbáld újra később.');
+
+  // The server did it, only its answer is lost.
+  let made = () => {};
+  const booked = new Promise<void>((ok) => (made = ok));
+  await player.route('**/book', async (r) => (await r.fetch(), made()), { times: 1 });
+  await book.click();
+  await booked;
+  await player.clock.fastForward(31_000);
+  await expect(player.locator('.ticket-pending')).toBeVisible();
+  await expect(lost).toBeVisible();
+  await call(player, 'DELETE', `/t/${table.qrToken}/book`);
+});

@@ -22,29 +22,50 @@ const KEEP_ANSWERS = 30;
 let questions = 0;
 let meAsked = 0;
 
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+/** So long an answer is waited for (ms). A change gets more: giving it up leaves open whether it was made. */
+const READ_LIMIT = 15_000;
+const CHANGE_LIMIT = 30_000;
+/** And what is sent with it, pictures above all, gets the time a slow upload takes (200 kbit/s). */
+const UPLOAD_BYTES_PER_MS = 25;
+
+/** Told when a change got no answer: whether it was made can only be seen by asking again. */
+const unsure = new Set<() => void>();
+export const onUnsure = (f: () => void) => (unsure.add(f), () => void unsure.delete(f));
+
+/** One question and its whole answer, within the time limit. An answer that is not JSON is null. */
+async function request(method: Method, path: string, headers: Record<string, string>, body?: string): Promise<{ res: Response; json: unknown }> {
+  const limit = method === 'GET' ? READ_LIMIT : CHANGE_LIMIT + (body?.length ?? 0) / UPLOAD_BYTES_PER_MS;
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), limit);
+  let res: Response | undefined;
+  try {
+    res = await fetch(`/api${path}`, { method, headers, credentials: 'same-origin', body, signal: giveUp.signal });
+    const json: unknown = await res.json().catch((e: unknown) => {
+      if (e instanceof SyntaxError) return null;
+      throw e; // broken off halfway
+    });
+    return { res, json };
+  } catch {
+    const reached = !!res || giveUp.signal.aborted;
+    if (method === 'GET' || !reached) throw new ApiError('err_network', 0);
+    void refreshMe().catch(() => undefined);
+    unsure.forEach((f) => f());
+    throw new ApiError('err_no_answer', 0);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Asking for what has not changed gives the very same object: a page that has it need not draw again. */
-export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+export async function api<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const had = method === 'GET' ? answers.get(path) : undefined;
   const asked = ++questions;
-  let res: Response;
-  try {
-    res = await fetch(`/api${path}`, {
-      method,
-      headers: { 'content-type': 'application/json', ...(had ? { 'if-none-match': had.tag } : {}) },
-      credentials: 'same-origin',
-      body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
-    });
-  } catch {
-    throw new ApiError('err_network', 0);
-  }
-  let json: unknown = null;
-  if (had && res.status === 304) json = had.json;
-  else
-    try {
-      json = await res.json();
-    } catch {
-      /* not JSON */
-    }
+  const headers = { 'content-type': 'application/json', ...(had ? { 'if-none-match': had.tag } : {}) };
+  const answer = await request(method, path, headers, method === 'GET' ? undefined : JSON.stringify(body ?? {}));
+  const { res } = answer;
+  const json = had && res.status === 304 ? had.json : answer.json;
   if (!res.ok && res.status !== 304) {
     const e = json as { error?: string; params?: Record<string, string | number> } | null;
     throw new ApiError(e?.error ?? 'err_server', res.status, e?.params);
