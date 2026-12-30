@@ -105,6 +105,7 @@ export const de: Record<StaffKey, string> = {
   admin_inactive: 'Ausgeschaltet',
   admin_activate: 'Einschalten',
   admin_deactivate: 'Ausschalten',
+  admin_deactivate_busy: 'Deaktivieren? {name} hat gerade eine Buchung darauf: Ein laufendes Spiel kann beendet, aber nicht verlängert werden.',
   admin_new_qr: 'Neuer QR-Code',
   admin_new_qr_confirm: 'Der alte Aufkleber funktioniert dann nicht mehr. Fortfahren?',
   tab_qr: 'QR-Aufkleber',

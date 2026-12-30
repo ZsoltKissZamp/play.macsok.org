@@ -30,8 +30,8 @@ export function locations(ctx: ReturnType<typeof base>) {
   async function tableByQr(qr: string, viewer: User | null): Promise<{ doc: LocationDoc; tableId: Id }> {
     const locId = await storage.locationOfQr(qr);
     const doc = locId ? await storage.getLocation(locId) : null;
-    const table = doc?.tables.find((t) => t.qrToken === qr && t.active);
-    if (!doc || doc.deletedAt || !table || !canSee(viewer, doc)) return fail('err_not_found', 404);
+    const table = doc?.tables.find((t) => t.qrToken === qr);
+    if (!doc || doc.deletedAt || !table || !L.tableShown(doc, table, viewer?.id, now()) || !canSee(viewer, doc)) return fail('err_not_found', 404);
     return { doc, tableId: table.id };
   }
 

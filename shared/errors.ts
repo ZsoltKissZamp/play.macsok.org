@@ -18,6 +18,7 @@ export const ERR_KEYS = [
   'err_ban_note',
   'err_bar_closed',
   'err_table_locked',
+  'err_table_off',
   'err_table_busy',
   'err_table_offered',
   'err_has_booking',

@@ -267,6 +267,7 @@ export const sl: Record<BaseKey, string> = {
   err_banned: 'Tvoj račun je blokiran.',
   err_bar_closed: 'Šank je zaprt, miz zdaj ni mogoče uporabljati.',
   err_table_locked: 'Miza je zaklenjena.',
+  err_table_off: 'Ta miza je izklopljena: zdaj je ni mogoče rezervirati ali podaljšati.',
   err_table_busy: 'Nekdo je medtem zasedel mizo.',
   err_table_offered: 'Miza je zdaj ponujena igralcu iz vrste.',
   err_has_booking: 'Že imaš tekočo rezervacijo.',

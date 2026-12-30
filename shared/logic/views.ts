@@ -43,6 +43,7 @@ export function tableView(doc: LocationDoc, table: Table, now: number, viewerId:
   if (table.equipment?.length) v.equipment = table.equipment.map((x) => ({ ...x }));
   if (table.note) v.note = table.note;
   if (table.photos?.length && photosShown(doc, staff || !!viewerId)) v.photos = [...table.photos];
+  if (!table.active && !staff) v.off = true;
   if (lock) {
     v.lockReason = lock.reason;
     v.lockNote = lock.note;

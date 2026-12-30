@@ -118,13 +118,17 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
   const me = useMe();
   const now = useNow();
   const mine = res.table.mine!;
-  const { sport, queue } = res.table;
+  const { sport, queue, off } = res.table;
   const left = mine.endsAt - now;
   const soon = left < 5 * 60_000;
   const fits = BOOKING_MINUTES.filter((m) => mine.endsAt + m * 60_000 <= mine.maxEndsAt);
   /** Why it cannot be made longer now; else the lengths that can be had. */
   const notNow =
-    queue > 0 ? t('t_extend_queue') : !fits.length ? t('t_extend_max') : now < mine.extendFrom ? t('t_extend_from', { time: fmtTime(t, mine.extendFrom) }) : null;
+    off ? t('err_table_off')
+    : queue > 0 ? t('t_extend_queue')
+    : !fits.length ? t('t_extend_max')
+    : now < mine.extendFrom ? t('t_extend_from', { time: fmtTime(t, mine.extendFrom) })
+    : null;
   return (
     <>
       {/* The card shown at the bar: a live clock, so a screenshot does not pass. */}

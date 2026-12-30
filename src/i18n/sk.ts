@@ -267,6 +267,7 @@ export const sk: Record<BaseKey, string> = {
   err_banned: 'Tvoj účet je zablokovaný.',
   err_bar_closed: 'Bar je zatvorený, stoly teraz nemožno používať.',
   err_table_locked: 'Stôl je zablokovaný.',
+  err_table_off: 'Tento stôl bol vypnutý: teraz ho nemožno rezervovať ani predĺžiť.',
   err_table_busy: 'Medzitým stôl niekto obsadil.',
   err_table_offered: 'Stôl je teraz ponúknutý hráčovi v rade.',
   err_has_booking: 'Už máš prebiehajúcu rezerváciu.',

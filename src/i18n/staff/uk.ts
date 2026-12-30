@@ -105,6 +105,7 @@ export const uk: Record<StaffKey, string> = {
   admin_inactive: 'Вимкнений',
   admin_activate: 'Увімкнути',
   admin_deactivate: 'Вимкнути',
+  admin_deactivate_busy: 'Вимкнути? Зараз на ньому бронювання: {name}. Розпочату гру можна закінчити, але не продовжити.',
   admin_new_qr: 'Новий QR-код',
   admin_new_qr_confirm: 'Стара наліпка перестане працювати. Продовжити?',
   tab_qr: 'QR-наліпки',

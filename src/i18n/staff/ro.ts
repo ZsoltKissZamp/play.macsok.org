@@ -105,6 +105,7 @@ export const ro: Record<StaffKey, string> = {
   admin_inactive: 'Oprită',
   admin_activate: 'Pornește',
   admin_deactivate: 'Oprește',
+  admin_deactivate_busy: 'O dezactivezi? Acum există pe ea o rezervare pe numele {name}: dacă jocul a început, poate fi terminat, dar nu prelungit.',
   admin_new_qr: 'Cod QR nou',
   admin_new_qr_confirm: 'Autocolantul vechi nu va mai funcționa. Continui?',
   tab_qr: 'Autocolante QR',

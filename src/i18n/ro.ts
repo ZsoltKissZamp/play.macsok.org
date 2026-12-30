@@ -267,6 +267,7 @@ export const ro: Record<BaseKey, string> = {
   err_banned: 'Contul tău este blocat.',
   err_bar_closed: 'Barul este închis, mesele nu pot fi folosite acum.',
   err_table_locked: 'Masa este blocată.',
+  err_table_off: 'Această masă a fost dezactivată: acum nu se poate rezerva sau prelungi.',
   err_table_busy: 'Între timp altcineva a rezervat masa.',
   err_table_offered: 'Masa este acum oferită celui de la coadă.',
   err_has_booking: 'Ai deja o rezervare în curs.',

@@ -267,6 +267,7 @@ export const cs: Record<BaseKey, string> = {
   err_banned: 'Tvůj účet je zablokovaný.',
   err_bar_closed: 'Bar je zavřený, stoly teď nelze používat.',
   err_table_locked: 'Stůl je zablokovaný.',
+  err_table_off: 'Tento stůl byl vypnut: teď ho nelze rezervovat ani prodloužit.',
   err_table_busy: 'Mezitím stůl někdo obsadil.',
   err_table_offered: 'Stůl je teď nabídnut hráči ve frontě.',
   err_has_booking: 'Už máš běžící rezervaci.',

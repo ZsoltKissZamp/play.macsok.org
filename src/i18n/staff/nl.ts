@@ -105,6 +105,7 @@ export const nl: Record<StaffKey, string> = {
   admin_inactive: 'Uitgeschakeld',
   admin_activate: 'Inschakelen',
   admin_deactivate: 'Uitschakelen',
+  admin_deactivate_busy: 'Uitschakelen? {name} heeft er nu een reservering op: een lopend spel kan worden afgemaakt, maar niet verlengd.',
   admin_new_qr: 'Nieuwe QR-code',
   admin_new_qr_confirm: 'De oude sticker werkt dan niet meer. Doorgaan?',
   tab_qr: 'QR-stickers',

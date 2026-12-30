@@ -267,6 +267,7 @@ export const sr: Record<BaseKey, string> = {
   err_banned: 'Tvoj nalog je blokiran.',
   err_bar_closed: 'Šank je zatvoren, stolovi sada ne mogu da se koriste.',
   err_table_locked: 'Sto je zaključan.',
+  err_table_off: 'Ovaj sto je isključen: sada ne može da se rezerviše ni da se produži.',
   err_table_busy: 'Neko je u međuvremenu uzeo sto.',
   err_table_offered: 'Sto je sada ponuđen igraču iz reda.',
   err_has_booking: 'Već imaš rezervaciju u toku.',
