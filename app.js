@@ -26033,13 +26033,103 @@ function signUpInterested(ev, users, now, barred) {
   return { joined, skipped };
 }
 
+// shared/logic/state.ts
+var MIN2 = 6e4;
+var statusOf = (b) => b.status ?? "active";
+var bookingEnd = (b) => b.endedAt ?? b.endsAt;
+var isOpen = (b, now) => b.endedAt === void 0 && b.endsAt > now;
+var isRunning = (b, now) => statusOf(b) === "active" && isOpen(b, now);
+var isPending = (b, now) => statusOf(b) === "pending" && isOpen(b, now);
+function lockOf(table, now) {
+  return table.lock && (table.lock.until === void 0 || table.lock.until > now) ? table.lock : void 0;
+}
+function holdOf(doc, tableId, now) {
+  return (doc.eventHolds ?? []).find((h) => h.tableIds.includes(tableId) && h.from <= now && now < h.until);
+}
+function nextHold(doc, tableId, now) {
+  return (doc.eventHolds ?? []).filter((h) => h.tableIds.includes(tableId) && h.from > now).sort((a, b) => a.from - b.from)[0];
+}
+var EVENT_SOON = 3 * 60 * MIN2;
+function checkBeforeEvent(doc, tableId, end, now) {
+  const h = nextHold(doc, tableId, now);
+  if (h && end > h.from) fail("err_event_soon");
+}
+function tableOf(doc, tableId) {
+  return doc.tables.find((t) => t.id === tableId) ?? fail("err_not_found", 404);
+}
+function tableShown(doc, table, userId, now) {
+  if (table.active) return true;
+  return doc.bookings.some((b) => b.tableId === table.id && b.userId === userId && (isRunning(b, now) || isPending(b, now) || b.ball === "out"));
+}
+function runningBooking(doc, tableId, now) {
+  return doc.bookings.find((b) => b.tableId === tableId && isRunning(b, now));
+}
+function pendingBooking(doc, tableId, now) {
+  return doc.bookings.find((b) => b.tableId === tableId && isPending(b, now));
+}
+function holdingBooking(doc, tableId, now) {
+  return doc.bookings.find((b) => b.tableId === tableId && (isRunning(b, now) || isPending(b, now)));
+}
+function freeSince(doc, table, now) {
+  const lockEnded = table.lock?.until !== void 0 && table.lock.until <= now ? table.lock.until : 0;
+  let t = Math.max(doc.barChangedAt, table.unlockedAt ?? 0, table.turnsFrom ?? 0, lockEnded);
+  for (const h of doc.eventHolds ?? []) if (h.tableIds.includes(table.id) && h.until <= now && h.until > t) t = h.until;
+  for (const b of doc.bookings) {
+    if (b.tableId !== table.id) continue;
+    const e = bookingEnd(b);
+    if (e <= now && e > t) t = e;
+  }
+  return t;
+}
+var byJoined = (a, b) => a.joinedAt - b.joinedAt || a.id.localeCompare(b.id);
+var queueExpires = (doc, e) => e.refreshedAt + doc.settings.queueTtlMin * MIN2;
+function queueOf(doc, tableId, now) {
+  return doc.queue.filter((e) => e.tableId === tableId && queueExpires(doc, e) > now).sort(byJoined);
+}
+function offerState(doc, table, now) {
+  const lapsed = [];
+  if (!doc.barOpen || lockOf(table, now) || holdOf(doc, table.id, now) || !table.active || holdingBooking(doc, table.id, now))
+    return { lapsed };
+  let start = freeSince(doc, table, now);
+  for (const e of doc.queue.filter((q) => q.tableId === table.id).sort(byJoined)) {
+    const s = Math.max(start, e.joinedAt);
+    const end = Math.min(s + doc.settings.offerMin * MIN2, queueExpires(doc, e));
+    if (end <= s) {
+      lapsed.push(e);
+      continue;
+    }
+    if (now < end) return { offer: { entry: e, from: s, until: end }, lapsed };
+    lapsed.push(e);
+    start = end;
+  }
+  return { lapsed };
+}
+function dropFromQueue(doc, now, drop2) {
+  const gone = new Set(doc.queue.filter(drop2));
+  for (const table of doc.tables) {
+    if (![...gone].some((e) => e.tableId === table.id)) continue;
+    const { offer, lapsed } = offerState(doc, table, now);
+    lapsed.forEach((e) => gone.add(e));
+    if (offer) table.turnsFrom = gone.has(offer.entry) ? now : offer.from;
+  }
+  doc.queue = doc.queue.filter((e) => !gone.has(e));
+}
+function tableState(doc, table, now) {
+  if (!doc.barOpen) return "closed";
+  if (lockOf(table, now) || holdOf(doc, table.id, now)) return "locked";
+  if (runningBooking(doc, table.id, now)) return "busy";
+  if (pendingBooking(doc, table.id, now)) return "pending";
+  return offerState(doc, table, now).offer ? "offered" : "free";
+}
+var intentEnd = (i) => i.at + i.minutes * MIN2;
+
 // shared/events/hold.ts
-function holdOf(ev) {
+function holdOf2(ev) {
   if (ev.booking || ev.status !== "published" || !ev.tableIds.length) return null;
   return { eventId: ev.id, name: ev.name, tableIds: ev.tableIds, from: ev.startsAt - ev.setupMin * MIN, until: ev.endsAt };
 }
 function applyHold(doc, ev) {
-  const h = holdOf(ev);
+  const h = holdOf2(ev);
   doc.eventHolds = [...(doc.eventHolds ?? []).filter((x) => x.eventId !== ev.id), ...h ? [h] : []];
 }
 function checkHoldFree(doc, h) {
@@ -26047,11 +26137,27 @@ function checkHoldFree(doc, h) {
     if (o.eventId !== h.eventId && o.from < h.until && h.from < o.until && o.tableIds.some((t) => h.tableIds.includes(t)))
       throw new Fail("err_event_table_taken", 400, { name: o.name });
 }
+var runInto = (doc, h, now) => h.until <= now ? [] : doc.bookings.filter((b) => h.tableIds.includes(b.tableId) && b.endsAt > h.from && (isRunning(b, now) || isPending(b, now)));
+function checkNoCuts(doc, h, now) {
+  const running2 = runInto(doc, h, now).filter((b) => isRunning(b, now));
+  if (!running2.length) return;
+  const tables = running2.map((b) => doc.tables.find((t) => t.id === b.tableId)?.name ?? "?").join(", ");
+  throw new Fail("err_event_cuts", 409, { tables, at: Math.max(now, h.from) });
+}
+function cutForEvent(doc, ev, now) {
+  const h = holdOf2(ev);
+  if (!h) return [];
+  const cut = runInto(doc, h, now);
+  const running2 = cut.filter((b) => isRunning(b, now));
+  for (const b of cut) b.endsAt = Math.max(now, h.from);
+  return running2;
+}
 function wrongHolds(doc, events2, now) {
   const byEvent = (holds) => new Map(holds.flatMap((h) => h && h.until > now ? [[h.eventId, JSON.stringify([h.name, h.tableIds, h.from, h.until])]] : []));
-  const should = byEvent(events2.map(holdOf));
+  const should = byEvent(events2.map(holdOf2));
   const is = byEvent(doc.eventHolds ?? []);
-  return [.../* @__PURE__ */ new Set([...should.keys(), ...is.keys()])].filter((id) => should.get(id) !== is.get(id));
+  const cuts = new Set((doc.eventHolds ?? []).filter((h) => runInto(doc, h, now).length).map((h) => h.eventId));
+  return [.../* @__PURE__ */ new Set([...should.keys(), ...is.keys()])].filter((id) => should.get(id) !== is.get(id) || cuts.has(id));
 }
 
 // shared/engine/util.ts
@@ -27348,6 +27454,106 @@ function autoToss(ev, coin, now) {
   return n;
 }
 
+// shared/location/hours.ts
+var MAX_HOURS_EXCEPTIONS = 40;
+var MAX_HOURS_NOTE = 80;
+var zoneOf = (doc) => doc.hours?.tz ?? null;
+var MIN3 = 6e4;
+var DAY_MIN = 24 * 60;
+var formats = /* @__PURE__ */ new Map();
+function formatOf(tz) {
+  let f = formats.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+    formats.set(tz, f);
+  }
+  return f;
+}
+function wallOf(at, tz) {
+  const p = {};
+  for (const x of formatOf(tz).formatToParts(at)) if (x.type !== "literal") p[x.type] = Number(x.value);
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+}
+function atWall(wall, tz) {
+  const off = (at) => wallOf(at, tz) - Math.floor(at / MIN3) * MIN3;
+  const first = wall - off(wall);
+  const second = wall - off(first);
+  return off(second) === wall - second ? second : Math.max(first, second);
+}
+var dateAt = (at, tz) => isoDay(wallOf(at, tz));
+var isoDay = (wall) => new Date(wall).toISOString().slice(0, 10);
+function monthStart(at, tz) {
+  const d = new Date(wallOf(at, tz));
+  return atWall(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), tz);
+}
+function exceptionOn(h, day) {
+  return (h.exceptions ?? []).filter((x) => x.from <= day && day <= x.to).sort((a, b) => b.from.localeCompare(a.from))[0];
+}
+function eachHour(from, to, tz, fn) {
+  for (let at = from; at < to; ) {
+    const wall = new Date(wallOf(at, tz));
+    const end = Math.min(to, (Math.floor(at / MIN3) + 60 - wall.getUTCMinutes()) * MIN3);
+    fn((wall.getUTCDay() + 6) % 7, wall.getUTCHours(), end - at);
+    at = end;
+  }
+}
+function spans(h, now) {
+  const today = Math.floor(wallOf(now, h.tz) / (DAY_MIN * MIN3)) * DAY_MIN * MIN3;
+  const out = [];
+  for (let i = -8; i <= 8; i++) {
+    const day = today + i * DAY_MIN * MIN3;
+    const other = exceptionOn(h, isoDay(day));
+    const x = other ? other.hours : h.days[(new Date(day).getUTCDay() + 6) % 7];
+    if (!x) continue;
+    const from = atWall(day + x.open * MIN3, h.tz);
+    const to = atWall(day + (x.close <= x.open ? x.close + DAY_MIN : x.close) * MIN3, h.tz);
+    const last = out.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else out.push([from, to]);
+  }
+  return out;
+}
+var changes = (h, now) => spans(h, now).flatMap(([from, to]) => [
+  { open: true, at: from },
+  { open: false, at: to }
+]).filter((x) => Math.abs(x.at - now) < 7.5 * DAY_MIN * MIN3);
+function hoursAround(h, now) {
+  const all = changes(h, now);
+  return { last: all.filter((x) => x.at <= now).at(-1), next: all.find((x) => x.at > now) };
+}
+var isMinute = (n) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < DAY_MIN;
+var isDayHours = (x) => !!x && typeof x === "object" && isMinute(x.open) && isMinute(x.close);
+var isDate = (x) => typeof x === "string" && /^20\d\d-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x)) && isoDay(Date.parse(x)) === x;
+function parseExceptions(x, today) {
+  if (!Array.isArray(x) || x.length > MAX_HOURS_EXCEPTIONS) return null;
+  const out = [];
+  for (const e of x) {
+    if (!e || !isDate(e.from) || !isDate(e.to) || e.to < e.from) return null;
+    if (e.hours !== null && !isDayHours(e.hours)) return null;
+    if (e.note !== void 0 && (typeof e.note !== "string" || e.note.trim().length > MAX_HOURS_NOTE)) return null;
+    const note = e.note?.trim();
+    if (e.to >= today) out.push({ from: e.from, to: e.to, hours: e.hours && { open: e.hours.open, close: e.hours.close }, ...note ? { note } : {} });
+  }
+  return out.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+}
+function parseHours(x) {
+  const h = x;
+  if (!h || typeof h !== "object" || !Array.isArray(h.days) || h.days.length !== 7 || typeof h.auto !== "boolean") return null;
+  if (typeof h.tz !== "string" || h.tz.length > 64) return null;
+  try {
+    formatOf(h.tz);
+  } catch {
+    return null;
+  }
+  const days = [];
+  for (const d of h.days) {
+    if (d === null) days.push(null);
+    else if (isDayHours(d)) days.push({ open: d.open, close: d.close });
+    else return null;
+  }
+  return days.some(Boolean) ? { days, tz: h.tz, auto: h.auto } : null;
+}
+
 // shared/location/official.ts
 var DAY3 = 24 * 60 * 6e4;
 var REQUEST_AGAIN_AFTER = DAY3;
@@ -27626,6 +27832,7 @@ function eventSummary(ev, loc, viewerId) {
     id: ev.id,
     locationId: ev.locationId,
     locationName: loc.name,
+    tz: zoneOf(loc),
     type: ev.type,
     name: ev.name,
     startsAt: ev.startsAt,
@@ -27649,6 +27856,7 @@ function eventView(ev, loc, viewerId, canManage, now, withLink = false) {
     id: ev.id,
     locationId: ev.locationId,
     locationName: loc.name,
+    tz: zoneOf(loc),
     locationAddress: loc.address,
     locationOfficial: isOfficial(loc),
     type: ev.type,
@@ -27696,92 +27904,6 @@ function eventView(ev, loc, viewerId, canManage, now, withLink = false) {
   };
 }
 
-// shared/logic/state.ts
-var MIN2 = 6e4;
-var statusOf = (b) => b.status ?? "active";
-var bookingEnd = (b) => b.endedAt ?? b.endsAt;
-var isOpen = (b, now) => b.endedAt === void 0 && b.endsAt > now;
-var isRunning = (b, now) => statusOf(b) === "active" && isOpen(b, now);
-var isPending = (b, now) => statusOf(b) === "pending" && isOpen(b, now);
-function lockOf(table, now) {
-  return table.lock && (table.lock.until === void 0 || table.lock.until > now) ? table.lock : void 0;
-}
-function holdOf2(doc, tableId, now) {
-  return (doc.eventHolds ?? []).find((h) => h.tableIds.includes(tableId) && h.from <= now && now < h.until);
-}
-function nextHold(doc, tableId, now) {
-  return (doc.eventHolds ?? []).filter((h) => h.tableIds.includes(tableId) && h.from > now).sort((a, b) => a.from - b.from)[0];
-}
-var EVENT_SOON = 3 * 60 * MIN2;
-function checkBeforeEvent(doc, tableId, end, now) {
-  const h = nextHold(doc, tableId, now);
-  if (h && end > h.from) fail("err_event_soon");
-}
-function tableOf(doc, tableId) {
-  return doc.tables.find((t) => t.id === tableId) ?? fail("err_not_found", 404);
-}
-function runningBooking(doc, tableId, now) {
-  return doc.bookings.find((b) => b.tableId === tableId && isRunning(b, now));
-}
-function pendingBooking(doc, tableId, now) {
-  return doc.bookings.find((b) => b.tableId === tableId && isPending(b, now));
-}
-function holdingBooking(doc, tableId, now) {
-  return doc.bookings.find((b) => b.tableId === tableId && (isRunning(b, now) || isPending(b, now)));
-}
-function freeSince(doc, table, now) {
-  const lockEnded = table.lock?.until !== void 0 && table.lock.until <= now ? table.lock.until : 0;
-  let t = Math.max(doc.barChangedAt, table.unlockedAt ?? 0, table.turnsFrom ?? 0, lockEnded);
-  for (const h of doc.eventHolds ?? []) if (h.tableIds.includes(table.id) && h.until <= now && h.until > t) t = h.until;
-  for (const b of doc.bookings) {
-    if (b.tableId !== table.id) continue;
-    const e = bookingEnd(b);
-    if (e <= now && e > t) t = e;
-  }
-  return t;
-}
-var byJoined = (a, b) => a.joinedAt - b.joinedAt || a.id.localeCompare(b.id);
-var queueExpires = (doc, e) => e.refreshedAt + doc.settings.queueTtlMin * MIN2;
-function queueOf(doc, tableId, now) {
-  return doc.queue.filter((e) => e.tableId === tableId && queueExpires(doc, e) > now).sort(byJoined);
-}
-function offerState(doc, table, now) {
-  const lapsed = [];
-  if (!doc.barOpen || lockOf(table, now) || holdOf2(doc, table.id, now) || !table.active || holdingBooking(doc, table.id, now))
-    return { lapsed };
-  let start = freeSince(doc, table, now);
-  for (const e of doc.queue.filter((q) => q.tableId === table.id).sort(byJoined)) {
-    const s = Math.max(start, e.joinedAt);
-    const end = Math.min(s + doc.settings.offerMin * MIN2, queueExpires(doc, e));
-    if (end <= s) {
-      lapsed.push(e);
-      continue;
-    }
-    if (now < end) return { offer: { entry: e, from: s, until: end }, lapsed };
-    lapsed.push(e);
-    start = end;
-  }
-  return { lapsed };
-}
-function dropFromQueue(doc, now, drop2) {
-  const gone = new Set(doc.queue.filter(drop2));
-  for (const table of doc.tables) {
-    if (![...gone].some((e) => e.tableId === table.id)) continue;
-    const { offer, lapsed } = offerState(doc, table, now);
-    lapsed.forEach((e) => gone.add(e));
-    if (offer) table.turnsFrom = gone.has(offer.entry) ? now : offer.from;
-  }
-  doc.queue = doc.queue.filter((e) => !gone.has(e));
-}
-function tableState(doc, table, now) {
-  if (!doc.barOpen) return "closed";
-  if (lockOf(table, now) || holdOf2(doc, table.id, now)) return "locked";
-  if (runningBooking(doc, table.id, now)) return "busy";
-  if (pendingBooking(doc, table.id, now)) return "pending";
-  return offerState(doc, table, now).offer ? "offered" : "free";
-}
-var intentEnd = (i) => i.at + i.minutes * MIN2;
-
 // shared/location/features.ts
 var SWITCHES = ["usage", "ranking", "hoursExceptions", "faultPhoto"];
 var TAB_FEATURES = ["intents", "events", "reports", "photos", "staff", "hours", "rules", "guests", "log"];
@@ -27801,105 +27923,6 @@ function parseFeatures(x) {
   return ok ? x : null;
 }
 
-// shared/location/hours.ts
-var MAX_HOURS_EXCEPTIONS = 40;
-var MAX_HOURS_NOTE = 80;
-var MIN3 = 6e4;
-var DAY_MIN = 24 * 60;
-var formats = /* @__PURE__ */ new Map();
-function formatOf(tz) {
-  let f = formats.get(tz);
-  if (!f) {
-    f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
-    formats.set(tz, f);
-  }
-  return f;
-}
-function wallOf(at, tz) {
-  const p = {};
-  for (const x of formatOf(tz).formatToParts(at)) if (x.type !== "literal") p[x.type] = Number(x.value);
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
-}
-function atWall(wall, tz) {
-  const off = (at) => wallOf(at, tz) - Math.floor(at / MIN3) * MIN3;
-  const first = wall - off(wall);
-  const second = wall - off(first);
-  return off(second) === wall - second ? second : Math.max(first, second);
-}
-var dateAt = (at, tz) => isoDay(wallOf(at, tz));
-var isoDay = (wall) => new Date(wall).toISOString().slice(0, 10);
-function monthStart(at, tz) {
-  const d = new Date(wallOf(at, tz));
-  return atWall(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), tz);
-}
-function exceptionOn(h, day) {
-  return (h.exceptions ?? []).filter((x) => x.from <= day && day <= x.to).sort((a, b) => b.from.localeCompare(a.from))[0];
-}
-function eachHour(from, to, tz, fn) {
-  for (let at = from; at < to; ) {
-    const wall = new Date(wallOf(at, tz));
-    const end = Math.min(to, (Math.floor(at / MIN3) + 60 - wall.getUTCMinutes()) * MIN3);
-    fn((wall.getUTCDay() + 6) % 7, wall.getUTCHours(), end - at);
-    at = end;
-  }
-}
-function spans(h, now) {
-  const today = Math.floor(wallOf(now, h.tz) / (DAY_MIN * MIN3)) * DAY_MIN * MIN3;
-  const out = [];
-  for (let i = -8; i <= 8; i++) {
-    const day = today + i * DAY_MIN * MIN3;
-    const other = exceptionOn(h, isoDay(day));
-    const x = other ? other.hours : h.days[(new Date(day).getUTCDay() + 6) % 7];
-    if (!x) continue;
-    const from = atWall(day + x.open * MIN3, h.tz);
-    const to = atWall(day + (x.close <= x.open ? x.close + DAY_MIN : x.close) * MIN3, h.tz);
-    const last = out.at(-1);
-    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
-    else out.push([from, to]);
-  }
-  return out;
-}
-var changes = (h, now) => spans(h, now).flatMap(([from, to]) => [
-  { open: true, at: from },
-  { open: false, at: to }
-]).filter((x) => Math.abs(x.at - now) < 7.5 * DAY_MIN * MIN3);
-function hoursAround(h, now) {
-  const all = changes(h, now);
-  return { last: all.filter((x) => x.at <= now).at(-1), next: all.find((x) => x.at > now) };
-}
-var isMinute = (n) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < DAY_MIN;
-var isDayHours = (x) => !!x && typeof x === "object" && isMinute(x.open) && isMinute(x.close);
-var isDate = (x) => typeof x === "string" && /^20\d\d-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x)) && isoDay(Date.parse(x)) === x;
-function parseExceptions(x, today) {
-  if (!Array.isArray(x) || x.length > MAX_HOURS_EXCEPTIONS) return null;
-  const out = [];
-  for (const e of x) {
-    if (!e || !isDate(e.from) || !isDate(e.to) || e.to < e.from) return null;
-    if (e.hours !== null && !isDayHours(e.hours)) return null;
-    if (e.note !== void 0 && (typeof e.note !== "string" || e.note.trim().length > MAX_HOURS_NOTE)) return null;
-    const note = e.note?.trim();
-    if (e.to >= today) out.push({ from: e.from, to: e.to, hours: e.hours && { open: e.hours.open, close: e.hours.close }, ...note ? { note } : {} });
-  }
-  return out.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
-}
-function parseHours(x) {
-  const h = x;
-  if (!h || typeof h !== "object" || !Array.isArray(h.days) || h.days.length !== 7 || typeof h.auto !== "boolean") return null;
-  if (typeof h.tz !== "string" || h.tz.length > 64) return null;
-  try {
-    formatOf(h.tz);
-  } catch {
-    return null;
-  }
-  const days = [];
-  for (const d of h.days) {
-    if (d === null) days.push(null);
-    else if (isDayHours(d)) days.push({ open: d.open, close: d.close });
-    else return null;
-  }
-  return days.some(Boolean) ? { days, tz: h.tz, auto: h.auto } : null;
-}
-
 // shared/logic/player.ts
 var bannedHere = (doc, userId) => !!doc.bans?.some((b) => b.userId === userId);
 function checkPlayer(user, activity, doc) {
@@ -27912,7 +27935,7 @@ function checkPlayer(user, activity, doc) {
 function checkTableOpen(doc, table, now) {
   if (!table.active) fail("err_not_found", 404);
   if (!doc.barOpen) fail("err_bar_closed");
-  if (lockOf(table, now) || holdOf2(doc, table.id, now)) fail("err_table_locked");
+  if (lockOf(table, now) || holdOf(doc, table.id, now)) fail("err_table_locked");
 }
 function book(doc, tableId, user, activity, req, now, id) {
   const table = tableOf(doc, tableId);
@@ -27957,6 +27980,7 @@ function extend(doc, tableId, userId, minutes, now) {
   const b = runningBooking(doc, tableId, now);
   if (!b || b.userId !== userId) return fail("err_not_yours");
   if (!doc.barOpen) fail("err_bar_closed");
+  if (!tableOf(doc, tableId).active) fail("err_table_off");
   if (now < b.endsAt - doc.settings.extendWindowMin * MIN2) fail("err_extend_window");
   if (queueOf(doc, tableId, now).length) fail("err_extend_queue");
   if (b.endsAt + minutes * MIN2 - b.startsAt > doc.settings.maxTotalMin * MIN2) fail("err_extend_max");
@@ -28138,7 +28162,7 @@ function tableView(doc, table, now, viewerId, staff = false) {
   const state = tableState(doc, table, now);
   const b = holdingBooking(doc, table.id, now);
   const lock = lockOf(table, now);
-  const hold = holdOf2(doc, table.id, now);
+  const hold = holdOf(doc, table.id, now);
   const { offer, lapsed } = offerState(doc, table, now);
   const gone = new Set(lapsed.map((e) => e.id));
   const waiting = queueOf(doc, table.id, now).filter((e) => !gone.has(e.id));
@@ -28147,6 +28171,7 @@ function tableView(doc, table, now, viewerId, staff = false) {
   if (table.equipment?.length) v.equipment = table.equipment.map((x) => ({ ...x }));
   if (table.note) v.note = table.note;
   if (table.photos?.length && photosShown(doc, staff || !!viewerId)) v.photos = [...table.photos];
+  if (!table.active && !staff) v.off = true;
   if (lock) {
     v.lockReason = lock.reason;
     v.lockNote = lock.note;
@@ -28220,6 +28245,7 @@ function locationView(doc, now, viewerId, staff = false) {
     id: doc.id,
     name: doc.name,
     address: doc.address,
+    tz: zoneOf(doc),
     public: doc.public,
     official: isOfficial(doc),
     barOpen: doc.barOpen,
@@ -28305,7 +28331,7 @@ function activityOf(docs, userId, now) {
         };
     }
     const i = doc.intents.find((x) => x.userId === userId && intentEnd(x) > now);
-    if (i) a.intent = { locationId: doc.id, locationName: doc.name, id: i.id, at: i.at, minutes: i.minutes };
+    if (i) a.intent = { locationId: doc.id, locationName: doc.name, id: i.id, at: i.at, tz: zoneOf(doc), minutes: i.minutes };
   }
   return a;
 }
@@ -28317,7 +28343,7 @@ function sessionsOf(docs, userId, now) {
       if (!(own && pending) && !isRunning(b, now)) return [];
       if (!own && !b.game?.players.some((p) => p.userId === userId)) return [];
       const t = tableOf(doc, b.tableId);
-      return [{ kind: own ? "booking" : "game", locationName: doc.name, qrToken: t.qrToken, tableName: t.name, endsAt: b.endsAt, pending }];
+      return [{ kind: own ? "booking" : "game", locationName: doc.name, qrToken: t.qrToken, tableName: t.name, endsAt: b.endsAt, tz: zoneOf(doc), pending }];
     })
   );
 }
@@ -28365,6 +28391,12 @@ function upgradeDoc(doc) {
   delete old.barKeyVersion;
   return doc;
 }
+function dropPastHolds(doc, now) {
+  if (!doc.eventHolds) return;
+  for (const h of doc.eventHolds.filter((x) => x.until <= now))
+    for (const t of doc.tables) if (h.tableIds.includes(t.id)) t.unlockedAt = Math.max(t.unlockedAt ?? 0, h.until);
+  doc.eventHolds = doc.eventHolds.filter((h) => h.until > now);
+}
 function prune(doc, now) {
   for (const t of doc.tables)
     if (t.lock && !lockOf(t, now)) {
@@ -28376,7 +28408,7 @@ function prune(doc, now) {
       delete b.confirmToken;
       delete b.confirmCode;
     }
-  if (doc.eventHolds) doc.eventHolds = doc.eventHolds.filter((h) => h.until > now);
+  dropPastHolds(doc, now);
   dropFromQueue(doc, now, (e) => queueExpires(doc, e) <= now);
   doc.intents = doc.intents.filter((i) => intentEnd(i) > now);
   doc.bookings = doc.bookings.filter((b) => isRunning(b, now) || b.ball === "out" || bookingEnd(b) > now - KEEP_FINISHED);
@@ -42458,7 +42490,7 @@ var smallId = (id) => `${id}.s`;
 
 // server/app/context/account.ts
 function account(ctx) {
-  const { cfg, storage, mailQuietly, signer, now, roleOf, isAdmin, barLocations, managedLocations, canSeeEvent } = ctx;
+  const { cfg, storage, mailQuietly, signer, now, roleOf, isAdmin, barLocations, managedLocations, canSeeEvent, timeZone } = ctx;
   const mayCreateOwn = (u, all) => u.verified && u.status !== "banned" && !isAdmin(u) && canCreateOwn(all, u.id);
   async function takesPartIn(u, docs, t) {
     const live = new Map(docs.map((d) => [d.id, d]));
@@ -42507,6 +42539,7 @@ function account(ctx) {
       ...user && isAdmin(user) ? { adminTodo: await adminTodo(docs) } : {},
       sports: sports.map(({ id, name: name2, icon, deletedAt }) => ({ id, name: name2, icon, ...deletedAt ? { deletedAt } : {} })),
       google: !!cfg.google,
+      timeZone,
       serverNow: t
     };
   }
@@ -42751,6 +42784,7 @@ function base2(cfg) {
   const signer = new Signer(cfg.secret);
   const now = cfg.now ?? Date.now;
   const timeZone = cfg.timeZone ?? "Europe/Bucharest";
+  const zoneAt = (doc) => (doc && zoneOf(doc)) ?? timeZone;
   const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const authLimit = rateLimiter(20, 10 * MIN4);
   const mailLimit = rateLimiter(5, 60 * MIN4);
@@ -42845,6 +42879,7 @@ function base2(cfg) {
     signer,
     now,
     timeZone,
+    zoneAt,
     admins,
     authLimit,
     mailLimit,
@@ -43254,7 +43289,7 @@ function anonymizeEvent(ev, userId, oldName) {
 
 // server/app/context/chores.ts
 function chores(ctx) {
-  const { storage, now, log, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables } = ctx;
+  const { storage, now, log, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold } = ctx;
   async function fixHolds() {
     const docs = await liveLocations();
     const events2 = await storage.listPlayEvents();
@@ -43264,6 +43299,7 @@ function chores(ctx) {
         if (!ev) continue;
         try {
           await takeTables(ev);
+          await syncHold(ev);
           await log({ kind: "event_change", locationId: doc.id, by: "system", data: { eventId: ev.id, name: ev.name, change: "holds" } });
         } catch (e) {
           console.error(`play: the tables of event ${ev.id}`, e);
@@ -43316,7 +43352,7 @@ function chores(ctx) {
 // server/app/context/events.ts
 var import_node_crypto9 = require("node:crypto");
 function events(ctx) {
-  const { cfg, storage, mailLater, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
+  const { cfg, storage, mailLater, now, zoneAt, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
   const canManage = (u, doc) => !!u && u.status !== "banned" && (isAdmin(u) || barLocations(u, [doc]).length > 0);
   const runsEvent = (u, ev, doc) => canManage(u, doc) || !!u && !!ev.booking && ev.organizerId === u.id && u.status !== "banned" && !bannedHere(doc, u.id);
   const CUP_PATHS = /^\/api\/events\/[^/]+(\/break|\/queue|\/participants\/[^/]+\/break|\/tournaments(\/.*)?)?$/;
@@ -43371,17 +43407,28 @@ function events(ctx) {
       );
     }
   }
-  const syncHold = (ev) => update(ev.locationId, (doc) => applyHold(doc, ev));
-  const takeTables = (ev) => update(ev.locationId, (doc) => {
-    const hold = holdOf(ev);
+  async function syncHold(ev) {
+    const { doc, result: cut } = await update(ev.locationId, (doc2) => {
+      applyHold(doc2, ev);
+      return cutForEvent(doc2, ev, now());
+    });
+    for (const b of cut) {
+      const table = tableOf(doc, b.tableId);
+      await log({ kind: "shorten", locationId: doc.id, tableId: b.tableId, userId: b.userId, by: "system", bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
+      void pushTo([b.userId], (u) => ({ ...pushText(u, "shortened", { table: table.name, at: b.endsAt, doc }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60);
+    }
+  }
+  const takeTables = (ev, askCuts = false) => update(ev.locationId, (doc) => {
+    const hold = holdOf2(ev);
     if (hold) checkHoldFree(doc, hold);
+    if (hold && askCuts) checkNoCuts(doc, hold, now());
     applyHold(doc, ev);
   });
-  async function changeWithTables(old, change) {
+  async function changeWithTables(old, change, askCuts) {
     const planned = structuredClone(old);
     change(planned);
-    const holds = !!holdOf(planned);
-    if (holds) await takeTables(planned);
+    const holds = !!holdOf2(planned);
+    if (holds) await takeTables(planned, askCuts);
     try {
       const r = await changeEvent(old.id, change);
       await syncHold(r.ev);
@@ -43414,11 +43461,11 @@ function events(ctx) {
     if (!OWN_STEP.includes(kind))
       void pushTo(
         userIds,
-        (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, timeZone), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
+        (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, zoneAt(doc)), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
         12 * 3600
       );
     const readers = (await storage.getUsers([...new Set(userIds)])).filter((u) => wantsMail(u, kind === "invite"));
-    mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone) })));
+    mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, zoneAt(doc)) })));
   }
   const ids2 = (ps) => ps.map((p) => p.userId);
   return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, takeTables, current, eventRes, logEvent, mailEvent, ids: ids2 };
@@ -43549,15 +43596,15 @@ function locations(ctx) {
   async function tableByQr(qr, viewer) {
     const locId = await storage.locationOfQr(qr);
     const doc = locId ? await storage.getLocation(locId) : null;
-    const table = doc?.tables.find((t) => t.qrToken === qr && t.active);
-    if (!doc || doc.deletedAt || !table || !canSee(viewer, doc)) return fail("err_not_found", 404);
+    const table = doc?.tables.find((t) => t.qrToken === qr);
+    if (!doc || doc.deletedAt || !table || !tableShown(doc, table, viewer?.id, now()) || !canSee(viewer, doc)) return fail("err_not_found", 404);
     return { doc, tableId: table.id };
   }
   function tableRes(doc, tableId, userId) {
     const t = now();
     const closesAt2 = closesAt(doc, t);
     return {
-      location: { id: doc.id, name: doc.name, barOpen: doc.barOpen, settings: doc.settings, ...closesAt2 ? { closesAt: closesAt2 } : {}, faultPhoto: featureOn(doc, "faultPhoto") },
+      location: { id: doc.id, name: doc.name, tz: zoneOf(doc), barOpen: doc.barOpen, settings: doc.settings, ...closesAt2 ? { closesAt: closesAt2 } : {}, faultPhoto: featureOn(doc, "faultPhoto") },
       table: tableView(doc, tableOf(doc, tableId), t, userId),
       ...userId && bannedHere(doc, userId) ? { bannedHere: true } : {},
       serverNow: t
@@ -43796,6 +43843,7 @@ var PUSH_TEXTS = {
     offer: ["Te j\xF6ssz: {table}", "Felszabadult az asztal. {time}-ig csak te foglalhatod le."],
     ending: ["Mindj\xE1rt lej\xE1r: {table}", "A foglal\xE1sod {time}-kor lej\xE1r. Vidd vissza a labd\xE1t a pulthoz."],
     ending_gear: ["Mindj\xE1rt lej\xE1r: {table}", "A foglal\xE1sod {time}-kor lej\xE1r. Vidd vissza a felszerel\xE9st a pulthoz."],
+    shortened: ["Hamarabb v\xE9get \xE9r: {table}", "A foglal\xE1sod {time}-kor lej\xE1r, mert az asztalt egy esem\xE9ny veszi \xE1t."],
     match: ["A meccsed k\xF6vetkezik: {table}", ""],
     on: ["\xC9rtes\xEDt\xE9sek bekapcsolva", "Ezen az eszk\xF6z\xF6n sz\xF3lunk, ha te j\xF6ssz."]
   },
@@ -43803,6 +43851,7 @@ var PUSH_TEXTS = {
     offer: ["E r\xE2ndul t\u0103u: {table}", "Masa s-a eliberat. P\xE2n\u0103 la {time} doar tu o po\u021Bi rezerva."],
     ending: ["Expir\u0103 \xEEn cur\xE2nd: {table}", "Rezervarea ta expir\u0103 la {time}. Du mingea \xEEnapoi la bar."],
     ending_gear: ["Expir\u0103 \xEEn cur\xE2nd: {table}", "Rezervarea ta expir\u0103 la {time}. Du echipamentul \xEEnapoi la bar."],
+    shortened: ["Se termin\u0103 mai devreme: {table}", "Rezervarea ta expir\u0103 la {time}, pentru c\u0103 masa e preluat\u0103 de un eveniment."],
     match: ["Urmeaz\u0103 meciul t\u0103u: {table}", ""],
     on: ["Notific\u0103ri activate", "Te anun\u021B\u0103m pe acest dispozitiv c\xE2nd \xEE\u021Bi vine r\xE2ndul."]
   },
@@ -43810,6 +43859,7 @@ var PUSH_TEXTS = {
     offer: ["Your turn: {table}", "The table is free. Until {time} only you can book it."],
     ending: ["Ending soon: {table}", "Your booking ends at {time}. Take the ball back to the bar."],
     ending_gear: ["Ending soon: {table}", "Your booking ends at {time}. Take the equipment back to the bar."],
+    shortened: ["Ends sooner: {table}", "Your booking ends at {time}, because an event takes the table."],
     match: ["Your match is up: {table}", ""],
     on: ["Notifications are on", "This device will tell you when it is your turn."]
   },
@@ -43817,6 +43867,7 @@ var PUSH_TEXTS = {
     offer: ["Du bist dran: {table}", "Der Tisch ist frei. Bis {time} kannst nur du ihn buchen."],
     ending: ["L\xE4uft bald ab: {table}", "Deine Buchung endet um {time}. Bring den Ball zur\xFCck zur Bar."],
     ending_gear: ["L\xE4uft bald ab: {table}", "Deine Buchung endet um {time}. Bring die Ausr\xFCstung zur\xFCck zur Bar."],
+    shortened: ["Endet fr\xFCher: {table}", "Deine Buchung endet um {time}, weil eine Veranstaltung den Tisch \xFCbernimmt."],
     match: ["Dein Spiel ist dran: {table}", ""],
     on: ["Benachrichtigungen sind an", "Auf diesem Ger\xE4t sagen wir dir, wenn du dran bist."]
   },
@@ -43824,6 +43875,7 @@ var PUSH_TEXTS = {
     offer: ["Te toca: {table}", "La mesa est\xE1 libre. Hasta las {time} solo t\xFA puedes reservarla."],
     ending: ["Termina pronto: {table}", "Tu reserva termina a las {time}. Devuelve la bola en la barra."],
     ending_gear: ["Termina pronto: {table}", "Tu reserva termina a las {time}. Devuelve el material en la barra."],
+    shortened: ["Termina antes: {table}", "Tu reserva termina a las {time} porque un evento ocupa la mesa."],
     match: ["Te toca jugar: {table}", ""],
     on: ["Notificaciones activadas", "Te avisaremos en este dispositivo cuando te toque."]
   },
@@ -43831,6 +43883,7 @@ var PUSH_TEXTS = {
     offer: ["\xC0 toi : {table}", "La table est libre. Jusqu\u2019\xE0 {time}, toi seul peux la r\xE9server."],
     ending: ["Bient\xF4t termin\xE9 : {table}", "Ta r\xE9servation se termine \xE0 {time}. Rapporte la balle au bar."],
     ending_gear: ["Bient\xF4t termin\xE9 : {table}", "Ta r\xE9servation se termine \xE0 {time}. Rapporte le mat\xE9riel au bar."],
+    shortened: ["Se termine plus t\xF4t : {table}", "Ta r\xE9servation se termine \xE0 {time}, car un \xE9v\xE9nement prend la table."],
     match: ["C\u2019est ton match : {table}", ""],
     on: ["Notifications activ\xE9es", "Cet appareil te pr\xE9viendra quand ce sera ton tour."]
   },
@@ -43838,6 +43891,7 @@ var PUSH_TEXTS = {
     offer: ["Tocca a te: {table}", "Il tavolo \xE8 libero. Fino alle {time} puoi prenotarlo solo tu."],
     ending: ["Sta per finire: {table}", "La tua prenotazione finisce alle {time}. Riporta la pallina al bar."],
     ending_gear: ["Sta per finire: {table}", "La tua prenotazione finisce alle {time}. Riporta l\u2019attrezzatura al bar."],
+    shortened: ["Finisce prima: {table}", "La tua prenotazione finisce alle {time}, perch\xE9 un evento occupa il tavolo."],
     match: ["Tocca alla tua partita: {table}", ""],
     on: ["Notifiche attivate", "Ti avviseremo su questo dispositivo quando tocca a te."]
   },
@@ -43845,6 +43899,7 @@ var PUSH_TEXTS = {
     offer: ["\xC9 a tua vez: {table}", "A mesa est\xE1 livre. At\xE9 \xE0s {time} s\xF3 tu a podes reservar."],
     ending: ["Termina em breve: {table}", "A tua reserva termina \xE0s {time}. Devolve a bola no bar."],
     ending_gear: ["Termina em breve: {table}", "A tua reserva termina \xE0s {time}. Devolve o material no bar."],
+    shortened: ["Termina mais cedo: {table}", "A tua reserva termina \xE0s {time}, porque um evento ocupa a mesa."],
     match: ["\xC9 o teu jogo: {table}", ""],
     on: ["Notifica\xE7\xF5es ativadas", "Avisamos-te neste dispositivo quando for a tua vez."]
   },
@@ -43852,6 +43907,7 @@ var PUSH_TEXTS = {
     offer: ["Jij bent aan de beurt: {table}", "De tafel is vrij. Tot {time} kun alleen jij hem reserveren."],
     ending: ["Bijna afgelopen: {table}", "Je reservering eindigt om {time}. Breng de bal terug naar de bar."],
     ending_gear: ["Bijna afgelopen: {table}", "Je reservering eindigt om {time}. Breng het materiaal terug naar de bar."],
+    shortened: ["Eindigt eerder: {table}", "Je reservering eindigt om {time}, omdat een evenement de tafel overneemt."],
     match: ["Jouw wedstrijd is aan de beurt: {table}", ""],
     on: ["Meldingen staan aan", "Op dit apparaat laten we je weten wanneer je aan de beurt bent."]
   },
@@ -43859,6 +43915,7 @@ var PUSH_TEXTS = {
     offer: ["Twoja kolej: {table}", "St\xF3\u0142 jest wolny. Do {time} tylko ty mo\u017Cesz go zarezerwowa\u0107."],
     ending: ["Zaraz koniec: {table}", "Twoja rezerwacja ko\u0144czy si\u0119 o {time}. Odnie\u015B pi\u0142k\u0119 do baru."],
     ending_gear: ["Zaraz koniec: {table}", "Twoja rezerwacja ko\u0144czy si\u0119 o {time}. Odnie\u015B sprz\u0119t do baru."],
+    shortened: ["Ko\u0144czy si\u0119 wcze\u015Bniej: {table}", "Twoja rezerwacja ko\u0144czy si\u0119 o {time}, bo st\xF3\u0142 zajmuje wydarzenie."],
     match: ["Czas na tw\xF3j mecz: {table}", ""],
     on: ["Powiadomienia w\u0142\u0105czone", "Na tym urz\u0105dzeniu damy ci zna\u0107, gdy przyjdzie twoja kolej."]
   },
@@ -43866,6 +43923,7 @@ var PUSH_TEXTS = {
     offer: ["Jsi na \u0159ad\u011B: {table}", "St\u016Fl je voln\xFD. Do {time} si ho m\u016F\u017Ee\u0161 rezervovat jen ty."],
     ending: ["Brzy kon\u010D\xED: {table}", "Tvoje rezervace kon\u010D\xED v {time}. Vra\u0165 m\xED\u010Dek na bar."],
     ending_gear: ["Brzy kon\u010D\xED: {table}", "Tvoje rezervace kon\u010D\xED v {time}. Vra\u0165 vybaven\xED na bar."],
+    shortened: ["Kon\u010D\xED d\u0159\xEDv: {table}", "Tvoje rezervace kon\u010D\xED v {time}, proto\u017Ee st\u016Fl p\u0159eb\xEDr\xE1 akce."],
     match: ["Na \u0159ad\u011B je tv\u016Fj z\xE1pas: {table}", ""],
     on: ["Ozn\xE1men\xED jsou zapnut\xE1", "Na tomto za\u0159\xEDzen\xED ti d\xE1me v\u011Bd\u011Bt, a\u017E bude\u0161 na \u0159ad\u011B."]
   },
@@ -43873,6 +43931,7 @@ var PUSH_TEXTS = {
     offer: ["Si na rade: {table}", "St\xF4l je vo\u013En\xFD. Do {time} si ho m\xF4\u017Ee\u0161 rezervova\u0165 len ty."],
     ending: ["\u010Coskoro kon\u010D\xED: {table}", "Tvoja rezerv\xE1cia kon\u010D\xED o {time}. Vr\xE1\u0165 lopti\u010Dku na bar."],
     ending_gear: ["\u010Coskoro kon\u010D\xED: {table}", "Tvoja rezerv\xE1cia kon\u010D\xED o {time}. Vr\xE1\u0165 vybavenie na bar."],
+    shortened: ["Kon\u010D\xED sk\xF4r: {table}", "Tvoja rezerv\xE1cia kon\u010D\xED o {time}, lebo st\xF4l preber\xE1 podujatie."],
     match: ["Na rade je tvoj z\xE1pas: {table}", ""],
     on: ["Ozn\xE1menia s\xFA zapnut\xE9", "Na tomto zariaden\xED ti d\xE1me vedie\u0165, ke\u010F bude\u0161 na rade."]
   },
@@ -43880,6 +43939,7 @@ var PUSH_TEXTS = {
     offer: ["Ti si na redu: {table}", "Stol je slobodan. Do {time} mo\u017Ee\u0161 ga rezervirati samo ti."],
     ending: ["Uskoro istje\u010De: {table}", "Tvoja rezervacija istje\u010De u {time}. Vrati lopticu na \u0161ank."],
     ending_gear: ["Uskoro istje\u010De: {table}", "Tvoja rezervacija istje\u010De u {time}. Vrati opremu na \u0161ank."],
+    shortened: ["Zavr\u0161ava ranije: {table}", "Tvoja rezervacija istje\u010De u {time} jer stol preuzima doga\u0111aj."],
     match: ["Tvoj me\u010D je na redu: {table}", ""],
     on: ["Obavijesti su uklju\u010Dene", "Ovaj ure\u0111aj javit \u0107e ti kad do\u0111e\u0161 na red."]
   },
@@ -43887,6 +43947,7 @@ var PUSH_TEXTS = {
     offer: ["Ti si na redu: {table}", "Sto je slobodan. Do {time} mo\u017Ee\u0161 samo ti da ga rezervi\u0161e\u0161."],
     ending: ["Uskoro isti\u010De: {table}", "Tvoja rezervacija isti\u010De u {time}. Vrati lopticu na \u0161ank."],
     ending_gear: ["Uskoro isti\u010De: {table}", "Tvoja rezervacija isti\u010De u {time}. Vrati opremu na \u0161ank."],
+    shortened: ["Zavr\u0161ava se ranije: {table}", "Tvoja rezervacija isti\u010De u {time} jer sto preuzima doga\u0111aj."],
     match: ["Tvoj me\u010D je na redu: {table}", ""],
     on: ["Obave\u0161tenja su uklju\u010Dena", "Ovaj ure\u0111aj \u0107e ti javiti kad do\u0111e\u0161 na red."]
   },
@@ -43894,6 +43955,7 @@ var PUSH_TEXTS = {
     offer: ["Na vrsti si: {table}", "Miza je prosta. Do {time} jo lahko rezervira\u0161 samo ti."],
     ending: ["Kmalu se izte\u010De: {table}", "Tvoja rezervacija se izte\u010De ob {time}. Vrni \u017Eogico na \u0161ank."],
     ending_gear: ["Kmalu se izte\u010De: {table}", "Tvoja rezervacija se izte\u010De ob {time}. Vrni opremo na \u0161ank."],
+    shortened: ["Kon\u010Da se prej: {table}", "Tvoja rezervacija se izte\u010De ob {time}, ker mizo prevzame dogodek."],
     match: ["Na vrsti je tvoja tekma: {table}", ""],
     on: ["Obvestila so vklopljena", "Ta naprava ti bo sporo\u010Dila, ko pride\u0161 na vrsto."]
   },
@@ -43901,6 +43963,7 @@ var PUSH_TEXTS = {
     offer: ["\u0422\u0432\u043E\u044F \u0447\u0435\u0440\u0433\u0430: {table}", "\u0421\u0442\u0456\u043B \u0432\u0456\u043B\u044C\u043D\u0438\u0439. \u0414\u043E {time} \u0437\u0430\u0431\u0440\u043E\u043D\u044E\u0432\u0430\u0442\u0438 \u0439\u043E\u0433\u043E \u043C\u043E\u0436\u0435\u0448 \u043B\u0438\u0448\u0435 \u0442\u0438."],
     ending: ["\u0421\u043A\u043E\u0440\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C\u0441\u044F: {table}", "\u0422\u0432\u043E\u0454 \u0431\u0440\u043E\u043D\u044E\u0432\u0430\u043D\u043D\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0443\u0454\u0442\u044C\u0441\u044F \u043E {time}. \u041F\u043E\u0432\u0435\u0440\u043D\u0438 \u043C\u2019\u044F\u0447 \u0443 \u0431\u0430\u0440."],
     ending_gear: ["\u0421\u043A\u043E\u0440\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C\u0441\u044F: {table}", "\u0422\u0432\u043E\u0454 \u0431\u0440\u043E\u043D\u044E\u0432\u0430\u043D\u043D\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0443\u0454\u0442\u044C\u0441\u044F \u043E {time}. \u041F\u043E\u0432\u0435\u0440\u043D\u0438 \u043E\u0431\u043B\u0430\u0434\u043D\u0430\u043D\u043D\u044F \u0432 \u0431\u0430\u0440."],
+    shortened: ["\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C\u0441\u044F \u0440\u0430\u043D\u0456\u0448\u0435: {table}", "\u0422\u0432\u043E\u0454 \u0431\u0440\u043E\u043D\u044E\u0432\u0430\u043D\u043D\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0443\u0454\u0442\u044C\u0441\u044F \u043E {time}, \u0431\u043E \u0441\u0442\u0456\u043B \u0437\u0430\u0439\u043C\u0430\u0454 \u043F\u043E\u0434\u0456\u044F."],
     match: ["\u0422\u0432\u0456\u0439 \u043C\u0430\u0442\u0447 \u043F\u043E\u0447\u0438\u043D\u0430\u0454\u0442\u044C\u0441\u044F: {table}", ""],
     on: ["\u0421\u043F\u043E\u0432\u0456\u0449\u0435\u043D\u043D\u044F \u0432\u0432\u0456\u043C\u043A\u043D\u0435\u043D\u043E", "\u0426\u0435\u0439 \u043F\u0440\u0438\u0441\u0442\u0440\u0456\u0439 \u043F\u043E\u0432\u0456\u0434\u043E\u043C\u0438\u0442\u044C, \u043A\u043E\u043B\u0438 \u043D\u0430\u0441\u0442\u0430\u043D\u0435 \u0442\u0432\u043E\u044F \u0447\u0435\u0440\u0433\u0430."]
   }
@@ -43909,12 +43972,12 @@ var PUSH_TEXTS = {
 // server/app/context/push.ts
 var EVERY = 1e4;
 function push(ctx) {
-  const { cfg, storage, now, timeZone, liveLocations, update } = ctx;
+  const { cfg, storage, now, zoneAt, liveLocations, update } = ctx;
   const keys = vapidKeys(cfg.secret);
   const transport = cfg.push ?? fetchTransport;
   function pushText(u, kind, p = {}) {
     const l = mailLang(u.lang);
-    const time = p.at === void 0 ? "" : new Intl.DateTimeFormat(l === "en" ? "en-GB" : l, { timeZone, hour: "2-digit", minute: "2-digit" }).format(p.at);
+    const time = p.at === void 0 ? "" : new Intl.DateTimeFormat(l === "en" ? "en-GB" : l, { timeZone: zoneAt(p.doc), hour: "2-digit", minute: "2-digit" }).format(p.at);
     const [title, body2] = PUSH_TEXTS[l][kind].map((s) => s.replaceAll("{time}", time).replaceAll("{table}", p.table ?? ""));
     return { title, body: body2 };
   }
@@ -43952,7 +44015,7 @@ function push(ctx) {
         for (const n of result)
           void pushTo(
             [n.userId],
-            (u) => ({ ...pushText(u, n.kind === "ending" && !onlyBall(sportOf(n.table)) ? "ending_gear" : n.kind, { table: n.table.name, at: n.until }), url: `/?t=${encodeURIComponent(n.table.qrToken)}`, tag: `table-${n.table.id}` }),
+            (u) => ({ ...pushText(u, n.kind === "ending" && !onlyBall(sportOf(n.table)) ? "ending_gear" : n.kind, { table: n.table.name, at: n.until, doc: d }), url: `/?t=${encodeURIComponent(n.table.qrToken)}`, tag: `table-${n.table.id}` }),
             (n.until - now()) / 1e3
           );
       }
@@ -44542,8 +44605,17 @@ function feedbackRoutes(app, ctx) {
 // shared/account/stats.ts
 var MIN5 = 6e4;
 var STATS_TOURNAMENT_LIST = 20;
-var SESSION_KINDS = ["approve", "book", "extend", "end"];
+var SESSION_KINDS = ["approve", "book", "extend", "shorten", "end"];
 var inPeriod = (at, p) => (p.from === void 0 || at >= p.from) && (p.to === void 0 || at < p.to);
+var positive = (x) => typeof x === "number" && Number.isFinite(x) && x > 0 ? x : 0;
+function plannedEndOf(start, booking) {
+  let end = start.at + positive(start.data?.minutes) * MIN5;
+  for (const e of [...booking].sort((a, b) => a.at - b.at)) {
+    if (e.kind === "extend") end += positive(e.data?.minutes) * MIN5;
+    if (e.kind === "shorten") end = Math.min(end, positive(e.data?.until) || end);
+  }
+  return end;
+}
 function sessionsOf2(log, userId, now) {
   const byBooking = /* @__PURE__ */ new Map();
   for (const e of log) {
@@ -44554,9 +44626,7 @@ function sessionsOf2(log, userId, now) {
   for (const [bookingId, es] of byBooking) {
     const start = es.filter((e) => e.kind === "approve" || e.kind === "book").sort((a, b) => a.at - b.at)[0];
     if (!start?.locationId || !start.tableId || !start.userId) continue;
-    const num = (x) => typeof x === "number" && Number.isFinite(x) && x > 0 ? x : 0;
-    const booked = num(start.data?.minutes) + es.filter((e) => e.kind === "extend").reduce((s, e) => s + num(e.data?.minutes), 0);
-    const plannedEnd = start.at + booked * MIN5;
+    const plannedEnd = plannedEndOf(start, es);
     const ended = es.filter((e) => e.kind === "end" && e.at >= start.at).sort((a, b) => a.at - b.at)[0];
     const end = Math.min(plannedEnd, ended?.at ?? plannedEnd, now);
     out.push({ bookingId, userId: start.userId, locationId: start.locationId, tableId: start.tableId, startsAt: start.at, minutes: Math.max(0, Math.round((end - start.at) / MIN5)) });
@@ -44977,7 +45047,7 @@ function adminLocationsRoutes(app, ctx) {
     needAdmin,
     needLocalAdmin,
     recheckHours,
-    timeZone,
+    zoneAt,
     names,
     adminRes,
     visitorsOf,
@@ -45013,7 +45083,7 @@ function adminLocationsRoutes(app, ctx) {
     const t = now();
     const from = Math.max(t - days * 24 * 60 * MIN4, doc.createdAt);
     const log2 = await storage.events({ locationId: doc.id, kinds: [...SESSION_KINDS], from, limit: 1e5 });
-    const res = { ...usageOf(log2, doc.tables, doc.hours?.tz ?? timeZone, from, t), serverNow: t };
+    const res = { ...usageOf(log2, doc.tables, zoneAt(doc), from, t), serverNow: t };
     return c.json(res);
   });
   app.post("/api/admin/locations/:id/users/:uid/ban", async (c) => {
@@ -45747,7 +45817,7 @@ function eventDayRoutes(app, ctx) {
     const tn = tournamentOf(ev, tid);
     return {
       tournament: u ? tn : withoutUserIds(tn),
-      event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status, cup: cupView(ev, doc, now()) },
+      event: { id: ev.id, name: ev.name, locationId: ev.locationId, tz: zoneOf(doc), status: ev.status, cup: cupView(ev, doc, now()) },
       // A booking's tournament has the booked table only.
       tables: doc.tables.map((t) => ({
         id: t.id,
@@ -45786,6 +45856,7 @@ function eventDayRoutes(app, ctx) {
     const res = {
       name: ev.name,
       locationName: doc.name,
+      tz: zoneOf(doc),
       startsAt: ev.startsAt,
       endsAt: ev.endsAt,
       ...ev.endOpen ? { endOpen: true } : {},
@@ -45986,6 +46057,7 @@ function eventsRoutes(app, ctx) {
     if (b.announced !== void 0 && typeof b.announced !== "boolean") fail("err_bad_request");
     if (b.editedAt !== void 0 && typeof b.editedAt !== "number") fail("err_bad_request");
     const seen = b.editedAt;
+    if (b.askCuts !== void 0 && typeof b.askCuts !== "boolean") fail("err_bad_request");
     if (status === "published" && old.status !== "published" && !isOfficial(doc)) fail("err_event_not_official", 403);
     if (status === "published" && old.status !== "published" && !input && !doc.public && isMultiDay(old.startsAt, old.endsAt)) fail("err_event_long");
     const announce = b.announced;
@@ -46003,7 +46075,7 @@ function eventsRoutes(app, ctx) {
       if (status && status !== ev2.status) setStatus(ev2, status, t);
       const auto2 = wasDraft && ev2.status === "published" ? signUpInterested(ev2, interested, t, (id) => bannedHere(doc, id)) : null;
       return { up: up2, auto: auto2 };
-    });
+    }, b.askCuts === true);
     const { up, auto } = result;
     if (announce !== void 0 && announce !== !!old.announced) await logEvent("event_announce", ev, u.id, { on: announce });
     if (input || status) await logEvent("event_change", ev, u.id, { change: status ?? "edit", promoted: ids2(up) });
@@ -46057,7 +46129,7 @@ function eventsRoutes(app, ctx) {
     const one = at ? await loadDoc(at) : null;
     const u = one ? await needLocalAdmin(c, one) : await needAdmin(c);
     const docs = new Map((one ? [one] : await liveLocations()).map((d) => [d.id, d]));
-    const list = (await storage.listPlayEvents()).filter((ev) => ev.deletedAt && docs.has(ev.locationId) && (isAdmin(u) || ev.deletedLocally)).map((ev) => ({ id: ev.id, name: ev.name, locationName: docs.get(ev.locationId).name, startsAt: ev.startsAt, endsAt: ev.endsAt, deletedAt: ev.deletedAt })).sort((a, b) => b.deletedAt - a.deletedAt);
+    const list = (await storage.listPlayEvents()).filter((ev) => ev.deletedAt && docs.has(ev.locationId) && (isAdmin(u) || ev.deletedLocally)).map((ev) => ({ id: ev.id, name: ev.name, locationName: docs.get(ev.locationId).name, tz: zoneOf(docs.get(ev.locationId)), startsAt: ev.startsAt, endsAt: ev.endsAt, deletedAt: ev.deletedAt })).sort((a, b) => b.deletedAt - a.deletedAt);
     return c.json(list);
   });
   app.post("/api/events/:id/result-confirm", async (c) => {
@@ -46299,6 +46371,7 @@ function barRoutes(app, ctx) {
       minutes: b.minutes ?? 30,
       requestedAt: b.requestedAt ?? b.startsAt,
       expiresAt: b.endsAt,
+      tz: zoneOf(doc),
       conditionOk: b.conditionOk,
       conditionNote: b.conditionNote,
       ...b.conditionImageId ? { conditionImageId: b.conditionImageId } : {},
@@ -46367,6 +46440,7 @@ function gamesRoutes(app, ctx) {
       winLoss: g.winLoss,
       canConfirm: g.status === "pending" && confirmers(g).includes(viewerId),
       canDelete: g.status === "pending" && g.reportedBy === viewerId,
+      tz: names?.tz ?? null,
       ...names?.location ? { locationName: names.location } : {},
       ...names?.table ? { tableName: names.table } : {}
     };
@@ -46524,7 +46598,7 @@ function gamesRoutes(app, ctx) {
     const [list, docs] = await Promise.all([storage.listGames({ userId: u.id, limit: 100 }), storage.listLocations()]);
     const names = (g) => {
       const d = docs.find((x) => x.id === g.locationId);
-      return { location: d?.name, table: d?.tables.find((x) => x.id === g.tableId)?.name };
+      return { tz: d ? zoneOf(d) : null, location: d?.name, table: d?.tables.find((x) => x.id === g.tableId)?.name };
     };
     const res = {
       toConfirm: list.filter((g) => g.status === "pending" && confirmers(g).includes(u.id)).map((g) => gameRow(g, u.id, names(g))),
@@ -46584,7 +46658,7 @@ function inOrder(rows) {
 
 // server/app/routes/locations/locations.ts
 function locationsRoutes(app, ctx) {
-  const { storage, now, actionLimit, limit, log, currentUser, needUser, canSee, liveLocations, loadDoc, update, timeZone, rankingCache } = ctx;
+  const { storage, now, actionLimit, limit, log, currentUser, needUser, canSee, liveLocations, loadDoc, update, zoneAt, rankingCache } = ctx;
   app.get("/api/locations", async (c) => {
     const t = now();
     const u = await currentUser(c);
@@ -46613,7 +46687,7 @@ function locationsRoutes(app, ctx) {
     const key2 = `${doc.id}:${period}`;
     const hit = rankingCache.get(key2);
     if (hit && t - hit.at < MIN4) return hit.rows;
-    const from = period === "month" ? monthStart(t, doc.hours?.tz ?? timeZone) : void 0;
+    const from = period === "month" ? monthStart(t, zoneAt(doc)) : void 0;
     const [events2, games] = await Promise.all([
       storage.listPlayEvents({ locationId: doc.id, ...from === void 0 ? {} : { startsFrom: from - EVENT_MAX_MS } }),
       storage.listGames({ locationId: doc.id, from })
