@@ -281,6 +281,7 @@ export const hu = {
   err_banned: 'A fiókod le van tiltva.',
   err_bar_closed: 'A pult zárva van, most nincs asztalhasználat.',
   err_table_locked: 'Az asztal zárolva van.',
+  err_table_off: 'Ezt az asztalt kikapcsolták: foglalni és hosszabbítani most nem lehet.',
   err_table_busy: 'Közben valaki lefoglalta az asztalt.',
   err_table_offered: 'Az asztal most a sorban állónak van felajánlva.',
   err_has_booking: 'Már van futó foglalásod.',

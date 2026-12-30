@@ -267,6 +267,7 @@ export const nl: Record<BaseKey, string> = {
   err_banned: 'Je account is geblokkeerd.',
   err_bar_closed: 'De bar is gesloten, de tafels kunnen nu niet gebruikt worden.',
   err_table_locked: 'De tafel is geblokkeerd.',
+  err_table_off: 'Deze tafel is uitgeschakeld: reserveren en verlengen kan nu niet.',
   err_table_busy: 'Iemand heeft de tafel intussen genomen.',
   err_table_offered: 'De tafel wordt nu aangeboden aan de speler in de rij.',
   err_has_booking: 'Je hebt al een lopende reservering.',

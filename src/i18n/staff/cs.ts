@@ -105,6 +105,7 @@ export const cs: Record<StaffKey, string> = {
   admin_inactive: 'Vypnutý',
   admin_activate: 'Zapnout',
   admin_deactivate: 'Vypnout',
+  admin_deactivate_busy: 'Vypnout ho? Právě je na něm rezervace: {name}. Rozehranou hru lze dokončit, ale ne prodloužit.',
   admin_new_qr: 'Nový QR kód',
   admin_new_qr_confirm: 'Stará nálepka přestane fungovat. Pokračovat?',
   tab_qr: 'QR samolepky',

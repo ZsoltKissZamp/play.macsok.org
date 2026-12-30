@@ -267,6 +267,7 @@ export const en: Record<BaseKey, string> = {
   err_banned: 'Your account is blocked.',
   err_bar_closed: 'The bar is closed, the tables cannot be used now.',
   err_table_locked: 'The table is locked.',
+  err_table_off: 'This table has been switched off: it cannot be booked or extended now.',
   err_table_busy: 'Someone took the table in the meantime.',
   err_table_offered: 'The table is now offered to the player in the queue.',
   err_has_booking: 'You already have a running booking.',

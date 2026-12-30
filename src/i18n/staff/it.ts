@@ -105,6 +105,7 @@ export const it: Record<StaffKey, string> = {
   admin_inactive: 'Disattivato',
   admin_activate: 'Attiva',
   admin_deactivate: 'Disattiva',
+  admin_deactivate_busy: 'Disattivarlo? Ora c’è una prenotazione di {name}: se sta già giocando può finire, ma non prolungare.',
   admin_new_qr: 'Nuovo codice QR',
   admin_new_qr_confirm: 'Il vecchio adesivo smetterà di funzionare. Continuare?',
   tab_qr: 'Adesivi QR',

@@ -267,6 +267,7 @@ export const es: Record<BaseKey, string> = {
   err_banned: 'Tu cuenta está bloqueada.',
   err_bar_closed: 'La barra está cerrada, ahora no se pueden usar las mesas.',
   err_table_locked: 'La mesa está bloqueada.',
+  err_table_off: 'Esta mesa se ha desactivado: ahora no se puede reservar ni prolongar.',
   err_table_busy: 'Mientras tanto, alguien ha cogido la mesa.',
   err_table_offered: 'La mesa se ofrece ahora al jugador de la cola.',
   err_has_booking: 'Ya tienes una reserva en curso.',

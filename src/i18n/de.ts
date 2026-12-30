@@ -267,6 +267,7 @@ export const de: Record<BaseKey, string> = {
   err_banned: 'Dein Konto ist gesperrt.',
   err_bar_closed: 'Die Theke ist geschlossen, die Tische sind jetzt nicht nutzbar.',
   err_table_locked: 'Der Tisch ist gesperrt.',
+  err_table_off: 'Dieser Tisch wurde deaktiviert: Buchen und Verlängern ist jetzt nicht möglich.',
   err_table_busy: 'Inzwischen hat jemand anderes den Tisch gebucht.',
   err_table_offered: 'Der Tisch ist gerade dem Wartenden angeboten.',
   err_has_booking: 'Du hast schon eine laufende Buchung.',

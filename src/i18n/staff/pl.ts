@@ -105,6 +105,7 @@ export const pl: Record<StaffKey, string> = {
   admin_inactive: 'Wyłączony',
   admin_activate: 'Włącz',
   admin_deactivate: 'Wyłącz',
+  admin_deactivate_busy: 'Wyłączyć? Jest na nim teraz rezerwacja: {name}. Trwającą grę można dokończyć, ale nie przedłużyć.',
   admin_new_qr: 'Nowy kod QR',
   admin_new_qr_confirm: 'Stara naklejka przestanie działać. Kontynuować?',
   tab_qr: 'Naklejki QR',

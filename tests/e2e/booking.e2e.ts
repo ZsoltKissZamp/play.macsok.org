@@ -1,5 +1,5 @@
 // Booking a table: the player asks, the bar approves with the code, the ball goes back.
-import { call, expect, LOCATION, SLUG, test } from './fixtures';
+import { agree, bookingAt, call, expect, LOCATION, playing, type SeedTable, SLUG, test } from './fixtures';
 
 test('a booking from the QR code to the returned ball', async ({ as }) => {
   const admin = await as('admin');
@@ -74,4 +74,34 @@ test('at a darts board the texts are about the equipment, not a ball', async ({ 
   // Not in the way of the other tests.
   await player.request.post(`/api/t/${table.qrToken}/end`, { data: {} });
   await call(admin, 'PATCH', `/admin/locations/${LOCATION}/tables/${table.id}`, { active: false });
+});
+
+test('a table switched off while somebody plays: the admin is told, the player finishes, nobody else gets in', async ({ as }) => {
+  const [admin, player, other] = [await as('admin'), await as('jatekos'), await as('user')];
+  const name = 'Kikapcsolt próba';
+  const { location } = await call<{ location: { tables: SeedTable[] } }>(admin, 'POST', `/admin/locations/${LOCATION}/tables`, { name });
+  const table = location.tables.filter((x) => x.name === name).at(-1)!;
+  await playing(player, admin, table);
+  await player.goto(`/#/t/${table.qrToken}`);
+  await expect(player.locator('.ticket')).toBeVisible();
+
+  await admin.goto(`/#/admin/l/${SLUG}?tab=setup`);
+  const card = admin.locator('.manage-part:visible .grid > .card', { hasText: name }).last();
+  await card.getByRole('button', { name: 'Kikapcsolás' }).click();
+  await agree(admin, 'Most Játékos foglalása van rajta', 'Kikapcsolás');
+  await expect(card).toContainText('Kikapcsolva');
+
+  await expect(player.locator('main')).toContainText('Ezt az asztalt kikapcsolták');
+  await expect(player.getByRole('button', { name: /^Hosszabbítás/ })).toHaveCount(0);
+  await other.goto(`/#/t/${table.qrToken}`);
+  await expect(other.locator('main')).toContainText('Ilyen asztal nincs');
+
+  const id = await bookingAt(admin, table);
+  await player.getByRole('button', { name: 'Befejezem' }).click();
+  await player.getByRole('alertdialog').getByRole('button', { name: 'Befejezem' }).click();
+  await expect(player.locator('.ticket')).toHaveCount(0);
+  await expect(player.locator('main')).toContainText('Ezt az asztalt kikapcsolták');
+  await expect(player.getByRole('button', { name: /^Foglalás:/ })).toHaveCount(0);
+  await call(admin, 'POST', `/bar/${LOCATION}/bookings/${id}/ball`, { ball: 'back' });
+  await expect(player.locator('main')).toContainText('Ilyen asztal nincs');
 });

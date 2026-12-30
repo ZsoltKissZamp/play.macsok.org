@@ -112,6 +112,7 @@ export function extend(doc: LocationDoc, tableId: Id, userId: Id, minutes: Booki
   const b = runningBooking(doc, tableId, now);
   if (!b || b.userId !== userId) return fail('err_not_yours');
   if (!doc.barOpen) fail('err_bar_closed');
+  if (!tableOf(doc, tableId).active) fail('err_table_off');
   if (now < b.endsAt - doc.settings.extendWindowMin * MIN) fail('err_extend_window');
   if (queueOf(doc, tableId, now).length) fail('err_extend_queue');
   if (b.endsAt + minutes * MIN - b.startsAt > doc.settings.maxTotalMin * MIN) fail('err_extend_max');

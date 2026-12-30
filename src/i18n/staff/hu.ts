@@ -114,6 +114,7 @@ export const hu = {
   admin_inactive: 'Kikapcsolva',
   admin_activate: 'Bekapcsolás',
   admin_deactivate: 'Kikapcsolás',
+  admin_deactivate_busy: 'Kikapcsolod? Most {name} foglalása van rajta: ha már játszik, befejezheti, de nem hosszabbíthatja.',
   admin_new_qr: 'Új QR-kód',
   admin_new_qr_confirm: 'A régi matrica nem fog működni. Folytatod?',
   tab_qr: 'QR-matricák',

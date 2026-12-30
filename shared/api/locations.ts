@@ -41,6 +41,8 @@ export interface TableView {
   note?: string;
   /** The booking on it plays a game for the stats (logged-in viewers): PLAN.md 16.3. */
   game?: { format: GameFormat; booker: string; mine: boolean; joined: boolean; players: number; inPlay: boolean };
+  /** Switched off; only whoever has it still sees it, until they are done. */
+  off?: true;
   lockReason?: LockReason;
   lockNote?: string;
   /** A timed lock lifts at this time. */

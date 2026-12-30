@@ -87,6 +87,9 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
   const table = (tableId: string) => {
     const tb = loc.tables.find((x) => x.id === tableId);
     if (!tb) return null;
+    const switchTable = () => void change('PATCH', `/tables/${tb.id}`, { active: !tb.active });
+    // Somebody has it now: they are asked first.
+    const askToSwitch = () => ask({ text: t('admin_deactivate_busy', { name: tb.player ?? '?' }), yes: t('admin_deactivate'), danger: true, onYes: switchTable });
     return (
       <div className="stack table-setup">
         {!tb.active && <span className="badge self-start">{t('admin_inactive')}</span>}
@@ -97,7 +100,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
           <Button kind="ghost" size="dense" aria-expanded={renaming === tb.id} onClick={() => setRenaming(renaming === tb.id ? null : tb.id)}>
             {t('admin_rename')}
           </Button>
-          <Button kind="ghost" size="dense" onClick={() => change('PATCH', `/tables/${tb.id}`, { active: !tb.active })}>
+          <Button kind="ghost" size="dense" onClick={tb.active && tb.bookingId ? askToSwitch : switchTable}>
             {tb.active ? t('admin_deactivate') : t('admin_activate')}
           </Button>
           <Button kind="danger" size="dense" onClick={() => ask({ text: t('admin_new_qr_confirm'), yes: t('admin_new_qr'), danger: true, onYes: () => void change('POST', `/tables/${tb.id}/qr`) })}>

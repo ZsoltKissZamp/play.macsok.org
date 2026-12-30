@@ -44,6 +44,15 @@ export function tableOf(doc: LocationDoc, tableId: Id): Table {
   return doc.tables.find((t) => t.id === tableId) ?? fail('err_not_found', 404);
 }
 
+/**
+ * Whether a table's page opens for this user. One switched off opens only for whoever asked for it or
+ * plays on it, until the ball is back too: they have to be able to finish.
+ */
+export function tableShown(doc: LocationDoc, table: Table, userId: Id | undefined, now: number): boolean {
+  if (table.active) return true;
+  return doc.bookings.some((b) => b.tableId === table.id && b.userId === userId && (isRunning(b, now) || isPending(b, now) || b.ball === 'out'));
+}
+
 export function runningBooking(doc: LocationDoc, tableId: Id, now: number): Booking | undefined {
   return doc.bookings.find((b) => b.tableId === tableId && isRunning(b, now));
 }

@@ -73,7 +73,7 @@ export function TablePage() {
           </p>
           <h1>{table.name}</h1>
         </div>
-        {!table.mine && <StateBadge state={table.state} />}
+        {!table.mine && !table.off && <StateBadge state={table.state} />}
       </div>
       {!table.mine && about}
 
@@ -83,6 +83,9 @@ export function TablePage() {
           {table.myRejected.note && ` – ${table.myRejected.note}`}
         </div>
       )}
+
+      {/* While they play, it is said where the booking could be made longer. */}
+      {table.off && (!table.mine || table.mine.pending) && <div className="alert alert-warn">{t('err_table_off')}</div>}
 
       {/* Within the longest booking: closing ends it. */}
       {location.closesAt && location.closesAt - now < 2 * 60 * 60_000 && (
@@ -100,7 +103,7 @@ export function TablePage() {
         <PendingTicket res={res.data} busy={act.busy} onAction={doAction} />
       ) : table.mine ? (
         <MyBooking res={res.data} busy={act.busy} onAction={doAction} />
-      ) : table.state === 'closed' ? (
+      ) : table.off ? null : table.state === 'closed' ? (
         <Card>
           <h2>{t('t_closed_title')}</h2>
           <p>{t('bar_closed')}</p>

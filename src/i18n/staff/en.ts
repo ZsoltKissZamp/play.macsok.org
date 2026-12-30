@@ -105,6 +105,7 @@ export const en: Record<StaffKey, string> = {
   admin_inactive: 'Switched off',
   admin_activate: 'Switch on',
   admin_deactivate: 'Switch off',
+  admin_deactivate_busy: 'Switch it off? {name} has a booking on it now: if they are already playing, they can finish, but not extend it.',
   admin_new_qr: 'New QR code',
   admin_new_qr_confirm: 'The old sticker will stop working. Continue?',
   tab_qr: 'QR stickers',

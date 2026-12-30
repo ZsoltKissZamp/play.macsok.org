@@ -105,6 +105,7 @@ export const sl: Record<StaffKey, string> = {
   admin_inactive: 'Izklopljena',
   admin_activate: 'Vklopi',
   admin_deactivate: 'Izklopi',
+  admin_deactivate_busy: 'Jo izklopiš? Na njej je zdaj rezervacija: {name}. Začeto igro je mogoče končati, ne pa podaljšati.',
   admin_new_qr: 'Nova koda QR',
   admin_new_qr_confirm: 'Stara nalepka ne bo več delovala. Nadaljuješ?',
   tab_qr: 'Nalepke QR',
