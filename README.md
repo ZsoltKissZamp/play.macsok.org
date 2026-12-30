@@ -79,6 +79,7 @@ npm test                # szabályok és API (vitest)
 npm run e2e             # böngészős tesztek a lefordított appon (Playwright, tests/e2e/)
 npm run coverage:e2e    # ugyanez, és méri a src/ lefedettségét (coverage/e2e/index.html)
 npm run typecheck
+npm run lint            # elhagyott ígéret, React-hookok (oxlint)
 npm run size            # build után: nem nőttek-e túl a letöltött fájlok (a korlátok: tests/size.mjs)
 ```
 

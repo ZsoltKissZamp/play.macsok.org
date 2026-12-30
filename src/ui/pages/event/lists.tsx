@@ -245,7 +245,7 @@ function Past({ locationId }: { locationId?: string }) {
     });
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps -- the first page once; the button asks for the next ones
   }, []);
   return (
     <>

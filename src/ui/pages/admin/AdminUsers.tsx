@@ -40,7 +40,7 @@ export function AdminUsers() {
   const last = data ? pageIn({ page, size }, data.total) : page;
   useEffect(() => {
     if (last < page) go(last);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps -- `go` is another function at every drawing
   }, [last, page]);
   const locs = usePoll(() => api<LocationSummary[]>('GET', '/locations'), [], 0);
   const locName = (id: string) => locs.data?.find((l) => l.id === id)?.name ?? (locs.data ? t('admin_deleted') : '…');

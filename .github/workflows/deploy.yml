@@ -27,6 +27,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Promises nobody waits for, and React hooks (.oxlintrc.json).
+      - run: npm run lint
       - run: npm test
       # All of it again on a real database (a throwaway MariaDB in Docker), with the coverage's lower limit.
       - run: npm run coverage

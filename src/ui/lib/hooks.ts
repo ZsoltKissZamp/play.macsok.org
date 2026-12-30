@@ -105,6 +105,7 @@ export function usePoll<T>(load: () => Promise<T>, deps: unknown[], everyMs = 80
   );
   // An action got no answer: the page shows whether it was done. Quietly, a form being filled in must not go.
   useEffect(() => onUnsure(() => void ask(true)), [ask]);
+  // oxlint-disable-next-line react/exhaustive-deps -- the list is `deps`: the caller tells what its `load` depends on
   useEffect(() => {
     setData(null);
     setError(null);
@@ -137,7 +138,7 @@ export function usePoll<T>(load: () => Promise<T>, deps: unknown[], everyMs = 80
       document.removeEventListener('visibilitychange', now);
       window.removeEventListener('online', now);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps -- as above
   }, deps);
   return { data, error, trouble, reload, set };
 }

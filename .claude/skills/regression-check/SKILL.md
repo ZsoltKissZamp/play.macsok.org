@@ -22,7 +22,7 @@ argument-hint: "[fájl vagy terület; üresen: a mostani módosítások]"
 
 | Módosult | Futtasd |
 |---|---|
-| bármi `.ts` / `.tsx` | `npm run typecheck`; új vagy áthelyezett importnál `npx vitest run tests/ui/imports.test.ts` |
+| bármi `.ts` / `.tsx` | `npm run typecheck`, `npm run lint`; új vagy áthelyezett importnál `npx vitest run tests/ui/imports.test.ts` |
 | `shared/logic`, `events`, `engine`, `games`, `location`, `account` | `npx vitest run tests/<azonos mappa> tests/api` |
 | `shared/types`, `shared/api`, `shared/errors.ts`, `shared/langs.ts` | `npm test` |
 | `shared/images.ts` | `npx vitest run tests/images.test.ts tests/api/pictures.test.ts` |
