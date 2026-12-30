@@ -142,7 +142,7 @@ export function TournamentPage() {
           <summary>
             {t('pq_breaks')} {queue.breaks.length > 0 && <span className="badge">{queue.breaks.length}</span>}
           </summary>
-          <StaffBreaks eventId={event.id} q={queue} onChange={() => void res.reload()} />
+          <StaffBreaks eventId={event.id} tz={event.tz} q={queue} onChange={() => void res.reload()} />
         </details>
       )}
       {running && <p className="muted small">{t(canManage ? (single ? 'rc_single_short' : 'rc_both_short') : single ? 'rc_single_hint' : 'tn_view_only')}</p>}

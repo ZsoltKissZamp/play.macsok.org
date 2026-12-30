@@ -10,7 +10,7 @@ import { useT, type Key } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
 import { Avatar, BackLink, Button, Card, ErrorBox, Gallery, Loading, PhotoButton, Segmented } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
-import { fmtDateTime } from '../../lib/format';
+import { fmtDateTime, HERE } from '../../lib/format';
 import { type Poll, useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { toJpeg } from '../../lib/images';
 import { Icon } from '../../components/Icon';
@@ -173,7 +173,7 @@ export function AdminFeedback({ list }: { list: Poll<AdminFeedbackView[]> }) {
               <div className="fb-who">
                 <b>{f.user?.name ?? t('admin_feedback_deleted_user')}</b>
                 <span className="muted small">
-                  {fmtDateTime(t, f.createdAt)}
+                  {fmtDateTime(t, f.createdAt, HERE)}
                   {f.page && ` · ${f.page}`}
                 </span>
               </div>

@@ -4,7 +4,7 @@ import type { DeletedEvent } from '../../../../shared/api';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Button, ErrorBox, fromHere } from '../../components';
-import { fmtDateTime } from '../../lib/format';
+import { fmtDateTime, HERE } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { fmtSpan } from '../event';
@@ -25,7 +25,7 @@ export function DeletedEvents({ locationId }: { locationId?: string }) {
             <div>
               <b>{e.name}</b>{' '}
               <span className="muted small">
-                {e.locationName} · {fmtSpan(t, e.startsAt, e.endsAt)} · {t('admin_deleted')}: {fmtDateTime(t, e.deletedAt)}
+                {e.locationName} · {fmtSpan(t, e.tz, e.startsAt, e.endsAt)} · {t('admin_deleted')}: {fmtDateTime(t, e.deletedAt, HERE)}
               </span>
             </div>
             <Button

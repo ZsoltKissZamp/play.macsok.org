@@ -5,31 +5,31 @@ import { api, serverNow } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Button, Card, ErrorBox, Gallery, Loading } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
-import { dayStart, fmtDay, fmtDayShort, fmtTime, toDay } from '../../lib/format';
+import { dayStart, fmtDay, fmtDayShort, fmtTime, HERE, toDay, type Zone } from '../../lib/format';
 import { usePoll } from '../../lib/hooks';
 
 /** As many as the server sends at once. */
 const PLACE_LOG_MAX = 1000;
 
-export function EventLog({ id, tables }: { id: string; tables: Array<{ id: string; name: string }> }) {
+export function EventLog({ id, tz, tables }: { id: string; tz: Zone; tables: Array<{ id: string; name: string }> }) {
   const t = useT();
-  const today = toDay(serverNow());
+  const today = toDay(serverNow(), tz);
   const [tableId, setTableId] = useState('');
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [filtering, setFiltering] = useState(false);
   const paging = usePaging(25);
   // Opens on today only: from an empty list the way on is to look further back, at every table.
-  const week = toDay(dayStart(today, -6));
+  const week = toDay(dayStart(today, tz, -6), tz);
   const narrow = !!tableId || !(from <= week && (!to || to >= today));
   const log = usePoll(() => {
     const p = new URLSearchParams({ limit: String(PLACE_LOG_MAX) });
     if (tableId) p.set('tableId', tableId);
-    if (from) p.set('from', String(dayStart(from)));
-    if (to) p.set('to', String(dayStart(to, 1)));
+    if (from) p.set('from', String(dayStart(from, tz)));
+    if (to) p.set('to', String(dayStart(to, tz, 1)));
     return api<EventView[]>('GET', `/admin/locations/${id}/events?${p}`);
   }, [id, tableId, from, to], 0);
-  const span = from === today && to === today ? t('loc_intent_today') : [...new Set([from, to])].filter(Boolean).map((x) => fmtDayShort(t, dayStart(x))).join(' – ');
+  const span = from === today && to === today ? t('loc_intent_today') : [...new Set([from, to])].filter(Boolean).map((x) => fmtDayShort(t, dayStart(x, tz), tz)).join(' – ');
   return (
     <Card>
       <div className="row between">
@@ -88,6 +88,7 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
       )}
       <LogRows
         list={pageOf(log.data ?? [], paging)}
+        tz={tz}
         place
         under={(e) => {
           const by = e.by === 'bar' ? t('nav_bar') : e.byName && e.byName !== e.userName ? t('admin_log_by', { name: e.byName }) : '';
@@ -109,11 +110,11 @@ export function EventLog({ id, tables }: { id: string; tables: Array<{ id: strin
  * The entries, newest first, by days. On a phone two lines each: when, at which table (`place`) and
  * what, then what `under` says; on a wide screen a location's are in columns.
  */
-function LogRows({ list, place = false, under }: { list: EventView[]; place?: boolean; under: (e: EventView) => ReactNode }) {
+function LogRows({ list, tz, place = false, under }: { list: EventView[]; tz: Zone; place?: boolean; under: (e: EventView) => ReactNode }) {
   const t = useT();
   const days: Array<{ day: string; list: EventView[] }> = [];
   for (const e of list) {
-    const day = toDay(e.at);
+    const day = toDay(e.at, tz);
     if (days[days.length - 1]?.day !== day) days.push({ day, list: [] });
     days[days.length - 1].list.push(e);
   }
@@ -121,13 +122,13 @@ function LogRows({ list, place = false, under }: { list: EventView[]; place?: bo
     <div className={`log ${place ? 'log-of-place' : ''}`}>
       {days.map((d) => (
         <section key={d.day}>
-          <h3>{fmtDay(t, d.list[0].at)}</h3>
+          <h3>{fmtDay(t, d.list[0].at, tz)}</h3>
           <ul>
             {d.list.map((e, i) => {
               const more = under(e);
               return (
                 <li key={i}>
-                  <time dateTime={new Date(e.at).toISOString()}>{fmtTime(t, e.at)}</time>
+                  <time dateTime={new Date(e.at).toISOString()}>{fmtTime(t, e.at, tz)}</time>
                   <div className="log-main">
                     {place && <span className="log-table">{e.tableName}</span>}
                     <span className="log-what">
@@ -175,6 +176,7 @@ export function UserLog({ id, name }: { id: string; name: string }) {
       {log.data?.length === 0 && <p className="muted">{t('admin_log_empty')}</p>}
       <LogRows
         list={log.data ?? []}
+        tz={HERE}
         under={(e) => {
           const parts = [e.locationName, e.tableName, e.by === 'bar' ? t('nav_bar') : e.byName && e.by !== id ? t('admin_log_by', { name: e.byName }) : ''].filter(Boolean);
           return parts.length > 0 && <span className="muted small">{parts.join(' · ')}</span>;

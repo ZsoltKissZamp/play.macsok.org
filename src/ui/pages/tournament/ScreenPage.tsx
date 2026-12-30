@@ -75,7 +75,7 @@ export function ScreenPage() {
           </Button>
         </span>
         {res.error && <span className="tv-offline"><Icon name="warn" /> {t('err_network')}</span>}
-        <span className="tv-clock">{fmtTime(t, now)}</span>
+        <span className="tv-clock">{fmtTime(t, now, s.tz)}</span>
       </header>
       {playing ? (
         <div className="tv-cols">
@@ -108,7 +108,7 @@ export function ScreenPage() {
         </Fit>
       ) : (
         <div className="tv-middle">
-          <p className="tv-when">{fmtSpan(t, s.startsAt, s.endsAt, s.endOpen)}</p>
+          <p className="tv-when">{fmtSpan(t, s.tz, s.startsAt, s.endsAt, s.endOpen)}</p>
           <p>{s.locationName}</p>
           {s.open && <Qr value={eventLink(id)} size={360} />}
           {s.open && <p>{t('tv_signup')}</p>}

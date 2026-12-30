@@ -14,7 +14,7 @@ export type StatusItem = {
 } & (
   | { kind: 'offer'; tableName: string; until?: number }
   | { kind: 'ball'; tableName: string; sport: Sport }
-  | { kind: 'ending' | 'running'; tableName: string; endsAt: number }
+  | { kind: 'ending' | 'running'; tableName: string; endsAt: number; tz: string | null }
   | { kind: 'match'; name: string; tableName: string | null; opponent: string }
   | { kind: 'pending'; tableName: string }
   | { kind: 'queue'; tableName: string; position: number }
@@ -44,7 +44,7 @@ export function statusItems(me: MeRes | null, now: number): StatusItem[] {
     }
     const at = { key: `table ${x.qrToken}`, to: tablePath(x.qrToken), tableName: x.tableName, locationName: x.locationName };
     if (x.pending) items.push({ kind: 'pending', ...at });
-    else if (x.endsAt > now) items.push({ kind: x.endsAt - now < ENDING_MS ? 'ending' : 'running', endsAt: x.endsAt, ...at });
+    else if (x.endsAt > now) items.push({ kind: x.endsAt - now < ENDING_MS ? 'ending' : 'running', endsAt: x.endsAt, tz: x.tz, ...at });
   }
   return items.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }

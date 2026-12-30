@@ -1,7 +1,7 @@
 // What a visitor gets to see: a table, a location, one's own activity.
 import type { Activity, IntentView, LocationSummary, LocationView, MyBooking, NowView, TableView } from '../api';
 import { featuresOf } from '../location/features';
-import { dateAt, hoursAround } from '../location/hours';
+import { dateAt, hoursAround, zoneOf } from '../location/hours';
 import { isOfficial } from '../location/official';
 import { sportCounts, sportOf } from '../location/tableInfo';
 import type { Booking, Id, LocationDoc, Table } from '../types';
@@ -124,6 +124,7 @@ export function locationView(doc: LocationDoc, now: number, viewerId: Id | null,
     id: doc.id,
     name: doc.name,
     address: doc.address,
+    tz: zoneOf(doc),
     public: doc.public,
     official: isOfficial(doc),
     barOpen: doc.barOpen,
@@ -220,7 +221,7 @@ export function activityOf(docs: LocationDoc[], userId: Id, now: number): Activi
         };
     }
     const i = doc.intents.find((x) => x.userId === userId && intentEnd(x) > now);
-    if (i) a.intent = { locationId: doc.id, locationName: doc.name, id: i.id, at: i.at, minutes: i.minutes };
+    if (i) a.intent = { locationId: doc.id, locationName: doc.name, id: i.id, at: i.at, tz: zoneOf(doc), minutes: i.minutes };
   }
   return a;
 }
@@ -234,7 +235,7 @@ export function sessionsOf(docs: LocationDoc[], userId: Id, now: number): NowVie
       if (!(own && pending) && !isRunning(b, now)) return [];
       if (!own && !b.game?.players.some((p) => p.userId === userId)) return [];
       const t = tableOf(doc, b.tableId);
-      return [{ kind: own ? 'booking' : 'game', locationName: doc.name, qrToken: t.qrToken, tableName: t.name, endsAt: b.endsAt, pending }];
+      return [{ kind: own ? 'booking' : 'game', locationName: doc.name, qrToken: t.qrToken, tableName: t.name, endsAt: b.endsAt, tz: zoneOf(doc), pending }];
     }),
   );
 }

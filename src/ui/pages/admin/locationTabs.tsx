@@ -12,7 +12,7 @@ import type { Tab } from '../../components/Tabs';
 import { BackLink, Button, Card, ErrorBox, Loading, Switch } from '../../components';
 import { PageError } from '../../components/NotFound';
 import { toast } from '../../components/Toast';
-import { fmtDateTime } from '../../lib/format';
+import { fmtDateTime, HERE } from '../../lib/format';
 import { useAction, useMe, usePoll, usePageTitle } from '../../lib/hooks';
 import { FeaturesCard } from './Features';
 import { LocationUsers } from './LocationUsers';
@@ -344,7 +344,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
     },
     loc.features.usage && { id: 'usage', label: t('feat_usage'), content: <Usage id={id} /> },
     { id: 'guests', label: t('tab_guests'), content: <LocationUsers id={id} /> },
-    { id: 'log', label: t('admin_log'), content: <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} /> },
+    { id: 'log', label: t('admin_log'), content: <EventLog id={id} tz={loc.tz} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} /> },
   ];
   const tabs: Record<string, Tab> = {};
   for (const x of list) if (x) tabs[x.id] = x;
@@ -374,7 +374,7 @@ export function DeletedLocation({ id, onRestored }: { id: string; onRestored: ()
       <h1>
         {loc.name} <span className="badge badge-locked">{t('admin_deleted')}</span>
       </h1>
-      <div className="alert alert-warn">{t('admin_deleted_text', { time: fmtDateTime(t, deletedAt) })}</div>
+      <div className="alert alert-warn">{t('admin_deleted_text', { time: fmtDateTime(t, deletedAt, HERE) })}</div>
       <ErrorBox error={act.error} />
       <div className="row">
         <Button
@@ -386,7 +386,7 @@ export function DeletedLocation({ id, onRestored }: { id: string; onRestored: ()
         </Button>
         <BackLink to="/admin?tab=locations" />
       </div>
-      <EventLog id={id} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
+      <EventLog id={id} tz={loc.tz} tables={loc.tables.map((x) => ({ id: x.id, name: x.name }))} />
     </div>
   );
 }

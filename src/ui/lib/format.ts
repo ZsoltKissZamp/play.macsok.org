@@ -1,37 +1,50 @@
-import type { Key } from '../../i18n';
-import type { T } from '../../i18n';
+// Times, days and lengths as words. A time at a location is told as the clock there shows it, whatever the phone's is.
+import { atWall, wallOf } from '../../../shared/location/hours';
+import { getMe } from '../../api';
+import type { Key, T } from '../../i18n';
 
-export const fmtTime = (t: T, ms: number) => new Date(ms).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' });
+/** Whose clock a time is told by: a location's zone (null: it has none of its own, the server's default), or this device's. */
+export type Zone = string | null;
+/** For what belongs to no location. */
+export const HERE = 'here';
 
-export function fmtDateTime(t: T, ms: number) {
-  return new Date(ms).toLocaleString(t.locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const zoneName = (tz: Zone): string => (tz === HERE ? deviceZone() : (tz ?? getMe()?.timeZone ?? deviceZone()));
+
+const MIN = 60_000;
+/** The clock there shows something else than this device's: then its zone is told too. */
+export const otherClock = (tz: Zone, ms: number) => tz !== HERE && Number.isFinite(ms) && wallOf(ms, zoneName(tz)) !== wallOf(ms, deviceZone());
+
+const HOUR_MIN = { hour: '2-digit', minute: '2-digit' } as const;
+const DAY = { month: 'short', day: 'numeric' } as const;
+/** `label` false: in a span, where the end tells the zone. */
+const zoned = (tz: Zone, ms: number, label = true) => ({ timeZone: zoneName(tz), ...(label && otherClock(tz, ms) ? { timeZoneName: 'short' as const } : {}) });
+
+export const fmtTime = (t: T, ms: number, tz: Zone, label = true) => new Date(ms).toLocaleTimeString(t.locale, { ...HOUR_MIN, ...zoned(tz, ms, label) });
+export const fmtDateTime = (t: T, ms: number, tz: Zone, label = true) => new Date(ms).toLocaleString(t.locale, { ...DAY, ...HOUR_MIN, ...zoned(tz, ms, label) });
+/** The clock on the wall there, with seconds. */
+export const fmtClock = (t: T, ms: number, tz: Zone) => new Date(ms).toLocaleTimeString(t.locale, { timeZone: zoneName(tz) });
 
 /** "Monday, 28 December" as said there; with the year, if it is not this one. */
-export const fmtDay = (t: T, ms: number) => new Date(ms).toLocaleDateString(t.locale, { weekday: 'long', month: 'long', day: 'numeric', ...otherYear(ms) });
+export const fmtDay = (t: T, ms: number, tz: Zone) =>
+  new Date(ms).toLocaleDateString(t.locale, { timeZone: zoneName(tz), weekday: 'long', month: 'long', day: 'numeric', ...otherYear(ms, tz) });
 /** "28 Dec", with the year if it is not this one. */
-export const fmtDayShort = (t: T, ms: number) => new Date(ms).toLocaleDateString(t.locale, { month: 'short', day: 'numeric', ...otherYear(ms) });
-const otherYear = (ms: number) => (new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const });
+export const fmtDayShort = (t: T, ms: number, tz: Zone) => new Date(ms).toLocaleDateString(t.locale, { timeZone: zoneName(tz), ...DAY, ...otherYear(ms, tz) });
+const otherYear = (ms: number, tz: Zone) => (toDay(ms, tz).slice(0, 4) === toDay(Date.now(), tz).slice(0, 4) ? {} : { year: 'numeric' as const });
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-/** For <input type="date">: the day here ("2026-12-24"), not in London. */
-export const toDay = (ms: number) => day(new Date(ms));
+/** For <input type="datetime-local">: the clock there, in minutes. */
+export const toInput = (ms: number, tz: Zone) => (Number.isFinite(ms) ? new Date(wallOf(ms, zoneName(tz))).toISOString().slice(0, 16) : '');
+export const fromInput = (s: string, tz: Zone) => moment(Date.parse(`${s}Z`), tz);
+/** The moment the clock there shows this; NaN for what is not a time (a field half filled in). */
+const moment = (wall: number, tz: Zone) => (Number.isFinite(wall) ? atWall(wall, zoneName(tz)) : NaN);
 
-/** When a day begins here, or the one `plus` days later: some days have 23 or 25 hours. */
-export function dayStart(iso: string, plus = 0) {
-  const d = new Date(`${iso}T00:00`);
-  d.setDate(d.getDate() + plus);
-  return d.getTime();
-}
+/** For <input type="date">: the day there ("2026-12-24"), not in London. */
+export const toDay = (ms: number, tz: Zone) => toInput(ms, tz).slice(0, 10);
 
-/** For <input type="datetime-local">: local time, minutes. */
-export function toInput(ms: number) {
-  const d = new Date(ms);
-  return `${day(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-export const fromInput = (s: string) => (s ? new Date(s).getTime() : NaN);
+/** When a day begins there, or the one `plus` days later: some days have 23 or 25 hours. */
+export const dayStart = (iso: string, tz: Zone, plus = 0) => moment(Date.parse(iso) + plus * 24 * 60 * MIN, tz);
 
 /** 12:34 or 1:02:03 */
 export function fmtLeft(ms: number) {

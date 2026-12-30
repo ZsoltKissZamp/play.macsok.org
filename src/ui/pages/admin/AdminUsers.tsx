@@ -6,7 +6,7 @@ import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Button, Avatar, ErrorBox, fromHere } from '../../components';
 import { pageIn, Pager, usePaging } from '../../components/Pager';
-import { fmtDateTime } from '../../lib/format';
+import { fmtDateTime, HERE } from '../../lib/format';
 import { useMe, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { UserDialog } from './UserDialog';
@@ -86,7 +86,7 @@ export function AdminUsers() {
                       <b>{u.name}</b>
                       <div className="muted small user-email">{u.email}</div>
                       <div className="muted small">
-                        {t('admin_registered', { date: fmtDateTime(t, u.createdAt) })}
+                        {t('admin_registered', { date: fmtDateTime(t, u.createdAt, HERE) })}
                         {!u.verified && ` · ${t('admin_unverified')}`}
                       </div>
                       <div className="muted small">{t('src_came', { what: sourceText(t, u.source) })}</div>

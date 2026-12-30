@@ -4,6 +4,7 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { fail } from '../../../shared/errors';
+import { zoneOf } from '../../../shared/location/hours';
 import * as L from '../../../shared/logic';
 import type { Id, LocationDoc, LogEvent, Role, User } from '../../../shared/types';
 import { rateLimiter, Signer } from '../../auth';
@@ -15,6 +16,8 @@ export function base(cfg: AppConfig) {
   const signer = new Signer(cfg.secret);
   const now = cfg.now ?? Date.now;
   const timeZone = cfg.timeZone ?? 'Europe/Bucharest';
+  /** The zone a location's times are written in, in the mails and the notifications. */
+  const zoneAt = (doc?: LocationDoc | null) => (doc && zoneOf(doc)) ?? timeZone;
   const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const authLimit = rateLimiter(20, 10 * MIN);
   const mailLimit = rateLimiter(5, 60 * MIN);
@@ -151,7 +154,7 @@ export function base(cfg: AppConfig) {
   }
 
   return {
-    cfg, storage, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
+    cfg, storage, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
     cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };

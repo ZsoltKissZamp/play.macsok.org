@@ -1,7 +1,7 @@
 // What is on the page may be old: the server does not answer (or no longer lets this be seen).
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
-import { fmtDateTime, fmtTime, toDay } from '../lib/format';
+import { fmtDateTime, fmtTime, HERE, toDay } from '../lib/format';
 import type { Trouble } from '../lib/hooks';
 import { ErrorBox } from './basics';
 import { Icon } from './Icon';
@@ -17,7 +17,7 @@ export function Stale({ trouble }: { trouble: Trouble | null }) {
   const place = document.getElementById(STALE_PLACE);
   if (!place) return null;
   const { since } = trouble;
-  const time = (toDay(since) === toDay(Date.now()) ? fmtTime : fmtDateTime)(t, since);
+  const time = (toDay(since, HERE) === toDay(Date.now(), HERE) ? fmtTime : fmtDateTime)(t, since, HERE);
   return createPortal(
     <p className="strip strip-stale">
       <Icon name="warn" /> {t('stale', { time })}

@@ -16,7 +16,7 @@ export function MyMatchBox({ live, data, userId, children }: { live: LiveTournam
   const [entering, setEntering] = useState<string | null>(null);
   const { tournament: tn, event, tables, reports, tosses, toss, queue, canManage } = data;
   const { myMatch: m, sideOf } = viewerIn(data, userId);
-  const brk = tn.status === 'running' && queue?.plays ? <MyBreak eventId={event.id} q={queue} onChange={() => void live.res.reload()} /> : null;
+  const brk = tn.status === 'running' && queue?.plays ? <MyBreak eventId={event.id} tz={event.tz} q={queue} onChange={() => void live.res.reload()} /> : null;
   const said = live.outcome === 'confirmed' && (
     <div className="alert alert-ok" role="status">
       {t('tn_outcome_confirmed')}

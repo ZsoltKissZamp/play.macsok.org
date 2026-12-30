@@ -68,7 +68,7 @@ function Item({ x, now }: { x: StatusItem; now: number }) {
       : x.kind === 'ending'
         ? t('remaining', { time: fmtLeft(x.endsAt - now) })
         : x.kind === 'running'
-          ? t('until', { time: fmtTime(t, x.endsAt) })
+          ? t('until', { time: fmtTime(t, x.endsAt, x.tz) })
           : null;
   const inside = (
     <>

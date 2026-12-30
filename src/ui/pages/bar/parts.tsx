@@ -151,7 +151,7 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
         {pending.map((tb) => (
           <li key={tb.id}>
             <div>
-              <b>{tb.player}</b> · {tb.name} · <span className="muted">{t('bar_pending_row', { length: fmtLength(t, tb.minutes ?? 30), time: fmtTime(t, tb.endsAt!) })}</span>
+              <b>{tb.player}</b> · {tb.name} · <span className="muted">{t('bar_pending_row', { length: fmtLength(t, tb.minutes ?? 30), time: fmtTime(t, tb.endsAt!, loc.tz) })}</span>
               {!tb.conditionOk && <div className="small warn">{t('bar_condition_bad', { note: tb.conditionNote ?? '' })}</div>}
               {tb.conditionImageId && <Gallery ids={[tb.conditionImageId]} alt={t('bar_reports')} small noSmall />}
             </div>
@@ -170,7 +170,7 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
             <div>
               <b>{b.player}</b> · {b.tableName}
               <div className="muted small">
-                {t('bar_ball_since', { time: fmtTime(t, b.since) })} {b.overdue && <span className="badge badge-locked">{t('bar_overdue')}</span>}
+                {t('bar_ball_since', { time: fmtTime(t, b.since, loc.tz) })} {b.overdue && <span className="badge badge-locked">{t('bar_overdue')}</span>}
               </div>
             </div>
             {/* Who still plays has it for good reason: not the colour of what is to be done now. */}
@@ -209,11 +209,11 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
       parts.push(
         <b>{tb.player}</b>,
         <>
-          {fmtTime(t, tb.startsAt!)}–{fmtTime(t, tb.endsAt!)}
+          {fmtTime(t, tb.startsAt!, loc.tz, false)}–{fmtTime(t, tb.endsAt!, loc.tz)}
         </>,
         t('remaining', { time: fmtLeft(tb.endsAt! - now) }),
       );
-    if (tb.state === 'offered' && tb.offerUntil) parts.push(tb.waiting?.[0], t('until', { time: fmtTime(t, tb.offerUntil) }));
+    if (tb.state === 'offered' && tb.offerUntil) parts.push(tb.waiting?.[0], t('until', { time: fmtTime(t, tb.offerUntil, loc.tz) }));
     if (tb.state === 'locked') {
       parts.push(
         <>
@@ -221,8 +221,8 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
           {tb.lockNote && ` – ${tb.lockNote}`}
         </>,
       );
-      if (tb.lockUntil) parts.push(t('bar_locked_until', { time: fmtTime(t, tb.lockUntil) }));
-    } else if (tb.eventSoon) parts.push(t(tb.state === 'closed' ? 't_event_soon_closed' : 't_event_soon', { time: fmtTime(t, tb.eventSoon.at), name: tb.eventSoon.name }));
+      if (tb.lockUntil) parts.push(t('bar_locked_until', { time: fmtTime(t, tb.lockUntil, loc.tz) }));
+    } else if (tb.eventSoon) parts.push(t(tb.state === 'closed' ? 't_event_soon_closed' : 't_event_soon', { time: fmtTime(t, tb.eventSoon.at, loc.tz), name: tb.eventSoon.name }));
     if (tb.waiting?.length) parts.push(t('bar_waiting', { names: tb.waiting.join(', ') }));
     return parts.map((x, i) => (
       <span key={i}>
@@ -374,7 +374,7 @@ export function useBarParts(id: string, on: boolean, onChange?: () => void): Bar
           {data.reports.map((r, i) => (
             <li key={i}>
               <span className="muted small">
-                {fmtDateTime(t, r.at)} · {r.tableName} · {r.userName}
+                {fmtDateTime(t, r.at, loc.tz)} · {r.tableName} · {r.userName}
               </span>
               <div>{r.note || '—'}</div>
               {r.imageId && <Gallery ids={[r.imageId]} alt={t('bar_reports')} small noSmall />}

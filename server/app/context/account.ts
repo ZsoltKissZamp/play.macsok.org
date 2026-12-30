@@ -12,7 +12,7 @@ import type { base } from './base';
 import type { events } from './events';
 
 export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>) {
-  const { cfg, storage, mailQuietly, signer, now, roleOf, isAdmin, barLocations, managedLocations, canSeeEvent } = ctx;
+  const { cfg, storage, mailQuietly, signer, now, roleOf, isAdmin, barLocations, managedLocations, canSeeEvent, timeZone } = ctx;
 
   /** PLAN.md 13.: a verified user who is not banned (nor an admin: they have the admin form) makes one own location. */
   const mayCreateOwn = (u: User, all: LocationDoc[]) => u.verified && u.status !== 'banned' && !isAdmin(u) && O.canCreateOwn(all, u.id);
@@ -69,6 +69,7 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
       ...(user && isAdmin(user) ? { adminTodo: await adminTodo(docs) } : {}),
       sports: sports.map(({ id, name, icon, deletedAt }) => ({ id, name, icon, ...(deletedAt ? { deletedAt } : {}) })),
       google: !!cfg.google,
+      timeZone,
       serverNow: t,
     };
   }

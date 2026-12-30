@@ -100,6 +100,17 @@ describe('notifications', () => {
     expect(await p.came(0)).toEqual([]);
   });
 
+  it('a time in it is that of the clock at the location', async () => {
+    const p = await place();
+    await p.boss('PATCH', `/api/admin/locations/${p.id}`, { hours: { days: Array(7).fill({ open: 0, close: 0 }), tz: 'Europe/London', auto: false } });
+    await p.anna('POST', '/api/me/push', p.service.browser('anna'));
+    await p.came(1);
+    await p.take(p.anna);
+    p.tick(25 * MIN);
+    p.tickTimer();
+    expect((await p.came(1))[0].body).toContain('17:30');
+  });
+
   it('at a table tennis table it is the equipment to take back', async () => {
     const p = await place();
     await p.boss('PATCH', `/api/admin/locations/${p.id}/tables/${p.table.id}`, { sport: 'table_tennis' });

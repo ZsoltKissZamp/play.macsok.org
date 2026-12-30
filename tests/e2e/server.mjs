@@ -42,6 +42,8 @@ const app = spawn(process.execPath, ['app.cjs'], {
     DATA_FILE: data,
     PUBLIC_URL: `http://localhost:${port}`,
     ADMIN_EMAILS: 'admin@example.com',
+    // The browsers' own (playwright.config.ts): the tests read the times as they are.
+    TIME_ZONE: 'Europe/Budapest',
   },
   stdio: ['inherit', 'pipe', 'inherit'],
 });

@@ -5,6 +5,7 @@ import type { DeletedEvent, PlayEventSummary } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
 import { EVENT_MAX_MS, isMultiDay } from '../../../../shared/events/eventForm';
 import * as E from '../../../../shared/events';
+import { zoneOf } from '../../../../shared/location/hours';
 import * as L from '../../../../shared/logic';
 import * as O from '../../../../shared/location/official';
 import { ARCHIVE_PAGE, type Id, type PlayEvent, RESULT_CONFIRMS, type ResultConfirm, type User } from '../../../../shared/types';
@@ -172,7 +173,7 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     const docs = new Map((one ? [one] : await liveLocations()).map((d) => [d.id, d]));
     const list: DeletedEvent[] = (await storage.listPlayEvents())
       .filter((ev) => ev.deletedAt && docs.has(ev.locationId) && (isAdmin(u) || ev.deletedLocally))
-      .map((ev) => ({ id: ev.id, name: ev.name, locationName: docs.get(ev.locationId)!.name, startsAt: ev.startsAt, endsAt: ev.endsAt, deletedAt: ev.deletedAt! }))
+      .map((ev) => ({ id: ev.id, name: ev.name, locationName: docs.get(ev.locationId)!.name, tz: zoneOf(docs.get(ev.locationId)!), startsAt: ev.startsAt, endsAt: ev.endsAt, deletedAt: ev.deletedAt! }))
       .sort((a, b) => b.deletedAt - a.deletedAt);
     return c.json(list);
   });

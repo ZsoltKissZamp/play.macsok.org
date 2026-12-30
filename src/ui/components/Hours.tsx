@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { LocationView } from '../../../shared/api';
 import { clock, weekdayAt, type DayHours, type OpeningHours } from '../../../shared/location/hours';
 import { useT, type T } from '../../i18n';
+import { otherClock, toDay } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { Card } from '.';
 import { ExceptionList } from './HoursExceptions';
@@ -15,12 +16,12 @@ export const fmtDayHours = (t: T, d: DayHours | null) => (!d ? t('t_closed_title
 
 /** "22:00", or with the day when it is not today. In the location's time. */
 function fmtWhen(t: T, at: number, tz: string, now: number) {
-  const day = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: tz });
   return new Date(at).toLocaleString(t.locale, {
     timeZone: tz,
     hour: '2-digit',
     minute: '2-digit',
-    ...(day(at) === day(now) ? {} : { weekday: 'long' }),
+    ...(otherClock(tz, at) ? { timeZoneName: 'short' } : {}),
+    ...(toDay(at, tz) === toDay(now, tz) ? {} : { weekday: 'long' }),
   });
 }
 

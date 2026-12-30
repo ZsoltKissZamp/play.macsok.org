@@ -15,7 +15,7 @@ import { body, MIN } from '../../config';
 import type { Ctx } from '../../context';
 
 export function locationsRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, actionLimit, limit, log, currentUser, needUser, canSee, liveLocations, loadDoc, update, timeZone, rankingCache } = ctx;
+  const { storage, now, actionLimit, limit, log, currentUser, needUser, canSee, liveLocations, loadDoc, update, zoneAt, rankingCache } = ctx;
 
   // Who is coming is for registered players only: visitors see neither the names nor the count.
   app.get('/api/locations', async (c) => {
@@ -57,7 +57,7 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
     const key = `${doc.id}:${period}`;
     const hit = rankingCache.get(key);
     if (hit && t - hit.at < MIN) return hit.rows;
-    const from = period === 'month' ? monthStart(t, doc.hours?.tz ?? timeZone) : undefined;
+    const from = period === 'month' ? monthStart(t, zoneAt(doc)) : undefined;
     const [events, games] = await Promise.all([
       storage.listPlayEvents({ locationId: doc.id, ...(from === undefined ? {} : { startsFrom: from - EVENT_MAX_MS }) }),
       storage.listGames({ locationId: doc.id, from }),

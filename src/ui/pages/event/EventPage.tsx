@@ -47,7 +47,7 @@ export function EventPage() {
       return r;
     });
   const saveEvent = useSaveEvent(act);
-  const change = (body: object) => void saveEvent(id, body, t('ev_publish'), res.set);
+  const change = (body: object) => void saveEvent(res.data!.event, body, t('ev_publish'), res.set);
 
   // Signed up, left, published, called off…: the number in the navigation follows at once.
   const loaded = res.data?.event;
@@ -135,7 +135,7 @@ export function EventPage() {
             {ev.status === 'published' && (
               <>
                 <dt>{t('ev_reg_until')}</dt>
-                <dd>{ev.endOpen && ev.registrationEndsAt >= ev.endsAt ? t('ev_until_closed') : fmtDateTime(t, ev.registrationEndsAt)}</dd>
+                <dd>{ev.endOpen && ev.registrationEndsAt >= ev.endsAt ? t('ev_until_closed') : fmtDateTime(t, ev.registrationEndsAt, ev.tz)}</dd>
               </>
             )}
           </dl>
@@ -151,7 +151,7 @@ export function EventPage() {
     label: t('ev_tournaments'),
     content: (
       <>
-        {ev.queue && <PlayQueue eventId={ev.id} q={ev.queue} canManage={ev.canManage} ownBreak={!tid} onChange={res.set} />}
+        {ev.queue && <PlayQueue eventId={ev.id} tz={ev.tz} q={ev.queue} canManage={ev.canManage} ownBreak={!tid} onChange={res.set} />}
         <TournamentList ev={ev} canStart={canStart} />
       </>
     ),
@@ -235,7 +235,7 @@ export function EventPage() {
                                 ? 'ev_gone_waitlist'
                                 : 'ev_gone_left',
                         )}
-                        {g.at !== undefined && ` · ${fmtDateTime(t, g.at)}`}
+                        {g.at !== undefined && ` · ${fmtDateTime(t, g.at, ev.tz)}`}
                       </span>
                     </li>
                   ))}
@@ -291,7 +291,7 @@ export function EventPage() {
           {ev.name} <StatusBadge status={ev.status} announced={ev.announced} />
         </h1>
         <p>
-          <b>{fmtSpan(t, ev.startsAt, ev.endsAt, ev.endOpen)}</b>
+          <b>{fmtSpan(t, ev.tz, ev.startsAt, ev.endsAt, ev.endOpen)}</b>
           {ev.locationAddress && <span className="muted"> · {ev.locationAddress}</span>}
         </p>
       </div>

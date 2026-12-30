@@ -94,6 +94,8 @@ export interface LocationView {
   id: Id;
   name: string;
   address: string;
+  /** Its time zone; null: the server's default (MeRes.timeZone). The times here are shown in it. */
+  tz: string | null;
   public: boolean;
   /** Official (approved by an admin); a user's own location is not until then (PLAN.md 13.). */
   official: boolean;
@@ -131,7 +133,7 @@ export interface LocationSummary {
 
 export interface TableRes {
   /** closesAt: the bar closes by itself then (bookings end too). */
-  location: { id: Id; name: string; barOpen: boolean; settings: Settings; closesAt?: number; faultPhoto: boolean };
+  location: { id: Id; name: string; tz: string | null; barOpen: boolean; settings: Settings; closesAt?: number; faultPhoto: boolean };
   table: TableView;
   /** The viewer is barred at this location (by its local admin). */
   bannedHere?: boolean;
@@ -188,6 +190,7 @@ export interface ConfirmView {
   minutes: BookingMinutes;
   requestedAt: number;
   expiresAt: number;
+  tz: string | null;
   conditionOk: boolean;
   conditionNote?: string;
   /** The photo of the fault. */

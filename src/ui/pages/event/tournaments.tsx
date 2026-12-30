@@ -39,7 +39,7 @@ export function MyMatch({ ev, onChange }: { ev: PlayEventView; onChange: (r: Pla
       ) : (
         <PushOffer />
       )}
-      {ev.queue?.plays && <MyBreak eventId={ev.id} q={ev.queue} onChange={onChange} />}
+      {ev.queue?.plays && <MyBreak eventId={ev.id} tz={ev.tz} q={ev.queue} onChange={onChange} />}
       <Link className="link-line self-start" to={path}>
         {t('ev_my_match_open')}: {tournamentName}
       </Link>
@@ -105,7 +105,7 @@ export function CupPage({ ev, onChange }: { ev: PlayEventView; onChange: (r: Pla
           <Link className="link-line" to={`/l/${locKey(ev.locationId)}`}>{ev.locationName}</Link>
         </p>
         <h1>{t('cup_title', { table: cup.tableName })}</h1>
-        {cup.active && <p className="muted">{t('cup_until', { time: fmtTime(t, cup.until!) })}</p>}
+        {cup.active && <p className="muted">{t('cup_until', { time: fmtTime(t, cup.until!, ev.tz) })}</p>}
       </div>
       <CupOver cup={cup} running={ev.tournaments.some((x) => x.status === 'running')} />
       {ev.myMatch && (
@@ -113,7 +113,7 @@ export function CupPage({ ev, onChange }: { ev: PlayEventView; onChange: (r: Pla
           <MyMatchHere key={ev.myMatch.tournamentId} eventId={ev.id} tid={ev.myMatch.tournamentId} wait={<MyMatch ev={ev} onChange={onChange} />} />
         </Suspense>
       )}
-      {ev.queue && <PlayQueue eventId={ev.id} q={ev.queue} canManage={ev.canManage} ownBreak={!ev.myMatch} onChange={onChange} />}
+      {ev.queue && <PlayQueue eventId={ev.id} tz={ev.tz} q={ev.queue} canManage={ev.canManage} ownBreak={!ev.myMatch} onChange={onChange} />}
       <TournamentList ev={ev} canStart={ev.canManage && cup.active} />
       <Card>
         <h2>{t('gm_players')}</h2>

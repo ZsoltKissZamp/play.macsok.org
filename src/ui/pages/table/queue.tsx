@@ -21,8 +21,8 @@ export function Status({ res }: { res: TableRes }) {
               : t('t_free_title')}
       </h2>
       {table.state === 'pending' && <p>{t('t_pending_other')}</p>}
-      {table.state === 'busy' && table.endsAt && <p>{t('t_ends', { time: fmtTime(t, table.endsAt) })}</p>}
-      {table.state === 'offered' && table.offerUntil && <p>{t('t_free_until_offer', { time: fmtTime(t, table.offerUntil) })}</p>}
+      {table.state === 'busy' && table.endsAt && <p>{t('t_ends', { time: fmtTime(t, table.endsAt, res.location.tz) })}</p>}
+      {table.state === 'offered' && table.offerUntil && <p>{t('t_free_until_offer', { time: fmtTime(t, table.offerUntil, res.location.tz) })}</p>}
       {table.queue > 0 && <p className="muted">{t('t_queue_count', { n: table.queue })}</p>}
     </>
   );

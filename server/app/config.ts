@@ -22,7 +22,7 @@ export interface AppConfig {
   secureCookies: boolean;
   /** The key of /api/cron (the hourly round asked from outside); without it the endpoint is off. */
   cronSecret?: string;
-  /** Times in emails are written in this zone. */
+  /** The zone of the locations that have none of their own (no opening hours): of the times shown, in the mails and notifications too. */
   timeZone?: string;
   /** "Continue with Google"; without it the button is not shown. */
   google?: GoogleConfig;

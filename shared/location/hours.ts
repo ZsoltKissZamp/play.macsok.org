@@ -29,6 +29,9 @@ export interface HoursException {
 export const MAX_HOURS_EXCEPTIONS = 40;
 export const MAX_HOURS_NOTE = 80;
 
+/** The location's time zone, if it has one: the opening hours tell it. */
+export const zoneOf = (doc: { hours?: OpeningHours }): string | null => doc.hours?.tz ?? null;
+
 const MIN = 60_000;
 const DAY_MIN = 24 * 60;
 
@@ -43,14 +46,14 @@ function formatOf(tz: string) {
 }
 
 /** The wall clock there, as if it were UTC (ms, to the minute). */
-function wallOf(at: number, tz: string): number {
+export function wallOf(at: number, tz: string): number {
   const p: Record<string, number> = {};
   for (const x of formatOf(tz).formatToParts(at)) if (x.type !== 'literal') p[x.type] = Number(x.value);
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
 }
 
 /** The moment the clock there shows this. In the hour skipped in spring: an hour later. */
-function atWall(wall: number, tz: string): number {
+export function atWall(wall: number, tz: string): number {
   const off = (at: number) => wallOf(at, tz) - Math.floor(at / MIN) * MIN;
   const first = wall - off(wall);
   const second = wall - off(first);

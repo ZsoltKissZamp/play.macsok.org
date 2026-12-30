@@ -43,7 +43,7 @@ function EventCard({ e, showLocation, past = false }: { e: PlayEventSummary; sho
           e.name
         )}
       </h3>
-      <p className="small">{fmtSpan(t, e.startsAt, e.endsAt, e.endOpen)}</p>
+      <p className="small">{fmtSpan(t, e.tz, e.startsAt, e.endsAt, e.endOpen)}</p>
       {running.map((x) => (
         <Link key={x.tournamentId} className="tile-now" to={nowPath(x)} state={state}>
           <span>
@@ -287,7 +287,7 @@ function NowCard({ x }: { x: NowView }) {
           {match && <p className="small">{matchLine(t, match)}</p>}
         </>
       ) : (
-        <p className="small">{x.pending ? t('home_pending') : t('until', { time: fmtTime(t, x.endsAt) })}</p>
+        <p className="small">{x.pending ? t('home_pending') : t('until', { time: fmtTime(t, x.endsAt, x.tz) })}</p>
       )}
     </Link>
   );
