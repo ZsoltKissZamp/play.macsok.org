@@ -36,7 +36,7 @@ export function TablePage() {
     act.run(async () => {
       const r = await api<TableRes>(method, `${path}/${sub}`, body);
       res.set(r);
-      void api('GET', '/me');
+      void refreshMe().catch(() => undefined);
       return r;
     });
 

@@ -32,6 +32,9 @@ async function makeReader(): Promise<(video: HTMLVideoElement, canvas: HTMLCanva
   };
 }
 
+/** The reader's code could not be downloaded: tried again so often (ms). */
+const READER_RETRY = 2_000;
+
 /** Full-screen camera; calls onText with the first QR code it reads. */
 export function Scanner({
   onText,
@@ -52,6 +55,7 @@ export function Scanner({
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [noCamera, setNoCamera] = useState(false);
+  const [noReader, setNoReader] = useState(false);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
 
@@ -60,6 +64,32 @@ export function Scanner({
     let stopped = false;
     let timer = 0;
     let last = '';
+    const startReading = async () => {
+      let read: Awaited<ReturnType<typeof makeReader>>;
+      try {
+        read = await makeReader();
+      } catch {
+        // The picture shows, but nothing would be read from it.
+        if (stopped) return;
+        setNoReader(true);
+        timer = window.setTimeout(() => void startReading(), READER_RETRY);
+        return;
+      }
+      setNoReader(false);
+      const tick = async () => {
+        if (stopped) return;
+        try {
+          const text = await read(video.current!, canvas.current!);
+          // The same code again only after it left the picture: no double submits.
+          if (text && text !== last) onTextRef.current(text);
+          last = text ?? '';
+        } catch {
+          /* a frame that could not be read */
+        }
+        timer = window.setTimeout(tick, 200);
+      };
+      void tick();
+    };
     void (async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
@@ -71,20 +101,7 @@ export function Scanner({
       const v = video.current!;
       v.srcObject = stream;
       await v.play().catch(() => undefined);
-      const read = await makeReader();
-      const tick = async () => {
-        if (stopped) return;
-        try {
-          const text = await read(v, canvas.current!);
-          // The same code again only after it left the picture: no double submits.
-          if (text && text !== last) onTextRef.current(text);
-          last = text ?? '';
-        } catch {
-          /* a frame that could not be read */
-        }
-        timer = window.setTimeout(tick, 200);
-      };
-      void tick();
+      await startReading();
     })();
     return () => {
       stopped = true;
@@ -93,6 +110,7 @@ export function Scanner({
     };
   }, []);
 
+  const problem = noReader ? 'err_network' : error;
   return (
     <Dialog title={title ?? t('bar_scan_title')} className="modal card scanner" onClose={onClose}>
       {noCamera ? (
@@ -104,7 +122,7 @@ export function Scanner({
         </div>
       )}
       <canvas ref={canvas} hidden />
-      {error && <div className="alert alert-danger">{errorText(t, error)}</div>}
+      {problem && <div className="alert alert-danger">{errorText(t, problem)}</div>}
       <Button onClick={onClose}>
         {t('close')}
       </Button>

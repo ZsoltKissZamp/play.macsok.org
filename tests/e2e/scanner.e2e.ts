@@ -62,3 +62,18 @@ test('where the browser itself reads codes, that is used', async ({ as }) => {
   await page.getByRole('button', { name: /QR-kód beolvasása/ }).click();
   await expect(page).toHaveURL(/#\/e\/nincs-ilyen$/);
 });
+
+test('the reader’s own code cannot be downloaded: it is said, and it reads as soon as it can be', async ({ as, baseURL }) => {
+  const table = await seedTable(await as('admin'), 'dev-t1');
+  const page = await as('user');
+  await fakeCamera(page);
+  await page.route(/\/assets\/jsQR-/, (r) => r.abort());
+  await page.goto('/#/');
+  await page.getByRole('button', { name: /QR-kód beolvasása/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.alert-danger')).toHaveText('Nincs kapcsolat a szerverrel.');
+  await showQr(page, `${baseURL}/?t=${table.qrToken}`);
+  await page.unroute(/\/assets\/jsQR-/);
+  await expect(page.locator('main h1')).toHaveText(table.name);
+  await expect(dialog).toHaveCount(0);
+});

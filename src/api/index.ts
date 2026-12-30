@@ -75,6 +75,8 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   const json = had && res.status === 304 ? had.json : answer.json;
   if (!res.ok && res.status !== 304) {
     const e = json as { error?: string; params?: Record<string, string | number> } | null;
+    // The session ended meanwhile (a new password on another phone): the page is to offer the login, not wait for the next look.
+    if (e?.error === 'err_login_required' && me?.user) void refreshMe().catch(() => undefined);
     throw new ApiError(e?.error ?? 'err_server', res.status, e?.params);
   }
   const now = Number(res.headers.get('server-now')) || (json as { serverNow?: unknown } | null)?.serverNow;
