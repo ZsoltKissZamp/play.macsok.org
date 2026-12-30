@@ -648,6 +648,8 @@ Javítás (2026-12-14): a két betöltési idő a főcím megjelenésének rossz
 
 Minden kör előtt és után ugyanaz a mérés, a számok ide kerülnek. A CI-ben két korlát: a fő csomag legfeljebb 135 kB gzip, a gyakori lekérések adatbázis-műveleteinek száma tesztben rögzítve (`tests/api/queries.test.ts`), így a visszaromlás kiderül.
 
+**Módosítva (2026-12-30):** a fő csomag időközben 147 kB lett, és a 135 kB-os korlát ellenőrzése nem készült el. Mostantól a `npm run size` méri a kész csomagokat, a CI-ben is, a böngészős tesztek előtt. A korlát a mai méret 5% ráhagyással: induláskor 154,4 kB JS és 13,2 kB CSS, a külön töltött fájlokra a `tests/size.mjs` szerint. Emelni csak indoklással lehet, amely ide kerül. A 135 kB célnak megmarad, korlátnak nem.
+
 ## 23. Teljes tesztlefedettség (terv, 2026-12-14)
 
 **Kiindulás (mérve, 2026-12-14):** 227 egység- és API-teszt, 34 böngészős teszt, mind sikeres.

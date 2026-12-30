@@ -38,6 +38,7 @@ A függőség iránya: `src → shared ← server`. A `src/` és a `server/` nem
 | `npm test` | minden egység- és API-teszt, memóriás tárolón | 25 mp |
 | `npm run test:db` | tároló, API és push eldobható MariaDB-n (Docker) | 35 mp |
 | `npm run coverage` | minden vitest-teszt MariaDB-n, lefedettségi korláttal, mint a CI | 45 mp |
+| `npm run size` | a letöltött fájlok mérete a korláton belül van-e (`npm run build` után) | 1 mp |
 | `npm run e2e` | build, majd minden böngészős teszt | több perc |
 
 Egy böngészős teszt: `npm run build && npm run build:server && npx playwright test booking --project chromium`. A Playwright a lefordított appot nézi, ezért előtte mindig build kell.

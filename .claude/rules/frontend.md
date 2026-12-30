@@ -65,7 +65,7 @@ Minden mezőnek és ikongombnak van neve, minden billentyűzettel is elérhető,
 ## Betöltés
 
 - Amit a játékos ritkán nyit meg, a `pages(…)`, a kezelői oldal a `staffPages(…)` függvénnyel töltődik (`src/app/lazyPages.ts`). Kezelői fájlt játékosoldal nem importálhat.
-- A fő csomag célja legfeljebb 135 kB gzip (PLAN.md 22.6). A CI ezt nem méri: nagyobb változásnál nézd meg a `npm run build` kimenetét.
+- A fő csomag célja legfeljebb 135 kB gzip (PLAN.md 22.6). Ma nagyobb ennél; a további növekedést a `npm run size` állítja meg (build után, a CI-ben is). A korlátját (`tests/size.mjs`) csak indoklással emeld.
 
 ## Új oldal
 
