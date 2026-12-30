@@ -139,6 +139,11 @@ Az időhöz kötött értesítéseket (lejáró foglalás, sorra kerülés) a sz
 
 Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Admin oldalon hozd létre a helyszínt az asztalokkal együtt. Nyomtasd ki a QR-matricákat. Ha a pultos már regisztrált, a létrehozáskor megadhatod az e-mail-címét; különben később, az Admin → Felhasználók oldalon. További pultosokat az Admin → Felhasználók oldalon lehet hozzárendelni; a pult eszközén mindenki a saját fiókjával lép be.
 
+### A csomagok frissítése
+
+- **Sérülékenység:** az [audit.yml](.github/workflows/audit.yml) hétfőnként megnézi, van-e ismert, súlyos sérülékenység az éles app csomagjaiban. Ha talál, a GitHub e-mailt küld. A kiadást nem állítja meg, mert azzal a javítást is feltartaná.
+- **Frissítés:** a Dependabot ([dependabot.yml](.github/dependabot.yml)) havonta egy-egy összevont PR-t nyit a csomagokhoz és a munkafolyamatokhoz. Főverzió-váltást nem kér, az külön feladat. A PR-en nem futnak tesztek, csak beolvasztás után, a kiadás előtt; előtte helyben érdemes lefuttatni őket.
+
 ### Visszaállás egy korábbi kiadásra
 
 A `deploy` ág megőrzi a korábbi kiadásokat, ezért hibás kiadás után nem kell újat építeni:
