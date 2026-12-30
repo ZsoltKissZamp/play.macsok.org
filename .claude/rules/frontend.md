@@ -47,6 +47,7 @@ Ezeket a `tests/ui/` ellenőrzi, saját változatot ne készíts:
 | felugró ablak | `Dialog` |
 | „⋯” menü, fülek, lapozás | `Menu`, `Tabs`, `Pager` |
 | ikon | `Icon`; emoji csak a sportágaknál és a házirendnél |
+| hiba kiírása | `ErrorBox`, máshol `errorText` (ismeretlen kulcsra általános szöveg) |
 | üres lista, betöltés, hiányzó oldal | `Empty`, `Loading`, `NotFound` |
 | oldalcím | `usePageTitle` |
 

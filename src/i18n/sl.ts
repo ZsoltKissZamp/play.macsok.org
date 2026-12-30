@@ -247,6 +247,7 @@ export const sl: Record<BaseKey, string> = {
 
   err_server: 'Napaka strežnika. Poskusi znova pozneje.',
   err_network: 'Strežnik ni dosegljiv.',
+  err_no_answer: 'Odgovora ni bilo, a morda je uspelo. Preveri, preden poskusiš znova.',
   stale: 'Strežnik ni dosegljiv. Zadnja posodobitev: {time}.',
   err_bad_request: 'Neveljavna zahteva.',
   err_not_found: 'Ni najdeno.',

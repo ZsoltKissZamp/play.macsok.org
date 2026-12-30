@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ApiError, getMe, serverNow, subscribeMe } from '../../api';
+import { ApiError, getMe, onUnsure, serverNow, subscribeMe } from '../../api';
 import { useT } from '../../i18n';
 
 export const useMe = () => useSyncExternalStore(subscribeMe, getMe);
@@ -78,7 +78,8 @@ export function usePoll<T>(load: () => Promise<T>, deps: unknown[], everyMs = 80
     setError(null);
     setTrouble(null);
   }, []);
-  const reload = useCallback(async () => {
+  /** `quiet`: if it fails, what is on the page stays as it is. */
+  const ask = useCallback(async (quiet: boolean) => {
     const mine = ++asked.current;
     try {
       const next = await loadRef.current();
@@ -88,12 +89,13 @@ export function usePoll<T>(load: () => Promise<T>, deps: unknown[], everyMs = 80
       const { key, status } = e instanceof ApiError ? e : { key: 'err_server', status: 500 };
       const lost = noAnswer(status);
       failures.current = lost ? failures.current + 1 : 0;
-      if (mine !== asked.current) return;
+      if (mine !== asked.current || (quiet && answeredAt.current)) return;
       setError(key);
       if (!lost) setTrouble({ error: key });
       else if (failures.current >= LOST_AFTER) setTrouble({ since: answeredAt.current });
     }
   }, [answered]);
+  const reload = useCallback(() => ask(false), [ask]);
   const set = useCallback(
     (next: T | null) => {
       asked.current++;
@@ -101,11 +103,14 @@ export function usePoll<T>(load: () => Promise<T>, deps: unknown[], everyMs = 80
     },
     [answered],
   );
+  // An action got no answer: the page shows whether it was done. Quietly, a form being filled in must not go.
+  useEffect(() => onUnsure(() => void ask(true)), [ask]);
   useEffect(() => {
     setData(null);
     setError(null);
     setTrouble(null);
     failures.current = 0;
+    answeredAt.current = 0;
     void reload();
     if (!everyMs) return;
     let timer: ReturnType<typeof setTimeout> | undefined;

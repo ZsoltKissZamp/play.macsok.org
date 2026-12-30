@@ -1,9 +1,13 @@
 // The browser's side of the API: what did not change is the same object, and the server's clock.
 import { afterEach, expect, it, vi } from 'vitest';
-import { api, ApiError, getMe, serverNow } from '../../src/api';
+import { api, ApiError, getMe, onUnsure, serverNow } from '../../src/api';
+import { errorText, loadLang, translate, type T } from '../../src/i18n';
 import { pollDelay } from '../../src/ui/lib/hooks';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 const answer = (body: unknown, headers: Record<string, string>, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers });
 
 it('asks with the tag of the answer it has; "not changed" gives the same object and the new time', async () => {
@@ -48,4 +52,62 @@ it('an answer about the user that was asked for before the last one arrived does
   waiting[3](about('new'));
   await during;
   expect(shown()).toBe('changed');
+});
+
+/** A server that never answers; `asked`: what it was asked. */
+function silent() {
+  vi.useFakeTimers();
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
+    asked.push(`${init.method} ${path}`);
+    return new Promise((_, no) => init.signal!.addEventListener('abort', () => no(init.signal!.reason)));
+  });
+  /** The error's key, or that it still waits after so many seconds. */
+  const after = async (seconds: number, call: Promise<unknown>) => {
+    let is = 'waits';
+    call.catch((e: ApiError) => (is = e.key));
+    await vi.advanceTimersByTimeAsync(seconds * 1000);
+    return is;
+  };
+  return { asked, after };
+}
+
+it('a question without an answer is given up; a change waits longer, and longer still with a picture', async () => {
+  const { after } = silent();
+  expect(await after(14, api('GET', '/x'))).toBe('waits');
+  expect(await after(16, api('GET', '/x'))).toBe('err_network');
+  expect(await after(29, api('POST', '/x', {}))).toBe('waits');
+  expect(await after(31, api('POST', '/x', {}))).toBe('err_no_answer');
+  const picture = { data: 'x'.repeat(1_000_000) };
+  expect(await after(65, api('POST', '/x', picture))).toBe('waits');
+  expect(await after(75, api('POST', '/x', picture))).toBe('err_no_answer');
+});
+
+it('a change that got no answer may have been made: what is shown is asked again', async () => {
+  const { asked, after } = silent();
+  const told = vi.fn();
+  const off = onUnsure(told);
+  await after(16, api('GET', '/x'));
+  expect(told).not.toHaveBeenCalled();
+  await after(31, api('PATCH', '/x', {}));
+  expect(told).toHaveBeenCalledOnce();
+  expect(asked).toEqual(['GET /api/x', 'PATCH /api/x', 'GET /api/me']);
+  off();
+});
+
+it('an answer broken off halfway is not a success with nothing in it', async () => {
+  const broken = () => new Response(new ReadableStream({ start: (c) => c.error(new TypeError('connection lost')) }), { status: 200 });
+  vi.stubGlobal('fetch', async () => broken());
+  await expect(api('GET', '/x')).rejects.toMatchObject({ key: 'err_network' });
+  await expect(api('POST', '/x')).rejects.toMatchObject({ key: 'err_no_answer' });
+  // Never sent: nothing to look after.
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+  await expect(api('POST', '/x')).rejects.toMatchObject({ key: 'err_network' });
+});
+
+it('an error this version does not know has a text too', async () => {
+  await loadLang('hu');
+  const t = ((key: string, params) => translate('hu', key, params)) as T;
+  expect(errorText(t, 'err_from_tomorrow')).toBe('Szerverhiba. Próbáld újra később.');
+  expect(errorText(t, 'err_network')).toBe('Nincs kapcsolat a szerverrel.');
 });

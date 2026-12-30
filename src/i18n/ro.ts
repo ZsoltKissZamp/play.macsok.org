@@ -247,6 +247,7 @@ export const ro: Record<BaseKey, string> = {
 
   err_server: 'Eroare de server. Încearcă mai târziu.',
   err_network: 'Nu există conexiune cu serverul.',
+  err_no_answer: 'Nu am primit răspuns, dar poate a reușit. Verifică înainte să încerci din nou.',
   stale: 'Serverul nu răspunde. Ultima actualizare: {time}.',
   err_bad_request: 'Cerere greșită.',
   err_not_found: 'Nu a fost găsit.',

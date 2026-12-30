@@ -247,6 +247,7 @@ export const de: Record<BaseKey, string> = {
 
   err_server: 'Serverfehler. Bitte später erneut versuchen.',
   err_network: 'Keine Verbindung zum Server.',
+  err_no_answer: 'Es kam keine Antwort, aber vielleicht hat es geklappt. Schau nach, bevor du es noch einmal versuchst.',
   stale: 'Der Server ist nicht erreichbar. Letzter Stand: {time}.',
   err_bad_request: 'Ungültige Anfrage.',
   err_not_found: 'Nicht gefunden.',

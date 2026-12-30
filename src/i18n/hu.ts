@@ -261,6 +261,7 @@ export const hu = {
   // errors
   err_server: 'Szerverhiba. Próbáld újra később.',
   err_network: 'Nincs kapcsolat a szerverrel.',
+  err_no_answer: 'Nem kaptunk választ, de lehet, hogy sikerült. Nézd meg, mielőtt újra próbálod.',
   stale: 'A szerver nem elérhető. Utolsó frissítés: {time}.',
   err_bad_request: 'Hibás kérés.',
   err_not_found: 'Nem található.',

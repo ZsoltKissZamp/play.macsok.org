@@ -127,3 +127,9 @@ export function useT(): T {
   t.locale = LANGS.find((l) => l.code === lang)!.locale;
   return t;
 }
+
+/** An error's text by its key. One this version does not know (the server is newer than the open page) gets the general one. */
+export function errorText(t: T, error: string, params?: Params): string {
+  const text = t(error as Key, params);
+  return text === error ? t('err_server') : text;
+}

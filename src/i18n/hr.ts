@@ -247,6 +247,7 @@ export const hr: Record<BaseKey, string> = {
 
   err_server: 'Greška poslužitelja. Pokušaj ponovno kasnije.',
   err_network: 'Poslužitelj nije dostupan.',
+  err_no_answer: 'Nije stigao odgovor, ali možda je uspjelo. Provjeri prije nego što pokušaš ponovno.',
   stale: 'Poslužitelj nije dostupan. Zadnje ažuriranje: {time}.',
   err_bad_request: 'Neispravan zahtjev.',
   err_not_found: 'Nije pronađeno.',
