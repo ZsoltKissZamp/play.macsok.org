@@ -303,6 +303,8 @@ export const nl: Record<BaseKey, string> = {
   err_event_capacity: 'Vul een geheel getal van 2 tot 512 in, of laat het leeg.',
   err_event_table_taken: 'Een ander evenement bezet dan een van de tafels: {name}.',
   err_event_changed: 'Iemand anders heeft het evenement intussen gewijzigd. Laad je de actuele gegevens, dan gaat je invoer verloren; overschrijf je ze, dan gaat de andere wijziging verloren.',
+  err_event_cuts: 'Er lopen reserveringen op de tafels van het evenement: {tables}.',
+  ev_cuts_ask: 'Lopende reserveringen inkorten? Door het evenement eindigen ze om {time}: {tables}. De spelers krijgen een melding.',
   ev_load_fresh: 'Actuele gegevens laden',
   ev_step_basics: 'Basisgegevens',
   ev_step_when: 'Tijd en tafels',

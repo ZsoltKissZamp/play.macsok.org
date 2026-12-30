@@ -83,6 +83,23 @@ describe('notifications', () => {
     expect(await p.came(0)).toEqual([]);
   });
 
+  it('an event takes the table before the booking’s end: the player is told the new end', async () => {
+    const p = await place();
+    await p.anna('POST', '/api/me/push', p.service.browser('anna'));
+    await p.came(1);
+    await p.take(p.anna);
+    const startsAt = Date.UTC(2026, 11, 7, 17, 20);
+    const body = { locationId: p.id, type: 'other', name: 'Kupa', startsAt, endsAt: startsAt + 60 * MIN, tableIds: [p.table.id], setupMin: 0, teamForm: 'single', access: 'open' };
+    const { event } = (await p.boss<PlayEventRes>('POST', '/api/events', body)).json;
+    await p.boss('PATCH', `/api/events/${event.id}`, { status: 'published' });
+    const sent = await p.came(1);
+    expect(sent).toMatchObject([{ to: 'anna', title: `Hamarabb véget ér: ${p.table.name}`, url: `/?t=${p.qr}` }]);
+    expect(sent[0].body).toContain('19:20');
+    // Said once: the next change of the event is no news.
+    await p.boss('PATCH', `/api/events/${event.id}`, { ...body, name: 'Nagy kupa' });
+    expect(await p.came(0)).toEqual([]);
+  });
+
   it('at a table tennis table it is the equipment to take back', async () => {
     const p = await place();
     await p.boss('PATCH', `/api/admin/locations/${p.id}/tables/${p.table.id}`, { sport: 'table_tennis' });

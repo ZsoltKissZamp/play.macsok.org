@@ -159,6 +159,7 @@ export const sl: Record<StaffKey, string> = {
   ev_rules_accept: 'Pravila sprejeta',
   ev_book: 'Rezervirano',
   ev_extend: 'Podaljšano',
+  ev_shorten: 'Rezervacija skrajšana (dogodek)',
   ev_end: 'Končano',
   ev_ball_out: 'Žogica / oprema izdana',
   ev_ball_back: 'Žogica / oprema vrnjena',

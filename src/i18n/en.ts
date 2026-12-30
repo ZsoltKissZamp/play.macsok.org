@@ -303,6 +303,8 @@ export const en: Record<BaseKey, string> = {
   err_event_capacity: 'Enter a whole number from 2 to 512, or leave it empty.',
   err_event_table_taken: 'Another event holds one of the tables at that time: {name}.',
   err_event_changed: 'Someone else has changed the event meanwhile. If you load the latest data, what you typed is lost; if you overwrite it, the other change is lost.',
+  err_event_cuts: 'There are bookings running on the event’s tables: {tables}.',
+  ev_cuts_ask: 'Cut the running bookings short? Because of the event they end at {time}: {tables}. The players are notified.',
   ev_load_fresh: 'Load the latest data',
   ev_step_basics: 'Basics',
   ev_step_when: 'Time and tables',

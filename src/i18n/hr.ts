@@ -303,6 +303,8 @@ export const hr: Record<BaseKey, string> = {
   err_event_capacity: 'Upiši cijeli broj od 2 do 512 ili ostavi prazno.',
   err_event_table_taken: 'Jedan od stolova tada zauzima drugi događaj: {name}.',
   err_event_changed: 'Netko je drugi u međuvremenu promijenio događaj. Ako učitaš nove podatke, gubi se ono što je ovdje upisano; ako ih prepišeš, gubi se ta druga promjena.',
+  err_event_cuts: 'Na stolovima događaja traju rezervacije: {tables}.',
+  ev_cuts_ask: 'Skratiti rezervacije koje traju? Zbog događaja završavaju u {time}: {tables}. Igrači dobivaju obavijest.',
   ev_load_fresh: 'Učitaj nove podatke',
   ev_step_basics: 'Osnovno',
   ev_step_when: 'Vrijeme i stolovi',

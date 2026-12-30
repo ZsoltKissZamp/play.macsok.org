@@ -17,6 +17,7 @@ import { locKey } from '../../lib/where';
 import { countLine, evTypeKey, fmtSpan, modeKey, PastLogin, StatusBadge, teamKey } from './common';
 import { EditEventForm } from './EventFormPage';
 import { InviteBox, Manage, ManageTab, WalkInBox } from './organizer';
+import { useSaveEvent } from './saveEvent';
 import { ShareEvent } from './Share';
 import { Interest, Signup } from './signup';
 import { CupPage, MyMatch, MyMatchHere, TournamentList } from './tournaments';
@@ -39,12 +40,14 @@ export function EventPage() {
   usePageTitle(res.data?.event.cup ? t('cup_title', { table: res.data.event.cup.tableName }) : res.data?.event.name, res.data?.event.locationName);
   const act = useAction();
   const path = `/e/${encodeURIComponent(id)}${invite ? `?i=${encodeURIComponent(invite)}` : ''}`;
-  const send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) =>
+  const send = (method: 'POST' | 'DELETE', sub: string, body?: unknown) =>
     act.run(async () => {
       const r = await api<PlayEventRes>(method, `/events/${encodeURIComponent(id)}${sub}`, body);
       res.set(r);
       return r;
     });
+  const saveEvent = useSaveEvent(act);
+  const change = (body: object) => void saveEvent(id, body, t('ev_publish'), res.set);
 
   // Signed up, left, published, called off…: the number in the navigation follows at once.
   const loaded = res.data?.event;
@@ -269,7 +272,7 @@ export function EventPage() {
           )
         }
       >
-        {(edit) => <Manage ev={ev} busy={act.busy} edit={edit} onSend={send} />}
+        {(edit) => <Manage ev={ev} busy={act.busy} edit={edit} onSend={send} onChange={change} />}
       </ManageTab>
     ),
   };

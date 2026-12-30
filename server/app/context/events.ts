@@ -94,14 +94,28 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
     }
   }
 
-  /** Puts the event's hold on its tables (or takes it off) in the location's document. */
-  const syncHold = (ev: PlayEvent) => update(ev.locationId, (doc) => E.applyHold(doc, ev));
+  /**
+   * Puts the event's hold on its tables (or takes it off) in the location's document. The bookings it
+   * cuts short: their players are told the new end, and it is in the log.
+   */
+  async function syncHold(ev: PlayEvent) {
+    const { doc, result: cut } = await update(ev.locationId, (doc) => {
+      E.applyHold(doc, ev);
+      return E.cutForEvent(doc, ev, now());
+    });
+    for (const b of cut) {
+      const table = L.tableOf(doc, b.tableId);
+      await log({ kind: 'shorten', locationId: doc.id, tableId: b.tableId, userId: b.userId, by: 'system', bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
+      void pushTo([b.userId], (u) => ({ ...pushText(u, 'shortened', { table: table.name, at: b.endsAt }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60);
+    }
+  }
 
-  /** The tables of an event, if nobody else's event has them. */
-  const takeTables = (ev: PlayEvent) =>
+  /** The tables of an event, if nobody else's event has them; `askCuts`: and no booking on them would end sooner. */
+  const takeTables = (ev: PlayEvent, askCuts = false) =>
     update(ev.locationId, (doc) => {
       const hold = E.holdOf(ev);
       if (hold) E.checkHoldFree(doc, hold);
+      if (hold && askCuts) E.checkNoCuts(doc, hold, now());
       E.applyHold(doc, ev);
     });
 
@@ -109,13 +123,14 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
    * A change after which the event may hold other tables, or hold them at another time. The event and
    * the location are two documents: the tables are taken first, checked under the location's lock, so
    * of two events at once one gets them. If the event is not written then, they are given back; if the
-   * server stops in between, the hourly round does that (chores.ts). `change` runs twice, first on a copy.
+   * server stops in between, the hourly round does that (chores.ts). Bookings are cut short only once the
+   * event is written. `change` runs twice, first on a copy.
    */
-  async function changeWithTables<R>(old: PlayEvent, change: (ev: PlayEvent) => R) {
+  async function changeWithTables<R>(old: PlayEvent, change: (ev: PlayEvent) => R, askCuts: boolean) {
     const planned = structuredClone(old);
     change(planned);
     const holds = !!E.holdOf(planned);
-    if (holds) await takeTables(planned);
+    if (holds) await takeTables(planned, askCuts);
     try {
       const r = await changeEvent(old.id, change);
       await syncHold(r.ev);

@@ -317,6 +317,8 @@ export const hu = {
   err_event_capacity: '2 és 512 közötti egész szám legyen, vagy hagyd üresen.',
   err_event_table_taken: 'Az egyik asztalt ugyanekkor egy másik esemény foglalja: {name}.',
   err_event_changed: 'Az eseményt közben más is módosította. Ha a friss adatokat töltöd be, elvész, amit most beírtál; ha felülírod, a másik módosítás vész el.',
+  err_event_cuts: 'Az esemény asztalain foglalás fut: {tables}.',
+  ev_cuts_ask: 'Lerövidíted a futó foglalásokat? Az esemény miatt {time}-kor véget érnek: {tables}. A játékosok értesítést kapnak.',
   ev_load_fresh: 'Friss adatok betöltése',
   ev_step_basics: 'Alapadatok',
   ev_step_when: 'Időpont és asztalok',

@@ -159,6 +159,7 @@ export const ro: Record<StaffKey, string> = {
   ev_rules_accept: 'A acceptat regulamentul',
   ev_book: 'A rezervat',
   ev_extend: 'A prelungit',
+  ev_shorten: 'Rezervare scurtată (eveniment)',
   ev_end: 'Terminat / închis',
   ev_ball_out: 'Minge / echipament dat',
   ev_ball_back: 'Minge / echipament returnat',

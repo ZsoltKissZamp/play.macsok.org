@@ -4,8 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import { seededRng } from '../../shared/engine/util';
 import { Fail } from '../../shared/errors';
+import * as E from '../../shared/events';
 import * as L from '../../shared/logic';
-import { BOOKING_MINUTES, type LocationDoc, RULES_VERSION } from '../../shared/types';
+import { BOOKING_MINUTES, type LocationDoc, type PlayEvent, RULES_VERSION } from '../../shared/types';
 import { aLocation, aUser } from '../helpers/docs';
 
 const MIN = 60_000;
@@ -90,6 +91,15 @@ function evening(seed: number, steps: number, seen: Map<string, number>, withPru
       return L.lockTable(d, t, 'other', undefined, 'bar', now, rng() < 0.7 ? 5 : undefined);
     },
     unlock: (d, t) => L.unlockTable(d, t, now),
+    // An event published over whatever is on: it takes the table from its setup on, or at once.
+    event: (d, t) => {
+      if (rng() < 0.9) throw new Fail('err_not_found');
+      const startsAt = now + Math.floor(rng() * 60) * MIN;
+      const ev = { id: id(), name: 'Kupa', status: 'published', tableIds: [t], startsAt, setupMin: pick([0, 30]), endsAt: startsAt + 20 * MIN } as PlayEvent;
+      E.checkHoldFree(d, E.holdOf(ev)!);
+      E.applyHold(d, ev);
+      return E.cutForEvent(d, ev, now);
+    },
     bar: (d) => {
       if (d.barOpen && rng() < 0.93) throw new Fail('err_not_found');
       return L.setBarOpen(d, !d.barOpen, now);
@@ -97,7 +107,7 @@ function evening(seed: number, steps: number, seen: Map<string, number>, withPru
   };
   // On a quiet evening nobody waits, so people can stay longer.
   const quiet = seed % 2 === 0;
-  const weights = quiet ? ['book', 'approve', 'extend', 'extend', 'ball', 'plan'] : ['book', 'book', 'bookAtOnce', 'approve', 'approve', 'reject', 'extend', 'cancel', 'end', 'ball', 'ball', 'staffEnd', 'join', 'join', 'join', 'leave', 'plan', 'lock', 'unlock', 'bar', 'bar'];
+  const weights = quiet ? ['book', 'approve', 'extend', 'extend', 'ball', 'plan'] : ['book', 'book', 'bookAtOnce', 'approve', 'approve', 'reject', 'extend', 'cancel', 'end', 'ball', 'ball', 'staffEnd', 'join', 'join', 'join', 'leave', 'plan', 'lock', 'unlock', 'event', 'bar', 'bar'];
 
   const check = () => {
     const holding = docs.flatMap((d) => d.bookings.filter((b) => L.isRunning(b, now) || L.isPending(b, now)).map((b) => ({ d, b })));
@@ -179,6 +189,6 @@ describe('random evenings', () => {
         }
       }
       // Every action went through often enough for this to mean something.
-      for (const a of ['book', 'bookAtOnce', 'approve', 'reject', 'extend', 'cancel', 'end', 'ball', 'staffEnd', 'join', 'leave', 'plan', 'lock', 'unlock', 'bar']) expect(seen.get(a) ?? 0, a).toBeGreaterThan(4);
+      for (const a of ['book', 'bookAtOnce', 'approve', 'reject', 'extend', 'cancel', 'end', 'ball', 'staffEnd', 'join', 'leave', 'plan', 'lock', 'unlock', 'event', 'bar']) expect(seen.get(a) ?? 0, a).toBeGreaterThan(4);
     }, 30_000);
 });

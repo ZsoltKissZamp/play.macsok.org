@@ -303,6 +303,8 @@ export const de: Record<BaseKey, string> = {
   err_event_capacity: 'Gib eine ganze Zahl von 2 bis 512 ein oder lass das Feld leer.',
   err_event_table_taken: 'Einer der Tische ist zu dieser Zeit von einer anderen Veranstaltung belegt: {name}.',
   err_event_changed: 'Jemand anderes hat die Veranstaltung inzwischen geändert. Lädst du die aktuellen Daten, geht deine Eingabe verloren; überschreibst du sie, geht die andere Änderung verloren.',
+  err_event_cuts: 'Auf den Tischen der Veranstaltung laufen Buchungen: {tables}.',
+  ev_cuts_ask: 'Laufende Buchungen verkürzen? Wegen der Veranstaltung enden sie um {time}: {tables}. Die Spieler werden benachrichtigt.',
   ev_load_fresh: 'Aktuelle Daten laden',
   ev_step_basics: 'Grunddaten',
   ev_step_when: 'Zeit und Tische',

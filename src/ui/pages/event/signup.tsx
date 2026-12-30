@@ -7,7 +7,7 @@ import { Button, Card } from '../../components';
 import { EnterButtons } from '../../components/Enter';
 import { Icon } from '../../components/Icon';
 
-export type Send = (method: 'POST' | 'PATCH' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
+export type Send = (method: 'POST' | 'DELETE', sub: string, body?: unknown) => Promise<unknown>;
 
 /**
  * The page's main button. On a phone, once it has scrolled out of the window, `again` takes its place

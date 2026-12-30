@@ -303,6 +303,8 @@ export const it: Record<BaseKey, string> = {
   err_event_capacity: 'Inserisci un numero intero da 2 a 512 o lascia vuoto.',
   err_event_table_taken: 'Un altro evento occupa uno dei tavoli in quel momento: {name}.',
   err_event_changed: 'Nel frattempo qualcun altro ha modificato l’evento. Se carichi i dati aggiornati, perdi ciò che hai scritto; se li sovrascrivi, si perde l’altra modifica.',
+  err_event_cuts: 'Sui tavoli dell’evento ci sono prenotazioni in corso: {tables}.',
+  ev_cuts_ask: 'Accorciare le prenotazioni in corso? Per l’evento finiscono alle {time}: {tables}. I giocatori vengono avvisati.',
   ev_load_fresh: 'Carica i dati aggiornati',
   ev_step_basics: 'Dati di base',
   ev_step_when: 'Orario e tavoli',

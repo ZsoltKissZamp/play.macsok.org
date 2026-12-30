@@ -303,6 +303,8 @@ export const sk: Record<BaseKey, string> = {
   err_event_capacity: 'Zadaj celé číslo od 2 do 512, alebo nechaj prázdne.',
   err_event_table_taken: 'Jeden zo stolov má v tom čase iné podujatie: {name}.',
   err_event_changed: 'Podujatie medzitým zmenil niekto iný. Ak načítaš aktuálne údaje, prídeš o to, čo je tu napísané; ak ich prepíšeš, stratí sa tá druhá zmena.',
+  err_event_cuts: 'Na stoloch podujatia prebiehajú rezervácie: {tables}.',
+  ev_cuts_ask: 'Skrátiť prebiehajúce rezervácie? Pre podujatie končia o {time}: {tables}. Hráči dostanú oznámenie.',
   ev_load_fresh: 'Načítať aktuálne údaje',
   ev_step_basics: 'Základné údaje',
   ev_step_when: 'Čas a stoly',

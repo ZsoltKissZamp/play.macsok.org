@@ -168,6 +168,7 @@ export const hu = {
   ev_rules_accept: 'Elfogadta a szabályzatot',
   ev_book: 'Foglalt',
   ev_extend: 'Hosszabbított',
+  ev_shorten: 'Foglalás rövidítve (esemény)',
   ev_end: 'Befejezte / lezárva',
   ev_ball_out: 'Labda / felszerelés kiadva',
   ev_ball_back: 'Labda / felszerelés visszaadva',

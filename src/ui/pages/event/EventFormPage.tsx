@@ -18,6 +18,7 @@ import { Button, Card, ErrorBox, Loading, Steps } from '../../components';
 import { fromInput, toInput } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { evTypeKey, fmtSpan, modeKey, teamKey } from './common';
+import { useSaveEvent } from './saveEvent';
 import { Icon } from '../../components/Icon';
 
 interface Form {
@@ -131,35 +132,34 @@ function EventForm({
     setF(formOf(ev));
     setEditedAt(ev.editedAt);
   };
-  const save = (overwrite = false) =>
-    act
-      .run(() => {
-        const body = {
-          locationId,
-          type: f.type,
-          name: f.name,
-          description: f.description,
-          prizes: f.prizes,
-          fee: f.fee,
-          startsAt: fromInput(f.startsAt),
-          endsAt: f.endsAt ? fromInput(f.endsAt) : null,
-          registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt) : null,
-          tableIds: f.tableIds.filter((x) => tables.some((y) => y.id === x)), // not one switched off since
-          setupMin: f.setupMin,
-          capacity: f.capacity ? Number(f.capacity) : null,
-          teamForm: f.teamForm,
-          mode: f.mode || null,
-          access: f.access,
-          editedAt: overwrite ? undefined : editedAt,
-        };
-        return event ? api<PlayEventRes>('PATCH', `/events/${event.id}`, body) : api<PlayEventRes>('POST', '/events', body);
-      })
-      .then((r) => {
-        if (!r) return;
-        fill(r.event); // the form stays in the page, out of sight
-        if (onSaved) onSaved(r);
-        else nav(`/e/${r.event.id}`);
-      });
+  const saveEvent = useSaveEvent(act);
+  const saved = (r: PlayEventRes) => {
+    fill(r.event); // the form stays in the page, out of sight
+    if (onSaved) onSaved(r);
+    else nav(`/e/${r.event.id}`);
+  };
+  const save = (overwrite = false) => {
+    const body = {
+      locationId,
+      type: f.type,
+      name: f.name,
+      description: f.description,
+      prizes: f.prizes,
+      fee: f.fee,
+      startsAt: fromInput(f.startsAt),
+      endsAt: f.endsAt ? fromInput(f.endsAt) : null,
+      registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt) : null,
+      tableIds: f.tableIds.filter((x) => tables.some((y) => y.id === x)), // not one switched off since
+      setupMin: f.setupMin,
+      capacity: f.capacity ? Number(f.capacity) : null,
+      teamForm: f.teamForm,
+      mode: f.mode || null,
+      access: f.access,
+      editedAt: overwrite ? undefined : editedAt,
+    };
+    if (event) void saveEvent(event.id, body, t('save'), saved);
+    else void act.run(() => api<PlayEventRes>('POST', '/events', body)).then((r) => r && saved(r));
+  };
 
   /** Another organizer's changes instead of what is typed here. */
   const loadFresh = (id: string) =>
@@ -386,7 +386,7 @@ function EventForm({
           <Button type="button" disabled={act.busy} onClick={() => void loadFresh(event.id)}>
             {t('ev_load_fresh')}
           </Button>
-          <Button type="button" kind="danger" disabled={act.busy} onClick={() => goTo(step, () => void save(true))}>
+          <Button type="button" kind="danger" disabled={act.busy} onClick={() => goTo(step, () => save(true))}>
             {t('overwrite')}
           </Button>
         </div>

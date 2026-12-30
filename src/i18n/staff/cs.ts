@@ -159,6 +159,7 @@ export const cs: Record<StaffKey, string> = {
   ev_rules_accept: 'Přijetí pravidel',
   ev_book: 'Rezervace',
   ev_extend: 'Prodloužení',
+  ev_shorten: 'Rezervace zkrácena (akce)',
   ev_end: 'Ukončeno',
   ev_ball_out: 'Míček / vybavení předáno',
   ev_ball_back: 'Míček / vybavení vráceno',

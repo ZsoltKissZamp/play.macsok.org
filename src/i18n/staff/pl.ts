@@ -159,6 +159,7 @@ export const pl: Record<StaffKey, string> = {
   ev_rules_accept: 'Akceptacja zasad',
   ev_book: 'Rezerwacja',
   ev_extend: 'Przedłużenie',
+  ev_shorten: 'Rezerwacja skrócona (wydarzenie)',
   ev_end: 'Zakończona',
   ev_ball_out: 'Piłka / sprzęt – wydanie',
   ev_ball_back: 'Piłka / sprzęt – zwrot',

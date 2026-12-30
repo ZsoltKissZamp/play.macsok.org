@@ -16,7 +16,7 @@ const MIN = 60_000;
 export const STATS_TOURNAMENT_LIST = 20;
 
 /** The log entries a player's table time is made of. */
-export const SESSION_KINDS = ['approve', 'book', 'extend', 'end'] as const;
+export const SESSION_KINDS = ['approve', 'book', 'extend', 'shorten', 'end'] as const;
 
 export interface Period {
   from?: number;
@@ -33,10 +33,22 @@ export interface TableSession {
   minutes: number;
 }
 
+const positive = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0);
+
+/** Until when a booking could last: its booked time with the extensions, or until the event that took its table. */
+function plannedEndOf(start: LogEvent, booking: LogEvent[]): number {
+  let end = start.at + positive(start.data?.minutes) * MIN;
+  for (const e of [...booking].sort((a, b) => a.at - b.at)) {
+    if (e.kind === 'extend') end += positive(e.data?.minutes) * MIN;
+    if (e.kind === 'shorten') end = Math.min(end, positive(e.data?.until) || end);
+  }
+  return end;
+}
+
 /**
  * The player's table sessions from the log (null: everybody's): each approved booking (or an old direct one), as
- * long as it lasted: until it was ended, otherwise its booked time with the extensions. One
- * still running counts until now.
+ * long as it lasted: until it was ended, otherwise its booked time with the extensions, or until
+ * the event that took its table. One still running counts until now.
  */
 export function sessionsOf(log: LogEvent[], userId: Id | null, now: number): TableSession[] {
   const byBooking = new Map<Id, LogEvent[]>();
@@ -48,9 +60,7 @@ export function sessionsOf(log: LogEvent[], userId: Id | null, now: number): Tab
   for (const [bookingId, es] of byBooking) {
     const start = es.filter((e) => e.kind === 'approve' || e.kind === 'book').sort((a, b) => a.at - b.at)[0];
     if (!start?.locationId || !start.tableId || !start.userId) continue;
-    const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0);
-    const booked = num(start.data?.minutes) + es.filter((e) => e.kind === 'extend').reduce((s, e) => s + num(e.data?.minutes), 0);
-    const plannedEnd = start.at + booked * MIN;
+    const plannedEnd = plannedEndOf(start, es);
     const ended = es.filter((e) => e.kind === 'end' && e.at >= start.at).sort((a, b) => a.at - b.at)[0];
     const end = Math.min(plannedEnd, ended?.at ?? plannedEnd, now);
     out.push({ bookingId, userId: start.userId, locationId: start.locationId, tableId: start.tableId, startsAt: start.at, minutes: Math.max(0, Math.round((end - start.at) / MIN)) });

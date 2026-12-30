@@ -303,6 +303,8 @@ export const ro: Record<BaseKey, string> = {
   err_event_capacity: 'Introdu un număr întreg între 2 și 512 sau lasă gol.',
   err_event_table_taken: 'Una dintre mese e ocupată atunci de alt eveniment: {name}.',
   err_event_changed: 'Între timp, altcineva a modificat evenimentul. Dacă încarci datele actuale, se pierde ce ai scris acum; dacă suprascrii, se pierde cealaltă modificare.',
+  err_event_cuts: 'Pe mesele evenimentului sunt rezervări în curs: {tables}.',
+  ev_cuts_ask: 'Scurtezi rezervările în curs? Din cauza evenimentului se termină la {time}: {tables}. Jucătorii sunt anunțați.',
   ev_load_fresh: 'Încarcă datele actuale',
   ev_step_basics: 'Date de bază',
   ev_step_when: 'Timp și mese',

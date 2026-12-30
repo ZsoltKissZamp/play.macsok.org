@@ -475,6 +475,25 @@ describe('the hold on the tables', () => {
     L.prune(d, T0 + 361 * MIN);
     expect(d.eventHolds).toEqual([]);
   });
+
+  it('whoever waits as an event takes the table gets their whole turn after it, tidied up in between or not', () => {
+    const d = doc();
+    const at = T0 + 60 * MIN;
+    const b = L.book(d, 't1', user('a'), L.activityOf([d], 'a', at), request(60), at, 'b1');
+    L.approve(d, b.id, user('a'), L.activityOf([d], 'a', at), at);
+    L.joinQueue(d, 't1', user('q'), L.activityOf([d], 'q', at), at, 'q1');
+    const ev = published(d, { endsAt: T0 + 130 * MIN });
+    E.applyHold(d, ev); // t1 held from T0+90'
+    expect(E.cutForEvent(d, ev, at).map((x) => x.id)).toEqual(['b1']);
+    expect(b.endsAt).toBe(T0 + 90 * MIN);
+
+    const now = ev.endsAt + MIN;
+    d.queue[0].refreshedAt = ev.endsAt - MIN; // still here
+    const offer = L.offerState(d, d.tables[0], now).offer;
+    expect(offer).toMatchObject({ entry: { userId: 'q' }, from: ev.endsAt });
+    L.prune(d, now);
+    expect(L.offerState(d, d.tables[0], now).offer).toEqual(offer);
+  });
 });
 
 describe('podium', () => {
