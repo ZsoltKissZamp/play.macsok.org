@@ -3,7 +3,6 @@ import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import { loadStaffTexts } from '../i18n';
 
 /** Every page component of a module, each loading the module when it is first shown. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Component = ComponentType<any>;
 export function pages<M extends object>(load: () => Promise<M>) {
   type Pages = { [K in keyof M as M[K] extends Component ? K : never]: M[K] extends Component ? LazyExoticComponent<M[K]> : never };

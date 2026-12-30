@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Only what neither the compiler nor the tests see (ARCH-003). No rules of style: the code around is the guide.
+  // The layers and the import cycles are tests/ui/imports.test.ts's.
+  "plugins": ["react", "typescript"],
+  "categories": { "correctness": "off" },
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "rules": {
+    // An error in it would be lost. One not waited for on purpose is marked with `void`.
+    "typescript/no-floating-promises": [
+      "error",
+      // It gives a promise only with a data router; ours (HashRouter) never does.
+      { "allowForKnownSafeCalls": [{ "from": "package", "package": "react-router", "name": "NavigateFunction" }] }
+    ],
+    "react/rules-of-hooks": "error",
+    // What an effect uses and does not follow goes stale. An exception says why.
+    "react/exhaustive-deps": "error"
+  },
+  "overrides": [
+    // Playwright's `use` is no hook, and there are no components here.
+    { "files": ["tests/**"], "rules": { "react/rules-of-hooks": "off" } }
+  ]
+}

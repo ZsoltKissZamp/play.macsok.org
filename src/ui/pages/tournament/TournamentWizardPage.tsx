@@ -186,7 +186,7 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
   const last = step >= steps.length - 1;
   const est = useMemo(
     () => (last ? estimate(input, rounds) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps -- `input` is made of these at every drawing
     [last, rounds, mode, fm, selected, pairs, tableIds, settings, options],
   );
   const late = est && endsLate(est.turns * minutes, ev, serverNow());

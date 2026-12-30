@@ -51,11 +51,12 @@ Amit teszt vagy fordító is kikényszerít, ott a szabály csak az okot és a h
 | Mit | Mi | Hol fut |
 |---|---|---|
 | típusok, nem használt és elérhetetlen kód, jelölt típusimport | `tsconfig.json` | szerkesztés után, lezáráskor, `npm run build` (CI) |
+| elhagyott ígéret, React-hookok | `.oxlintrc.json` (oxlint) | kézzel (`npm run lint`), CI |
 | rétegek iránya, `shared/` csomagok nélkül, új importkör | `tests/ui/imports.test.ts` | lezáráskor, `npm test` (CI) |
 | függvény és fájl mérete, bonyolultság | `skills/safe-refactor/measure.mjs` | kézzel; csak az újat és a romlottat mutatja, nem buktat |
 | elnevezés, felbontás, absztrakció | `code-style.md`, `code-reviewer` | ítélet kérdése, nem gépesíthető |
 
-ESLint nincs: a `typescript-eslint` (2026-12-29-én a 8.79.0) legfeljebb a TypeScript 6.0-t támogatja, a projekt 7-et használ. Ha ez változik, vagy az oxlint felvétele mellett döntesz, a React-hookok és az elhagyott ígéretek szabálya a leghasznosabb.
+ESLint nincs: a `typescript-eslint` (2026-12-29-én a 8.79.0) legfeljebb a TypeScript 6.0-t támogatja, a projekt 7-et használ. Helyette oxlint van (2026-12-30), csak ezzel a két szabálykörrel; formázási szabály szándékosan nincs.
 
 ## 5. A skillek listája
 

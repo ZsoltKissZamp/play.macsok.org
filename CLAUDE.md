@@ -14,7 +14,7 @@ Ha a dokumentáció és a kód eltér, a kód és a tesztjei az irányadók. Az 
 - Felület: React 19, TypeScript (strict), Vite, react-router (HashRouter). Saját CSS, UI-keretrendszer nélkül.
 - Szerver: Hono, Node.js, egyetlen fájlba csomagolva. Élesben Node 20 vagy újabb fut, a CI-ben 22, helyben lehet ennél frissebb: csak Node 20-ban is meglévő API-t használj.
 - Adat: élesben MariaDB 10.6, fejlesztéskor JSON-fájl (`server-data.json`).
-- Tesztek: Vitest, Playwright, axe. ESLint és Prettier nincs: a környező kód stílusát kövesd, az importok irányát teszt nézi.
+- Tesztek: Vitest, Playwright, axe. Oxlint, de csak a React-hookokra és az elhagyott ígéretekre (`.oxlintrc.json`); kivétel csak indoklással. Formázó nincs: a környező kód stílusát kövesd. Az importok irányát teszt nézi.
 
 ## Felépítés
 
@@ -34,6 +34,7 @@ A függőség iránya: `src → shared ← server`. A `src/` és a `server/` nem
 | Parancs | Mit ellenőriz | Idő |
 |---|---|---|
 | `npm run typecheck` | típusok | 2 mp |
+| `npm run lint` | elhagyott ígéret, React-hookok | 1 mp |
 | `npx vitest run tests/ui` | nyelvek, stílusszabályok, importhatárok, segédfüggvények | 2 mp |
 | `npm test` | minden egység- és API-teszt, memóriás tárolón | 25 mp |
 | `npm run test:db` | tároló, API és push eldobható MariaDB-n (Docker) | 35 mp |
@@ -87,7 +88,7 @@ Ha a látható működés, egy parancs, környezeti változó vagy üzleti dönt
 
 ## Mielőtt késznek mondod
 
-1. `npm run typecheck` és az érintett tesztek zöldek. Ezt a lezáró hook is lefuttatja.
+1. `npm run typecheck` és az érintett tesztek zöldek. Ezt a lezáró hook is lefuttatja. A `npm run lint` is zöld; ezt a hook nem futtatja.
 2. `server/storage/` változott: `npm run test:db`. A felület folyamata változott: az érintett böngészős teszt.
 3. Új végpont, szöveg, hibakulcs vagy mező: a hozzá tartozó szabályfájl listája teljesült.
 4. A `git diff` csak a feladathoz tartozó változást tartalmaz.

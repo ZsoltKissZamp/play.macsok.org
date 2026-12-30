@@ -60,7 +60,7 @@ export function Scanner({
     let stopped = false;
     let timer = 0;
     let last = '';
-    (async () => {
+    void (async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
       } catch {

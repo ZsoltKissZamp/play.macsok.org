@@ -18,6 +18,7 @@
     "e2e": "npm run build && npm run build:server && playwright test",
     "coverage:e2e": "node tests/e2e/coverage.mjs",
     "size": "node tests/size.mjs",
+    "lint": "oxlint src server shared tests playwright.config.ts",
     "typecheck": "tsc -b"
   },
   "dependencies": {
@@ -42,6 +43,8 @@
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "monocart-coverage-reports": "^3.3.1",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

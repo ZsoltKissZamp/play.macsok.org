@@ -55,7 +55,6 @@ export function EventPage() {
   const userId = me?.user?.id;
   useEffect(() => {
     if (takesPart !== undefined && userId && takesPart !== getMe()?.myEvents.includes(loaded!.id)) refreshMe().catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [takesPart, loaded?.id, userId]);
   // A tournament started or ended: the button leads there, or no more.
   const runningIds = loaded?.tournaments.filter((x) => x.status === 'running').map((x) => x.id).join();
