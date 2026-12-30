@@ -159,6 +159,7 @@ export const en: Record<StaffKey, string> = {
   ev_rules_accept: 'Accepted the rules',
   ev_book: 'Booked',
   ev_extend: 'Extended',
+  ev_shorten: 'Booking cut short (event)',
   ev_end: 'Finished / ended',
   ev_ball_out: 'Ball / equipment given',
   ev_ball_back: 'Ball / equipment returned',

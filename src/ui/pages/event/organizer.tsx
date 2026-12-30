@@ -77,11 +77,12 @@ export function ManageTab({ editing, children }: { editing: ReactNode; children:
   );
 }
 
-export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: boolean; edit?: ReactNode; onSend: Send }) {
+/** `onChange`: of the event itself: its status, or whether it is shown ahead. */
+export function Manage({ ev, busy, edit, onSend, onChange }: { ev: PlayEventView; busy: boolean; edit?: ReactNode; onSend: Send; onChange: (body: object) => void }) {
   const t = useT();
   const ask = useAsk();
   const status = (s: EventStatus, question: Key, yes: Key, more?: { danger: true; no?: string }) => () =>
-    ask({ text: t(question), yes: t(yes), ...more, onYes: () => void onSend('PATCH', '', { status: s }) });
+    ask({ text: t(question), yes: t(yes), ...more, onYes: () => onChange({ status: s }) });
   const open = ev.status === 'draft' || ev.status === 'published';
   const nav = useNavigate();
   const del = useAction();
@@ -100,7 +101,7 @@ export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: bo
             nav(`/l/${locKey(ev.locationId)}?tab=events`, { replace: true });
           }),
     });
-  const publish = () => void onSend('PATCH', '', { status: 'published' });
+  const publish = () => onChange({ status: 'published' });
   const canUnpublish = ev.status === 'published' && ev.registered + ev.waitlist === 0;
   const now = useNow(15000);
   // An unofficial location's event stays a draft: not published again either.
@@ -116,7 +117,7 @@ export function Manage({ ev, busy, edit, onSend }: { ev: PlayEventView; busy: bo
         <div className="manage-section">
           <p className="muted small">{t('ev_draft_text')}</p>
           {ev.access === 'open' && (
-            <Switch on={ev.announced} disabled={busy} onChange={(on) => onSend('PATCH', '', { announced: on })}>
+            <Switch on={ev.announced} disabled={busy} onChange={(on) => onChange({ announced: on })}>
               {t('ev_announce')}
             </Switch>
           )}

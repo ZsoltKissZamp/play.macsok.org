@@ -303,6 +303,8 @@ export const sl: Record<BaseKey, string> = {
   err_event_capacity: 'Vpiši celo število od 2 do 512 ali pusti prazno.',
   err_event_table_taken: 'Eno od miz takrat zaseda drug dogodek: {name}.',
   err_event_changed: 'Dogodek je medtem spremenil nekdo drug. Če naložiš sveže podatke, se izgubi, kar je vpisano tukaj; če jih prepišeš, se izgubi druga sprememba.',
+  err_event_cuts: 'Na mizah dogodka tečejo rezervacije: {tables}.',
+  ev_cuts_ask: 'Skrajšaš tekoče rezervacije? Zaradi dogodka se končajo ob {time}: {tables}. Igralci dobijo obvestilo.',
   ev_load_fresh: 'Naloži sveže podatke',
   ev_step_basics: 'Osnovno',
   ev_step_when: 'Čas in mize',

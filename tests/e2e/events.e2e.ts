@@ -1,7 +1,7 @@
 // Events and tournaments: made by the bar, published, edited; the wizard, and a result entered.
 import type { Page } from '@playwright/test';
 import type { TournamentRes } from '../../shared/api';
-import { agree, call, expect, inHours, LOCATION, pick, SLUG, test, tournamentEvent, type Who } from './fixtures';
+import { agree, call, expect, giveBack, inHours, LOCATION, pick, playing, type SeedTable, SLUG, test, tournamentEvent, type Who } from './fixtures';
 
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
   const page = await as('pult');
@@ -39,6 +39,41 @@ test('the bar makes an event, publishes it and changes its name', async ({ as })
   const guest = await as('guest');
   await guest.goto('/#/?tab=events');
   await expect(guest.locator('main')).toContainText('E2E kupa 2');
+});
+
+test('an event over a running booking: the organizer is asked, the player sees the new end', async ({ as }) => {
+  const [admin, player] = [await as('admin'), await as('jatekos')];
+  const name = 'Eseményes próba';
+  const { location } = await call<{ location: { tables: SeedTable[] } }>(admin, 'POST', `/admin/locations/${LOCATION}/tables`, { name });
+  const table = location.tables.filter((x) => x.name === name).at(-1)!;
+  await playing(player, admin, table);
+  await player.goto(`/#/t/${table.qrToken}`);
+  const ticket = player.locator('.ticket');
+  await expect(ticket).toBeVisible();
+
+  const startsAt = Date.now() + 10 * 60_000;
+  const { event } = await call<{ event: { id: string } }>(admin, 'POST', '/events', {
+    locationId: LOCATION, type: 'tournament', name: 'Ráérő kupa', startsAt, endsAt: startsAt + 3_600_000, tableIds: [table.id], setupMin: 0, teamForm: 'single', access: 'open',
+  });
+  const end = await player.evaluate((ms) => new Date(ms).toLocaleTimeString('hu', { hour: '2-digit', minute: '2-digit' }), startsAt);
+  await expect(ticket).toContainText(/Még (30|29) perc/);
+  await admin.goto(`/#/e/${event.id}`);
+  const publish = admin.getByRole('button', { name: 'Közzététel' });
+  await publish.click();
+  const question = admin.getByRole('alertdialog');
+  await expect(question).toContainText(`${end}-kor véget érnek: ${name}`);
+  // No is no: nothing has changed.
+  await question.getByRole('button', { name: 'Mégse' }).click();
+  await expect(publish).toBeVisible();
+  await publish.click();
+  await question.getByRole('button', { name: 'Közzététel' }).click();
+  await expect(publish).toHaveCount(0);
+  await expect(ticket).toContainText(/Még (10|9) perc/, { timeout: 12_000 });
+
+  // Not in the way of the other tests.
+  await giveBack(player, admin, table);
+  await call(admin, 'PATCH', `/events/${event.id}`, { status: 'cancelled' });
+  await call(admin, 'PATCH', `/admin/locations/${LOCATION}/tables/${table.id}`, { active: false });
 });
 
 test('a table tennis tournament: its own tables, rules and sets two points ahead', async ({ as }) => {

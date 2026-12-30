@@ -303,6 +303,8 @@ export const cs: Record<BaseKey, string> = {
   err_event_capacity: 'Zadej celé číslo od 2 do 512, nebo nech prázdné.',
   err_event_table_taken: 'Jeden ze stolů má v tu dobu jiná akce: {name}.',
   err_event_changed: 'Akci mezitím změnil někdo jiný. Když načteš aktuální data, přijdeš o to, co je tu napsané; když je přepíšeš, ztratí se ta druhá změna.',
+  err_event_cuts: 'Na stolech akce běží rezervace: {tables}.',
+  ev_cuts_ask: 'Zkrátit běžící rezervace? Kvůli akci končí v {time}: {tables}. Hráči dostanou oznámení.',
   ev_load_fresh: 'Načíst aktuální data',
   ev_step_basics: 'Základní údaje',
   ev_step_when: 'Čas a stoly',

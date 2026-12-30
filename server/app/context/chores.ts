@@ -13,7 +13,7 @@ import type { locations } from './locations';
 type Base = ReturnType<typeof base>;
 
 export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof locations>) {
-  const { storage, now, log, mailEvent, ids, dropFeedback, liveLocations, takeTables } = ctx;
+  const { storage, now, log, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold } = ctx;
 
   /** An event and the hold on its tables are written one after the other: puts right what stopped in between. */
   async function fixHolds() {
@@ -25,6 +25,7 @@ export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof
         if (!ev) continue;
         try {
           await takeTables(ev);
+          await syncHold(ev); // and ends what runs into it
           await log({ kind: 'event_change', locationId: doc.id, by: 'system', data: { eventId: ev.id, name: ev.name, change: 'holds' } });
         } catch (e) {
           // Another event has the tables: the organizers have to decide.

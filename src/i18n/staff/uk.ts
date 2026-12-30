@@ -159,6 +159,7 @@ export const uk: Record<StaffKey, string> = {
   ev_rules_accept: 'Правила прийнято',
   ev_book: 'Заброньовано',
   ev_extend: 'Продовжено',
+  ev_shorten: 'Бронювання скорочено (подія)',
   ev_end: 'Завершено',
   ev_ball_out: 'М’яч / обладнання видано',
   ev_ball_back: 'М’яч / обладнання повернуто',

@@ -61,6 +61,7 @@ export const ERR_KEYS = [
   'err_event_capacity',
   'err_event_table_taken',
   'err_event_changed',
+  'err_event_cuts',
   'err_event_joined',
   'err_interest_full',
   'err_partner',

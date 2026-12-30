@@ -159,6 +159,7 @@ export const nl: Record<StaffKey, string> = {
   ev_rules_accept: 'Regels geaccepteerd',
   ev_book: 'Gereserveerd',
   ev_extend: 'Verlengd',
+  ev_shorten: 'Reservering ingekort (evenement)',
   ev_end: 'Klaar / beëindigd',
   ev_ball_out: 'Bal / materiaal gegeven',
   ev_ball_back: 'Bal / materiaal terug',

@@ -1,6 +1,7 @@
 // The hold an event puts on its tables.
 import { Fail } from '../errors';
-import type { EventHold, Id, LocationDoc, PlayEvent } from '../types';
+import { isPending, isRunning } from '../logic/state';
+import type { Booking, EventHold, Id, LocationDoc, PlayEvent } from '../types';
 import { MIN } from './common';
 
 /** The hold a published event puts on its tables, from the setup time to its end. At a booking's own the table is the booking's. */
@@ -22,11 +23,37 @@ export function checkHoldFree(doc: LocationDoc, h: EventHold) {
       throw new Fail('err_event_table_taken', 400, { name: o.name });
 }
 
-/** The events whose hold in the location's document is not what it should be; `events`: this location's. */
+/** What is on at the tables of a hold, or asked for there, and would still be when it begins. */
+const runInto = (doc: LocationDoc, h: EventHold, now: number): Booking[] =>
+  h.until <= now ? [] : doc.bookings.filter((b) => h.tableIds.includes(b.tableId) && b.endsAt > h.from && (isRunning(b, now) || isPending(b, now)));
+
+/** For the organizer, before the event is written: whose table it would take before the end of their booking. */
+export function checkNoCuts(doc: LocationDoc, h: EventHold, now: number) {
+  const running = runInto(doc, h, now).filter((b) => isRunning(b, now));
+  if (!running.length) return;
+  const tables = running.map((b) => doc.tables.find((t) => t.id === b.tableId)?.name ?? '?').join(', ');
+  throw new Fail('err_event_cuts', 409, { tables, at: Math.max(now, h.from) });
+}
+
+/**
+ * From its hold on the table is the event's (PLAN.md 24.): a booking that would run into it ends as
+ * the hold begins, or now if it has begun. Returns the running ones whose end moved.
+ */
+export function cutForEvent(doc: LocationDoc, ev: PlayEvent, now: number): Booking[] {
+  const h = holdOf(ev);
+  if (!h) return [];
+  const cut = runInto(doc, h, now);
+  const running = cut.filter((b) => isRunning(b, now));
+  for (const b of cut) b.endsAt = Math.max(now, h.from);
+  return running;
+}
+
+/** The events whose hold in the location's document is not what it should be, or has a booking running into it; `events`: this location's. */
 export function wrongHolds(doc: LocationDoc, events: PlayEvent[], now: number): Id[] {
   const byEvent = (holds: Array<EventHold | null>) =>
     new Map(holds.flatMap((h) => (h && h.until > now ? [[h.eventId, JSON.stringify([h.name, h.tableIds, h.from, h.until])]] : [])));
   const should = byEvent(events.map(holdOf));
   const is = byEvent(doc.eventHolds ?? []);
-  return [...new Set([...should.keys(), ...is.keys()])].filter((id) => should.get(id) !== is.get(id));
+  const cuts = new Set((doc.eventHolds ?? []).filter((h) => runInto(doc, h, now).length).map((h) => h.eventId));
+  return [...new Set([...should.keys(), ...is.keys()])].filter((id) => should.get(id) !== is.get(id) || cuts.has(id));
 }

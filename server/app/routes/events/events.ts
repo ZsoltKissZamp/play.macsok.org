@@ -84,6 +84,8 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     if (b.announced !== undefined && typeof b.announced !== 'boolean') fail('err_bad_request');
     if (b.editedAt !== undefined && typeof b.editedAt !== 'number') fail('err_bad_request');
     const seen = b.editedAt as number | undefined;
+    // The organizer wants to know first if it ends somebody's booking sooner.
+    if (b.askCuts !== undefined && typeof b.askCuts !== 'boolean') fail('err_bad_request');
     // An unofficial location's events stay drafts (PLAN.md 13.7c); one already published runs on.
     if (status === 'published' && old.status !== 'published' && !O.isOfficial(doc)) fail('err_event_not_official', 403);
     // More than a day only at a public location: one drafted before it was hidden cannot be published.
@@ -104,7 +106,7 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
       if (status && status !== ev.status) E.setStatus(ev, status, t);
       const auto = wasDraft && ev.status === 'published' ? E.signUpInterested(ev, interested, t, (id) => L.bannedHere(doc, id)) : null;
       return { up, auto };
-    });
+    }, b.askCuts === true);
     const { up, auto } = result;
     if (announce !== undefined && announce !== !!old.announced) await logEvent('event_announce', ev, u.id, { on: announce });
     if (input || status) await logEvent('event_change', ev, u.id, { change: status ?? 'edit', promoted: ids(up) });

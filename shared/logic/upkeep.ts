@@ -20,6 +20,14 @@ export function upgradeDoc(doc: LocationDoc): LocationDoc {
   return doc;
 }
 
+/** Drops the holds that are over. Their tables remember when they became free: the queue's turns count from then. */
+function dropPastHolds(doc: LocationDoc, now: number) {
+  if (!doc.eventHolds) return;
+  for (const h of doc.eventHolds.filter((x) => x.until <= now))
+    for (const t of doc.tables) if (h.tableIds.includes(t.id)) t.unlockedAt = Math.max(t.unlockedAt ?? 0, h.until);
+  doc.eventHolds = doc.eventHolds.filter((h) => h.until > now);
+}
+
 /** Drops what no longer matters: lapsed queue places, past plans, old finished bookings, run-out locks. */
 export function prune(doc: LocationDoc, now: number) {
   for (const t of doc.tables)
@@ -32,7 +40,7 @@ export function prune(doc: LocationDoc, now: number) {
       delete b.confirmToken; // a lapsed request's QR code no longer works
       delete b.confirmCode;
     }
-  if (doc.eventHolds) doc.eventHolds = doc.eventHolds.filter((h) => h.until > now);
+  dropPastHolds(doc, now);
   dropFromQueue(doc, now, (e) => queueExpires(doc, e) <= now);
   doc.intents = doc.intents.filter((i) => intentEnd(i) > now);
   doc.bookings = doc.bookings.filter((b) => isRunning(b, now) || b.ball === 'out' || bookingEnd(b) > now - KEEP_FINISHED);

@@ -14,6 +14,7 @@ export type EventKind =
   | 'reject'
   | 'request_cancel'
   | 'extend'
+  | 'shorten'
   | 'end'
   | 'ball_out'
   | 'ball_back'
