@@ -34,6 +34,15 @@ const UPLOAD_BYTES_PER_MS = 25;
 const unsure = new Set<() => void>();
 export const onUnsure = (f: () => void) => (unsure.add(f), () => void unsure.delete(f));
 
+/** What is not JSON is null. */
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 /** One question and its whole answer, within the time limit. An answer that is not JSON is null. */
 async function request(method: Method, path: string, headers: Record<string, string>, body?: string): Promise<{ res: Response; json: unknown }> {
   const limit = method === 'GET' ? READ_LIMIT : CHANGE_LIMIT + (body?.length ?? 0) / UPLOAD_BYTES_PER_MS;
@@ -42,11 +51,9 @@ async function request(method: Method, path: string, headers: Record<string, str
   let res: Response | undefined;
   try {
     res = await fetch(`/api${path}`, { method, headers, credentials: 'same-origin', body, signal: giveUp.signal });
-    const json: unknown = await res.json().catch((e: unknown) => {
-      if (e instanceof SyntaxError) return null;
-      throw e; // broken off halfway
-    });
-    return { res, json };
+    // Not res.json(): by its error one cannot tell in every browser what is not JSON ("304" has nothing in it) from what broke off halfway.
+    const text = await res.text();
+    return { res, json: parsed(text) };
   } catch {
     const reached = !!res || giveUp.signal.aborted;
     if (method === 'GET' || !reached) throw new ApiError('err_network', 0);
