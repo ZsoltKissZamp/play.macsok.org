@@ -21,11 +21,11 @@ const COVERAGE = process.env.E2E_COVERAGE;
 /** Logging in is limited per address: once for each person, then its cookies are used again. */
 const sessions = new Map<Who, Awaited<ReturnType<BrowserContext['storageState']>>>();
 
-async function open(browser: Browser, who: Who, problems: string[]): Promise<Page> {
+async function open(browser: Browser, who: Who, problems: string[], timezoneId?: string): Promise<Page> {
   // After a failed test Playwright goes on in a new process, where everybody logs in again: each
   // process has its own address, so the failures do not add up to the limit (429).
   const extraHTTPHeaders = { 'x-forwarded-for': `10.0.0.${test.info().workerIndex + 1}` };
-  const context = await browser.newContext({ storageState: sessions.get(who), extraHTTPHeaders });
+  const context = await browser.newContext({ storageState: sessions.get(who), extraHTTPHeaders, ...(timezoneId ? { timezoneId } : {}) });
   await context.addInitScript(() => void (location.protocol === 'http:' && localStorage.setItem('play_notice', '99')));
   const page = await context.newPage();
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
@@ -86,12 +86,12 @@ async function tidy(admin: Page) {
   }
 }
 
-export const test = base.extend<{ as: (who: Who) => Promise<Page> }>({
+export const test = base.extend<{ as: (who: Who, timezoneId?: string) => Promise<Page> }>({
   as: async ({ browser }, use, info) => {
     const problems: string[] = [];
     const pages: Page[] = [];
-    await use(async (who) => {
-      const p = await open(browser, who, problems);
+    await use(async (who, timezoneId) => {
+      const p = await open(browser, who, problems, timezoneId);
       pages.push(p);
       return p;
     });

@@ -49,7 +49,7 @@ export function ConfirmDialog({ id, token, busy, post, onClose }: { id: string; 
             <b>{view.tableName}</b>
           </p>
           <p>{t('bar_confirm_length', { length: fmtLength(t, view.minutes) })}</p>
-          <p className="muted small">{t('bar_confirm_expires', { time: fmtTime(t, view.expiresAt) })}</p>
+          <p className="muted small">{t('bar_confirm_expires', { time: fmtTime(t, view.expiresAt, view.tz) })}</p>
           {!view.conditionOk && <div className="alert alert-warn">{t('bar_condition_bad', { note: view.conditionNote ?? '' })}</div>}
           {view.conditionImageId && <Gallery ids={[view.conditionImageId]} alt={t('bar_reports')} small noSmall />}
           {view.overdueBalls > 0 && <div className="alert alert-danger">{t('bar_confirm_overdue')}</div>}

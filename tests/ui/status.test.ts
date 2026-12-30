@@ -5,9 +5,9 @@ import { meDelay, statusItems } from '../../src/app/status';
 
 const NOW = 1_800_000_000_000;
 const MIN = 60_000;
-const me = (x: Partial<MeRes>): MeRes => ({ user: null, activity: null, barOf: [], manageOf: [], myEvents: [], myNow: [], canCreateLocation: false, sports: [], google: false, serverNow: NOW, ...x });
+const me = (x: Partial<MeRes>): MeRes => ({ user: null, activity: null, barOf: [], manageOf: [], myEvents: [], myNow: [], canCreateLocation: false, sports: [], google: false, timeZone: 'Europe/Bucharest', serverNow: NOW, ...x });
 const queue = (x: object) => ({ locationId: 'l', locationName: 'Klub', tableName: 'Asztal 1', qrToken: 'q1', position: 1, offered: false, ...x });
-const booking = (x: object) => ({ kind: 'booking' as const, locationName: 'Klub', qrToken: 'q2', tableName: 'Asztal 2', endsAt: NOW + 30 * MIN, pending: false, ...x });
+const booking = (x: object) => ({ kind: 'booking' as const, locationName: 'Klub', qrToken: 'q2', tableName: 'Asztal 2', endsAt: NOW + 30 * MIN, tz: null, pending: false, ...x });
 const cup = { kind: 'tournament' as const, locationName: 'Klub', eventId: 'e', tournamentId: 't', eventName: 'Kupa', name: 'Egyéni' };
 
 describe('what goes on now', () => {

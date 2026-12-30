@@ -124,7 +124,7 @@ Környezeti változók:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | kimenő levelek (a Plesk postafiókja is jó, pl. `play@macsok.org`) |
 | `PUBLIC_URL` | alapértelmezés: `https://play.macsok.org` |
 | `CRON_SECRET` | legalább 16 karakteres véletlen szöveg; nem kötelező: csak a kívülről hívható `/api/cron` végponthoz kell, nélküle az ki van kapcsolva |
-| `TIME_ZONE` | a levelekben szereplő időpontok időzónája, alapértelmezés: `Europe/Bucharest` |
+| `TIME_ZONE` | azoknak a helyszíneknek az időzónája, amelyeknek nincs nyitvatartása: ebben jelennek meg az időpontjaik az appban, a levelekben és az értesítésekben. Alapértelmezés: `Europe/Bucharest` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | „Folytatás Google-fiókkal”: Google Cloud → Google Auth Platform → Clients (Web application), átirányítási cím: `https://play.macsok.org/api/auth/google/callback`. Nélkülük a gomb nem jelenik meg. |
 
 Ezután: **Node.js aktivieren**, és minden deploy után **App neu starten**. Ellenőrzés: `https://play.macsok.org/api/health` → `{"ok":true}`. Ha az adatbázis nem érhető el, a válasz 503 és `{"ok":false}`; az ok a szerver naplójában van.

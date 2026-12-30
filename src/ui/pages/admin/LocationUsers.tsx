@@ -6,7 +6,7 @@ import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
 import { Button, Avatar, Card, ErrorBox } from '../../components';
 import { pageOf, Pager, usePaging } from '../../components/Pager';
-import { fmtDateTime } from '../../lib/format';
+import { fmtDateTime, HERE } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 
 /**
@@ -44,13 +44,13 @@ export function LocationUsers({ id }: { id: string }) {
             <Avatar id={u.avatarId} name={u.name} size={36} />
             <div className="loc-user-who">
               <b>{u.name}</b>
-              <div className="muted small">{t('loc_users_seen', { date: fmtDateTime(t, u.lastSeen) })}</div>
+              <div className="muted small">{t('loc_users_seen', { date: fmtDateTime(t, u.lastSeen, HERE) })}</div>
               {u.bannedHere && (
                 <div className="small loc-user-ban">
                   <span className="badge badge-busy">{t('loc_banned')}</span> {u.bannedHere.note}
                   <span className="muted">
                     {' '}
-                    · {fmtDateTime(t, u.bannedHere.at)}
+                    · {fmtDateTime(t, u.bannedHere.at, HERE)}
                     {u.bannedHere.byName && ` · ${u.bannedHere.byName}`}
                   </span>
                 </div>

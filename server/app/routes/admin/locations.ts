@@ -33,7 +33,7 @@ import type { Ctx } from '../../context';
 export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   const {
     cfg, storage, mailLater, mailAdmins, now, roleOf, isAdmin, log, needActive, loadDoc, update, needAdmin, needLocalAdmin,
-    recheckHours, timeZone, names, adminRes, visitorsOf, adminChange,
+    recheckHours, zoneAt, names, adminRes, visitorsOf, adminChange,
   } = ctx;
 
   app.get('/api/admin/locations/:id/users', async (c) => {
@@ -71,7 +71,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const t = now();
     const from = Math.max(t - days * 24 * 60 * MIN, doc.createdAt);
     const log = await storage.events({ locationId: doc.id, kinds: [...SESSION_KINDS], from, limit: 100_000 });
-    const res: UsageRes = { ...usageOf(log, doc.tables, doc.hours?.tz ?? timeZone, from, t), serverNow: t };
+    const res: UsageRes = { ...usageOf(log, doc.tables, zoneAt(doc), from, t), serverNow: t };
     return c.json(res);
   });
 

@@ -24,6 +24,7 @@ export interface GameRowView {
   canConfirm: boolean;
   /** Whoever entered it may take it back while it waits. */
   canDelete: boolean;
+  tz: string | null;
   locationName?: string;
   tableName?: string;
 }

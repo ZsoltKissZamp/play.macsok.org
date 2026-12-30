@@ -41,7 +41,7 @@ export function GameLine({ g, onChange, where }: { g: GameRowView; onChange: () 
       </div>
       {where && (
         <span className="muted small">
-          {[g.locationName, g.tableName, fmtDateTime(t, g.at)].filter(Boolean).join(' · ')}
+          {[g.locationName, g.tableName, fmtDateTime(t, g.at, g.tz)].filter(Boolean).join(' · ')}
         </span>
       )}
       {(g.canConfirm || g.canDelete) && (

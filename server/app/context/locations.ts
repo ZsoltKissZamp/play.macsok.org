@@ -6,6 +6,7 @@ import { fail } from '../../../shared/errors';
 import { cleanJpeg } from '../../../shared/images';
 import * as L from '../../../shared/logic';
 import { featureOn } from '../../../shared/location/features';
+import { zoneOf } from '../../../shared/location/hours';
 import * as O from '../../../shared/location/official';
 import { sportOf, type TableInfoInput } from '../../../shared/location/tableInfo';
 import * as TT from '../../../shared/location/tableTypes';
@@ -39,7 +40,7 @@ export function locations(ctx: ReturnType<typeof base>) {
     const t = now();
     const closesAt = L.closesAt(doc, t);
     return {
-      location: { id: doc.id, name: doc.name, barOpen: doc.barOpen, settings: doc.settings, ...(closesAt ? { closesAt } : {}), faultPhoto: featureOn(doc, 'faultPhoto') },
+      location: { id: doc.id, name: doc.name, tz: zoneOf(doc), barOpen: doc.barOpen, settings: doc.settings, ...(closesAt ? { closesAt } : {}), faultPhoto: featureOn(doc, 'faultPhoto') },
       table: L.tableView(doc, L.tableOf(doc, tableId), t, userId),
       ...(userId && L.bannedHere(doc, userId) ? { bannedHere: true } : {}),
       serverNow: t,

@@ -7,13 +7,15 @@ import { BREAK_MINUTES } from '../../../shared/events/playQueue';
 import { api } from '../../api';
 import { useT } from '../../i18n';
 import { Card, ErrorBox } from '.';
-import { fmtTime } from '../lib/format';
+import { fmtTime, type Zone } from '../lib/format';
 import { useAction } from '../lib/hooks';
 import { Button } from './controls';
 
 type Send = (method: 'POST' | 'DELETE', path: string, body?: unknown) => void;
 interface QueueProps {
   eventId: string;
+  /** The event's zone. */
+  tz: Zone;
   q: PlayQueueView;
   onChange: (r: PlayEventRes) => void;
 }
@@ -41,7 +43,7 @@ export function Away({ x }: { x: PlayQueueRow }) {
 }
 
 /** `ownBreak`: false where the player's own match, with the asking for a break, is on the same page. */
-export function PlayQueue({ eventId, q, canManage, ownBreak = true, onChange }: QueueProps & { canManage: boolean; ownBreak?: boolean }) {
+export function PlayQueue({ eventId, tz, q, canManage, ownBreak = true, onChange }: QueueProps & { canManage: boolean; ownBreak?: boolean }) {
   const t = useT();
   const { act, send } = useQueue(eventId, onChange);
   const move = (matchId: string, to: 'next' | 'later') => send('POST', '/queue', { matchId, move: to });
@@ -92,15 +94,15 @@ export function PlayQueue({ eventId, q, canManage, ownBreak = true, onChange }: 
           {q.waiting > q.next.length && <p className="muted small">{t('pq_more', { n: q.waiting - q.next.length })}</p>}
         </>
       )}
-      {ownBreak && <MyBreak eventId={eventId} q={q} onChange={onChange} />}
-      {canManage && <StaffBreaks eventId={eventId} q={q} onChange={onChange} />}
+      {ownBreak && <MyBreak eventId={eventId} tz={tz} q={q} onChange={onChange} />}
+      {canManage && <StaffBreaks eventId={eventId} tz={tz} q={q} onChange={onChange} />}
       <ErrorBox error={act.error} params={act.params} />
     </Card>
   );
 }
 
 /** The player's own break: a small button that asks how long, or until when it lasts and "I'm back". */
-export function MyBreak({ eventId, q, onChange }: QueueProps) {
+export function MyBreak({ eventId, tz, q, onChange }: QueueProps) {
   const t = useT();
   const { act, send } = useQueue(eventId, onChange);
   const [asking, setAsking] = useState(false);
@@ -109,7 +111,7 @@ export function MyBreak({ eventId, q, onChange }: QueueProps) {
     <div className="pq-break">
       {q.breakUntil ? (
         <>
-          <b>{t('pq_on_break', { time: fmtTime(t, q.breakUntil) })}</b>
+          <b>{t('pq_on_break', { time: fmtTime(t, q.breakUntil, tz) })}</b>
           <Button kind="primary" disabled={act.busy} onClick={() => send('DELETE', '/break')}>
             {t('pq_back')}
           </Button>
@@ -151,7 +153,7 @@ export function MyBreak({ eventId, q, onChange }: QueueProps) {
 }
 
 /** For the organizers: who is on a break, and giving one. */
-export function StaffBreaks({ eventId, q, onChange }: QueueProps) {
+export function StaffBreaks({ eventId, tz, q, onChange }: QueueProps) {
   const t = useT();
   const { act, send } = useQueue(eventId, onChange);
   const [who, setWho] = useState('');
@@ -165,7 +167,7 @@ export function StaffBreaks({ eventId, q, onChange }: QueueProps) {
             {q.breaks.map((b) => (
               <li key={b.userId} className="row between">
                 <span>
-                  <b>{b.name}</b> <span className="muted">{t('until', { time: fmtTime(t, b.until) })}</span>
+                  <b>{b.name}</b> <span className="muted">{t('until', { time: fmtTime(t, b.until, tz) })}</span>
                 </span>
                 <Button size="dense" disabled={act.busy} onClick={() => send('DELETE', `/participants/${b.userId}/break`)}>
                   {t('pq_end')}

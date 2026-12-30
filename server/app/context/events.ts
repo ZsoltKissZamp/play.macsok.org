@@ -13,7 +13,7 @@ import type { base } from './base';
 import type { push } from './push';
 
 export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
-  const { cfg, storage, mailLater, now, timeZone, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
+  const { cfg, storage, mailLater, now, zoneAt, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
 
   /** Admins, the location's local admins and its bar users organize its events. */
   const canManage = (u: User | null, doc: LocationDoc) =>
@@ -106,7 +106,7 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
     for (const b of cut) {
       const table = L.tableOf(doc, b.tableId);
       await log({ kind: 'shorten', locationId: doc.id, tableId: b.tableId, userId: b.userId, by: 'system', bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
-      void pushTo([b.userId], (u) => ({ ...pushText(u, 'shortened', { table: table.name, at: b.endsAt }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60);
+      void pushTo([b.userId], (u) => ({ ...pushText(u, 'shortened', { table: table.name, at: b.endsAt, doc }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60);
     }
   }
 
@@ -179,11 +179,11 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
     if (!OWN_STEP.includes(kind))
       void pushTo(
         userIds,
-        (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, timeZone), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
+        (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, zoneAt(doc)), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
         12 * 3600,
       );
     const readers = (await storage.getUsers([...new Set(userIds)])).filter((u) => wantsMail(u, kind === 'invite'));
-    mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, timeZone) })));
+    mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, zoneAt(doc)) })));
   }
 
   const ids = (ps: Participant[]) => ps.map((p) => p.userId);

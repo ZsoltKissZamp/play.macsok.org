@@ -1,5 +1,6 @@
 // What a visitor gets to see of an event.
 import type { PlayEventParticipantView, PlayEventSummary, PlayEventView } from '../api';
+import { zoneOf } from '../location/hours';
 import { isOfficial } from '../location/official';
 import { sportOf } from '../location/tableInfo';
 import { queueView } from './playQueue';
@@ -38,6 +39,7 @@ export function eventSummary(ev: PlayEvent, loc: LocationDoc, viewerId: Id | nul
     id: ev.id,
     locationId: ev.locationId,
     locationName: loc.name,
+    tz: zoneOf(loc),
     type: ev.type,
     name: ev.name,
     startsAt: ev.startsAt,
@@ -70,6 +72,7 @@ export function eventView(
     id: ev.id,
     locationId: ev.locationId,
     locationName: loc.name,
+    tz: zoneOf(loc),
     locationAddress: loc.address,
     locationOfficial: isOfficial(loc),
     type: ev.type,

@@ -15,7 +15,7 @@ import {
 import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Button, Card, ErrorBox, Loading, Steps } from '../../components';
-import { fromInput, toInput } from '../../lib/format';
+import { fromInput, otherClock, toDay, toInput, type Zone, zoneName } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { evTypeKey, fmtSpan, modeKey, teamKey } from './common';
 import { useSaveEvent } from './saveEvent';
@@ -38,16 +38,14 @@ interface Form {
   access: EventAccess;
 }
 
-function newForm(): Form {
-  const d = new Date(Date.now() + 7 * 24 * 60 * 60_000);
-  d.setHours(19, 0, 0, 0);
+function newForm(tz: Zone): Form {
   return {
     type: 'tournament',
     name: '',
     description: '',
     prizes: '',
     fee: '',
-    startsAt: toInput(d.getTime()),
+    startsAt: `${toDay(Date.now() + 7 * 24 * 60 * 60_000, tz)}T19:00`,
     // None: it lasts until it is closed (at most OPEN_END_MS).
     endsAt: '',
     registrationEndsAt: '',
@@ -67,10 +65,10 @@ function formOf(ev: PlayEventView): Form {
     description: ev.description,
     prizes: ev.prizes,
     fee: ev.fee,
-    startsAt: toInput(ev.startsAt),
-    endsAt: ev.endOpen ? '' : toInput(ev.endsAt),
+    startsAt: toInput(ev.startsAt, ev.tz),
+    endsAt: ev.endOpen ? '' : toInput(ev.endsAt, ev.tz),
     // The default (the start; with no end, until it is closed) is an empty field.
-    registrationEndsAt: ev.registrationEndsAt === (ev.endOpen ? ev.endsAt : ev.startsAt) ? '' : toInput(ev.registrationEndsAt),
+    registrationEndsAt: ev.registrationEndsAt === (ev.endOpen ? ev.endsAt : ev.startsAt) ? '' : toInput(ev.registrationEndsAt, ev.tz),
     tableIds: ev.tables.map((x) => x.id),
     setupMin: ev.setupMin,
     capacity: ev.capacity === null ? '' : String(ev.capacity),
@@ -118,7 +116,7 @@ function EventForm({
   const t = useT();
   const nav = useNavigate();
   const act = useAction();
-  const [f, setF] = useState<Form>(() => (event ? formOf(event) : newForm()));
+  const [f, setF] = useState<Form>(() => (event ? formOf(event) : newForm(bar.location.tz)));
   // What the form was filled from: if the event was changed since, the server does not save over it.
   const [editedAt, setEditedAt] = useState(event?.editedAt);
   const [step, setStep] = useState(0);
@@ -146,9 +144,9 @@ function EventForm({
       description: f.description,
       prizes: f.prizes,
       fee: f.fee,
-      startsAt: fromInput(f.startsAt),
-      endsAt: f.endsAt ? fromInput(f.endsAt) : null,
-      registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt) : null,
+      startsAt: fromInput(f.startsAt, loc.tz),
+      endsAt: f.endsAt ? fromInput(f.endsAt, loc.tz) : null,
+      registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt, loc.tz) : null,
       tableIds: f.tableIds.filter((x) => tables.some((y) => y.id === x)), // not one switched off since
       setupMin: f.setupMin,
       capacity: f.capacity ? Number(f.capacity) : null,
@@ -157,7 +155,7 @@ function EventForm({
       access: f.access,
       editedAt: overwrite ? undefined : editedAt,
     };
-    if (event) void saveEvent(event.id, body, t('save'), saved);
+    if (event) void saveEvent(event, body, t('save'), saved);
     else void act.run(() => api<PlayEventRes>('POST', '/events', body)).then((r) => r && saved(r));
   };
 
@@ -168,9 +166,9 @@ function EventForm({
   const errors = checkEventForm(
     {
       name: f.name,
-      startsAt: fromInput(f.startsAt),
-      endsAt: f.endsAt ? fromInput(f.endsAt) : null,
-      registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt) : null,
+      startsAt: fromInput(f.startsAt, loc.tz),
+      endsAt: f.endsAt ? fromInput(f.endsAt, loc.tz) : null,
+      registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt, loc.tz) : null,
       capacity: f.capacity ? Number(f.capacity) : null,
     },
     !!loc.public,
@@ -192,9 +190,9 @@ function EventForm({
   /** Moving the start moves the end along: the event stays as long as it was. */
   const setStart = (v: string) =>
     setF((x) => {
-      const long = fromInput(x.endsAt) - fromInput(x.startsAt);
-      const from = fromInput(v);
-      return { ...x, startsAt: v, endsAt: Number.isFinite(from) && long > 0 && long <= eventMaxMs(!!loc.public) ? toInput(from + long) : x.endsAt };
+      const long = fromInput(x.endsAt, loc.tz) - fromInput(x.startsAt, loc.tz);
+      const from = fromInput(v, loc.tz);
+      return { ...x, startsAt: v, endsAt: Number.isFinite(from) && long > 0 && long <= eventMaxMs(!!loc.public) ? toInput(from + long, loc.tz) : x.endsAt };
     });
   const go = (i: number) => {
     setStep(i);
@@ -241,7 +239,7 @@ function EventForm({
       {step > 0 && (
         <p className="muted small">
           <b>{f.name}</b>
-          {step > 1 && ` · ${fmtSpan(t, fromInput(f.startsAt), fromInput(f.endsAt), !f.endsAt)}`}
+          {step > 1 && ` · ${fmtSpan(t, loc.tz, fromInput(f.startsAt, loc.tz), fromInput(f.endsAt, loc.tz), !f.endsAt)}`}
         </p>
       )}
       {step === 0 && (
@@ -282,6 +280,7 @@ function EventForm({
       {step === 1 && (
         <>
           <Card>
+            {otherClock(loc.tz, Date.now()) && <p className="alert alert-warn">{t('hours_tz', { tz: zoneName(loc.tz) })}</p>}
             <div className="form-row form-row-top">
               <label>
                 {t('ev_starts')}
@@ -323,7 +322,7 @@ function EventForm({
                 </label>
               ))}
             </div>
-            {!errors.endsAt && isMultiDay(fromInput(f.startsAt), fromInput(f.endsAt)) && <p className="alert alert-warn">{t('ev_multi_hint')}</p>}
+            {!errors.endsAt && isMultiDay(fromInput(f.startsAt, loc.tz), fromInput(f.endsAt, loc.tz)) && <p className="alert alert-warn">{t('ev_multi_hint')}</p>}
             {act.error === 'err_event_table_taken' && <ErrorBox error={act.error} params={act.params} />}
             <label>
               {t('ev_setup')}

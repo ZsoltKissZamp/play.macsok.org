@@ -45,7 +45,7 @@ export function HomePage() {
           <h2>{t('home_my_intent')}</h2>
           <p>
             <Link to={`/l/${locKey(act.intent.locationId)}?tab=intents`}>{act.intent.locationName}</Link> ·{' '}
-            {t('loc_intent_row', { time: fmtTime(t, act.intent.at), length: fmtLength(t, act.intent.minutes) })}
+            {t('loc_intent_row', { time: fmtTime(t, act.intent.at, act.intent.tz), length: fmtLength(t, act.intent.minutes) })}
           </p>
         </Card>
       )}

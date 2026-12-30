@@ -11,12 +11,12 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { LocationView } from '../../../../shared/api';
 import { tabShown } from '../../../../shared/location/features';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
-import { api } from '../../../api';
+import { api, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { Button, BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../../components';
 import { PageError } from '../../components/NotFound';
 import { Stale } from '../../components/Stale';
-import { fmtLength, fmtTime, lockKey } from '../../lib/format';
+import { dayStart, fmtLength, fmtTime, fromInput, lockKey, otherClock, toDay, toInput, type Zone, zoneName } from '../../lib/format';
 import { useAction, useMe, usePageTitle, usePoll } from '../../lib/hooks';
 import { EventList } from '../event';
 import { RankingCard } from './Ranking';
@@ -89,10 +89,10 @@ export function LocationPage() {
                   <StateBadge state={tb.state} />
                 </div>
                 <p className="muted small">
-                  {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt) })}
+                  {tb.state === 'busy' && tb.endsAt && t('loc_free_at', { time: fmtTime(t, tb.endsAt, loc.tz) })}
                   {tb.state === 'locked' && tb.lockReason && t(lockKey(tb.lockReason))}
                   {tb.lockNote && tb.eventId && ` – ${tb.lockNote}`}
-                  {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at) })}
+                  {tb.state !== 'locked' && tb.eventSoon && t('t_event_soon_short', { time: fmtTime(t, tb.eventSoon.at, loc.tz) })}
                   {tb.queue > 0 && ` · ${t('loc_queue_n', { n: tb.queue })}`}
                 </p>
                 <TableDetails table={tb} />
@@ -133,7 +133,7 @@ export function LocationPage() {
                     <span>
                       <b>{i.userName}</b> {i.mine && <span className="muted">{t('loc_intent_mine')}</span>}
                     </span>
-                    <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at), length: fmtLength(t, i.minutes) })}</span>
+                    <span className="muted">{t('loc_intent_row', { time: fmtTime(t, i.at, loc.tz), length: fmtLength(t, i.minutes) })}</span>
                     {i.mine ? (
                       <Button
                         size="dense"
@@ -165,6 +165,7 @@ export function LocationPage() {
 
           {me?.user && (
             <IntentForm
+              tz={loc.tz}
               key={mine?.id ?? 'new'}
               busy={act.busy}
               onSend={(at, minutes) =>
@@ -242,24 +243,21 @@ export function LocationPage() {
   );
 }
 
-function IntentForm({ busy, onSend }: { busy: boolean; onSend: (at: number, minutes: IntentMinutes) => void }) {
+function IntentForm({ tz, busy, onSend }: { tz: Zone; busy: boolean; onSend: (at: number, minutes: IntentMinutes) => void }) {
   const t = useT();
   // An hour from now, on the hour; late in the evening that is already tomorrow.
-  const [start] = useState(() => new Date(Date.now() + 60 * 60_000));
-  const [day, setDay] = useState<0 | 1>(start.getDate() === new Date().getDate() ? 0 : 1);
-  const [time, setTime] = useState(`${String(start.getHours()).padStart(2, '0')}:00`);
+  const [start] = useState(() => toInput(serverNow() + 60 * 60_000, tz));
+  const today = () => toDay(serverNow(), tz);
+  const [day, setDay] = useState<0 | 1>(start.slice(0, 10) === today() ? 0 : 1);
+  const [time, setTime] = useState(`${start.slice(11, 13)}:00`);
   const [minutes, setMinutes] = useState<IntentMinutes>(60);
-  const submit = () => {
-    const [h, m] = time.split(':').map(Number);
-    const d = new Date();
-    d.setDate(d.getDate() + day);
-    d.setHours(h, m, 0, 0);
-    onSend(d.getTime(), minutes);
-  };
+  const submit = () => onSend(fromInput(`${toDay(dayStart(today(), tz, day), tz)}T${time}`, tz), minutes);
   return (
     <Card>
       <h3>{t('loc_intent_title')}</h3>
-      <p className="muted small">{t('loc_intent_text')}</p>
+      <p className="muted small">
+        {t('loc_intent_text')} {otherClock(tz, serverNow()) && t('hours_tz', { tz: zoneName(tz) })}
+      </p>
       <div className="form-row">
         <label>
           {t('loc_intent_day')}

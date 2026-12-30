@@ -10,7 +10,7 @@ import { enterPath } from '../../components/Enter';
 import { type PartGroups, Parts } from '../../components/Parts';
 import type { Tab } from '../../components/Tabs';
 import { Card, ErrorBox, fromHere, HiddenTag, Loading, UnofficialTag } from '../../components';
-import { fmtDateTime } from '../../lib/format';
+import { fmtDateTime, HERE } from '../../lib/format';
 import { useMe, usePageTitle, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { AdminFeedback } from '../info/Feedback';
@@ -94,7 +94,7 @@ function AdminLocations({ locs, error }: { locs: AdminLocationSummary[] | null |
                 <span className="muted small">
                   {l.address} · {t('admin_tables')}: {l.tables}
                   {l.owner && ` · ${l.owner.name} <${l.owner.email}>`}
-                  {l.requestedAt && ` · ${fmtDateTime(t, l.requestedAt)}`}
+                  {l.requestedAt && ` · ${fmtDateTime(t, l.requestedAt, HERE)}`}
                 </span>
                 {l.note && <p className="small pre">{l.note}</p>}
               </li>
@@ -113,7 +113,7 @@ function AdminLocations({ locs, error }: { locs: AdminLocationSummary[] | null |
                 </Link>{' '}
                 <span className="muted small">
                   {l.address}
-                  {l.owner && ` · ${l.owner.name}`} · {fmtDateTime(t, l.changedAt!)}
+                  {l.owner && ` · ${l.owner.name}`} · {fmtDateTime(t, l.changedAt!, HERE)}
                 </span>
               </li>
             ))}

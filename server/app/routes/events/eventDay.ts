@@ -8,6 +8,7 @@ import * as T from '../../../../shared/engine/tournament';
 import type { Tournament } from '../../../../shared/engine/types';
 import { fail } from '../../../../shared/errors';
 import * as E from '../../../../shared/events';
+import { zoneOf } from '../../../../shared/location/hours';
 import { sportOf } from '../../../../shared/location/tableInfo';
 import * as L from '../../../../shared/logic';
 import * as Q from '../../../../shared/events/playQueue';
@@ -93,7 +94,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     const tn = E.tournamentOf(ev, tid);
     return {
       tournament: u ? tn : E.withoutUserIds(tn),
-      event: { id: ev.id, name: ev.name, locationId: ev.locationId, status: ev.status, cup: C.cupView(ev, doc, now()) },
+      event: { id: ev.id, name: ev.name, locationId: ev.locationId, tz: zoneOf(doc), status: ev.status, cup: C.cupView(ev, doc, now()) },
       // A booking's tournament has the booked table only.
       tables: doc.tables.map((t) => ({
         id: t.id,
@@ -134,6 +135,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     const res: ScreenRes = {
       name: ev.name,
       locationName: doc.name,
+      tz: zoneOf(doc),
       startsAt: ev.startsAt,
       endsAt: ev.endsAt,
       ...(ev.endOpen ? { endOpen: true as const } : {}),

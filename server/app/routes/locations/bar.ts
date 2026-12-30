@@ -2,6 +2,7 @@
 import type { Context, Hono } from 'hono';
 import type { ConfirmView } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
+import { zoneOf } from '../../../../shared/location/hours';
 import { sportOf } from '../../../../shared/location/tableInfo';
 import * as L from '../../../../shared/logic';
 import {
@@ -172,6 +173,7 @@ export function barRoutes(app: Hono, ctx: Ctx) {
       minutes: b.minutes ?? 30,
       requestedAt: b.requestedAt ?? b.startsAt,
       expiresAt: b.endsAt,
+      tz: zoneOf(doc),
       conditionOk: b.conditionOk,
       conditionNote: b.conditionNote,
       ...(b.conditionImageId ? { conditionImageId: b.conditionImageId } : {}),

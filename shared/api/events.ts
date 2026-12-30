@@ -1,4 +1,4 @@
-// Events, their tournaments, and the match queue.
+// Events, their tournaments, and the match queue. `tz`: the location's time zone (see LocationView).
 import type { Formation, ModeId, TossDecides, TossRule, Tournament } from '../engine/types';
 import type { EventAccess, EventMode, EventStatus, EventType, Id, MatchReport, ParticipantStatus, ResultConfirm, Sport, TeamForm } from '../types';
 
@@ -7,6 +7,7 @@ export interface DeletedEvent {
   id: Id;
   name: string;
   locationName: string;
+  tz: string | null;
   startsAt: number;
   endsAt: number;
   deletedAt: number;
@@ -16,6 +17,7 @@ export interface PlayEventSummary {
   id: Id;
   locationId: Id;
   locationName: string;
+  tz: string | null;
   type: EventType;
   name: string;
   startsAt: number;
@@ -61,6 +63,7 @@ export interface PlayEventView {
   id: Id;
   locationId: Id;
   locationName: string;
+  tz: string | null;
   locationAddress: string;
   /** The location is official; a user's own one not yet (PLAN.md 13.): the page says so. */
   locationOfficial: boolean;
@@ -138,7 +141,7 @@ export interface TournamentSummary {
 /** A tournament of an event, with what its page needs around it. */
 export interface TournamentRes {
   tournament: Tournament;
-  event: { id: Id; name: string; locationId: Id; status: EventStatus; cup?: CupView };
+  event: { id: Id; name: string; locationId: Id; tz: string | null; status: EventStatus; cup?: CupView };
   /** The location's tables (the matches name them). `held`: one of the event's own. */
   tables: Array<{ id: Id; name: string; sport: Sport; active: boolean; held: boolean }>;
   canManage: boolean;
@@ -163,6 +166,7 @@ export interface TournamentRes {
 export interface ScreenRes {
   name: string;
   locationName: string;
+  tz: string | null;
   startsAt: number;
   endsAt: number;
   /** No end was given: it lasts until it is closed (endsAt is the latest end). */

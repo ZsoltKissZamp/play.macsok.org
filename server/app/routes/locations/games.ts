@@ -6,6 +6,7 @@ import * as C from '../../../../shared/games/cup';
 import { fail } from '../../../../shared/errors';
 import * as E from '../../../../shared/events';
 import * as G from '../../../../shared/games/games';
+import { zoneOf } from '../../../../shared/location/hours';
 import * as L from '../../../../shared/logic';
 import {
   type Booking,
@@ -29,7 +30,7 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
   /** The booking holding the table (asked for or running). */
   const heldOn = (d: LocationDoc, tableId: Id, t: number) => L.holdingBooking(d, tableId, t);
 
-  function gameRow(g: Game, viewerId: Id, names?: { location?: string; table?: string }): GameRowView {
+  function gameRow(g: Game, viewerId: Id, names?: { tz: string | null; location?: string; table?: string }): GameRowView {
     const side = (ps: Game['sides'][0]) => ps.map((p) => ({ key: p.key, name: p.name, local: !!p.local, me: !!viewerId && p.userId === viewerId }));
     return {
       id: g.id,
@@ -41,6 +42,7 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
       winLoss: g.winLoss,
       canConfirm: g.status === 'pending' && G.confirmers(g).includes(viewerId),
       canDelete: g.status === 'pending' && g.reportedBy === viewerId,
+      tz: names?.tz ?? null,
       ...(names?.location ? { locationName: names.location } : {}),
       ...(names?.table ? { tableName: names.table } : {}),
     };
@@ -231,7 +233,7 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
     const [list, docs] = await Promise.all([storage.listGames({ userId: u.id, limit: 100 }), storage.listLocations()]);
     const names = (g: Game) => {
       const d = docs.find((x) => x.id === g.locationId);
-      return { location: d?.name, table: d?.tables.find((x) => x.id === g.tableId)?.name };
+      return { tz: d ? zoneOf(d) : null, location: d?.name, table: d?.tables.find((x) => x.id === g.tableId)?.name };
     };
     const res: MyGamesRes = {
       toConfirm: list.filter((g) => g.status === 'pending' && G.confirmers(g).includes(u.id)).map((g) => gameRow(g, u.id, names(g))),

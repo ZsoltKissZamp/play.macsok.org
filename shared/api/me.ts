@@ -5,7 +5,7 @@ export interface Activity {
   /** The running booking, or the request waiting for the bar (pending). */
   booking?: { locationId: Id; locationName: string; tableName: string; qrToken: string; endsAt: number; ball: BallState; pending: boolean };
   queue?: { locationId: Id; locationName: string; tableName: string; qrToken: string; position: number; offered: boolean; /** Offered: until then. */ offerUntil?: number };
-  intent?: { locationId: Id; locationName: string; id: Id; at: number; minutes: IntentMinutes };
+  intent?: { locationId: Id; locationName: string; id: Id; at: number; tz: string | null; minutes: IntentMinutes };
   /** A booking is over and its ball (or equipment) is still out, within the grace time. */
   ballDue?: { locationName: string; tableName: string; sport: Sport };
   /** Balls the user has not brought back, past the grace time: no new booking until settled. */
@@ -17,7 +17,7 @@ export interface Activity {
  * for or running), a game they joined at someone else's, or a running tournament.
  */
 export type NowView = { locationName: string } & (
-  | { kind: 'booking' | 'game'; qrToken: string; tableName: string; endsAt: number; pending: boolean }
+  | { kind: 'booking' | 'game'; qrToken: string; tableName: string; endsAt: number; tz: string | null; pending: boolean }
   | { kind: 'tournament'; eventId: Id; tournamentId: Id; eventName: string; name: string; match?: { tableName: string | null; opponent: string } }
 );
 
@@ -64,5 +64,7 @@ export interface MeRes {
   sports: Array<Pick<CustomSport, 'id' | 'name' | 'icon' | 'deletedAt'>>;
   /** "Continue with Google" is set up on this server. */
   google: boolean;
+  /** The zone of the locations that have none of their own (no opening hours). */
+  timeZone: string;
   serverNow: number;
 }

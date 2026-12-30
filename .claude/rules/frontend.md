@@ -49,6 +49,7 @@ Ezeket a `tests/ui/` ellenőrzi, saját változatot ne készíts:
 | ikon | `Icon`; emoji csak a sportágaknál és a házirendnél |
 | üres lista, betöltés, hiányzó oldal | `Empty`, `Loading`, `NotFound` |
 | oldalcím | `usePageTitle` |
+| időpont kiírása és beírása | `lib/format.ts`, a helyszín időzónájával (`tz` a válaszban); ami nem helyszíné: `HERE` |
 
 A gomb felirata a műveletet nevezi meg („Esemény törlése”), nem „OK”. Kártyánként legfeljebb egy `primary`.
 

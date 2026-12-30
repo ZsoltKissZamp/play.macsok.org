@@ -1,7 +1,7 @@
 // Notifications on the users' devices: who gets what, and what is due by the clock.
 import * as L from '../../../shared/logic';
 import { onlyBall, sportOf } from '../../../shared/location/tableInfo';
-import type { Id, PushDevice, User } from '../../../shared/types';
+import type { Id, LocationDoc, PushDevice, User } from '../../../shared/types';
 import { mailLang } from '../../mail';
 import { fetchTransport, PUSH_TEXTS, type PushMessage, pushRequest, vapidKeys } from '../../push';
 import type { base } from './base';
@@ -10,14 +10,14 @@ import type { base } from './base';
 const EVERY = 10_000;
 
 export function push(ctx: ReturnType<typeof base>) {
-  const { cfg, storage, now, timeZone, liveLocations, update } = ctx;
+  const { cfg, storage, now, zoneAt, liveLocations, update } = ctx;
   const keys = vapidKeys(cfg.secret);
   const transport = cfg.push ?? fetchTransport;
 
-  /** One of the texts, in the user's language. */
-  function pushText(u: User, kind: keyof (typeof PUSH_TEXTS)['hu'], p: { table?: string; at?: number } = {}): { title: string; body: string } {
+  /** One of the texts, in the user's language; `at`: a time at the location `doc`. */
+  function pushText(u: User, kind: keyof (typeof PUSH_TEXTS)['hu'], p: { table?: string; at?: number; doc?: LocationDoc } = {}): { title: string; body: string } {
     const l = mailLang(u.lang);
-    const time = p.at === undefined ? '' : new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { timeZone, hour: '2-digit', minute: '2-digit' }).format(p.at);
+    const time = p.at === undefined ? '' : new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { timeZone: zoneAt(p.doc), hour: '2-digit', minute: '2-digit' }).format(p.at);
     const [title, body] = PUSH_TEXTS[l][kind].map((s) => s.replaceAll('{time}', time).replaceAll('{table}', p.table ?? ''));
     return { title, body };
   }
@@ -71,7 +71,7 @@ export function push(ctx: ReturnType<typeof base>) {
         for (const n of result)
           void pushTo(
             [n.userId],
-            (u) => ({ ...pushText(u, n.kind === 'ending' && !onlyBall(sportOf(n.table)) ? 'ending_gear' : n.kind, { table: n.table.name, at: n.until }), url: `/?t=${encodeURIComponent(n.table.qrToken)}`, tag: `table-${n.table.id}` }),
+            (u) => ({ ...pushText(u, n.kind === 'ending' && !onlyBall(sportOf(n.table)) ? 'ending_gear' : n.kind, { table: n.table.name, at: n.until, doc: d }), url: `/?t=${encodeURIComponent(n.table.qrToken)}`, tag: `table-${n.table.id}` }),
             (n.until - now()) / 1000,
           );
       }

@@ -89,12 +89,12 @@ export function TablePage() {
 
       {/* Within the longest booking: closing ends it. */}
       {location.closesAt && location.closesAt - now < 2 * 60 * 60_000 && (
-        <div className="alert alert-warn">{t('hours_table', { time: fmtTime(t, location.closesAt) })}</div>
+        <div className="alert alert-warn">{t('hours_table', { time: fmtTime(t, location.closesAt, location.tz) })}</div>
       )}
 
       {table.eventSoon && table.state !== 'locked' && (
         <div className="alert alert-warn">
-          {t(table.state === 'closed' ? 't_event_soon_closed' : 't_event_soon', { time: fmtTime(t, table.eventSoon.at), name: table.eventSoon.name })}{' '}
+          {t(table.state === 'closed' ? 't_event_soon_closed' : 't_event_soon', { time: fmtTime(t, table.eventSoon.at, location.tz), name: table.eventSoon.name })}{' '}
           <Link to={`/e/${table.eventSoon.eventId}`}>{t('t_event_open')}</Link>
         </div>
       )}
@@ -140,7 +140,7 @@ export function TablePage() {
       ) : table.state === 'free' || table.myQueue?.offered ? (
         <Card className="card-accent">
           {table.myQueue?.offered && table.offerUntil ? (
-            <h2>{t('t_queue_offered', { time: fmtTime(t, table.offerUntil) })}</h2>
+            <h2>{t('t_queue_offered', { time: fmtTime(t, table.offerUntil, location.tz) })}</h2>
           ) : (
             <h2>{t('t_free_title')}</h2>
           )}

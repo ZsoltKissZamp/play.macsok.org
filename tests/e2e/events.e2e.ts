@@ -41,6 +41,34 @@ test('the bar makes an event, publishes it and changes its name', async ({ as })
   await expect(guest.locator('main')).toContainText('E2E kupa 2');
 });
 
+test('a phone set to another zone shows and takes the location’s time, and tells the zone', async ({ as }) => {
+  const [admin, there] = [await as('admin'), await as('admin', 'Europe/Bucharest')];
+  // A summer evening and a winter one: the clocks change in between.
+  for (const [day, shown, zone, startsAt] of [
+    ['2027-07-10', 'júl. 10. 18:00–22:00', 'CEST', '2027-07-10T16:00:00.000Z'],
+    ['2027-12-11', 'dec. 11. 18:00–22:00', 'CET', '2027-12-11T17:00:00.000Z'],
+  ]) {
+    await there.goto(`/#/bar/${SLUG}?tab=events`);
+    await there.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
+    await there.locator('input[name=name]').fill(`Időzóna ${zone}`);
+    const next = there.getByRole('button', { name: /Tovább/ });
+    await next.click();
+    await expect(there.locator('main')).toContainText('Időzóna: Europe/Budapest.');
+    await there.locator('input[name=startsAt]').fill(`${day}T18:00`);
+    await there.locator('input[name=endsAt]').fill(`${day}T22:00`);
+    await next.click();
+    await there.getByRole('button', { name: /Létrehozás/ }).click();
+    await expect(there.locator('main h1')).toContainText(`Időzóna ${zone}`);
+    await expect(there.locator('main').getByText(`${shown} ${zone}`, { exact: true })).toBeVisible();
+
+    const id = there.url().match(/#\/e\/([^/?]+)/)![1];
+    await admin.goto(`/#/e/${id}`);
+    await expect(admin.locator('main').getByText(shown, { exact: true })).toBeVisible();
+    const { event } = await call<{ event: { startsAt: number } }>(admin, 'GET', `/events/${id}`);
+    expect(new Date(event.startsAt).toISOString()).toBe(startsAt);
+  }
+});
+
 test('an event over a running booking: the organizer is asked, the player sees the new end', async ({ as }) => {
   const [admin, player] = [await as('admin'), await as('jatekos')];
   const name = 'Eseményes próba';

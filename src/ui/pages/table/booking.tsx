@@ -5,7 +5,7 @@ import { BOOKING_MINUTES, type BookingMinutes, type GameFormat } from '../../../
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
 import { Button, Card, confirmLink, gearKey, Qr } from '../../components';
-import { fmtLeft, fmtLength, fmtTime } from '../../lib/format';
+import { fmtClock, fmtLeft, fmtLength, fmtTime } from '../../lib/format';
 import { PushOffer } from '../../components/Push';
 import { useMe, useNow } from '../../lib/hooks';
 import { FaultPhoto } from './FaultPhoto';
@@ -100,7 +100,7 @@ export function PendingTicket({ res, busy, onAction }: { res: TableRes; busy: bo
         <div className="ticket-qr">
           <Qr value={confirmLink(p.token)} size={240} />
         </div>
-        <p className="ticket-clock">{new Date(now).toLocaleTimeString(t.locale)}</p>
+        <p className="ticket-clock">{fmtClock(t, now, res.location.tz)}</p>
         <p className="ticket-code">{t('t_pending_code', { code: p.code })}</p>
         <p className="ticket-left">{t('t_pending_expires', { time: fmtLeft(p.expiresAt - now) })}</p>
       </Card>
@@ -127,7 +127,7 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
     off ? t('err_table_off')
     : queue > 0 ? t('t_extend_queue')
     : !fits.length ? t('t_extend_max')
-    : now < mine.extendFrom ? t('t_extend_from', { time: fmtTime(t, mine.extendFrom) })
+    : now < mine.extendFrom ? t('t_extend_from', { time: fmtTime(t, mine.extendFrom, res.location.tz) })
     : null;
   return (
     <>
@@ -138,7 +138,7 @@ export function MyBooking({ res, busy, onAction }: { res: TableRes; busy: boolea
         <p className="ticket-table">{res.table.name}</p>
         {/* In minutes, for a glance; to the second when it is about to end. */}
         <p className={`ticket-time ${soon ? 'warn' : ''}`}>{t('remaining', { time: soon ? fmtLeft(left) : fmtLength(t, Math.ceil(left / 60_000)) })}</p>
-        <p className="ticket-clock small">{new Date(now).toLocaleTimeString(t.locale)}</p>
+        <p className="ticket-clock small">{fmtClock(t, now, res.location.tz)}</p>
         <p className="ticket-ball-state">
           {t(gearKey(mine.ball === 'none' ? 't_show_bar' : mine.ball === 'back' ? 't_ball_back' : soon ? 't_ending_soon' : 't_ball_out', sport))}
         </p>

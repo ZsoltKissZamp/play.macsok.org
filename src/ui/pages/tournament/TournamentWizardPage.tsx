@@ -22,7 +22,7 @@ import { api, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Button, Card, Chip, ErrorBox, Loading, Segmented, SportLabel, Steps, useSports } from '../../components';
 import { PageError } from '../../components/NotFound';
-import { fmtDateTime, fmtDuration, fmtTime } from '../../lib/format';
+import { fmtDateTime, fmtDuration, fmtTime, toDay } from '../../lib/format';
 import { useAction, usePageTitle, usePoll } from '../../lib/hooks';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
 import { SettingsForm, settingsSummary, TablePicker } from '../../tournament';
@@ -190,7 +190,7 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Arr
     [last, rounds, mode, fm, selected, pairs, tableIds, settings, options],
   );
   const late = est && endsLate(est.turns * minutes, ev, serverNow());
-  const clock = (at: number) => (new Date(at).toDateString() === new Date(late || at).toDateString() ? fmtTime(t, at) : fmtDateTime(t, at));
+  const clock = (at: number) => (toDay(at, ev.tz) === toDay(late || at, ev.tz) ? fmtTime(t, at, ev.tz) : fmtDateTime(t, at, ev.tz));
   const waiting = Math.max(0, perRound - tableIds.length);
   const start = () => {
     // Until the tournament's page is drawn the button is still here: a second tap is not a second tournament.
