@@ -1,12 +1,12 @@
 // Requests that arrive at the same moment: whatever their order, the end has to be right. The end
 // is what is looked at, never which request was the first. (The storage's own: tests/storage.)
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { AdminLocationRes, GameRes, PlayEventRes, TableRes } from '../../shared/api';
 import { setup } from './setup';
 
 const T0 = Date.UTC(2026, 11, 7, 17, 0);
 const HOUR = 3600_000;
-/** One hit is luck: every known bug is played this many times, each time with a location and people of its own. */
+/** One hit is luck: each is played this many times, with people of its own. */
 const ROUNDS = 5;
 
 /** `n` requests at once; their answers, in the order they were sent. */
@@ -191,27 +191,53 @@ describe('at the same moment', () => {
     });
 });
 
-/**
- * Wrong today, with the task that puts it right: that fix makes this test fail, and turns it into
- * a plain one. The steps are apart, as `it.fails` would take a mistake in them for the known bug.
- */
-function knownBug<R>(task: string, name: string, play: (s: Setup, boss: Req, i: number) => Promise<R>, right: R) {
-  describe(`${task}, not fixed yet`, () => {
-    const ends: R[] = [];
-    beforeAll(async () => {
-      const s = setup();
-      const boss = await s.player('boss');
-      for (let i = 0; i < ROUNDS; i++) ends.push(await play(s, boss, i));
-    }, 30_000);
-    it.fails(name, () => expect(ends).toEqual(Array(ROUNDS).fill(right)));
-  });
-}
+describe('new locations at the same moment', () => {
+  const ownOf = async (s: Setup, name: string) => {
+    const { id } = (await s.storage.getUserByEmail(`${name}@x.hu`))!;
+    return (await s.storage.listLocations()).filter((d) => d.createdBy === id);
+  };
+  const cellar = { name: 'Pince', tables: 1 };
 
-describe('at the same moment, known to be wrong', () => {
-  knownBug('DATA-010', 'two own locations asked for: one is made', async (s, _boss, i) => {
-    const p = await s.player(`anna${i}`);
-    const { id } = (await s.storage.getUserByEmail(`anna${i}@x.hu`))!;
-    await atOnce(2, (k) => p('POST', '/api/locations', { name: `Pince ${k}`, tables: 1 }));
-    return (await s.storage.listLocations()).filter((d) => d.createdBy === id).length;
-  }, 1);
+  it('two own locations asked for by one user: one is made, and it is theirs to manage', async () => {
+    const s = setup();
+    for (let i = 0; i < ROUNDS; i++) {
+      const p = await s.player(`anna${i}`);
+      const answers = await atOnce(2, () => p<{ error?: string }>('POST', '/api/locations', cellar));
+      expect(answers.map((a) => a.json.error ?? a.status).sort()).toEqual([200, 'err_own_location_limit']);
+      const own = await ownOf(s, `anna${i}`);
+      expect(own).toHaveLength(1);
+      expect((await s.storage.getUserByEmail(`anna${i}@x.hu`))!.managerOf).toEqual([own[0].id]);
+    }
+  });
+
+  it('locations of the same name by several users: each has an address of its own', async () => {
+    const s = setup();
+    const people: Req[] = [];
+    for (let i = 0; i < ROUNDS; i++) people.push(await s.player(`anna${i}`));
+    await atOnce(ROUNDS, (i) => ok(people[i]('POST', '/api/locations', cellar)));
+    const slugs = (await s.storage.listLocations()).map((d) => d.slug);
+    expect(slugs.sort()).toEqual(['pince', 'pince-2', 'pince-3', 'pince-4', 'pince-5']);
+  });
+
+  it('one that could not be made does not stand in the way of the next', async () => {
+    const s = setup();
+    const p = await s.player('anna');
+    const create = s.storage.createLocation;
+    s.storage.createLocation = () => Promise.reject(new Error('the disk is full'));
+    expect((await p('POST', '/api/locations', cellar)).status).toBe(500);
+    s.storage.createLocation = create;
+    expect((await p('POST', '/api/locations', cellar)).status).toBe(200);
+  });
+
+  it('nor does one the server stopped in the middle of, after a minute', async () => {
+    const s = setup();
+    const p = await s.player('anna');
+    const { id } = (await s.storage.getUserByEmail('anna@x.hu'))!;
+    const t = s.tick(0);
+    await s.storage.updateUser(id, (u) => ({ ...u, makingLocationAt: t }));
+    expect((await p('POST', '/api/locations', cellar)).status).toBe(400);
+    s.tick(61_000);
+    expect((await p('POST', '/api/locations', cellar)).status).toBe(200);
+    expect(await s.storage.getUser(id)).not.toHaveProperty('makingLocationAt');
+  });
 });
