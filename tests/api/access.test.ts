@@ -57,8 +57,9 @@ describe('API: who may do what', () => {
   it('a session of another version, with a wrong signature or of nobody is none', async () => {
     const w = await world('player');
     const ask = async (cookie: string) => (await w.app.request('/api/me/games', { headers: { cookie: `play_s=${cookie}` } })).status;
-    expect(await ask(signer.session('player', 1))).toBe(200);
-    for (const c of [signer.session('player', 2), signer.session('nobody', 1), `${signer.session('player', 1)}x`, new Signer('another-secret-another').session('player', 1), 'u.player.1', 'x', ''])
+    const later = T + 60_000;
+    expect(await ask(signer.session('player', 1, later))).toBe(200);
+    for (const c of [signer.session('player', 2, later), signer.session('nobody', 1, later), `${signer.session('player', 1, later)}x`, new Signer('another-secret-another').session('player', 1, later), `u.player.1.${later}`, signer.sign('u', 'player', 1, 'x'), 'x', ''])
       expect(await ask(c)).toBe(401);
   });
 });

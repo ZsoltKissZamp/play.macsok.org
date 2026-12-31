@@ -9,7 +9,7 @@ import * as L from '../../../shared/logic';
 import type { Id, LocationDoc, LogEvent, Role, User } from '../../../shared/types';
 import { rateLimiter, Signer } from '../../auth';
 import { createOutbox, type Mail } from '../../mail';
-import { type AppConfig, COOKIE_DAYS, MIN, SESSION_COOKIE, type Staff } from '../config';
+import { type AppConfig, COOKIE_DAYS, DAY, MIN, SESSION_COOKIE, type Staff } from '../config';
 import { problems } from './problems';
 
 export function base(cfg: AppConfig) {
@@ -77,7 +77,7 @@ export function base(cfg: AppConfig) {
   const log = (e: Omit<LogEvent, 'at'> & { at?: number }) => storage.log({ at: now(), ...e });
 
   async function currentUser(c: Context): Promise<User | null> {
-    const s = signer.readSession(getCookie(c, SESSION_COOKIE));
+    const s = signer.readSession(getCookie(c, SESSION_COOKIE), now());
     if (!s) return null;
     const u = await storage.getUser(s.userId);
     return u && u.sessionVersion === s.version ? u : null;
@@ -93,7 +93,7 @@ export function base(cfg: AppConfig) {
     return u.status === 'banned' ? fail('err_banned', 403) : u;
   }
 
-  const login = (c: Context, u: User) => setCookie(c, SESSION_COOKIE, signer.session(u.id, u.sessionVersion), cookieOpts);
+  const login = (c: Context, u: User) => setCookie(c, SESSION_COOKIE, signer.session(u.id, u.sessionVersion, now() + COOKIE_DAYS * DAY), cookieOpts);
 
   /** A location that is not public exists only for admins and its bar users. */
   const canSee = (u: User | null, doc: LocationDoc) =>

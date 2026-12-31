@@ -4,7 +4,38 @@ import { describe, expect, it } from 'vitest';
 import type { AdminUsersRes, BarRes, MeRes, PlayEventRes, SignupStatsRes, TableRes } from '../../shared/api';
 import { TERMS_VERSION } from '../../shared/account/legal';
 import { INTENT_MINUTES } from '../../shared/types';
+import { Signer } from '../../server/auth';
 import { setup, TERMS } from './setup';
+
+describe('API: how long a login lasts', () => {
+  const DAY = 86400_000;
+  // The jar of the tests' browser never throws a cookie away: like one copied from somebody's browser.
+  it('180 days, on the server too, and using it does not make it longer', async () => {
+    const s = setup();
+    const anna = await s.player('anna');
+    s.tick(100 * DAY);
+    expect((await anna('GET', '/api/me/games')).status).toBe(200);
+    s.tick(79 * DAY);
+    expect((await anna('GET', '/api/me/games')).status).toBe(200);
+    s.tick(DAY);
+    expect((await anna('GET', '/api/me/games')).status).toBe(401);
+    expect((await anna('POST', '/api/auth/login', { email: 'anna@x.hu', password: 'jelszo123' })).status).toBe(200);
+    expect((await anna('GET', '/api/me/games')).status).toBe(200);
+  });
+
+  it('nobody is logged out by the release: a cookie from before it, without an end, is good until browsers drop it', async () => {
+    const s = setup();
+    await s.player('anna');
+    const { id } = (await s.storage.getUserByEmail('anna@x.hu'))!;
+    const cookie = `play_s=${new Signer('test-secret-test-secret').sign('u', id, 1)}`;
+    const ask = async () => (await s.app.request('/api/me/games', { headers: { cookie } })).status;
+    expect(await ask()).toBe(200);
+    s.tick(Date.UTC(2027, 7, 1) - s.tick(0) - 1000);
+    expect(await ask()).toBe(200);
+    s.tick(2000);
+    expect(await ask()).toBe(401);
+  });
+});
 
 describe('API: accounts', () => {
   it('an account has one limit, however its address is written and wherever the tries come from', async () => {

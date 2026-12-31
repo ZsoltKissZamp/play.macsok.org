@@ -22,6 +22,12 @@ export async function checkPassword(pw: string, stored: string): Promise<boolean
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('base64url');
 export const newKey = (bytes = 18) => randomBytes(bytes).toString('base64url');
 
+/**
+ * Until 2026 the session cookies had no end written in them. By this day every browser has dropped its
+ * own (they are kept for COOKIE_DAYS), and what is left is a copy. Goes from the code after it.
+ */
+const ENDLESS_UNTIL = Date.UTC(2027, 7, 1);
+
 export class Signer {
   constructor(private readonly secret: string) {}
 
@@ -47,13 +53,16 @@ export class Signer {
     return payload.split('.');
   }
 
-  // User session cookie: u.<userId>.<sessionVersion>
-  session(userId: Id, version: number) {
-    return this.sign('u', userId, version);
+  // User session cookie: u.<userId>.<sessionVersion>.<expires>. Its end is in it, as a copied cookie
+  // knows nothing of the browser's.
+  session(userId: Id, version: number, expires: number) {
+    return this.sign('u', userId, version, expires);
   }
-  readSession(token: string | undefined): { userId: Id; version: number } | null {
+  readSession(token: string | undefined, now: number): { userId: Id; version: number } | null {
     const p = this.verify(token);
-    return p && p[0] === 'u' && p.length === 3 ? { userId: p[1], version: Number(p[2]) } : null;
+    if (!p || p[0] !== 'u' || p.length < 3 || p.length > 4) return null;
+    const expires = p.length === 3 ? ENDLESS_UNTIL : Number(p[3]);
+    return now < expires ? { userId: p[1], version: Number(p[2]) } : null;
   }
 
   // Email tokens: <kind>.<userId>.<expires>[.<bound>]. A reset token is bound to the current

@@ -39,6 +39,7 @@ export const SESSION_COOKIE = 'play_s';
 
 /** While the user is at Google: the login's state, nonce, PKCE verifier and where to go back. */
 export const GOOGLE_COOKIE = 'play_g';
+/** How long a login lasts, in the browser and on the server (the privacy notice says it too). */
 export const COOKIE_DAYS = 180;
 export const MIN = 60_000;
 export const DAY = 24 * 60 * MIN;
