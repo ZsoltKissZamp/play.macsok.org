@@ -10,6 +10,7 @@ import { TERMS_VERSION } from '../../shared/account/legal';
 import { type Booking, type Participant, type PlayEvent, RULES_VERSION, type User } from '../../shared/types';
 import { aGame, aLocation, anEvent, aUser } from '../helpers/docs';
 import { makeJpeg } from '../helpers/jpeg';
+import { askCron, CRON_KEY } from './setup';
 
 export const ROLES = ['guest', 'player', 'banned', 'bar', 'otherBar', 'manager', 'otherManager', 'admin'] as const;
 export type Who = (typeof ROLES)[number];
@@ -144,7 +145,7 @@ export async function world(who: Who, extra: Partial<AppConfig> = {}) {
     publicUrl: 'https://play.test',
     adminEmails: ['boss@x.hu'],
     secureCookies: false,
-    cronSecret: 'cron-secret-cron-secret',
+    cronSecret: CRON_KEY,
     google: { clientId: 'client', clientSecret: 'secret' },
     now: () => clock,
     ...extra,
@@ -162,7 +163,7 @@ export async function world(who: Who, extra: Partial<AppConfig> = {}) {
 
   const open = cup.matches.filter((m) => m.tableId && m.status === 'pending');
   const myId = cup.participants.find((x) => x.playerIds.includes(me))!.id;
-  return { me, storage, app, as, failing, mails, tick: (ms: number) => (clock += ms), cupId: cup.id, matchId: open[0].id, mine: cup.matches.find((m) => m.sides.some((s) => s.participantIds.includes(myId)))!.id };
+  return { me, storage, app, as, cron: () => askCron(app), failing, mails, tick: (ms: number) => (clock += ms), cupId: cup.id, matchId: open[0].id, mine: cup.matches.find((m) => m.sides.some((s) => s.participantIds.includes(myId)))!.id };
 }
 
 export type World = Awaited<ReturnType<typeof world>>;

@@ -141,11 +141,10 @@ describe('API: pictures', () => {
     expect(reports.find((r) => r.note === 'Kép nélkül')!.imageId).toBeUndefined();
     const status = async (who: typeof anna) => (await who('GET', `/api/img/${img}`)).status;
     expect([await status(bar), await status(boss), await status(anna), await status(bela), await status(s.client())]).toEqual([200, 200, 200, 404, 404]);
-    const cron = () => s.client()('GET', '/api/cron?key=cron-secret-cron-secret');
-    await cron();
+    await s.cron();
     expect(await s.storage.getImage(img)).not.toBeNull();
     s.tick(3 * 365 * 24 * 60 * 60_000);
-    await cron();
+    await s.cron();
     expect(await s.storage.getImage(img)).toBeNull();
   });
 
@@ -248,7 +247,7 @@ describe('API: pictures', () => {
 
     // After the retention period it goes.
     s.tick(731 * 24 * 3600_000);
-    await anon('GET', '/api/cron?key=cron-secret-cron-secret');
+    await s.cron();
     await boss('POST', '/api/auth/login', { email: 'boss@x.hu', password: 'jelszo123' }); // the old login is long over
     expect((await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json).toEqual([]);
   });

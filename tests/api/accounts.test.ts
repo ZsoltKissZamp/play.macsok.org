@@ -364,7 +364,7 @@ describe('API: accounts', () => {
     const before = log.length;
     expect(before).toBeGreaterThan(0);
     s.tick(731 * 86400_000);
-    const cron = await anon<{ purged: number }>('GET', '/api/cron?key=cron-secret-cron-secret');
+    const cron = await s.cron();
     expect(cron.json.purged).toBeGreaterThanOrEqual(before);
     expect((await s.storage.events({ limit: 1000 })).every((e) => e.at > s.tick(0) - 730 * 86400_000)).toBe(true);
   });

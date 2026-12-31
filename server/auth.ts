@@ -20,6 +20,8 @@ export async function checkPassword(pw: string, stored: string): Promise<boolean
 }
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('base64url');
+/** Compares through their hashes, so that the time it takes tells neither the length nor the beginning. */
+export const sameSecret = (a: string, b: string) => timingSafeEqual(Buffer.from(sha256(a)), Buffer.from(sha256(b)));
 export const newKey = (bytes = 18) => randomBytes(bytes).toString('base64url');
 
 /**

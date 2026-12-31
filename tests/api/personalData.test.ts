@@ -111,7 +111,7 @@ describe('API: personal data', () => {
       expect((await w.as('player', 'GET', '/api/me/games')).status).toBe(401);
       expect((await w.as('guest', 'POST', '/api/auth/login', { email: 'player@x.hu', password: PASSWORD })).error).toBe('err_bad_login');
 
-      expect((await w.as('guest', 'GET', '/api/cron?key=cron-secret-cron-secret')).status).toBe(200);
+      expect((await w.cron()).status).toBe(200);
       const left = await everything(w);
       for (const x of TRACES) expect([step, x, left.includes(x)]).toEqual([step, x, false]);
       expect(await w.storage.getUser('player')).toBeNull();
@@ -126,7 +126,7 @@ describe('API: personal data', () => {
     const { start } = stopAt(w, 1);
     expect((await w.as('player', 'DELETE', '/api/me', { password: PASSWORD })).status).toBe(500);
     start();
-    await w.as('guest', 'GET', '/api/cron?key=cron-secret-cron-secret');
+    await w.cron();
     expect((await w.storage.getUser('player'))!.name).toBe('Új Név');
     expect(before).toContain('Új Név');
     expect((await w.as('player', 'DELETE', '/api/me', { password: PASSWORD })).status).toBe(200);

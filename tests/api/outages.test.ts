@@ -36,12 +36,11 @@ describe('the mail server is away', () => {
   it('the hourly round goes on, and does not remind again', async () => {
     const w = await world('guest');
     w.failing.mail = true;
-    const cron = async () => JSON.parse((await w.as('guest', 'GET', '/api/cron?key=cron-secret-cron-secret')).text);
-    const first = await cron();
+    const first = (await w.cron()).json;
     expect(first).toMatchObject({ ok: true });
     expect(first.reminded).toBeGreaterThan(0);
     w.failing.mail = false;
-    expect((await cron()).reminded).toBe(0);
+    expect((await w.cron()).json.reminded).toBe(0);
   });
 });
 
@@ -181,9 +180,8 @@ describe('publishing an event stops half way', () => {
     const w = await world('manager');
     await w.storage.updatePlayEvent('draft', (ev) => void Object.assign(ev, { tableIds: ['mine'], startsAt: T + 24 * HOUR }));
     const holds = async () => (await w.storage.getLocation('l1'))!.eventHolds?.filter((h) => h.tableIds.includes('mine')).map((h) => h.eventId) ?? [];
-    const cron = () => w.as('guest', 'GET', '/api/cron?key=cron-secret-cron-secret');
     const publish = () => w.as('manager', 'PATCH', '/api/events/draft', { status: 'published' });
-    return { w, holds, cron, publish };
+    return { w, holds, publish };
   }
 
   it('the event is not written: its tables are given back at once', async () => {
@@ -198,7 +196,7 @@ describe('publishing an event stops half way', () => {
   });
 
   it('the server stops before that: the hourly round frees the tables, and writes it down', async () => {
-    const { w, holds, cron, publish } = await draft();
+    const { w, holds, publish } = await draft();
     const { updatePlayEvent, getPlayEvent } = w.storage;
     let gone = false;
     w.storage.updatePlayEvent = () => ((gone = true), Promise.reject(new Error('stopped')));
@@ -206,24 +204,24 @@ describe('publishing an event stops half way', () => {
     expect((await publish()).status).toBe(500);
     expect(await holds()).toEqual(['draft']);
     Object.assign(w.storage, { updatePlayEvent, getPlayEvent });
-    await cron();
+    await w.cron();
     expect(await holds()).toEqual([]);
     const written = async () => (await w.storage.events({ kinds: ['event_change'] })).filter((e) => e.by === 'system').map((e) => e.data);
     expect(await written()).toContainEqual({ eventId: 'draft', name: 'draft', change: 'holds' });
     const before = (await written()).length;
-    await cron();
+    await w.cron();
     expect(await written()).toHaveLength(before);
   });
 
   it('a published event without its tables gets them back; not one that another event has', async () => {
-    const { w, holds, cron, publish } = await draft();
+    const { w, holds, publish } = await draft();
     await publish();
     await w.storage.updateLocation('l1', (d) => void (d.eventHolds = []));
-    await cron();
+    await w.cron();
     expect(await holds()).toEqual(['draft']);
     await w.storage.updateLocation('l1', (d) => void (d.eventHolds = d.eventHolds!.map((h) => ({ ...h, eventId: 'joined' }))));
     await w.storage.updatePlayEvent('joined', (ev) => void Object.assign(ev, { name: 'Másik', tableIds: ['mine'] }));
-    await cron();
+    await w.cron();
     expect(await holds()).toEqual(['joined']);
     expect(said()).toContain('err_event_table_taken');
   });

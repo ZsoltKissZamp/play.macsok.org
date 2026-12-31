@@ -103,7 +103,7 @@ describe('API: games', () => {
 
     // After 30 days the local nickname goes; a deleted account's name goes from the games.
     s.tick(31 * 24 * 60 * 60_000);
-    await s.client()('GET', '/api/cron?key=cron-secret-cron-secret');
+    await s.cron();
     const games = await s.storage.listGames({ userId: 'x' }).then(() => s.storage.listGames({}));
     expect(games.flatMap((x) => [...x.sides[0], ...x.sides[1]]).filter((p) => p.local).map((p) => p.name)).toEqual(['', '']);
     await bela('DELETE', '/api/me', { password: 'jelszo123' });
@@ -185,7 +185,7 @@ describe('API: games', () => {
     expect((await anna<GameRes>('GET', game2)).json.resumable).toBeUndefined();
     // The location can be deleted: it is no event ahead. The nickname goes after 30 days.
     s.tick(31 * 86400_000);
-    await s.client()('GET', '/api/cron?key=cron-secret-cron-secret');
+    await s.cron();
     const kept = (await s.storage.getPlayEvent(eventId))!;
     expect(JSON.stringify(kept)).not.toContain('Feri');
   });
