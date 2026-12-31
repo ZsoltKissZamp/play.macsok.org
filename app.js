@@ -1640,7 +1640,7 @@ var require_parser_cache = __commonJS({
       return Boolean(nestTables);
     }
     function optionBits(type, options, config, nestTables, dateStrings) {
-      return (type === "binary" ? 1 : 0) | (options.rowsAsArray ? 2 : 0) | (options.supportBigNumbers || config.supportBigNumbers ? 4 : 0) | (options.bigNumberStrings || config.bigNumberStrings ? 8 : 0) | typeCastKind(options.typeCast) << 4 | (options.decimalNumbers ? 64 : 0) | (options.jsonStrings ? 128 : 0) | (nestTables === true ? 256 : 0) | (typeof nestTables === "string" ? 512 : 0) | (dateStrings === true ? 1024 : 0) | (Array.isArray(dateStrings) ? 2048 : 0);
+      return (type === "binary" ? 1 : 0) | (options.rowsAsArray ? 2 : 0) | (options.supportBigNumbers ?? config.supportBigNumbers ? 4 : 0) | (options.bigNumberStrings ?? config.bigNumberStrings ? 8 : 0) | typeCastKind(options.typeCast) << 4 | (options.decimalNumbers ? 64 : 0) | (options.jsonStrings ? 128 : 0) | (nestTables === true ? 256 : 0) | (typeof nestTables === "string" ? 512 : 0) | (dateStrings === true ? 1024 : 0) | (Array.isArray(dateStrings) ? 2048 : 0);
     }
     function mixNumber(hash, value) {
       return Math.imul(hash ^ (value | 0), 2654435761) | 0;
@@ -1657,7 +1657,7 @@ var require_parser_cache = __commonJS({
     }
     function hashKey(type, fields, options, config) {
       const nestTables = nestTablesKey(options.nestTables);
-      const dateStrings = dateStringsKey(options.dateStrings || config.dateStrings);
+      const dateStrings = dateStringsKey(options.dateStrings ?? config.dateStrings);
       const includeTable = nestTables !== false;
       let hash = mixNumber(
         2166136261,
@@ -1709,7 +1709,7 @@ var require_parser_cache = __commonJS({
         this.parser = parser;
         this.nestTables = nestTablesKey(options.nestTables);
         this.dateStrings = dateStringsKey(
-          options.dateStrings || config.dateStrings
+          options.dateStrings ?? config.dateStrings
         );
         this.optionBits = optionBits(
           type,
@@ -1745,7 +1745,7 @@ var require_parser_cache = __commonJS({
       matches(type, fields, options, config) {
         const nestTables = nestTablesKey(options.nestTables);
         const dateStrings = dateStringsKey(
-          options.dateStrings || config.dateStrings
+          options.dateStrings ?? config.dateStrings
         );
         if (this.optionBits !== optionBits(type, options, config, nestTables, dateStrings) || this.nestTables !== nestTables || this.timezone !== String(options.timezone || config.timezone) || this.names.length !== fields.length) {
           return false;
@@ -11213,7 +11213,7 @@ var require_local_date = __commonJS({
       }
       return !helpers.typeMatch(
         type,
-        options.dateStrings || config.dateStrings,
+        options.dateStrings ?? config.dateStrings,
         Types
       );
     }
@@ -11240,6 +11240,13 @@ var require_packet = __commonJS({
     var { localDate } = require_local_date();
     var Types = require_types();
     var ZERO_DATE = "0000-00-00";
+    var TRUNCATED_GEOMETRY = /* @__PURE__ */ Symbol("truncated geometry");
+    var OpenGeometryCollection = class {
+      constructor(size) {
+        this.items = [];
+        this.missing = size;
+      }
+    };
     function lengthCodedNumberSize(firstByte) {
       if (firstByte < 252) {
         return 1;
@@ -11341,10 +11348,17 @@ var require_packet = __commonJS({
       haveMoreData() {
         return this.end > this.offset;
       }
-      ensureReadable(len) {
-        if (len > this.end - this.offset) {
+      ensureReadable(len, end = this.end) {
+        if (len > end - this.offset) {
           throw packetOverrunError(
-            `a ${len}-byte value does not fit in the ${Math.max(this.end - this.offset, 0)} bytes left`
+            `a ${len}-byte value does not fit in the ${Math.max(end - this.offset, 0)} bytes left`
+          );
+        }
+      }
+      ensureFieldEnd(fieldEnd, field) {
+        if (this.offset !== fieldEnd) {
+          throw packetOverrunError(
+            `a ${field} was read up to byte ${this.offset - this.start} instead of its declared end at byte ${fieldEnd - this.start}`
           );
         }
       }
@@ -11781,7 +11795,7 @@ var require_packet = __commonJS({
           let x, y, i, j, numPoints, numRings, num, line;
           let result = null;
           if (offset + 5 > bufferLength) {
-            return null;
+            return TRUNCATED_GEOMETRY;
           }
           const byteOrder = buffer.readUInt8(offset);
           offset += 1;
@@ -11864,15 +11878,38 @@ var require_packet = __commonJS({
               if (num > (bufferLength - offset) / 9) {
                 return null;
               }
-              result = [];
-              for (i = num; i > 0; i--) {
-                result.push(parseGeometry());
-              }
+              result = new OpenGeometryCollection(num);
               break;
           }
           return result;
         }
-        return parseGeometry();
+        const openCollections = [];
+        for (; ; ) {
+          let geometry = parseGeometry();
+          if (geometry === TRUNCATED_GEOMETRY) {
+            return null;
+          }
+          if (geometry instanceof OpenGeometryCollection) {
+            if (geometry.missing > 0) {
+              openCollections.push(geometry);
+              continue;
+            }
+            geometry = geometry.items;
+          }
+          while (openCollections.length > 0) {
+            const parent = openCollections[openCollections.length - 1];
+            parent.items.push(geometry);
+            parent.missing--;
+            if (parent.missing > 0) {
+              break;
+            }
+            openCollections.pop();
+            geometry = parent.items;
+          }
+          if (openCollections.length === 0) {
+            return geometry;
+          }
+        }
       }
       parseVector() {
         const bufLen = this.readLengthCodedNumber();
@@ -14585,7 +14622,7 @@ var require_sql_charset = __commonJS({
     "use strict";
     var StringParser = require_string();
     var SUBSTITUTE = "?";
-    var NON_ASCII = /[\u0080-￿]/;
+    var NON_ASCII2 = /[\u0080-￿]/;
     var UNKNOWN = 0;
     var SAFE = 1;
     var UNSAFE = 2;
@@ -14711,7 +14748,7 @@ var require_sql_charset = __commonJS({
       if (check === null) {
         return sql;
       }
-      const firstNonAscii = sql.search(NON_ASCII);
+      const firstNonAscii = sql.search(NON_ASCII2);
       if (firstNonAscii === -1) {
         return sql;
       }
@@ -15479,6 +15516,7 @@ var require_resultset_header = __commonJS({
           this.info = packet.readLengthCodedString(encoding);
           if (this.serverStatus & ServerSatusFlags.SERVER_SESSION_STATE_CHANGED) {
             let len = packet.offset < packet.end ? packet.readLengthCodedNumber() : 0;
+            packet.ensureReadable(len);
             const end = packet.offset + len;
             let type, key2, stateEnd;
             if (len > 0) {
@@ -15492,6 +15530,7 @@ var require_resultset_header = __commonJS({
             while (packet.offset < end) {
               type = packet.readInt8();
               len = packet.readLengthCodedNumber();
+              packet.ensureReadable(len, end);
               stateEnd = packet.offset + len;
               if (type === sessionInfoTypes.SYSTEM_VARIABLES) {
                 key2 = packet.readLengthCodedString(encoding);
@@ -15515,12 +15554,13 @@ var require_resultset_header = __commonJS({
               } else if (type === sessionInfoTypes.STATE_CHANGE) {
                 stateChanges.trackStateChange = packet.readString(len, encoding);
               } else if (type === sessionInfoTypes.STATE_GTIDS) {
-                const _unknownString = packet.readLengthCodedString(encoding);
+                const _encodingSpecification = packet.readInt8();
                 const gtid = packet.readLengthCodedString(encoding);
                 stateChanges.gtids = gtid.split(",");
               } else {
+                packet.offset = stateEnd;
               }
-              packet.offset = stateEnd;
+              packet.ensureFieldEnd(stateEnd, "session state entry");
             }
           }
         } else {
@@ -15837,7 +15877,7 @@ var require_package = __commonJS({
   "node_modules/mysql2/package.json"(exports2, module2) {
     module2.exports = {
       name: "mysql2",
-      version: "3.26.6",
+      version: "3.27.0",
       description: "fast mysql driver. Implements core protocol, prepared statements, ssl and compression in native JS",
       main: "index.js",
       typings: "typings/mysql/index",
@@ -16171,6 +16211,7 @@ var require_connection_config = __commonJS({
       password2: 1,
       password3: 1,
       passwordSha1: 1,
+      pipelining: 1,
       pool: 1,
       port: 1,
       queryFormat: 1,
@@ -16300,6 +16341,10 @@ var require_connection_config = __commonJS({
           ...defaultConnectAttributes,
           ...options.connectAttributes || {}
         };
+        this.pipelining = _ConnectionConfig.pipeliningDepth(
+          options,
+          this.clientFlags
+        );
         const { maxPreparedStatements = 16e3 } = options;
         if (!Number.isInteger(maxPreparedStatements) || maxPreparedStatements < 1) {
           throw new TypeError("maxPreparedStatements must be a positive integer");
@@ -16368,6 +16413,7 @@ var require_connection_config = __commonJS({
           authSwitchHandler: config.authSwitchHandler,
           clientFlags: config.clientFlags,
           connectAttributes: config.connectAttributes,
+          pipelining: config.pipelining,
           maxPreparedStatements: config.maxPreparedStatements,
           maxAllowedPacket: config.maxAllowedPacket,
           jsonStrings: config.jsonStrings,
@@ -16408,6 +16454,28 @@ var require_connection_config = __commonJS({
         }
         return flags;
       }
+      // A LOAD DATA LOCAL request would make the server read the pipelined
+      // commands behind it as file contents, so pipelining never negotiates
+      // LOCAL_FILES.
+      static requestedPipelining(options) {
+        const requested = options ? options.pipelining : void 0;
+        if (requested === void 0 || requested === null || requested === false) {
+          return 0;
+        }
+        const depth = requested === true ? 32 : typeof requested === "string" && /^\d+$/.test(requested) ? Number(requested) : requested;
+        if (!Number.isInteger(depth) || depth < 0) {
+          throw new TypeError(
+            "pipelining must be a boolean or a non-negative integer"
+          );
+        }
+        return depth < 2 ? 0 : depth;
+      }
+      static pipeliningDepth(options, clientFlags) {
+        if (clientFlags & ClientConstants.LOCAL_FILES) {
+          return 0;
+        }
+        return _ConnectionConfig.requestedPipelining(options);
+      }
       static getDefaultFlags(options) {
         const defaultFlags = [
           "LONG_PASSWORD",
@@ -16415,7 +16483,7 @@ var require_connection_config = __commonJS({
           "LONG_FLAG",
           "CONNECT_WITH_DB",
           "ODBC",
-          "LOCAL_FILES",
+          ..._ConnectionConfig.requestedPipelining(options) ? [] : ["LOCAL_FILES"],
           "IGNORE_SPACE",
           "PROTOCOL_41",
           "IGNORE_SIGPIPE",
@@ -16882,7 +16950,9 @@ var require_compressed_protocol = __commonJS({
       }
     };
     function receiveCompressedSequenceId(connection, sequenceId, numPackets) {
-      if (connection._command && sequenceId !== connection.compressedSequenceId) {
+      if (connection._adoptServerSequenceId) {
+        connection.compressedSequenceId = sequenceId;
+      } else if (connection._command && sequenceId !== connection.compressedSequenceId) {
         connection._warnPacketsOutOfOrder(
           connection.compressedSequenceId,
           sequenceId
@@ -17792,13 +17862,13 @@ var require_text_parser = __commonJS({
       const type = field.columnType;
       const charset = field.characterSet;
       const supportBigNumbers = Boolean(
-        options.supportBigNumbers || config.supportBigNumbers
+        options.supportBigNumbers ?? config.supportBigNumbers
       );
       const bigNumberStrings = Boolean(
-        options.bigNumberStrings || config.bigNumberStrings
+        options.bigNumberStrings ?? config.bigNumberStrings
       );
       const timezone = options.timezone || config.timezone;
-      const dateStrings = options.dateStrings || config.dateStrings;
+      const dateStrings = options.dateStrings ?? config.dateStrings;
       if (field.extendedFormat === "json") {
         const jsonEncoding = charset === Charsets.BINARY ? '"utf8"' : encodingExpr;
         return options.jsonStrings ? `packet.readLengthCodedString(${jsonEncoding})` : `packet.parseJson(${jsonEncoding}, ${supportBigNumbers})`;
@@ -17980,13 +18050,13 @@ var require_static_text_parser = __commonJS({
       options
     }) {
       const supportBigNumbers = Boolean(
-        options.supportBigNumbers || config.supportBigNumbers
+        options.supportBigNumbers ?? config.supportBigNumbers
       );
       const bigNumberStrings = Boolean(
-        options.bigNumberStrings || config.bigNumberStrings
+        options.bigNumberStrings ?? config.bigNumberStrings
       );
       const timezone = options.timezone || config.timezone;
-      const dateStrings = options.dateStrings || config.dateStrings;
+      const dateStrings = options.dateStrings ?? config.dateStrings;
       if (field.extendedFormat === "json") {
         const jsonEncoding = charset === Charsets.BINARY ? "utf8" : encoding;
         return options.jsonStrings ? packet.readLengthCodedString(jsonEncoding) : packet.parseJson(jsonEncoding, supportBigNumbers);
@@ -18125,6 +18195,7 @@ var require_query2 = __commonJS({
     var getTextParser = require_text_parser();
     var staticParser = require_static_text_parser();
     var ServerStatus = require_server_status();
+    var ClientConstants = require_client();
     var ConnectionConfig = require_connection_config();
     var { mayChangeClientCharset } = require_client_charset();
     var createEmptyPacket = () => new Packets.Packet(0, Buffer.allocUnsafe(4), 0, 4);
@@ -18161,6 +18232,7 @@ var require_query2 = __commonJS({
         this._formattedSql = null;
         this._formatSqlMode = null;
         this._sqlForOtherMode = null;
+        this._pipelinable = void 0;
         this._sqlForOtherModeError = null;
         this._traceContext = null;
       }
@@ -18188,18 +18260,23 @@ var require_query2 = __commonJS({
           connection.config,
           this._queryOptions
         );
+        const clientFlags = connection.config.clientFlags & (connection.serverCapabilityFlags || 0);
+        let packet;
+        try {
+          packet = new Packets.Query(
+            this.sql,
+            connection.config.charsetNumber,
+            this._queryOptions.attributes,
+            clientFlags
+          ).toPacket(1);
+        } catch (error2) {
+          return this._failUnsent(error2);
+        }
         this._setTimeout();
         if (this._mayChangeClientCharset) {
           connection._clientCharsetUnknown = true;
         }
-        const clientFlags = connection.config.clientFlags & (connection.serverCapabilityFlags || 0);
-        const cmdPacket = new Packets.Query(
-          this.sql,
-          connection.config.charsetNumber,
-          this._queryOptions.attributes,
-          clientFlags
-        );
-        connection.writePacket(cmdPacket.toPacket(1));
+        connection.writePacket(packet);
         return _Query.prototype.resultsetHeader;
       }
       _isFormattedForAnotherSqlMode(connection) {
@@ -18292,6 +18369,13 @@ var require_query2 = __commonJS({
           return this.doneInsert(rs);
         }
         if (this._fieldCount === null) {
+          if (!(connection.config.clientFlags & ClientConstants.LOCAL_FILES)) {
+            const err = new Error(
+              `The server requested the local file ${rs.infileName}, but LOCAL_FILES was not negotiated`
+            );
+            err.code = "PROTOCOL_UNREQUESTED_LOCAL_INFILE";
+            throw err;
+          }
           return this._streamLocalInfile(connection, rs.infileName);
         }
         this._receivedFieldsCount = 0;
@@ -18590,13 +18674,13 @@ var require_binary_parser = __commonJS({
     }
     function readCodeFor(field, config, options, fieldNum) {
       const supportBigNumbers = Boolean(
-        options.supportBigNumbers || config.supportBigNumbers
+        options.supportBigNumbers ?? config.supportBigNumbers
       );
       const bigNumberStrings = Boolean(
-        options.bigNumberStrings || config.bigNumberStrings
+        options.bigNumberStrings ?? config.bigNumberStrings
       );
       const timezone = options.timezone || config.timezone;
-      const dateStrings = options.dateStrings || config.dateStrings;
+      const dateStrings = options.dateStrings ?? config.dateStrings;
       const unsigned = field.flags & FieldFlags.UNSIGNED;
       if (field.extendedFormat === "json") {
         const jsonEncoding = field.characterSet === Charsets.BINARY ? '"utf8"' : `fields[${fieldNum}].encoding`;
@@ -18840,13 +18924,13 @@ var require_static_binary_parser = __commonJS({
       }
       function readCode(field, config2, options, fieldNum, packet) {
         const supportBigNumbers = Boolean(
-          options.supportBigNumbers || config2.supportBigNumbers
+          options.supportBigNumbers ?? config2.supportBigNumbers
         );
         const bigNumberStrings = Boolean(
-          options.bigNumberStrings || config2.bigNumberStrings
+          options.bigNumberStrings ?? config2.bigNumberStrings
         );
         const timezone = options.timezone || config2.timezone;
-        const dateStrings = options.dateStrings || config2.dateStrings;
+        const dateStrings = options.dateStrings ?? config2.dateStrings;
         const unsigned = field.flags & FieldFlags.UNSIGNED;
         if (field.extendedFormat === "json") {
           const jsonEncoding = field.characterSet === Charsets.BINARY ? "utf8" : field.encoding;
@@ -19291,6 +19375,14 @@ var require_prepare = __commonJS({
         return this.prepareDone(connection);
       }
       prepareDone(connection) {
+        const prepared = connection._statements.get(this.key);
+        if (prepared) {
+          connection.addCommand(new CloseStatement(this.id));
+          if (this.onResult) {
+            this.onResult(null, prepared);
+          }
+          return null;
+        }
         const statement = new PreparedStatementInfo(
           this.query,
           this.id,
@@ -19615,10 +19707,12 @@ var require_change_user2 = __commonJS({
           password: this.password,
           passwordSha1: this.passwordSha1,
           authPluginData1: connection._handshakePacket.authPluginData1,
-          authPluginData2: connection._handshakePacket.authPluginData2
+          authPluginData2: connection._handshakePacket.authPluginData2,
+          connectAttributes: connection.config.connectAttributes
         });
         this.currentConfig.user = this.user;
         this.currentConfig.password = this.password;
+        this.currentConfig.passwordSha1 = this.passwordSha1;
         this.currentConfig.database = this.database;
         this.currentConfig.charsetNumber = this.charsetNumber;
         connection.clientEncoding = CharsetToEncoding[this.charsetNumber];
@@ -19866,6 +19960,30 @@ var require_statement_cache = __commonJS({
   }
 });
 
+// node_modules/mysql2/lib/pipelining.js
+var require_pipelining = __commonJS({
+  "node_modules/mysql2/lib/pipelining.js"(exports2, module2) {
+    "use strict";
+    var ServerStatus = require_server_status();
+    var SESSION_NEUTRAL_STATEMENT = /^\s*(?:SELECT|INSERT|UPDATE|DELETE|REPLACE|WITH|VALUES|TABLE|SHOW|DESCRIBE|DESC|EXPLAIN)\b/i;
+    var NON_ASCII2 = /[\u0080-\uffff]/;
+    function isSessionNeutral(sql, multipleStatements) {
+      return typeof sql === "string" && SESSION_NEUTRAL_STATEMENT.test(sql) && !(multipleStatements && sql.includes(";"));
+    }
+    function isCharsetIndependent(sql) {
+      return typeof sql === "string" && !NON_ASCII2.test(sql);
+    }
+    function isTransactionOpen(serverStatus) {
+      return Boolean(serverStatus & ServerStatus.SERVER_STATUS_IN_TRANS) || !(serverStatus & ServerStatus.SERVER_STATUS_AUTOCOMMIT);
+    }
+    module2.exports = {
+      isSessionNeutral,
+      isCharsetIndependent,
+      isTransactionOpen
+    };
+  }
+});
+
 // node_modules/mysql2/lib/tracing.js
 var require_tracing = __commonJS({
   "node_modules/mysql2/lib/tracing.js"(exports2, module2) {
@@ -19949,6 +20067,7 @@ var require_connection = __commonJS({
     var createStatementCache = require_statement_cache();
     var CharsetToEncoding = require_charset_encodings();
     var ServerStatus = require_server_status();
+    var Pipelining = require_pipelining();
     var { NO_BACKSLASH_ESCAPES, BACKSLASH_ESCAPES } = require_sql_mode();
     var {
       traceCallback,
@@ -19993,6 +20112,11 @@ var require_connection = __commonJS({
         }
         this._internalId = _connectionId++;
         this._commands = new Queue();
+        this._pipelinedCount = 0;
+        this._fillingPipeline = false;
+        this._pipelineRefillRequested = false;
+        this._pipelineFillScheduled = false;
+        this._adoptServerSequenceId = false;
         this._command = null;
         this._paused = false;
         this._paused_packets = new Queue();
@@ -20171,6 +20295,7 @@ var require_connection = __commonJS({
         } else if (!(this._command && this._command.constructor === Commands.ClientHandshake && this._commands.length > 0)) {
           bubbleErrorToConnection = true;
         }
+        this._pipelinedCount = 0;
         while (command = this._commands.shift()) {
           if (command.onResult) {
             command.onResult(err);
@@ -20409,6 +20534,10 @@ var require_connection = __commonJS({
           return;
         }
         if (packet) {
+          if (this._adoptServerSequenceId) {
+            this._adoptServerSequenceId = false;
+            this.sequenceId = packet.sequenceId;
+          }
           this._verifySequenceId(packet);
           this._bumpSequenceId(packet.numPackets);
         }
@@ -20416,14 +20545,38 @@ var require_connection = __commonJS({
           if (this._fatalError) {
             return;
           }
-          const done = this._command.execute(packet, this);
-          if (done) {
+          let done = this._command.execute(packet, this);
+          if (!done) {
+            return;
+          }
+          while (done) {
             this._command = this._nextCommand(this._command);
-            if (this._command) {
-              this.sequenceId = 0;
-              this.compressedSequenceId = 0;
-              this.handlePacket();
+            if (!this._command) {
+              return;
             }
+            if (this._command._pipelinedSequenceId !== void 0) {
+              this._pipelinedCount--;
+              this.sequenceId = this._command._pipelinedSequenceId;
+              this._adoptServerSequenceId = true;
+              if (this._command._pipelinedTimeout) {
+                this._command._pipelinedTimeout = false;
+                this._command._setTimeout();
+              }
+              break;
+            }
+            this.sequenceId = 0;
+            this.compressedSequenceId = 0;
+            if (this._paused) {
+              this._paused_packets.push(void 0);
+              return;
+            }
+            if (this._fatalError) {
+              return;
+            }
+            done = this._command.execute(void 0, this);
+          }
+          if (this.config.pipelining) {
+            this._fillPipeline();
           }
         } catch (err) {
           this._handleFatalError(err);
@@ -20440,6 +20593,9 @@ var require_connection = __commonJS({
           );
           err.code = "CLIENT_CHARSET_UNKNOWN";
           throw err;
+        }
+        if (this._pipelinedCount > 0) {
+          return this._commands.shift();
         }
         return this._readClientCharsetCommand();
       }
@@ -20473,8 +20629,123 @@ var require_connection = __commonJS({
           this.handlePacket();
         } else {
           this._commands.push(cmd);
+          if (this.config.pipelining) {
+            this._fillPipelineAfterCaller();
+          }
         }
         return cmd;
+      }
+      _fillPipelineAfterCaller() {
+        if (this._pipelineFillScheduled) {
+          return;
+        }
+        this._pipelineFillScheduled = true;
+        process.nextTick(() => {
+          this._pipelineFillScheduled = false;
+          this._fillPipeline();
+        });
+      }
+      _isSessionNeutral(cmd) {
+        if (cmd instanceof Commands.Query) {
+          return Pipelining.isSessionNeutral(
+            cmd.sql,
+            this.config.multipleStatements
+          );
+        }
+        if (cmd instanceof Commands.Execute) {
+          return Pipelining.isSessionNeutral(
+            cmd.statement.query,
+            this.config.multipleStatements
+          );
+        }
+        return cmd instanceof Commands.Prepare;
+      }
+      _canPipeline(cmd) {
+        if (cmd instanceof Commands.Execute) {
+          return Boolean(cmd.statement) && this._isSessionNeutral(cmd);
+        }
+        if (cmd instanceof Commands.Query) {
+          if (cmd._pipelinable === void 0) {
+            cmd._pipelinable = this._isFormattedForEverySqlMode(cmd) && Pipelining.isCharsetIndependent(cmd.sql) && this._isSessionNeutral(cmd);
+          }
+          return cmd._pipelinable;
+        }
+        return cmd instanceof Commands.Prepare && Pipelining.isCharsetIndependent(cmd.query);
+      }
+      _isFormattedForEverySqlMode(query) {
+        if (typeof this.config.queryFormat === "function") {
+          return false;
+        }
+        if (this.config.noBackslashEscapes) {
+          return true;
+        }
+        return query._formattedSql !== null && query._sqlForOtherMode === query._formattedSql;
+      }
+      _acceptsPipelinedCommands() {
+        const head = this._command;
+        return Boolean(head) && this.authorized && !this._closing && !this._fatalError && !this._paused && !Pipelining.isTransactionOpen(this.serverStatus) && (head instanceof Commands.Query || head instanceof Commands.Execute || head instanceof Commands.Prepare) && this._isSessionNeutral(head);
+      }
+      _fillPipeline() {
+        if (this._fillingPipeline) {
+          this._pipelineRefillRequested = true;
+          return;
+        }
+        this._fillingPipeline = true;
+        try {
+          do {
+            this._pipelineRefillRequested = false;
+            this._writePipelinedCommands();
+          } while (this._pipelineRefillRequested);
+        } finally {
+          this._fillingPipeline = false;
+        }
+      }
+      _writePipelinedCommands() {
+        if (!this._acceptsPipelinedCommands()) {
+          return;
+        }
+        while (this._pipelinedCount < this._commands.length && this._pipelinedCount + 1 < this.config.pipelining && !this._closing && !this._fatalError && !this._paused) {
+          const cmd = this._commands.get(this._pipelinedCount);
+          if (!this._canPipeline(cmd)) {
+            return;
+          }
+          this._corkForTick();
+          const headSequenceId = this.sequenceId;
+          const headCompressedSequenceId = this.compressedSequenceId;
+          let done;
+          try {
+            done = cmd.execute(null, this);
+          } catch (err) {
+            this._handleFatalError(err);
+            this.stream.destroy();
+            return;
+          }
+          const sentSequenceId = this.sequenceId;
+          this.sequenceId = headSequenceId;
+          this.compressedSequenceId = headCompressedSequenceId;
+          if (done) {
+            this._commands.removeOne(this._pipelinedCount);
+            continue;
+          }
+          cmd._pipelinedSequenceId = sentSequenceId;
+          if (cmd.queryTimeout) {
+            clearTimeout(cmd.queryTimeout);
+            cmd.queryTimeout = null;
+            cmd._pipelinedTimeout = true;
+          }
+          this._pipelinedCount++;
+        }
+      }
+      _corkForTick() {
+        if (this._pipelineCorked || typeof this.stream.cork !== "function") {
+          return;
+        }
+        this._pipelineCorked = true;
+        this.stream.cork();
+        process.nextTick(() => {
+          this._pipelineCorked = false;
+          this.stream.uncork();
+        });
       }
       format(sql, values, namedPlaceholders) {
         if (typeof this.config.queryFormat === "function") {
@@ -20750,17 +21021,15 @@ var require_connection = __commonJS({
         }
         const charsetNumber = options.charset ? ConnectionConfig.getCharsetNumber(options.charset) : this.config.charsetNumber;
         ConnectionConfig.assertSupportedCharset(charsetNumber);
+        const password = options.password ?? options.password1;
         return this.addCommand(
           new Commands.ChangeUser(
             {
               user: options.user || this.config.user,
-              // for the purpose of multi-factor authentication, or not, the main
-              // password (used for the 1st authentication factor) can also be
-              // provided via the "password1" option
-              password: options.password || options.password1 || this.config.password || this.config.password1,
-              password2: options.password2 || this.config.password2,
-              password3: options.password3 || this.config.password3,
-              passwordSha1: options.passwordSha1 || this.config.passwordSha1,
+              password: password ?? this.config.password ?? this.config.password1,
+              password2: options.password2 ?? this.config.password2,
+              password3: options.password3 ?? this.config.password3,
+              passwordSha1: password === void 0 || password === null ? options.passwordSha1 ?? this.config.passwordSha1 : options.passwordSha1,
               database: options.database || this.config.database,
               timeout: options.timeout,
               charsetNumber,
@@ -20926,7 +21195,7 @@ var require_connection = __commonJS({
         this.addCommand = this._addCommandClosedState;
         return quitCmd;
       }
-      static createQuery(sql, values, cb, config) {
+      static createQuery(sql, values, cb, config = {}) {
         let options = {
           rowsAsArray: config.rowsAsArray,
           infileStreamFactory: config.infileStreamFactory
@@ -21470,12 +21739,18 @@ var require_pool = __commonJS({
             });
           }
           if (!this.config.waitForConnections) {
-            return process2.nextTick(
-              () => cb2(new Error("No connections available."))
-            );
+            return process2.nextTick(() => {
+              const err = new Error("No connections available.");
+              err.code = "POOL_CONNLIMIT";
+              cb2(err);
+            });
           }
           if (this.config.queueLimit && this._connectionQueue.length >= this.config.queueLimit) {
-            return cb2(new Error("Queue limit reached."));
+            return process2.nextTick(() => {
+              const err = new Error("Queue limit reached.");
+              err.code = "POOL_ENQUEUELIMIT";
+              cb2(err);
+            });
           }
           this.emit("enqueue");
           return this._connectionQueue.push(cb2);
@@ -21543,15 +21818,20 @@ var require_pool = __commonJS({
         }
       }
       end(cb) {
+        if (this._closed) {
+          if (typeof cb !== "function") {
+            return;
+          }
+          if (this._endCallbacks) {
+            this._endCallbacks.push(cb);
+          } else {
+            process2.nextTick(cb);
+          }
+          return;
+        }
         this._closed = true;
         clearTimeout(this._removeIdleTimeoutConnectionsTimer);
-        if (typeof cb !== "function") {
-          cb = function(err) {
-            if (err) {
-              throw err;
-            }
-          };
-        }
+        this._endCallbacks = typeof cb === "function" ? [cb] : [];
         while (this._connectionQueue.length > 0) {
           const queuedCallback = this._connectionQueue.shift();
           process2.nextTick(() => queuedCallback(new Error("Pool is closed.")));
@@ -21565,7 +21845,26 @@ var require_pool = __commonJS({
           }
           if (err || ++closedConnections >= this._allConnections.length) {
             calledBack = true;
-            cb(err);
+            const callbacks = this._endCallbacks;
+            this._endCallbacks = null;
+            let threw = false;
+            let thrown;
+            for (const callback of callbacks) {
+              try {
+                callback(err);
+              } catch (callbackError) {
+                if (!threw) {
+                  threw = true;
+                  thrown = callbackError;
+                }
+              }
+            }
+            if (err && typeof cb !== "function") {
+              throw err;
+            }
+            if (threw) {
+              throw thrown;
+            }
             return;
           }
         }.bind(this);
@@ -21784,9 +22083,7 @@ var require_pool2 = __commonJS({
         });
       }
       async [Symbol.asyncDispose]() {
-        if (!this.pool._closed) {
-          await this.end();
-        }
+        await this.end();
       }
     };
     (function(functionsToWrap) {
@@ -21901,7 +22198,7 @@ var require_pool_cluster = __commonJS({
             err = new Error("Pool does Not have online node.");
             err.code = "POOL_NONEONLINE";
           }
-          return cb(err);
+          return process2.nextTick(() => cb(err));
         }
         return this._cluster._getConnection(clusterNode, (err, connection) => {
           if (err) {
@@ -22628,19 +22925,20 @@ var newHeadersFromIncoming = (incoming) => globalThis.Headers === GlobalHeaders 
 var reValidRequestUrl = /^\/[!#$&-;=?-\[\]_a-z~]*$/;
 var reDotSegment = /\/\.\.?(?:[/?#]|$)/;
 var reValidHost = /^[a-z0-9._-]+(?::(?:[1-5]\d{3,4}|[6-9]\d{3}))?$/;
+var reEncodedDotSegment = /\/(?:%2e(?:\.|%2e)?|\.%2e)(?=[/?#]|$)/i;
 var validateRequestTarget = (target) => {
+  const query = target.indexOf("?");
   const backslash = target.indexOf("\\");
-  if (backslash !== -1) {
-    const query = target.indexOf("?");
-    if (query === -1 || backslash < query) throw new RequestError("Backslash in request path");
-  }
+  if (backslash !== -1 && (query === -1 || backslash < query)) throw new RequestError("Backslash in request path");
+  const path3 = query === -1 ? target : target.slice(0, query);
+  if (path3.includes("%") && reEncodedDotSegment.test(path3)) throw new RequestError("Encoded dot segment in request path");
 };
 var buildUrl = (scheme, host, incomingUrl) => {
   const url = `${scheme}://${host}${incomingUrl}`;
   if (!reValidHost.test(host)) {
     validateRequestTarget(incomingUrl);
     const urlObj = new URL(url);
-    if (urlObj.hostname.length !== host.length && urlObj.hostname !== (host.includes(":") ? host.replace(/:\d+$/, "") : host).toLowerCase()) throw new RequestError("Invalid host header");
+    if (urlObj.hostname !== (host.includes(":") ? host.replace(/:\d+$/, "") : host).toLowerCase()) throw new RequestError("Invalid host header");
     return urlObj.href;
   } else if (incomingUrl.length === 0) return url + "/";
   else {
@@ -22774,6 +23072,7 @@ var urlKey = /* @__PURE__ */ Symbol("urlKey");
 var methodKey = /* @__PURE__ */ Symbol("methodKey");
 var headersKey = /* @__PURE__ */ Symbol("headersKey");
 var abortControllerKey = /* @__PURE__ */ Symbol("abortControllerKey");
+var signalControllerKey = /* @__PURE__ */ Symbol("signalControllerKey");
 var getAbortController = /* @__PURE__ */ Symbol("getAbortController");
 var abortRequest = /* @__PURE__ */ Symbol("abortRequest");
 var bodyBufferKey = /* @__PURE__ */ Symbol("bodyBuffer");
@@ -22956,8 +23255,10 @@ var requestPrototype = {
   },
   [abortRequest](reason) {
     if (this[abortReasonKey] === void 0) this[abortReasonKey] = reason;
-    const abortController = this[abortControllerKey];
-    if (abortController && !abortController.signal.aborted) abortController.abort(reason);
+    for (const key2 of [abortControllerKey, signalControllerKey]) {
+      const abortController = this[key2];
+      if (abortController && !abortController.signal.aborted) abortController.abort(reason);
+    }
   },
   [getAbortController]() {
     this[abortControllerKey] ||= new AbortController();
@@ -23002,7 +23303,9 @@ var requestPrototype = {
   }
 };
 Object.defineProperty(requestPrototype, "signal", { get() {
-  return this[getAbortController]().signal;
+  const abortController = this[signalControllerKey] ||= new AbortController();
+  if (this[abortReasonKey] !== void 0 && !abortController.signal.aborted) abortController.abort(this[abortReasonKey]);
+  return abortController.signal;
 } });
 [
   "cache",
@@ -23126,7 +23429,7 @@ var Response$1 = class Response$12 {
       this.#init = #init in init ? init.#init : init;
       headers = new Headers(init.headers);
     } else this.#init = init;
-    if (body2 == null || typeof body2 === "string" || typeof body2?.getReader !== "undefined" || body2 instanceof Blob || body2 instanceof Uint8Array) this[cacheKey] = [
+    if (body2 == null || typeof body2 === "string" || typeof body2?.getReader !== "undefined" || body2 instanceof Blob && !body2.type || body2 instanceof Uint8Array) this[cacheKey] = [
       init?.status || 200,
       body2 ?? null,
       headers || init?.headers
@@ -23357,8 +23660,8 @@ var handleResponseError = (e, outgoing) => {
     if (!outgoing.headersSent) {
       if (outgoing instanceof import_node_http.ServerResponse) outgoing._contentLength = null;
       outgoing.writeHead(500, { "Content-Type": "text/plain" });
+      outgoing.end("Internal Server Error");
     }
-    outgoing.end(`Error: ${err.message}`);
     outgoing.destroy(err);
   }
 };
@@ -23535,7 +23838,7 @@ var getRequestListener = (fetchCallback, options = {}) => {
         if (needsBodyCleanup && !incoming.readableEnded) outgoing.once("finish", () => {
           if (!incoming.readableEnded) drainIncoming(incoming);
         });
-        return responseViaCache(res, outgoing);
+        return await responseViaCache(res, outgoing);
       }
       ensureCloseHandler();
     } catch (e) {
@@ -23623,23 +23926,25 @@ var rejectUpgradeRequest = (socket, status, responseHeaders) => {
   socket.end(`HTTP/1.1 ${status.toString()} ${import_node_http.STATUS_CODES[status] ?? ""}\r
 ${responseLines.join("\r\n")}\r
 \r
-`);
+`, () => socket.destroy());
 };
-var createUpgradeRequest = (request) => {
+var createUpgradeRequest = (request, signal) => {
   const protocol = request.socket.encrypted ? "https" : "http";
   const incomingUrl = request.url ?? "/";
   let url;
-  if (incomingUrl[0] !== "/" && (incomingUrl.startsWith("http://") || incomingUrl.startsWith("https://"))) {
-    validateRequestTarget(incomingUrl);
-    url = new URL(incomingUrl).href;
-  } else url = buildUrl(protocol, request.headers.host ?? "localhost", incomingUrl);
-  const headers = new Headers();
-  for (const key2 in request.headers) {
-    const value = request.headers[key2];
-    if (!value) continue;
-    headers.append(key2, Array.isArray(value) ? value[0] : value);
+  try {
+    if (incomingUrl[0] !== "/" && (incomingUrl.startsWith("http://") || incomingUrl.startsWith("https://"))) {
+      validateRequestTarget(incomingUrl);
+      url = new URL(incomingUrl).href;
+    } else url = buildUrl(protocol, request.headers.host ?? "localhost", incomingUrl);
+  } catch (e) {
+    throw e instanceof RequestError ? e : new RequestError("Invalid URL", { cause: e });
   }
-  return new Request(url, { headers });
+  const headers = newHeadersFromIncoming(request);
+  return new Request(url, {
+    headers,
+    signal
+  });
 };
 var setupWebSocket = (options) => {
   const { server, fetchCallback, wss } = options;
@@ -23675,7 +23980,12 @@ var setupWebSocket = (options) => {
       if (server.listenerCount("upgrade") === 1) rejectUpgradeRequest(socket, 400);
       return;
     }
-    const reclaimWaiterOnClose = () => rejectWaiter(request);
+    const abortController = new AbortController();
+    let handled = false;
+    const reclaimWaiterOnClose = () => {
+      rejectWaiter(request);
+      if (!handled) abortController.abort();
+    };
     socket.once("close", reclaimWaiterOnClose);
     const env = {
       incoming: request,
@@ -23686,14 +23996,18 @@ var setupWebSocket = (options) => {
     let status = 400;
     let responseHeaders;
     try {
-      const response = await fetchCallback(createUpgradeRequest(request), env);
+      const response = await fetchCallback(createUpgradeRequest(request, abortController.signal), env);
       if (response instanceof Response) {
         status = response.status;
         responseHeaders = response.headers;
+        response.body?.cancel().catch(() => {
+        });
       }
     } catch (error2) {
       if (server.listenerCount("upgrade") === 1) rejectUpgradeRequest(socket, error2 instanceof RequestError ? 400 : 500);
       return;
+    } finally {
+      handled = true;
     }
     if (socket.destroyed) {
       rejectWaiter(request);
@@ -23962,7 +24276,11 @@ var getPattern = (label, next) => {
   if (match2) {
     const cacheKey2 = `${label}#${next}`;
     if (!patternCache[cacheKey2]) {
-      if (match2[2]) patternCache[cacheKey2] = next && next[0] !== ":" && next[0] !== "*" ? [
+      if (match2[2]) patternCache[cacheKey2] = next === "" ? [
+        cacheKey2,
+        match2[1],
+        new RegExp(`^(?:${match2[2]})(?=/$)`)
+      ] : next && next[0] !== ":" && next[0] !== "*" ? [
         cacheKey2,
         match2[1],
         new RegExp(`^(?:${match2[2]})(?=/${next})`)
@@ -25121,7 +25439,7 @@ var Hono = class Hono2 {
       if (res) return res;
       await next();
     };
-    this.#addRoute("ALL", mergePath(path3, "*"), handler);
+    this.#addRoute("ALL", /(?:^|\/)\*$/.test(path3) ? path3 : mergePath(path3, "*"), handler);
     return this;
   }
   #addRoute(method, path3, handler, baseRoutePath) {
@@ -25140,7 +25458,13 @@ var Hono = class Hono2 {
     throw err;
   }
   #dispatch(request, executionCtx, env, method) {
-    if (method === "HEAD") return (async () => new Response(null, await this.#dispatch(request, executionCtx, env, "GET")))();
+    if (method === "HEAD") return (async () => {
+      const res = await this.#dispatch(request, executionCtx, env, "GET");
+      const headRes = new Response(null, res);
+      res.body?.cancel().catch(() => {
+      });
+      return headRes;
+    })();
     const path3 = this.getPath(request, { env });
     const matchResult = this.router.match(method, path3);
     const c = new Context(request, {
@@ -25612,7 +25936,7 @@ var Node3 = class Node4 {
           if (typeof pattern === "string") {
             if (pattern === "*" || part.startsWith(pattern.slice(0, -1))) {
               this.#pushHandlerSets(handlerSets, child, method, node.#params);
-              if (pattern === "*") {
+              if (pattern === "*" && part !== "") {
                 child.#params = params;
                 tempNodes.push(child);
               }
@@ -28861,7 +29185,7 @@ var Cookies = class {
     if (!cookie.expires) {
       cookie.expires = new Date(Date.now() + (Number(this.options.sessionTimeout || SESSION_TIMEOUT) || SESSION_TIMEOUT) * 1e3);
     }
-    if (urlparts.protocol !== "https:" && (cookie.secure || this.cookies.some((stored) => stored.secure && this.compare(stored, cookie)))) {
+    if (urlparts.protocol !== "https:" && (cookie.secure || this.cookies.some((stored) => stored.secure && this.shadows(cookie, stored)))) {
       return false;
     }
     return this.add(cookie);
@@ -28943,10 +29267,12 @@ var Cookies = class {
           }
           cookie.domain = domain;
           break;
-        case "max-age":
-          cookie.expires = new Date(Date.now() + (Number(value) || 0) * 1e3);
+        case "max-age": {
+          const delta = Number(value) || 0;
+          cookie.expires = delta > 0 ? new Date(Date.now() + delta * 1e3) : /* @__PURE__ */ new Date(0);
           hasMaxAge = true;
           break;
+        }
         case "secure":
           cookie.secure = true;
           break;
@@ -29017,6 +29343,32 @@ var Cookies = class {
     return a.name === b.name && a.path === b.path && a.domain === b.domain;
   }
   /**
+   * Checks if a cookie a non-secure url sets would stand in for a stored one, which is what
+   * RFC 6265bis section 5.7 refuses when the stored cookie is Secure: the same name, either
+   * domain domain-matching the other, and the new path path-matching the stored one. Comparing
+   * as the same cookie was not enough. A cookie set with a Domain attribute is stored with a
+   * leading dot and a host-only one without, so adding or dropping the attribute, or naming a
+   * subdomain or a deeper path, left a second cookie of that name next to the Secure one, and
+   * both went out on the next https request
+   *
+   * @param cookie Cookie being set
+   * @param stored Cookie in the jar
+   * @returns True, if the new cookie would shadow the stored one
+   */
+  shadows(cookie, stored) {
+    if (cookie.name !== stored.name) {
+      return false;
+    }
+    const a = (cookie.domain || "").replace(/^\./, "");
+    const b = (stored.domain || "").replace(/^\./, "");
+    if (a !== b && !a.endsWith("." + b) && !b.endsWith("." + a)) {
+      return false;
+    }
+    const path3 = cookie.path || "/";
+    const storedPath = stored.path || "/";
+    return path3 === storedPath || path3.startsWith(storedPath) && (storedPath.endsWith("/") || path3.charAt(storedPath.length) === "/");
+  }
+  /**
    * Checks if a cookie is expired
    *
    * @param cookie Cookie object to check against
@@ -29047,7 +29399,7 @@ var cookies_default = Cookies;
 
 // node_modules/nodemailer/dist/esm/package-info.js
 var name = "nodemailer";
-var version = "10.6.6";
+var version = "10.6.11";
 var homepage = "https://nodemailer.com/";
 
 // node_modules/nodemailer/dist/esm/fetch/index.js
@@ -29709,6 +30061,35 @@ var getLogger = (options, defaults) => {
   });
   return response;
 };
+function percentDecode(value) {
+  const input = Buffer.from(value);
+  if (!value.includes("%")) {
+    return input;
+  }
+  let length = 0;
+  for (let i = 0; i < input.length; i++) {
+    if (input[i] === 37 && i + 2 < input.length) {
+      const high = hexValue(input[i + 1]);
+      const low = high >= 0 ? hexValue(input[i + 2]) : -1;
+      if (low >= 0) {
+        input[length++] = high * 16 + low;
+        i += 2;
+        continue;
+      }
+    }
+    input[length++] = input[i];
+  }
+  return input.subarray(0, length);
+}
+function hexValue(code) {
+  if (code >= 48 && code <= 57) {
+    return code - 48;
+  }
+  if (code >= 65 && code <= 70) {
+    return code - 65 + 10;
+  }
+  return code >= 97 && code <= 102 ? code - 97 + 10 : -1;
+}
 var callbackPromise = (resolve3, reject2) => function(...args) {
   const err = args.shift();
   if (err) {
@@ -29754,15 +30135,10 @@ var parseDataURI = (uri) => {
   }
   let bufferData;
   try {
-    if (encoding === "base64") {
-      const base64Data = data.includes("%") ? data.replace(/%([0-9a-f]{2})/gi, (match2, hex) => String.fromCharCode(parseInt(hex, 16))) : data;
-      bufferData = Buffer.from(base64Data, "base64");
+    if (encoding !== "base64") {
+      bufferData = percentDecode(data);
     } else {
-      try {
-        bufferData = Buffer.from(decodeURIComponent(data));
-      } catch (_decodeError) {
-        bufferData = Buffer.from(data);
-      }
+      bufferData = Buffer.from(data.includes("%") ? percentDecode(data).toString("latin1") : data, "base64");
     }
   } catch (_bufferError) {
     bufferData = Buffer.alloc(0);
@@ -29971,6 +30347,7 @@ function createDefaultLogger(levels) {
   return logger;
 }
 var URL_PARSER_UNSAFE = /[/\\?#%\x00-\x20\x7F]/;
+var NON_ASCII = /[^\x00-\x7F]/;
 var MAX_DOMAIN_LENGTH = 253;
 var MAX_LABEL_LENGTH = 63;
 function exceedsDomainLimits(domain) {
@@ -29987,7 +30364,8 @@ function exceedsDomainLimits(domain) {
   return total > MAX_DOMAIN_LENGTH;
 }
 function normalizeDomain(domain, toUnicode2) {
-  if (typeof import_node_url2.default.domainToASCII === "function" && typeof import_node_url2.default.domainToUnicode === "function" && !URL_PARSER_UNSAFE.test(domain)) {
+  const hasMapper = typeof import_node_url2.default.domainToASCII === "function" && typeof import_node_url2.default.domainToUnicode === "function";
+  if (hasMapper && !URL_PARSER_UNSAFE.test(domain)) {
     const ascii = import_node_url2.default.domainToASCII(domain);
     const mapped = ascii && toUnicode2 ? import_node_url2.default.domainToUnicode(ascii) : ascii;
     if (mapped) {
@@ -29995,6 +30373,9 @@ function normalizeDomain(domain, toUnicode2) {
     }
   }
   domain = domain.toLowerCase();
+  if (hasMapper && NON_ASCII.test(domain)) {
+    return domain;
+  }
   if (exceedsDomainLimits(domain)) {
     return domain;
   }
@@ -32925,6 +33306,7 @@ var TOKEN_NO_BREAK = 2;
 var TOKEN_DIRTY = 4;
 var TOKEN_ESCAPES = 8;
 var TOKEN_STARTS_ESCAPED = 16;
+var TOKEN_BROKEN = 32;
 var TokenList = class {
   constructor(str) {
     this.str = str;
@@ -32996,6 +33378,12 @@ var TokenList = class {
     return (this.slots[index * 3] & TOKEN_NO_BREAK) !== 0;
   }
   /**
+   * Whether the value of a text run is joined across a character that ended it, see TOKEN_BROKEN
+   */
+  broken(index) {
+    return (this.slots[index * 3] & TOKEN_BROKEN) !== 0;
+  }
+  /**
    * Value of a token
    */
   value(index) {
@@ -33022,6 +33410,42 @@ function _quoteLocalPart(address) {
   }
   return '"' + user.replace(/["\\]/g, "\\$&") + '"@' + address.substr(lastAt + 1);
 }
+function _countAddrSpecAts(value, ats, afterAt) {
+  let literal = false;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (literal) {
+      literal = code !== 93;
+    } else if (code === 91 && afterAt) {
+      literal = true;
+    } else if (code === 64) {
+      if (++ats > 1) {
+        return -1;
+      }
+      afterAt = true;
+    } else if (_isSpaceCode(code)) {
+      ats = 0;
+    } else {
+      afterAt = false;
+    }
+  }
+  return ats;
+}
+function _localHoldsAt(address) {
+  const at = _domainAt(address);
+  let quoted = false;
+  for (let i = 0; i < at; i++) {
+    const chr = address.charAt(i);
+    if (quoted && chr === "\\") {
+      i++;
+    } else if (chr === '"') {
+      quoted = !quoted;
+    } else if (chr === "@" && !quoted) {
+      return true;
+    }
+  }
+  return false;
+}
 var HAS_WHITESPACE = /\s/;
 var QUOTED_LOCAL_ADDR = /^("(?:[^"\\]|\\[\s\S])*"@\S+)(?:\s+([\s\S]+))?$/;
 var ADDR_SPEC = /^[^@\s]+@[^@\s]+$/;
@@ -33044,7 +33468,22 @@ function _isFoldingGap(str, from, to) {
       return false;
     }
   }
-  return true;
+  return !_hasHardBreak(str, from, to);
+}
+function _hasHardBreak(str, from, to) {
+  for (let i = from; i < to; i++) {
+    const code = str.charCodeAt(i);
+    if (code === 13 || code === 10) {
+      const next = code === 13 && str.charCodeAt(i + 1) === 10 ? i + 2 : i + 1;
+      if (next >= to || str.charCodeAt(next) !== 32 && str.charCodeAt(next) !== 9) {
+        return true;
+      }
+      i = next;
+    } else if (code < 32 && code !== 9) {
+      return true;
+    }
+  }
+  return false;
 }
 function _isDroppedCode(code) {
   return code < 32 || code === 127 || _isSpaceCode(code);
@@ -33077,7 +33516,7 @@ function _joinAtSpacing(value, at) {
     end++;
   }
   const joined = start === at && end === at + 1 ? value : value.slice(0, start) + "@" + value.slice(end);
-  return _joinDomainDotSpacing(joined, start);
+  return _joinLocalDotSpacing(_joinDomainDotSpacing(joined, start), start);
 }
 var ASCII_ATEXT = new Uint8Array(128);
 for (let code = 33; code < 127; code++) {
@@ -33085,6 +33524,15 @@ for (let code = 33; code < 127; code++) {
 }
 function _isAtextCode(code) {
   return code < 128 ? ASCII_ATEXT[code] === 1 : !_isSpaceCode(code);
+}
+function _dropFoldingSpace(value, from, to) {
+  let result = "";
+  for (let k = from; k < to; k++) {
+    if (!_isFoldingSpaceCode(value.charCodeAt(k))) {
+      result += value.charAt(k);
+    }
+  }
+  return result;
 }
 function _joinDomainDotSpacing(value, at) {
   const len = value.length;
@@ -33118,13 +33566,40 @@ function _joinDomainDotSpacing(value, at) {
   if (!spaced) {
     return value;
   }
-  let domain = "";
-  for (let k = at + 1; k < pos; k++) {
-    if (!_isFoldingSpaceCode(value.charCodeAt(k))) {
-      domain += value.charAt(k);
+  return value.slice(0, at + 1) + _dropFoldingSpace(value, at + 1, pos) + value.slice(pos);
+}
+function _joinLocalDotSpacing(value, at) {
+  let pos = at;
+  let spaced = false;
+  for (; ; ) {
+    const labelEnd = pos;
+    while (pos > 0 && _isAtextCode(value.charCodeAt(pos - 1))) {
+      pos--;
     }
+    if (pos === labelEnd) {
+      break;
+    }
+    let prev = pos;
+    while (prev > 0 && _isFoldingSpaceCode(value.charCodeAt(prev - 1))) {
+      prev--;
+    }
+    if (prev === 0 || value.charCodeAt(prev - 1) !== 46) {
+      break;
+    }
+    prev--;
+    while (prev > 0 && _isFoldingSpaceCode(value.charCodeAt(prev - 1))) {
+      prev--;
+    }
+    if (prev === 0 || !_isAtextCode(value.charCodeAt(prev - 1))) {
+      break;
+    }
+    spaced = spaced || prev !== pos - 1;
+    pos = prev;
   }
-  return value.slice(0, at + 1) + domain + value.slice(pos);
+  if (!spaced) {
+    return value;
+  }
+  return value.slice(0, pos) + _dropFoldingSpace(value, pos, at) + value.slice(at);
 }
 function _collapseAtSpacing(value) {
   const quoted = LEADING_QUOTED_STRING.exec(value);
@@ -33194,20 +33669,21 @@ function _looseAddressStart(text3) {
 function _recoverAddrSpec(data) {
   data.address = _collapseAtSpacing(data.address);
   if (!HAS_WHITESPACE.test(data.address)) {
-    return;
+    return false;
   }
   let address;
+  let splitAtDot = false;
   let rest;
   const quoted = data.address.match(QUOTED_LOCAL_ADDR);
   if (quoted) {
     if (!quoted[2]) {
-      return;
+      return false;
     }
     address = quoted[1];
     rest = [quoted[2]];
   } else {
     if (data.address.indexOf('"') >= 0) {
-      return;
+      return false;
     }
     const parts2 = data.address.split(/\s+/);
     let addrIndex = parts2.findIndex(_isAddrSpec);
@@ -33215,16 +33691,41 @@ function _recoverAddrSpec(data) {
       addrIndex = parts2.findIndex((part) => LOOSE_ADDR_SPEC.test(part));
     }
     if (addrIndex < 0) {
-      return;
+      return false;
     }
+    splitAtDot = _dotAtEdge(parts2[addrIndex], parts2.slice(0, addrIndex).join(" "), parts2.slice(addrIndex + 1).join(" "));
     address = parts2.splice(addrIndex, 1)[0];
     rest = parts2;
   }
   data.address = address;
   data.text = [data.text].concat(rest).filter((part) => part).join(" ");
+  return splitAtDot || rest.some((part) => part !== address && part.indexOf("@") >= 0);
+}
+function _dotJoins(left, right) {
+  left = left.trimEnd();
+  right = right.trimStart();
+  if (!left || !right) {
+    return false;
+  }
+  const leftEnd = left.charCodeAt(left.length - 1);
+  const rightStart = right.charCodeAt(0);
+  if (leftEnd === 46) {
+    const beyond2 = left.slice(0, -1).trimEnd();
+    return beyond2 !== "" && _isAtextCode(beyond2.charCodeAt(beyond2.length - 1)) && _isAtextCode(rightStart);
+  }
+  const beyond = right.slice(1).trimStart();
+  return rightStart === 46 && beyond !== "" && _isAtextCode(beyond.charCodeAt(0)) && _isAtextCode(leftEnd);
+}
+function _dotAtEdge(address, before, after) {
+  return _dotJoins(before, address) || _dotJoins(address, after);
 }
 function _stripAddressComments(address) {
   const comments = [];
+  let atSeen = false;
+  let openedGlued = false;
+  let closedGlued = false;
+  let gluedSplit = false;
+  let ambiguous = false;
   let result = "";
   let comment = "";
   let depth = 0;
@@ -33246,10 +33747,17 @@ function _stripAddressComments(address) {
         comments.push(comment.trim());
         comment = "";
         pendingSpace = lastChar !== "@";
+        closedGlued = openedGlued;
       } else {
         comment += chr;
       }
       continue;
+    }
+    if (closedGlued && chr !== "(") {
+      closedGlued = false;
+      if (!closer && !atSeen && _isAtextCode(address.charCodeAt(i))) {
+        gluedSplit = true;
+      }
     }
     if (pendingSpace && chr !== "(") {
       pendingSpace = false;
@@ -33276,7 +33784,11 @@ function _stripAddressComments(address) {
       closer = "]";
     } else if (chr === "(") {
       depth = 1;
+      openedGlued = pendingSpace ? closedGlued : !atSeen && lastChar !== "" && _isAtextCode(lastChar.charCodeAt(0));
       continue;
+    } else if (chr === "@") {
+      atSeen = true;
+      ambiguous = ambiguous || gluedSplit;
     } else if (chr === "<") {
       result = "";
       lastChar = "";
@@ -33284,6 +33796,9 @@ function _stripAddressComments(address) {
       firstChar = "";
       quoteSeen = false;
       routeEnd = -1;
+      atSeen = false;
+      gluedSplit = false;
+      ambiguous = false;
       continue;
     }
     result += chr;
@@ -33297,8 +33812,9 @@ function _stripAddressComments(address) {
   }
   if (depth) {
     comments.push(comment.trim());
+    ambiguous = ambiguous || comment.indexOf("@") >= 0;
   }
-  return { address: result.trim(), comments: comments.filter((text3) => text3) };
+  return { address: result.trim(), comments: comments.filter((text3) => text3), ambiguous };
 }
 function _collectAddressParts(tokens, from, to) {
   let state = "text";
@@ -33307,14 +33823,24 @@ function _collectAddressParts(tokens, from, to) {
     comment: [],
     text: [],
     textWasQuoted: [],
-    quotedLocalAt: []
+    textEndsDot: [],
+    quotedLocalAt: [],
+    ambiguous: false,
+    atAfterAddress: false,
+    quotedAtGlued: false,
+    textBroken: false,
+    textSecondAt: false
   };
   let insideQuotes = false;
+  let commentGlued = false;
   let lastTextPureQuoted = false;
   let lastTextHasAt = false;
   let lastTextOpen = false;
+  let lastTextAts = 0;
+  let angleHeldAddress = true;
   let gapFrom = 0;
   let gapsFolding = true;
+  let textEnd = 0;
   const lastChars = { address: "", comment: "", text: "" };
   for (let i = from; i < to; i++) {
     const value = tokens.value(i);
@@ -33326,8 +33852,12 @@ function _collectAddressParts(tokens, from, to) {
           state = "address";
           insideQuotes = false;
           lastTextOpen = false;
+          angleHeldAddress = false;
           break;
         case "(":
+          if (!(prevOperator === ")" && prevNoBreak)) {
+            commentGlued = state === "text" && lastTextOpen && _isAtextCode(lastChars.text.charCodeAt(0)) && _isAtextCode(tokens.str.charCodeAt(tokens.contentStart(i) - 1));
+          }
           state = "comment";
           insideQuotes = false;
           gapsFolding = gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
@@ -33348,11 +33878,51 @@ function _collectAddressParts(tokens, from, to) {
           break;
       }
     } else {
-      const opensAfterEmptyQuotedString = prevOperator === '"' && prevNoBreak && i > from + 1 && tokens.operatorAt(i - 2) === '"';
+      const emptyPairOpener = prevNoBreak && i > from + 1 ? tokens.operatorAt(i - 2) : "";
+      const opensAfterEmptyQuotedString = prevOperator === '"' && emptyPairOpener === '"';
+      const afterEmptyAngleAddr = prevOperator === ">" && prevNoBreak && !angleHeldAddress;
+      if (state === "text" && !insideQuotes && lastTextHasAt && (opensAfterEmptyQuotedString || afterEmptyAngleAddr)) {
+        data.ambiguous = true;
+      }
+      if (state === "address" && !angleHeldAddress) {
+        angleHeldAddress = _stripAddressComments(value).address !== "";
+      }
+      if (tokens.broken(i)) {
+        if (state === "address") {
+          data.ambiguous = true;
+        } else {
+          data.textBroken = true;
+        }
+      }
       const parts2 = data[state];
-      const secondAt = lastTextHasAt && prevOperator === ")" && value.indexOf("@") >= 0;
-      const joinsDomain = !secondAt && lastTextOpen && lastTextHasAt && prevOperator === ")" && (lastChars.text === "." || value.charAt(0) === ".") && gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
-      const joins = joinsDomain || !secondAt && prevNoBreak && parts2.length > 0 && (prevOperator !== ")" || lastChars[state] === "@" || value.charAt(0) === "@");
+      const valueAt = value.indexOf("@");
+      const secondAt = lastTextHasAt && prevOperator === ")" && valueAt >= 0;
+      const foldingGaps = gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
+      const domainDot = !secondAt && lastTextOpen && lastTextHasAt && prevOperator === ")" && (lastChars.text === "." || value.charAt(0) === ".");
+      const localDot = lastChars.text === "." || value.charAt(0) === ".";
+      const localJoin = state === "text" && !insideQuotes && lastTextOpen && !lastTextHasAt && prevOperator === ")" && localDot && valueAt >= 0;
+      const crossesBreak = (domainDot || localJoin) && _hasHardBreak(tokens.str, textEnd, tokens.contentStart(i));
+      if (crossesBreak) {
+        data.textBroken = true;
+      }
+      const joinsDomain = domainDot && foldingGaps && !crossesBreak;
+      const joinsLocal = localJoin && foldingGaps && !crossesBreak;
+      if (state === "text" && !insideQuotes && commentGlued && lastTextOpen && !lastTextHasAt && prevOperator === ")" && prevNoBreak && !localDot && valueAt > 0 && _isAtextCode(value.charCodeAt(0))) {
+        data.ambiguous = true;
+      }
+      const joins = joinsDomain || joinsLocal || !secondAt && prevNoBreak && parts2.length > 0 && (prevOperator !== ")" || lastChars[state] === "@" || value.charAt(0) === "@");
+      if (joins && state === "text" && !insideQuotes && lastTextPureQuoted && valueAt < 0 && data.text[data.text.length - 1].indexOf("@") >= 0) {
+        data.quotedAtGlued = true;
+      }
+      if (state === "text" && !insideQuotes) {
+        lastTextAts = _countAddrSpecAts(value, joins ? lastTextAts : 0, joins && lastChars.text === "@");
+        if (lastTextAts < 0) {
+          data.textSecondAt = true;
+          lastTextAts = 0;
+        }
+      } else if (state === "text" && !joins) {
+        lastTextAts = 0;
+      }
       if (joins) {
         const last = data[state].length - 1;
         if (state === "text" && !insideQuotes) {
@@ -33363,25 +33933,36 @@ function _collectAddressParts(tokens, from, to) {
         }
         data[state][last] += value;
         lastChars[state] = value.charAt(value.length - 1);
-        if (state === "text" && insideQuotes) {
-          data.textWasQuoted[last] = true;
+        if (state === "text") {
+          if (insideQuotes) {
+            data.textWasQuoted[last] = true;
+          }
+          data.textEndsDot[last] = !insideQuotes && lastChars.text === ".";
         }
       } else {
         data[state].push(value);
         lastChars[state] = value.charAt(value.length - 1);
         if (state === "text") {
           data.textWasQuoted.push(insideQuotes || opensAfterEmptyQuotedString);
+          data.textEndsDot.push(!insideQuotes && lastChars.text === ".");
           data.quotedLocalAt.push(opensAfterEmptyQuotedString && value.charAt(0) === "@" ? 0 : -1);
           lastTextPureQuoted = insideQuotes;
         }
       }
       if (state === "text") {
-        lastTextHasAt = joins && lastTextHasAt || !insideQuotes && value.indexOf("@") >= 0;
+        if (data.address.length && valueAt >= 0) {
+          data.atAfterAddress = true;
+        }
+        lastTextHasAt = joins && lastTextHasAt || !insideQuotes && valueAt >= 0;
         lastTextOpen = true;
         gapFrom = tokens.contentEnd(i);
+        textEnd = gapFrom;
         gapsFolding = true;
       }
     }
+  }
+  if (state === "comment" && data.comment.length && data.comment[data.comment.length - 1].indexOf("@") >= 0) {
+    data.atAfterAddress = true;
   }
   let textFromComment = false;
   if (!data.text.length && data.comment.length) {
@@ -33394,14 +33975,22 @@ function _collectAddressParts(tokens, from, to) {
 function _groupName(tokens, from, to) {
   return _collectAddressParts(tokens, from, to).data.text.join(" ");
 }
+function _entryText(tokens, from, to) {
+  return tokens.str.slice(tokens.contentStart(from), tokens.contentEnd(to - 1)).replace(/[\x00-\x08\x0e-\x1f]+/g, "").replace(/\s+/g, " ");
+}
 function _handleAddress(tokens, from, to) {
   const collected = _collectAddressParts(tokens, from, to);
   const data = collected.data;
   let textFromComment = collected.textFromComment;
   const addressComments = [];
   const addressParts = [];
+  let noMailbox = data.ambiguous || data.atAfterAddress;
   for (const part of data.address) {
     const stripped = _stripAddressComments(part);
+    noMailbox = noMailbox || stripped.ambiguous;
+    if (addressParts.length && part.indexOf("@") >= 0 && (stripped.address !== addressParts[0] || stripped.comments.some((text3) => text3.indexOf("@") >= 0))) {
+      noMailbox = true;
+    }
     for (const comment of stripped.comments) {
       addressComments.push(comment);
     }
@@ -33410,15 +33999,22 @@ function _handleAddress(tokens, from, to) {
     }
   }
   data.address = addressParts;
-  if (!data.address.length && data.text.length && !textFromComment) {
+  const fromText = !data.address.length && data.text.length > 0 && !textFromComment;
+  noMailbox = noMailbox || fromText && (data.quotedAtGlued || data.textBroken || data.textSecondAt);
+  let addressRun = -1;
+  if (fromText) {
     const candidates = data.text.map((part) => _collapseAtSpacing(part));
     for (let i = 0; i < data.text.length; i++) {
       const local = data.quotedLocalAt[i];
       const quotedLocal = data.textWasQuoted[i] && local >= 0 && QUOTED_LOCAL_DOMAIN.test(data.text[i].slice(local)) ? _quoteLocalPart(data.text[i]) : "";
       if (quotedLocal || !data.textWasQuoted[i] && _isAddrSpec(candidates[i])) {
+        noMailbox = noMailbox || i > 0 && data.textEndsDot[i - 1];
+        noMailbox = noMailbox || _dotAtEdge(candidates[i], "", i + 1 < data.text.length && !data.textWasQuoted[i + 1] ? data.text[i + 1] : "");
+        addressRun = i;
         data.address = [quotedLocal || candidates[i]];
         data.text.splice(i, 1);
         data.textWasQuoted.splice(i, 1);
+        data.textEndsDot.splice(i, 1);
         data.quotedLocalAt.splice(i, 1);
         break;
       }
@@ -33435,8 +34031,14 @@ function _handleAddress(tokens, from, to) {
             const match2 = LOOSE_TEXT_ADDR.exec(part);
             if (match2) {
               data.address = [match2[0].trim()];
+              addressRun = i;
               extracted = true;
               remainder = part.slice(0, at) + " " + part.slice(at + match2[0].length);
+              const before = part.slice(0, at).trimEnd();
+              noMailbox = noMailbox || before.endsWith(".") || !before && i > 0 && data.textEndsDot[i - 1];
+              const after = part.slice(at + match2[0].length).trimStart();
+              const nextRun = i + 1 < data.text.length && !data.textWasQuoted[i + 1] ? data.text[i + 1] : "";
+              noMailbox = noMailbox || _dotAtEdge(data.address[0], "", after || nextRun);
             }
           }
           data.text[i] = remainder.trim();
@@ -33447,6 +34049,10 @@ function _handleAddress(tokens, from, to) {
       }
     }
   }
+  if (data.address.length && fromText) {
+    const found = data.address[0];
+    noMailbox = noMailbox || found.charAt(0) === "." || data.text.some((part, k) => (k >= addressRun || !data.textWasQuoted[k]) && part !== found && part.indexOf("@") >= 0);
+  }
   if (!data.text.length && data.comment.length) {
     data.text = data.comment;
     data.comment = [];
@@ -33455,16 +34061,32 @@ function _handleAddress(tokens, from, to) {
     data.text = data.text.concat(data.address.splice(1));
   }
   const addressFromQuotedText = !data.address.length && data.textWasQuoted.some((wasQuoted) => wasQuoted);
+  if (addressFromQuotedText) {
+    let lastAt = -1;
+    data.text.forEach((part, k) => {
+      if (part.indexOf("@") >= 0) {
+        lastAt = k;
+      }
+    });
+    const next = lastAt >= 0 ? data.text[lastAt + 1] : void 0;
+    if (next !== void 0 && (data.text[lastAt].trimEnd().endsWith(".") || next.trimStart().startsWith("."))) {
+      noMailbox = true;
+    }
+  }
   data.text = data.text.join(" ");
   data.address = data.address.join(" ");
   if (addressFromQuotedText && data.text.indexOf("@") >= 0) {
     data.address = _quoteLocalPart(_joinAtSpacing(data.text, _domainAt(data.text)));
     data.text = "";
   }
-  _recoverAddrSpec(data);
+  noMailbox = _recoverAddrSpec(data) || noMailbox;
   if (!data.text && addressComments.length) {
     data.text = addressComments.join(" ");
     textFromComment = true;
+  }
+  noMailbox = noMailbox || _localHoldsAt(data.address || (textFromComment ? "" : data.text));
+  if (noMailbox) {
+    return { address: "", name: _entryText(tokens, from, to) };
   }
   const address = {
     address: data.address || (textFromComment ? "" : data.text) || "",
@@ -33527,7 +34149,7 @@ var Tokenizer = class {
     const slots = list.slots;
     let kept = 0;
     for (let i = 0, count = list.length; i < count; i++) {
-      const kind = slots[i * 3];
+      let kind = slots[i * 3];
       let start = slots[i * 3 + 1];
       let end = slots[i * 3 + 2];
       if (kind & TOKEN_DIRTY) {
@@ -33536,6 +34158,9 @@ var Tokenizer = class {
           continue;
         }
         list.cleaned.set(kept, value);
+        if (!(kind & TOKEN_ESCAPES) && _hasHardBreak(str, list.contentStart(i), list.contentEnd(i))) {
+          kind |= TOKEN_BROKEN;
+        }
       } else if (!(kind & TOKEN_OPERATOR)) {
         while (start < end && _isSpaceCode(str.charCodeAt(start))) {
           start++;
@@ -33742,12 +34367,12 @@ var Tokenizer = class {
     this.innerEscaped = false;
   }
 };
-function _mergeNameFragments(list) {
+function _mergeNameFragments(list, whole) {
   const merged = [];
   for (let i = list.length - 1; i >= 0; i--) {
     const current = list[i];
     const next = merged.length ? merged[merged.length - 1] : null;
-    if (next && current.address === "" && current.name && !current.group && next.address && next.name) {
+    if (next && current.address === "" && current.name && !current.group && !whole.has(current) && next.address && next.name) {
       next.name = current.name + ", " + next.name;
     } else {
       merged.push(current);
@@ -33760,6 +34385,7 @@ function _parseAddressList(str) {
   const parsedAddresses = [];
   let group = null;
   let members = [];
+  const whole = /* @__PURE__ */ new Set();
   let from = 0;
   for (let i = 0, len = tokens.length; i <= len; i++) {
     const operator = i < len ? tokens.operatorAt(i) : "";
@@ -33776,6 +34402,9 @@ function _parseAddressList(str) {
     }
     if (i > from) {
       const address = _handleAddress(tokens, from, i);
+      if (!address.address && _indexOfAt(tokens.str, tokens.contentStart(from), tokens.contentEnd(i - 1)) >= 0) {
+        whole.add(address);
+      }
       if (group) {
         members.push(address);
       } else {
@@ -33784,12 +34413,12 @@ function _parseAddressList(str) {
     }
     from = i + 1;
     if (group && (operator === ";" || i === len)) {
-      group.group = _mergeNameFragments(members);
+      group.group = _mergeNameFragments(members, whole);
       parsedAddresses.push(group);
       group = null;
     }
   }
-  return _mergeNameFragments(parsedAddresses);
+  return _mergeNameFragments(parsedAddresses, whole);
 }
 function addressparser(str, options) {
   const parsedAddresses = _parseAddressList(str);
@@ -36878,15 +37507,15 @@ var Mail = class extends import_node_events.EventEmitter {
           });
         }
         removeAbortListener();
-        this.transporter.send(mail, (...args) => {
-          if (args[0]) {
+        this.transporter.send(mail, (err3, info) => {
+          if (err3) {
             this.logger.error({
-              err: args[0],
+              err: err3,
               tnx: "transport",
               action: "send"
-            }, "Send Error: %s", args[0].message);
+            }, "Send Error: %s", err3.message);
           }
-          finish(...args);
+          finish(err3 || null, info);
         });
       });
     });
@@ -40089,6 +40718,12 @@ var services = {
   "SendPulse": {
     "description": "SendPulse",
     "host": "smtp-pulse.com",
+    "port": 465,
+    "secure": true
+  },
+  "Sequenzy": {
+    "description": "Sequenzy",
+    "host": "smtp.sequenzy.com",
     "port": 465,
     "secure": true
   },
@@ -47349,15 +47984,24 @@ var serveStatic = (options = { root: "" }) => {
     if (c.req.method !== "GET" && c.req.method !== "HEAD") return next();
     let filename;
     if (optionPath) filename = optionPath;
-    else try {
-      filename = tryDecodeURI(c.req.path);
-      if (c.req.path.includes("%") && (!options.allowPercentInPath || filename !== c.req.path.replace(/%25/g, "%"))) throw new Error();
-      if (/(?:^|[\/\\])\.{1,2}(?:$|[\/\\])|[\/\\]{2,}|\\/.test(filename)) throw new Error();
-    } catch {
-      await options.onNotFound?.(c.req.path, c);
-      return next();
+    else {
+      try {
+        filename = tryDecodeURI(c.req.path);
+        if (c.req.path.includes("%") && (!options.allowPercentInPath || filename !== c.req.path.replace(/%25/g, "%"))) throw new Error();
+        if (/(?:^|[\/\\])\.{1,2}(?:$|[\/\\])|[\/\\]{2,}|\\/.test(filename)) throw new Error();
+      } catch {
+        await options.onNotFound?.(c.req.path, c);
+        return next();
+      }
+      if (options.rewriteRequestPath) {
+        filename = options.rewriteRequestPath(filename, c);
+        if (/(?:^|\/)\.\.(?:$|\/)|\\/.test(filename)) {
+          await options.onNotFound?.(c.req.path, c);
+          return next();
+        }
+      }
     }
-    let path3 = (0, import_node_path3.join)(root, !optionPath && options.rewriteRequestPath ? options.rewriteRequestPath(filename, c) : filename);
+    let path3 = (0, import_node_path3.join)(root || (optionPath ? "" : "."), filename);
     let stats = getStats(path3);
     if (stats && stats.isDirectory()) {
       const indexFile = options.index ?? "index.html";
@@ -47384,17 +48028,20 @@ var serveStatic = (options = { root: "" }) => {
         }
       }
     }
-    let result;
     const size = stats.size;
     const range = c.req.header("range") || "";
     c.header("Last-Modified", stats.mtime.toUTCString());
     if (c.req.method === "HEAD") {
       c.header("Content-Length", size.toString());
       c.status(200);
-      result = c.body(null);
+      await options.onFound?.(path3, c);
+      return c.body(null);
     } else if (!range) {
       c.header("Content-Length", size.toString());
-      result = c.body(createStreamBody((0, import_node_fs4.createReadStream)(path3)), 200);
+      c.status(200);
+      await options.onFound?.(path3, c);
+      if (size === 0) return c.body(null);
+      return c.body(createStreamBody((0, import_node_fs4.createReadStream)(path3, { end: size - 1 })));
     } else {
       c.header("Accept-Ranges", "bytes");
       const resolvedRange = resolveByteRange(parseByteRange(range) ?? {
@@ -47403,21 +48050,22 @@ var serveStatic = (options = { root: "" }) => {
       }, size);
       if (!resolvedRange) {
         c.header("Content-Range", `bytes */${size}`);
-        result = c.body(null, 416);
+        c.status(416);
+        await options.onFound?.(path3, c);
+        return c.body(null);
       } else {
         const { start, end } = resolvedRange;
         const chunkSize = end - start + 1;
-        const stream = (0, import_node_fs4.createReadStream)(path3, {
-          start,
-          end
-        });
         c.header("Content-Length", chunkSize.toString());
         c.header("Content-Range", `bytes ${start}-${end}/${size}`);
-        result = c.body(createStreamBody(stream), 206);
+        c.status(206);
+        await options.onFound?.(path3, c);
+        return c.body(createStreamBody((0, import_node_fs4.createReadStream)(path3, {
+          start,
+          end
+        })));
       }
     }
-    await options.onFound?.(path3, c);
-    return result;
   };
 };
 
