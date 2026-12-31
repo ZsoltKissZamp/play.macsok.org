@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
@@ -7,6 +7,8 @@ export default defineConfig({
   // npm run dev:server runs the API on 3002.
   server: { port: 5174, proxy: { '/api': 'http://localhost:3002' } },
   test: {
+    // Another branch checked out beside this one has tests of its own, about its own code.
+    exclude: [...configDefaults.exclude, '.claude/worktrees/**'],
     // npm run coverage: the rules and the server, on a real database (PLAN.md 23.). The pages are the browser tests'.
     coverage: {
       provider: 'v8',

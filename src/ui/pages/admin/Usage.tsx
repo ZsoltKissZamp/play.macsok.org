@@ -5,8 +5,7 @@ import { USAGE_DAYS } from '../../../../shared/location/usage';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Card, ErrorBox, Loading, Segmented } from '../../components';
-import { dayName } from '../../components/Hours';
-import { fmtHours } from '../../lib/format';
+import { dayName, fmtHours } from '../../lib/format';
 import { usePoll } from '../../lib/hooks';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);

@@ -6,6 +6,7 @@ import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Button, ErrorBox, useSports } from '../../components';
 import { useAction } from '../../lib/hooks';
+import { SportSelect } from './SportSelect';
 import { TypeRequestForm } from './tableTypes';
 
 export type CountBySport = Partial<Record<Sport, number>>;
@@ -147,19 +148,6 @@ export function SportCountsField({ label, max, value, onChange }: { label: strin
         </Button>
       )}
     </fieldset>
-  );
-}
-
-export function SportSelect({ value, onChange }: { value: Sport; onChange: (s: Sport) => void }) {
-  const sports = useSports();
-  return (
-    <select name="sport" value={value} onChange={(e) => onChange(e.target.value as Sport)}>
-      {sports.ids.map((x) => (
-        <option key={x} value={x}>
-          {sports.name(x)}
-        </option>
-      ))}
-    </select>
   );
 }
 
