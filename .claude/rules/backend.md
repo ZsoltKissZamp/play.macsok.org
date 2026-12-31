@@ -13,7 +13,7 @@ paths:
 
 1. Betöltés: `loadDoc` (a törölt helyszín 404), eseménynél a `context/events.ts` segédei.
 2. Jogosultság: `needUser` / `needActive` / `needStaff` / `needLocalAdmin` / `needAdmin`. A tiltott felhasználót a `needUser` még átengedi: ahol nem szabad, `needActive` kell.
-3. Korlát: `limit(actionLimit(…))`, feltöltésnél `uploadLimit`, belépésnél `authLimit`, levélnél `mailLimit`.
+3. Korlát: `limit(actionLimit(…))`, feltöltésnél `uploadLimit`, belépésnél `authLimit` (egy ember) és `networkLimit` (mindenki egy IP-címről, például a helyszín wifijén), levélnél `mailLimit`.
 4. Törzs: `body<T>(c)`, utána minden mező kézi ellenőrzése (`isStr`, `Array.includes` a megengedett értékekre). A `T` csak ígéret, a kliens bármit küldhet.
 5. Módosítás: `update(id, fn)`, amelyben a `shared/` szabálya fut. A kívülről kellő adatot (felhasználó, más helyszínek) előtte olvasd be, mert az `fn` szinkron.
 6. Napló: helyszín módosításánál az `update` függvényének második paramétere, `logWith({ kind, … })`: a módosítással egy tranzakcióban íródik, így vagy mindkettő megvan, vagy egyik sem. Másnál `log({ kind, … })` a sikeres módosítás után. A kétszer megnyomott gomb ne kerüljön kétszer a naplóba.
