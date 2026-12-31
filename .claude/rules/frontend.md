@@ -62,7 +62,7 @@ A gomb felirata a műveletet nevezi meg („Esemény törlése”), nem „OK”
 
 ## Akadálymentesség
 
-Minden mezőnek és ikongombnak van neve, minden billentyűzettel is elérhető, a fókusz látszik, az állapotot nem csak szín jelzi. Az axe-teszt a `tests/e2e/look.e2e.ts`-ben mind a hat megjelenésen lefut.
+Minden mezőnek és ikongombnak van neve, minden billentyűzettel is elérhető, a fókusz látszik, az állapotot nem csak szín jelzi. Az axe-teszt a `tests/e2e/look.e2e.ts`-ben mind a hat megjelenésen lefut, a WCAG 2.2 AA szabályaival (a célméret is), az oldalakon és a nyitott ablakokon. Új ablakot, menüt vedd fel az „accessible: what opens over the pages” tesztbe.
 
 ## Betöltés
 

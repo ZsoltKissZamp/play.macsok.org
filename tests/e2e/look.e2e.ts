@@ -2,7 +2,24 @@
 import AxeBuilder from '@axe-core/playwright';
 import { LANGS } from '../../src/i18n';
 import type { Page } from '@playwright/test';
-import { call, expect, giveBack, inHours, playing, seedTable, SLUG, test, tournamentEvent } from './fixtures';
+import type { TableRes } from '../../shared/api';
+import { call, expect, giveBack, inHours, pick, playing, seedTable, SLUG, test, tournamentEvent } from './fixtures';
+
+const THEMES = ['light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzini'] as const;
+type Theme = (typeof THEMES)[number];
+
+/** What may be open over a page. */
+const OVER_THE_PAGE = 'dialog[open], [role=menu], .editor, .toast, .notice';
+
+/** What axe finds by WCAG 2.2 AA, a line for each element; `place`: where that is; `only`: in these alone. */
+async function axeFinds(page: Page, theme: Theme, place: string, only?: string): Promise<string[]> {
+  const axe = new AxeBuilder({ page });
+  if (only) axe.include(only);
+  // The table makers' looks differ in their colours only.
+  const coloursOnly = theme !== 'light' && theme !== 'dark';
+  const { violations } = await (coloursOnly ? axe.withRules('color-contrast') : axe.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])).analyze();
+  return violations.flatMap((v) => v.nodes.map((n) => `${place}: ${v.id}: ${n.html.slice(0, 160)} ${n.any[0]?.message.slice(0, 160) ?? ''}`));
+}
 
 /** The page is there with its data. Opened anew: nothing of the one before is left. */
 async function open(page: Page, path: string) {
@@ -74,22 +91,20 @@ test('every language fits on a small phone, with no text missing', async ({ as }
   expect(bad).toEqual([]);
 });
 
-for (const theme of ['light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzini'])
+for (const theme of THEMES)
   test(`accessible: ${theme}`, async ({ as }) => {
     test.slow();
-    // The table makers' looks differ in their colours only.
-    const colours = theme !== 'light' && theme !== 'dark';
     const admin = await as('admin');
     const table = await seedTable(admin, 'dev-t3');
     const player = await as('jatekos');
     const guest = await as('guest');
-    const id = await tournamentEvent(admin, `Akadálymentes kupa ${theme}`, inHours({ light: 46, dark: 48, garlando: 50, leonhart: 52, tornado: 54, bonzini: 56 }[theme]!));
+    const id = await tournamentEvent(admin, `Akadálymentes kupa ${theme}`, inHours({ light: 46, dark: 48, garlando: 50, leonhart: 52, tornado: 54, bonzini: 56 }[theme]));
     const made = await call<{ tournament: { id: string } }>(admin, 'POST', `/events/${id}/tournaments`, {
       name: 'Kupa', mode: 'elimination', formation: 'single', playerIds: ['dev-admin', 'dev-bar', 'dev-player', 'dev-user'], tableIds: ['dev-t1'],
     });
     await playing(player, admin, table, 'singles');
     await call(admin, 'POST', `/t/${table.qrToken}/game/join`);
-    const found = new Map<string, string>();
+    const found: string[] = [];
     for (const [page, paths] of [
       [guest, ['/', `/l/${SLUG}`, '/login', '/register', '/rules', '/terms', `/e/${id}`]],
       [player, ['/', '/?tab=locations', '/ranking', '/events?ev=mine', `/t/${table.qrToken}`, '/profile', '/profile?tab=settings', '/me/stats', '/feedback', `/l/${SLUG}?tab=intents`, `/e/${id}`]],
@@ -107,14 +122,91 @@ for (const theme of ['light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzin
           await page.getByRole('button', { name: 'Esemény törlése' }).click();
           await expect(page.getByRole('alertdialog')).toBeVisible();
         }
-        const axe = new AxeBuilder({ page });
-        const { violations } = await (colours ? axe.withRules('color-contrast') : axe.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])).analyze();
-        for (const v of violations) for (const n of v.nodes) found.set(`${v.id} ${n.target.join(' ')}`, `${path}: ${v.id}: ${n.html.slice(0, 160)} ${n.any[0]?.message.slice(0, 160) ?? ''}`);
+        found.push(...(await axeFinds(page, theme, path)));
       }
     }
     await giveBack(player, admin, table);
-    expect([...found.values()]).toEqual([]);
+    expect(found).toEqual([]);
   });
+
+test('accessible: what opens over the pages, in every look', async ({ as }) => {
+  test.slow(); // fourteen windows, six looks each
+  const [admin, bar, player, asker] = [await as('admin'), await as('pult'), await as('jatekos'), await as('user')];
+  const [played, asked] = [await seedTable(admin, 'dev-t1'), await seedTable(admin, 'dev-t2')];
+  await playing(player, admin, played);
+  const { token } = (await call<TableRes>(asker, 'POST', `/t/${asked.qrToken}/book`, { minutes: 30, conditionOk: true })).table.mine!.pending!;
+  const event = await tournamentEvent(admin, 'Ablakos kupa', inHours(58));
+  const cup = await call<{ tournament: { id: string } }>(admin, 'POST', `/events/${event}/tournaments`, {
+    name: 'Kupa', mode: 'elimination', formation: 'single', playerIds: ['dev-admin', 'dev-bar', 'dev-player', 'dev-user'], tableIds: ['dev-t1'],
+  });
+
+  const found: string[] = [];
+  /** What is open on the page now, in every look; then it is closed with Escape. */
+  async function look(page: Page, name: string, opened = page.getByRole('dialog')) {
+    await expect(opened).toBeVisible();
+    for (const theme of THEMES) {
+      await page.evaluate(async (x) => {
+        document.documentElement.dataset.theme = x;
+        await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+      }, theme);
+      found.push(...(await axeFinds(page, theme, `${name}, ${theme}`, OVER_THE_PAGE)));
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    }
+    await expect(opened).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+
+  // The bar's: what is done with a table and with a request.
+  await open(bar, `/bar/${SLUG}`);
+  await bar.getByRole('button', { name: `További műveletek: ${played.name}`, exact: true }).click();
+  await look(bar, 'menu', bar.getByRole('menu'));
+  await pick(bar, played.name, 'Asztal zárolása');
+  await look(bar, 'locking a table');
+  await pick(bar, played.name, /adatai|QR/);
+  await look(bar, 'a table’s details');
+  await pick(bar, played.name, 'Foglalás lezárása');
+  await look(bar, 'a question', bar.getByRole('alertdialog'));
+  await bar.getByRole('button', { name: 'Jóváhagyás kóddal' }).click();
+  await look(bar, 'approving with the code');
+  await bar.getByRole('button', { name: /QR beolvasása/ }).click();
+  await look(bar, 'the scanner without a camera');
+  await bar.goto(`/?c=${token}`);
+  await look(bar, 'approving a scanned request', bar.getByRole('dialog', { name: 'Foglalási kérés' }));
+  await bar.goto(`/?c=${token}`);
+  await bar.getByRole('dialog').getByRole('button', { name: 'Elutasítom' }).click();
+  await look(bar, 'turning down', bar.getByRole('dialog', { name: /^Kérés elutasítása/ }));
+
+  // The organizer's and the admins'.
+  await open(admin, `/e/${event}/t/${cup.tournament.id}?tab=bracket`);
+  await admin.locator('.bm button').first().click();
+  await look(admin, 'a result on the bracket');
+  await open(admin, `/e/${event}/t/${cup.tournament.id}?tab=matches`);
+  await admin.getByRole('button', { name: /–.*Eredmény beírása$/ }).first().click();
+  await look(admin, 'a result in the list', admin.locator('.editor'));
+  await open(admin, `/e/${event}`);
+  await admin.getByRole('button', { name: 'Megosztás' }).click();
+  await look(admin, 'passing on an event');
+  await open(admin, '/admin?tab=users');
+  await admin.locator('.user-card', { hasText: 'Játékos' }).first().getByRole('button', { name: /Szerkesztés/ }).click();
+  await look(admin, 'a user');
+
+  // Said for a moment, and what is said first of all.
+  await open(player, '/profile?tab=settings');
+  const mails = player.getByLabel('Kérek e-mailt az eseményeimről');
+  await player.clock.install();
+  await mails.click();
+  await look(player, 'the word that it is saved', player.locator('.toast'));
+  await mails.click();
+  const guest = await as('guest');
+  await guest.addInitScript(() => localStorage.removeItem('play_notice'));
+  await guest.goto('/#/');
+  await look(guest, 'the first visit’s notice', guest.locator('.notice'));
+
+  await call(asker, 'DELETE', `/t/${asked.qrToken}/book`);
+  await call(admin, 'DELETE', `/events/${event}/tournaments/${cup.tournament.id}`);
+  await giveBack(player, admin, played);
+  expect(found).toEqual([]);
+});
 
 test('with the letters set half as big again in the browser everything fits on a phone', async ({ as }) => {
   const admin = await as('admin');
