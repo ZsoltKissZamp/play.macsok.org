@@ -20,7 +20,7 @@ disable-model-invocation: true
    - `npm run build`
    - `npm run build:server`
    - ha a két build kész: `npx playwright test --project chromium`
-   - ha a foglalás, a pult vagy a játék változott, és van helyben WebKit: `E2E_WEBKIT=1 npx playwright test --project webkit`
+   - ha a foglalás, a pult, a játék, a jelentkezés vagy a verseny változott, és van helyben WebKit: `E2E_WEBKIT=1 npx playwright test --project webkit`
 4. **Nézd át a különbséget** az alábbi lista szerint.
 5. **Írd meg a döntést.** A kiadást a felhasználó indítja.
 

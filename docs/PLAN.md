@@ -763,7 +763,7 @@ Mellettük (**kész**: `look.e2e.ts`, `tests/ui/words.test.ts`, WebKit a CI-ben)
 - **Segédfüggvények** vitesttel, böngésző nélkül: `links.ts`, `format.ts`, `words.ts`, `labels.ts`.
 - **Mind a 16 nyelv** telefonméretben a fő oldalakon: nem lóg ki semmi, nincs hiányzó szöveg. (A négy új nyelvnél kézzel már megtörtént.)
 - **Akadálymentesség:** `axe` a fő oldalakon világos és sötét témában.
-- **Safari (WebKit)** a foglalás és a pult tesztjeire, mert az iPhone-os játékosok ezt használják; a többi marad Chromiumon. A QR-olvasó sem fut WebKiten, mert ott az utánzott kamera képe néha megáll.
+- **Safari (WebKit)** a foglalás és a pult tesztjeire, mert az iPhone-os játékosok ezt használják; a többi marad Chromiumon. A QR-olvasó sem fut WebKiten, mert ott az utánzott kamera képe néha megáll. **2026-12-31:** a játék, a jelentkezés és a verseny tesztjei is futnak rajta (TEST-003).
 
 Az akadálymentességi teszt hibákat talált, javítva: a halvány szöveg a világos és a Tornado témában nem volt elég kontrasztos; a játék formátumának, játékosainak és pontszámának mezői név nélkül voltak a képernyőolvasóknak; az egyenes kieséses ágrajzot billentyűzettel nem lehetett görgetni.
 

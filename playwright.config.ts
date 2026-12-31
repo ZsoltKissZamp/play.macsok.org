@@ -32,7 +32,7 @@ export default defineConfig({
     // camera's picture stops now and then there. It needs system libraries
     // (npx playwright install --with-deps webkit), so here only when asked for: E2E_WEBKIT=1.
     ...(process.env.CI || process.env.E2E_WEBKIT
-      ? [{ name: 'webkit', testMatch: /(booking|bar|game)\.e2e\.ts/, use: { ...devices['iPhone 14'], viewport: { width: 390, height: 850 } } }]
+      ? [{ name: 'webkit', testMatch: /(booking|bar|game|signup|events)\.e2e\.ts/, use: { ...devices['iPhone 14'], viewport: { width: 390, height: 850 } } }]
       : []),
   ],
   webServer: {

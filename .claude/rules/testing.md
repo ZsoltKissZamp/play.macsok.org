@@ -28,7 +28,7 @@ paths:
 - Egy szerver és egy adathalmaz az összes teszté (`workers: 1`). Amit a teszt megváltoztat, azt állítsa vissza (`giveBack`), vagy dolgozzon saját szereplővel (`newPerson`) és saját eseménnyel.
 - Előkészítés API-n (`call`), a vizsgált lépés a felületen. A `fixtures.ts` magától hibának veszi az összeomló oldalt, az 5xx választ és a böngésző saját ablakát.
 - Elem keresése szerep és felirat szerint. Fix idejű várakozás nincs: `expect(…)` vár.
-- A foglalás, a pult és a játék tesztje a CI-ben WebKiten is fut. Helyben: `E2E_WEBKIT=1 npx playwright test --project webkit` (telepített WebKit kell hozzá).
+- A foglalás, a pult, a játék, a jelentkezés és a verseny tesztje a CI-ben WebKiten is fut. Helyben: `E2E_WEBKIT=1 npx playwright test --project webkit` (telepített WebKit kell hozzá).
 - Hiba után a nyom: `npx playwright show-trace test-results/…/trace.zip`.
 
 ## Tilos
