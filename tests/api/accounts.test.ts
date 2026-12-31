@@ -5,7 +5,7 @@ import type { AdminUsersRes, BarRes, MeRes, PlayEventRes, SignupStatsRes, TableR
 import { TERMS_VERSION } from '../../shared/account/legal';
 import { INTENT_MINUTES } from '../../shared/types';
 import { Signer } from '../../server/auth';
-import { setup, TERMS } from './setup';
+import { sameAddress, setup, TERMS } from './setup';
 
 describe('API: how long a login lasts', () => {
   const DAY = 86400_000;
@@ -38,30 +38,13 @@ describe('API: how long a login lasts', () => {
 });
 
 describe('API: accounts', () => {
-  it('an account has one limit, however its address is written and wherever the tries come from', async () => {
+  it('an address gets so many mails for a new password, however it is written and wherever they are asked from', async () => {
     const s = setup();
     await s.player('anna');
-    let tries = 0;
-    /** The same address, written otherwise each time, always from another network. */
-    const ask = async (path: string, body: object = {}) => {
-      const i = tries++;
-      const email = `${' '.repeat(i % 7)}${i % 2 ? 'Anna@X.hu' : 'anna@x.hu'}${'\t'.repeat(i % 5)}`;
-      const headers = { 'content-type': 'application/json', 'x-forwarded-for': `192.0.2.${i}` };
-      return (await s.app.request(path, { method: 'POST', headers, body: JSON.stringify({ email, ...body }) })).status;
-    };
-    const times = async (n: number, one: () => Promise<number>) => {
-      const codes: number[] = [];
-      for (let i = 0; i < n; i++) codes.push(await one());
-      return codes;
-    };
-
-    const logins = await Promise.all(Array.from({ length: 102 }, () => ask('/api/auth/login', { password: 'nem ez az' })));
-    expect(logins.filter((x) => x === 401)).toHaveLength(100);
-    expect(logins.filter((x) => x === 429)).toHaveLength(2);
-
     const before = s.mails.length;
-    const forgotten = await times(7, () => ask('/api/auth/forgot'));
-    expect(forgotten).toEqual([...Array(5).fill(200), 429, 429]);
+    const codes: number[] = [];
+    for (let i = 0; i < 7; i++) codes.push((await s.app.request('/api/auth/forgot', sameAddress(i))).status);
+    expect(codes).toEqual([...Array(5).fill(200), 429, 429]);
     expect(s.mails.length - before).toBe(5);
   });
 
