@@ -11,9 +11,13 @@ export async function hashPassword(pw: string): Promise<string> {
   return `scrypt$${salt.toString('base64url')}$${(await scryptAsync(pw, salt)).toString('base64url')}`;
 }
 
-export async function checkPassword(pw: string, stored: string): Promise<boolean> {
+/** Without a stored one (no such user, or one who only comes by Google) it takes as long: the time must not tell. */
+export async function checkPassword(pw: string, stored = ''): Promise<boolean> {
   const [kind, salt, hash] = stored.split('$');
-  if (kind !== 'scrypt' || !salt || !hash) return false;
+  if (kind !== 'scrypt' || !salt || !hash) {
+    await scryptAsync(pw, randomBytes(16));
+    return false;
+  }
   const want = Buffer.from(hash, 'base64url');
   const got = await scryptAsync(pw, Buffer.from(salt, 'base64url'));
   return want.length === got.length && timingSafeEqual(want, got);

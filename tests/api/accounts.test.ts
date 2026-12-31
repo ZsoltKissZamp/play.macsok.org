@@ -55,8 +55,9 @@ describe('API: accounts', () => {
       return codes;
     };
 
-    const logins = await times(22, () => ask('/api/auth/login', { password: 'nem ez az' }));
-    expect(logins).toEqual([...Array(20).fill(401), 429, 429]);
+    const logins = await Promise.all(Array.from({ length: 102 }, () => ask('/api/auth/login', { password: 'nem ez az' })));
+    expect(logins.filter((x) => x === 401)).toHaveLength(100);
+    expect(logins.filter((x) => x === 429)).toHaveLength(2);
 
     const before = s.mails.length;
     const forgotten = await times(7, () => ask('/api/auth/forgot'));

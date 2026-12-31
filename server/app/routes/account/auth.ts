@@ -14,7 +14,7 @@ import { norm } from '../../../storage/util';
 import type { Ctx } from '../../context';
 
 export function authRoutes(app: Hono, ctx: Ctx) {
-  const { cfg, storage, inBackground, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
+  const { cfg, storage, inBackground, signer, now, authLimit, accountLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
 
   /** Can the site be used? 503 without the database; the release that runs is told either way. */
   app.get('/api/health', async (c) => {
@@ -76,9 +76,11 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     limit(authLimit(ip(c)));
     if (!isStr(b.email) || typeof b.password !== 'string') return fail('err_bad_login', 401);
     // By the address as it is looked up: spaces around it must not start a new count.
-    limit(authLimit(norm(b.email)));
+    limit(accountLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
-    if (!u || u.deletingAt || !(await checkPassword(b.password, u.passwordHash))) return fail('err_bad_login', 401);
+    // Checked before anything is refused: every refusal takes as long.
+    const right = await checkPassword(b.password, u?.passwordHash);
+    if (!u || u.deletingAt || !right) return fail('err_bad_login', 401);
     login(c, u);
     return c.json(await me(c, u));
   });
