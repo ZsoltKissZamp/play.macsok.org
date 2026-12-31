@@ -145,6 +145,14 @@ Az időhöz kötött értesítéseket (lejáró foglalás, sorra kerülés) a sz
 
 Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Admin oldalon hozd létre a helyszínt az asztalokkal együtt. Nyomtasd ki a QR-matricákat. Ha a pultos már regisztrált, a létrehozáskor megadhatod az e-mail-címét; különben később, az Admin → Felhasználók oldalon. További pultosokat az Admin → Felhasználók oldalon lehet hozzárendelni; a pult eszközén mindenki a saját fiókjával lép be.
 
+### Mit használnak valójában
+
+A [docs/usage-summary.sql](docs/usage-summary.sql) az elmúlt 90 nap összesítője: foglalások, események, versenyek, nyelvek, a kapcsolható funkciók használata. Csak olvas, és csak darabszámokat ad, név, cím és azonosító nélkül.
+
+1. A Pleskben nyisd meg az app adatbázisát a phpMyAdminban, majd az **SQL** fület.
+2. Illeszd be az egész fájlt, és indítsd el.
+3. Az eredmény alatti **Copy to clipboard** (Másolás a vágólapra) az egész táblázatot kimásolja.
+
 ### A csomagok frissítése
 
 - **Sérülékenység:** az [audit.yml](.github/workflows/audit.yml) hétfőnként megnézi, van-e ismert, súlyos sérülékenység az éles app csomagjaiban. Ha talál, a GitHub e-mailt küld. A kiadást nem állítja meg, mert azzal a javítást is feltartaná.
