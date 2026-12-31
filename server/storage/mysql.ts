@@ -8,6 +8,9 @@ import { prepareSchema } from './schema';
 import type { Storage, StoredImage } from './types';
 import { likeEscape, norm, worksAt } from './util';
 
+/** So many lines of the old log are deleted by one statement. */
+const PURGE_AT_ONCE = 1000;
+
 export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> {
   const pool = mysql.createPool({ ...config, connectionLimit: 5, charset: 'utf8mb4' });
   await prepareSchema(pool);
@@ -222,8 +225,14 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
 
     log: (e) => writeLog(pool, [e]),
     async purgeLog(before) {
-      const [r] = await pool.query<mysql.ResultSetHeader>('DELETE FROM play_events WHERE at < ?', [before]);
-      return r.affectedRows;
+      // A part at a time, by the index on the time: a booking is stored along with its line in the log,
+      // and must not wait for a long deletion.
+      let gone = 0;
+      for (;;) {
+        const [r] = await pool.query<mysql.ResultSetHeader>('DELETE FROM play_events WHERE at < ? ORDER BY at LIMIT ?', [before, PURGE_AT_ONCE]);
+        gone += r.affectedRows;
+        if (r.affectedRows < PURGE_AT_ONCE) return gone;
+      }
     },
     async events(q) {
       if (q.kinds && !q.kinds.length) return [];
