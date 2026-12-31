@@ -103,11 +103,27 @@ export async function setLang(lang: Lang): Promise<void> {
 }
 export const getLang = () => current;
 
+/** A word's forms after a number, `{n|player|players}`: as many as the language has, in the order of `formsOf`. */
+const FORMS = /\{(\w+)\|([^}]+)\}/g;
+
+/** The kinds of numbers a language tells apart, in the order they come: 1, a few, many. These five find them all in ours. */
+export const formsOf = (rules: Intl.PluralRules): string[] => [...new Set([1, 2, 3, 5, 20].map((n) => rules.select(n)))];
+
+function wordFor(lang: Lang, n: number, forms: string[]): string {
+  const rules = new Intl.PluralRules(INFO[lang].locale);
+  const i = formsOf(rules).indexOf(rules.select(n));
+  // A kind that is not among them (a million in Spanish): as the biggest ones.
+  return forms[i] ?? forms[forms.length - 1];
+}
+
 export function translate(lang: Lang, key: Key | string, params?: Params): string {
   // Until a dictionary arrives (or if it could not be downloaded) the key itself shows.
   const dict = (dicts[lang] ?? dicts[current] ?? {}) as Record<string, string>;
   let s = dict[key] ?? key;
-  if (params) for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
+  if (params) {
+    s = s.replace(FORMS, (all, k: string, forms: string) => (k in params ? wordFor(lang, Number(params[k]), forms.split('|')) : all));
+    for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
+  }
   return s;
 }
 

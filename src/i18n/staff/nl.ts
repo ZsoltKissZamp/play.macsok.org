@@ -242,7 +242,7 @@ export const nl: Record<StaffKey, string> = {
   src_title: 'Waar nieuwe gebruikers vandaan kwamen',
   src_30: 'Laatste 30 dagen',
   src_all: 'Totaal',
-  src_total: '{n} registraties',
+  src_total: '{n} {n|registratie|registraties}',
   src_table: 'QR-code van een tafel',
   src_event: 'Link van een evenement',
   src_code: 'Boekingscode',
