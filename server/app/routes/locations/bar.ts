@@ -8,7 +8,6 @@ import * as L from '../../../../shared/logic';
 import {
   type Booking,
   type EventKind,
-  type Id,
   type LocationDoc,
   LOCK_MINUTES,
   LOCK_REASONS,
@@ -37,8 +36,9 @@ export function barRoutes(app: Hono, ctx: Ctx) {
     const doc0 = await loadDoc(c.req.param('id') ?? '');
     const staff = await needStaff(c, doc0);
     const t = now();
-    const { doc, result } = await update(doc0.id, (d) => fn(d, staff, t));
-    for (const e of result) await log({ ...e, at: t, locationId: doc.id, by: staff.by });
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      for (const e of fn(d, staff, t)) logWith({ ...e, at: t, by: staff.by });
+    });
     return c.json(await barRes(doc));
   }
 
@@ -107,14 +107,11 @@ export function barRoutes(app: Hono, ctx: Ctx) {
 
   /**
    * Another location's bar may have approved the same player's other request at the same moment:
-   * neither saw the other's. Looked at again once this one is stored, at least one of them does,
-   * and takes its own back.
+   * neither saw the other's. Looked at again once this one is stored, at least one of them does.
    */
-  async function oneRunning(locationId: Id, asked: Booking) {
+  async function oneRunning(asked: Booking) {
     const running = L.sessionsOf(await liveLocations(), asked.userId, now()).filter((x) => x.kind === 'booking' && !x.pending);
-    if (running.length < 2) return;
-    await update(locationId, (d) => L.takeBackApproval(d, asked));
-    fail('err_booking_elsewhere', 409);
+    if (running.length > 1) fail('err_booking_elsewhere', 409);
   }
 
   /** Approves (the clock starts, the ball is out) or rejects a request, and logs it. */
@@ -126,25 +123,28 @@ export function barRoutes(app: Hono, ctx: Ctx) {
     const user = (await storage.getUser(b0.userId)) ?? fail('err_not_found', 404);
     const others = (await liveLocations()).filter((d) => d.id !== doc0.id);
     const t = now();
-    let asked: Booking | undefined;
+    const entryOf = (x: Booking) => ({ at: t, tableId: x.tableId, userId: x.userId, bookingId: x.id, by: staff.by });
+    if (!decision.approve) {
+      const { reason, note } = decision;
+      const { doc } = await update(doc0.id, (d, logWith) => {
+        const x = L.reject(d, b0.id, reason, note, staff.role, t);
+        logWith({ ...entryOf(x), kind: 'reject', data: { reason, note } });
+      });
+      return c.json(await barRes(doc));
+    }
     const { doc, result } = await update(doc0.id, (d) => {
-      if (!decision.approve) return L.reject(d, b0.id, decision.reason, decision.note, staff.role, t);
-      asked = structuredClone(L.bookingOf(d, b0.id));
-      return L.approve(d, b0.id, user, L.activityOf([d, ...others], user.id, t), t, decision.code);
+      const asked = structuredClone(L.bookingOf(d, b0.id));
+      return { asked, approved: L.approve(d, b0.id, user, L.activityOf([d, ...others], user.id, t), t, decision.code) };
     });
-    if (asked) await oneRunning(doc.id, asked);
-    await log({
-      kind: decision.approve ? 'approve' : 'reject',
-      at: t,
-      locationId: doc.id,
-      tableId: result.tableId,
-      userId: result.userId,
-      bookingId: result.id,
-      by: staff.by,
-      data: decision.approve
-        ? { minutes: result.minutes, via: decision.code === undefined ? 'qr' : 'code' }
-        : { reason: decision.reason, note: decision.note },
-    });
+    // Logged only once it stands: one that is taken back was never given.
+    try {
+      await oneRunning(result.asked);
+      const { minutes } = result.approved;
+      await log({ ...entryOf(result.approved), kind: 'approve', locationId: doc.id, data: { minutes, via: decision.code === undefined ? 'qr' : 'code' } });
+    } catch (e) {
+      await update(doc.id, (d) => L.takeBackApproval(d, result.asked));
+      throw e;
+    }
     return c.json(await barRes(doc));
   }
 

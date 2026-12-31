@@ -56,8 +56,11 @@ export interface Storage {
   listLocations(): Promise<LocationDoc[]>;
   getLocation(id: Id): Promise<LocationDoc | null>;
   createLocation(doc: LocationDoc): Promise<void>;
-  /** Changes one location atomically: `fn` changes the document it gets and returns a result. */
-  updateLocation<R>(id: Id, fn: (doc: LocationDoc) => R): Promise<{ doc: LocationDoc; result: R } | null>;
+  /**
+   * Changes one location atomically: `fn` changes the document it gets and returns a result. What it
+   * gives to `logWith` goes into the log along with the change: both are written, or neither.
+   */
+  updateLocation<R>(id: Id, fn: (doc: LocationDoc, logWith: (e: LogEvent) => void) => R): Promise<{ doc: LocationDoc; result: R } | null>;
   /** The location a table QR token belongs to. */
   locationOfQr(token: string): Promise<Id | null>;
 

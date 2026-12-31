@@ -12,6 +12,11 @@ import { createOutbox, type Mail } from '../../mail';
 import { type AppConfig, COOKIE_DAYS, DAY, MIN, SESSION_COOKIE, type Staff } from '../config';
 import { problems } from './problems';
 
+/** A line of the log; its time is now, if not given. */
+type NewLog = Omit<LogEvent, 'at'> & { at?: number };
+/** Writes a line of the log along with a change to a location: both, or neither. */
+export type LogWith = (e: NewLog) => void;
+
 export function base(cfg: AppConfig) {
   const { storage, mailer } = cfg;
   const signer = new Signer(cfg.secret);
@@ -74,7 +79,8 @@ export function base(cfg: AppConfig) {
 
   const roleOf = (u: User): Role => (isFixedAdmin(u) ? 'admin' : (u.role ?? 'user'));
   const isAdmin = (u: User) => roleOf(u) === 'admin';
-  const log = (e: Omit<LogEvent, 'at'> & { at?: number }) => storage.log({ at: now(), ...e });
+  /** For what is not a change to a location; there `update` gives a `logWith`. */
+  const log = (e: NewLog) => storage.log({ at: now(), ...e });
 
   async function currentUser(c: Context): Promise<User | null> {
     const s = signer.readSession(getCookie(c, SESSION_COOKIE), now());
@@ -124,11 +130,11 @@ export function base(cfg: AppConfig) {
     return doc && (withDeleted || !doc.deletedAt) ? doc : fail('err_not_found', 404);
   }
 
-  async function update<R>(id: Id, fn: (doc: LocationDoc) => R): Promise<{ doc: LocationDoc; result: R }> {
+  async function update<R>(id: Id, fn: (doc: LocationDoc, logWith: LogWith) => R): Promise<{ doc: LocationDoc; result: R }> {
     const t = now();
-    const r = await storage.updateLocation(id, (doc) => {
+    const r = await storage.updateLocation(id, (doc, logWith) => {
       L.prune(doc, t);
-      return fn(doc);
+      return fn(doc, (e) => logWith({ at: t, locationId: id, ...e }));
     });
     return r ?? fail('err_not_found', 404);
   }

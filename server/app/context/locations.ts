@@ -23,10 +23,10 @@ import {
   type User,
 } from '../../../shared/types';
 import { MIN, VISIT_EVERY, VISIT_KINDS } from '../config';
-import type { base } from './base';
+import type { base, LogWith } from './base';
 
 export function locations(ctx: ReturnType<typeof base>) {
-  const { storage, now, actionLimit, limit, roleOf, isAdmin, needUser, canSee, liveLocations, loadDoc, update, needLocalAdmin, log } = ctx;
+  const { storage, now, actionLimit, limit, roleOf, isAdmin, needUser, canSee, liveLocations, loadDoc, update, needLocalAdmin } = ctx;
 
   async function tableByQr(qr: string, viewer: User | null): Promise<{ doc: LocationDoc; tableId: Id }> {
     const locId = await storage.locationOfQr(qr);
@@ -47,27 +47,33 @@ export function locations(ctx: ReturnType<typeof base>) {
     };
   }
 
-  /** Runs a player action on the table: activity is worked out inside the transaction. */
+  /** Runs a player action on the table: activity is worked out inside the transaction. Its log lines are the player's, at this table. */
   async function playerAction<R>(
     c: Context,
-    fn: (doc: LocationDoc, tableId: Id, user: User, activity: ReturnType<typeof L.activityOf>, t: number) => R,
+    fn: (x: { d: LocationDoc; tableId: Id; user: User; activity: ReturnType<typeof L.activityOf>; t: number; logWith: LogWith }) => R,
   ) {
     const user = await needUser(c);
     limit(actionLimit(user.id));
     const { doc, tableId } = await tableByQr(c.req.param('qr') ?? '', user);
     const others = (await liveLocations()).filter((d) => d.id !== doc.id);
     const t = now();
-    const r = await update(doc.id, (d) => fn(d, tableId, user, L.activityOf([d, ...others], user.id, t), t));
+    const r = await update(doc.id, (d, logWith) =>
+      fn({
+        d, tableId, user, t,
+        activity: L.activityOf([d, ...others], user.id, t),
+        logWith: (e) => logWith({ tableId, userId: user.id, by: user.id, ...e }),
+      }),
+    );
     return { user, tableId, ...r };
   }
 
   /** Has a table, or waits for one, at `here`: not in a queue anywhere else. */
   async function leaveElsewhere(userId: Id, here: Id) {
     for (const d of await liveLocations())
-      if (d.id !== here && d.queue.some((e) => e.userId === userId)) {
-        const { result } = await update(d.id, (x) => L.leaveQueue(x, userId, now()));
-        if (result) await log({ kind: 'queue_leave', locationId: d.id, userId, by: userId });
-      }
+      if (d.id !== here && d.queue.some((e) => e.userId === userId))
+        await update(d.id, (x, logWith) => {
+          if (L.leaveQueue(x, userId, now())) logWith({ kind: 'queue_leave', userId, by: userId });
+        });
   }
 
   /** The JPEG in an upload's body ({ data: base64 }), checked and without its metadata. */

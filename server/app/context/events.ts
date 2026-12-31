@@ -99,13 +99,15 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
    * cuts short: their players are told the new end, and it is in the log.
    */
   async function syncHold(ev: PlayEvent) {
-    const { doc, result: cut } = await update(ev.locationId, (doc) => {
+    const { doc, result: cut } = await update(ev.locationId, (doc, logWith) => {
       E.applyHold(doc, ev);
-      return E.cutForEvent(doc, ev, now());
+      const cut = E.cutForEvent(doc, ev, now());
+      for (const b of cut)
+        logWith({ kind: 'shorten', tableId: b.tableId, userId: b.userId, by: 'system', bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
+      return cut;
     });
     for (const b of cut) {
       const table = L.tableOf(doc, b.tableId);
-      await log({ kind: 'shorten', locationId: doc.id, tableId: b.tableId, userId: b.userId, by: 'system', bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
       inBackground(pushTo([b.userId], (u) => ({ ...pushText(u, 'shortened', { table: table.name, at: b.endsAt, doc }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60));
     }
   }

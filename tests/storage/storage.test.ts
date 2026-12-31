@@ -51,6 +51,15 @@ describe.skipIf(!hasTestDb)('MySQL', () => {
     expect(new Set(r.map((x) => x!.result)).size).toBe(20);
   });
 
+  it('the database does not take the log: the location stays as it was', async () => {
+    const db = await freshDb();
+    const s = await mysqlStorage(db);
+    await s.createLocation(aLocation('l1', { name: 'Régi' }));
+    await sql('RENAME TABLE play_events TO away', [], db.database);
+    await expect(s.updateLocation('l1', (d, logWith) => ((d.name = 'Új'), logWith({ at: 1, kind: 'lock' })))).rejects.toThrow('play_events');
+    expect((await s.getLocation('l1'))!.name).toBe('Régi');
+  });
+
   it('two servers may start at the same time, and again on what is there', async () => {
     const db = await freshDb();
     const [a] = await Promise.all([mysqlStorage(db), mysqlStorage(db)]);

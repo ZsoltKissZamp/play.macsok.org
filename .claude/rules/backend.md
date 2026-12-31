@@ -16,7 +16,7 @@ paths:
 3. Korlát: `limit(actionLimit(…))`, feltöltésnél `uploadLimit`, belépésnél `authLimit`, levélnél `mailLimit`.
 4. Törzs: `body<T>(c)`, utána minden mező kézi ellenőrzése (`isStr`, `Array.includes` a megengedett értékekre). A `T` csak ígéret, a kliens bármit küldhet.
 5. Módosítás: `update(id, fn)`, amelyben a `shared/` szabálya fut. A kívülről kellő adatot (felhasználó, más helyszínek) előtte olvasd be, mert az `fn` szinkron.
-6. Napló: `log({ kind, … })` a sikeres módosítás után. A kétszer megnyomott gomb ne kerüljön kétszer a naplóba.
+6. Napló: helyszín módosításánál az `update` függvényének második paramétere, `logWith({ kind, … })`: a módosítással egy tranzakcióban íródik, így vagy mindkettő megvan, vagy egyik sem. Másnál `log({ kind, … })` a sikeres módosítás után. A kétszer megnyomott gomb ne kerüljön kétszer a naplóba.
 7. Válasz: a friss nézet, hogy a felület ne kérdezzen újra.
 
 ## Mi hová tartozik

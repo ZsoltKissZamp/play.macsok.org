@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pushService } from '../helpers/push';
 import { aUser } from '../helpers/docs';
 import { requestOf } from './endpoints';
-import { T, world } from './world';
+import { T, type World, world } from './world';
 
 let errors: ReturnType<typeof vi.spyOn>;
 beforeEach(() => void (errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)));
@@ -171,6 +171,50 @@ describe('the health check', () => {
     await ask(w);
     expect(ping).toHaveBeenCalledTimes(2);
   });
+});
+
+describe('the log cannot be written', () => {
+  const locationsNow = async (w: World) => Promise.all(['l1', 'own'].map((id) => w.storage.getLocation(id)));
+  function breakLog({ storage }: World) {
+    const full = () => {
+      throw new Error('the log is full');
+    };
+    const { updateLocation } = storage;
+    storage.log = async () => full();
+    storage.updateLocation = (id, fn) => updateLocation(id, (d) => fn(d, full));
+  }
+
+  // Said to have failed, so it did not happen: neither the booking nor anything else at the tables.
+  for (const name of [
+    'POST /api/t/:qr/book',
+    'DELETE /api/t/:qr/book',
+    'POST /api/t/:qr/extend',
+    'POST /api/t/:qr/end',
+    'POST /api/t/:qr/queue',
+    'DELETE /api/t/:qr/queue',
+    'POST /api/t/:qr/game/join',
+    'POST /api/bar/:id/open',
+    'POST /api/bar/:id/bookings/:bid/ball',
+    'POST /api/bar/:id/bookings/:bid/end',
+    'POST /api/bar/:id/tables/:tid/lock',
+    'POST /api/bar/:id/tables/:tid/unlock',
+    'POST /api/bar/:id/confirm/:token',
+    'POST /api/bar/:id/bookings/:bid/approve',
+    'POST /api/bar/:id/bookings/:bid/reject',
+    'POST /api/locations/:id/intents',
+    'POST /api/locations/:id/intents/:intentId/join',
+    'POST /api/admin/locations/:id/delete',
+  ])
+    it(name, async () => {
+      const w = await world('manager');
+      const { method, path, body } = await requestOf(name, w);
+      await w.as('guest', 'GET', '/api/me'); // the first request fills in what is due (upkeep.ts)
+      const before = await locationsNow(w);
+      breakLog(w);
+      expect((await w.as('manager', method, path, body)).status).toBe(500);
+      expect(said()).toContain('the log is full');
+      expect(await locationsNow(w)).toEqual(before);
+    });
 });
 
 describe('publishing an event stops half way', () => {
