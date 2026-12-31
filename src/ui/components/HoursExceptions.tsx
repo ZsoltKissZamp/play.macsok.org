@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { clock, dateAt, MAX_HOURS_EXCEPTIONS, MAX_HOURS_NOTE, type HoursException, type OpeningHours } from '../../../shared/location/hours';
 import { serverNow } from '../../api';
 import { useT, type T } from '../../i18n';
+import { fmtDayHours, toMinutes } from '../lib/format';
 import { useNow } from '../lib/hooks';
-import { fmtDayHours, toMinutes } from './Hours';
 import { Button } from './controls';
 
 /** The day of the week only where it is one day: in a range it says little. */

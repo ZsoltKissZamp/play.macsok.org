@@ -20,7 +20,7 @@ paths:
 - Az idő rögzített. Várakozás helyett `tick`, a háttérben futó dologra `settle()`.
 - Az API-tesztek MariaDB-n is lefutnak (`npm run test:db`): ne építs a memóriás tároló belsejére.
 - A `tests/ui/` több tesztje a forrásfájlokat olvassa (stílusok, kulcsok, ikonok, importok). Ha ilyen bukik, a kódot igazítsd, ne a mintát.
-- Az `imports.test.ts` a rétegek irányát és az importköröket nézi. A `KNOWN_CYCLES` a meglévő adósság: új elem nem kerülhet bele, a megszűntet vedd ki.
+- Az `imports.test.ts` a rétegek irányát és az importköröket nézi. Kör nem lehet, kivétellista nincs: a közös részt emeld külön fájlba.
 
 ## Playwright
 

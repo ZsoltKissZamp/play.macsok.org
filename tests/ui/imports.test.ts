@@ -8,12 +8,6 @@ import { expect, it } from 'vitest';
 type Layer = 'src' | 'server' | 'shared';
 const MAY_IMPORT: Record<Layer, Layer[]> = { src: ['src', 'shared'], server: ['server', 'shared'], shared: ['shared'] };
 
-/** Cycles that were there before this test (ARCH-002). Only ever fewer: a solved one is taken off the list. */
-const KNOWN_CYCLES = [
-  'src/ui/components/Hours.tsx ↔ src/ui/components/HoursExceptions.tsx',
-  'src/ui/pages/admin/tableTypes.tsx ↔ src/ui/pages/admin/tables.tsx',
-];
-
 interface Import {
   /** As written: './state', 'react', 'node:crypto'. */
   from: string;
@@ -92,5 +86,5 @@ it('the shared rules need no package, neither Node nor a browser', () => {
 });
 
 it('files do not load each other in a circle', () => {
-  expect(cycles()).toEqual(KNOWN_CYCLES);
+  expect(cycles()).toEqual([]);
 });

@@ -1,5 +1,5 @@
 // Times, days and lengths as words. A time at a location is told as the clock there shows it, whatever the phone's is.
-import { atWall, wallOf } from '../../../shared/location/hours';
+import { atWall, clock, type DayHours, wallOf } from '../../../shared/location/hours';
 import { getMe } from '../../api';
 import type { Key, T } from '../../i18n';
 
@@ -76,3 +76,14 @@ export const lockKey = (r: string) => `lock_${r}` as Key;
 /** "3.5 hours", from minutes. */
 export const fmtHours = (t: T, minutes: number) =>
   t('st_hours_n', { n: (minutes / 60).toLocaleString(t.locale, { maximumFractionDigits: minutes < 600 ? 1 : 0 }) });
+
+/** Monday is 0 (2024-01-01 was a Monday). */
+export const dayName = (t: T, day: number, weekday: 'long' | 'short' = 'long') => new Date(Date.UTC(2024, 0, 1 + day)).toLocaleDateString(t.locale, { weekday, timeZone: 'UTC' });
+/** "10:00–22:00", "0–24" or "closed". */
+export const fmtDayHours = (t: T, d: DayHours | null) => (!d ? t('t_closed_title') : d.open === d.close ? '0–24' : `${clock(d.open)}–${clock(d.close)}`);
+
+/** From <input type="time">: the minutes since midnight. */
+export const toMinutes = (s: string) => {
+  const [h, m] = s.split(':').map(Number);
+  return h * 60 + m;
+};

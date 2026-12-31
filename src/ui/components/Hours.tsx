@@ -1,18 +1,13 @@
 // The opening hours of a location: what visitors see, and the form of its admins (PLAN.md 20.).
 import { useState } from 'react';
 import type { LocationView } from '../../../shared/api';
-import { clock, weekdayAt, type DayHours, type OpeningHours } from '../../../shared/location/hours';
+import { clock, weekdayAt, type OpeningHours } from '../../../shared/location/hours';
 import { useT, type T } from '../../i18n';
-import { otherClock, toDay } from '../lib/format';
+import { dayName, fmtDayHours, otherClock, toDay, toMinutes } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { Card } from '.';
 import { ExceptionList } from './HoursExceptions';
 import { Button } from './controls';
-
-/** Monday is 0 (2024-01-01 was a Monday). */
-export const dayName = (t: T, day: number, weekday: 'long' | 'short' = 'long') => new Date(Date.UTC(2024, 0, 1 + day)).toLocaleDateString(t.locale, { weekday, timeZone: 'UTC' });
-/** "10:00–22:00", "0–24" or "closed". */
-export const fmtDayHours = (t: T, d: DayHours | null) => (!d ? t('t_closed_title') : d.open === d.close ? '0–24' : `${clock(d.open)}–${clock(d.close)}`);
 
 /** "22:00", or with the day when it is not today. In the location's time. */
 function fmtWhen(t: T, at: number, tz: string, now: number) {
@@ -60,11 +55,6 @@ export function HoursCard({ hours }: { hours: OpeningHours }) {
     </Card>
   );
 }
-
-export const toMinutes = (s: string) => {
-  const [h, m] = s.split(':').map(Number);
-  return h * 60 + m;
-};
 
 interface Row {
   on: boolean;

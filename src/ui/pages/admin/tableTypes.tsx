@@ -9,7 +9,7 @@ import { useAsk } from '../../components/Ask';
 import { Button, Card, Chip, ErrorBox, Loading, SportLabel, useSports } from '../../components';
 import { fmtDateTime, HERE } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
-import { SportSelect } from './tables';
+import { SportSelect } from './SportSelect';
 import { Icon } from '../../components/Icon';
 
 /**
