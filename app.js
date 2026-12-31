@@ -23176,7 +23176,7 @@ var readBodyDirect = (request) => {
   const promise = new Promise((resolve3, reject2) => {
     const chunks = [];
     let settled = false;
-    const finish = (callback) => {
+    const finish2 = (callback) => {
       if (settled) return;
       settled = true;
       cleanup();
@@ -23185,7 +23185,7 @@ var readBodyDirect = (request) => {
     const recoverCompleteBodyAfterDisconnect = (error2) => {
       const streamError = incoming.errored ?? error2;
       if (!isRecoverableDisconnectedIncoming(incoming) || streamError && streamError.code !== "ECONNRESET") return false;
-      finish(() => {
+      finish2(() => {
         const recovered = readBodyBufferedBeforeDisconnect(incoming, chunks);
         if (recovered instanceof Error) reject2(recovered);
         else if (recovered === void 0) reject2(error2 ?? normalizeAbortError(request, incoming));
@@ -23200,7 +23200,7 @@ var readBodyDirect = (request) => {
       chunks.push(toBufferChunk(chunk, incoming.readableEncoding));
     };
     const onEnd = () => {
-      finish(() => {
+      finish2(() => {
         const buffer = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks);
         request[bodyBufferKey] = buffer;
         resolve3(buffer);
@@ -23208,7 +23208,7 @@ var readBodyDirect = (request) => {
     };
     const onError = (error2) => {
       if (recoverCompleteBodyAfterDisconnect(error2)) return;
-      finish(() => {
+      finish2(() => {
         reject2(error2);
       });
     };
@@ -23218,7 +23218,7 @@ var readBodyDirect = (request) => {
         return;
       }
       if (recoverCompleteBodyAfterDisconnect()) return;
-      finish(() => {
+      finish2(() => {
         reject2(normalizeAbortError(request, incoming));
       });
     };
@@ -37409,7 +37409,7 @@ var Mail = class extends import_node_events.EventEmitter {
     const signal = isAbortSignal(signalOption) ? signalOption : void 0;
     let settled = false;
     const removeAbortListener = () => signal?.removeEventListener("abort", onAbort);
-    const finish = (err, info) => {
+    const finish2 = (err, info) => {
       if (settled) {
         return;
       }
@@ -37421,7 +37421,7 @@ var Mail = class extends import_node_events.EventEmitter {
       done(err, info);
     };
     const fail3 = (err) => {
-      finish(err);
+      finish2(err);
     };
     function onAbort() {
       fail3(createAbortError(signal));
@@ -37515,7 +37515,7 @@ var Mail = class extends import_node_events.EventEmitter {
               action: "send"
             }, "Send Error: %s", err3.message);
           }
-          finish(err3 || null, info);
+          finish2(err3 || null, info);
         });
       });
     });
@@ -41637,7 +41637,7 @@ var SMTPTransport = class extends import_node_events5.EventEmitter {
       }
       perCallAuth = null;
     };
-    const finish = (err, info) => {
+    const finish2 = (err, info) => {
       if (returned) {
         return;
       }
@@ -41648,7 +41648,7 @@ var SMTPTransport = class extends import_node_events5.EventEmitter {
       callback(err, info);
     };
     function onAbort() {
-      finish(createAbortError(signal));
+      finish2(createAbortError(signal));
     }
     if (signal) {
       signal.addEventListener("abort", onAbort, { once: true });
@@ -41664,7 +41664,7 @@ var SMTPTransport = class extends import_node_events5.EventEmitter {
         return;
       }
       if (err) {
-        return finish(err);
+        return finish2(err);
       }
       let options = this.options;
       if (socketOptions && socketOptions.connection) {
@@ -41680,7 +41680,7 @@ var SMTPTransport = class extends import_node_events5.EventEmitter {
       }
       const smtp = connection = new smtp_connection_default(options);
       smtp._connectStartedAt = connectStartedAt;
-      smtp.once("error", (err2) => finish(err2));
+      smtp.once("error", (err2) => finish2(err2));
       const sendMessage = () => {
         const envelope = mail.message.getEnvelope();
         const messageId = mail.message.messageId();
@@ -41707,7 +41707,7 @@ var SMTPTransport = class extends import_node_events5.EventEmitter {
               err: err2,
               tnx: "send"
             }, "Send error for %s: %s", messageId, err2.message);
-            return finish(err2);
+            return finish2(err2);
           }
           info.envelope = {
             from: envelope.from,
@@ -41715,7 +41715,7 @@ var SMTPTransport = class extends import_node_events5.EventEmitter {
           };
           info.messageId = messageId;
           try {
-            return finish(null, info);
+            return finish2(null, info);
           } catch (E) {
             this.logger.error({
               err: E,
@@ -41729,7 +41729,7 @@ var SMTPTransport = class extends import_node_events5.EventEmitter {
           return;
         }
         if (err2) {
-          return finish(err2);
+          return finish2(err2);
         }
         perCallAuth = this.getAuth(mail.data.auth);
         if (perCallAuth && (smtp.allowsAuth || options.forceAuth)) {
@@ -41739,7 +41739,7 @@ var SMTPTransport = class extends import_node_events5.EventEmitter {
               return;
             }
             if (err3) {
-              return finish(err3);
+              return finish2(err3);
             }
             sendMessage();
           });
@@ -42512,7 +42512,7 @@ var mailLang = (x) => isMailLang(x) ? x : "hu";
 
 // server/mail/outbox.ts
 var AT_ONCE = 3;
-function createOutbox(send) {
+function createOutbox(send, inBackground) {
   const waiting = [];
   let senders = 0;
   async function sendWaiting() {
@@ -42522,7 +42522,7 @@ function createOutbox(send) {
   }
   return (mails) => {
     waiting.push(...mails);
-    while (senders < AT_ONCE && waiting.length) void sendWaiting();
+    while (senders < AT_ONCE && waiting.length) inBackground(sendWaiting());
   };
 }
 
@@ -43464,7 +43464,7 @@ function groupProblems(list) {
 // server/app/context/problems.ts
 var SAME_A_DAY = 20;
 var ALL_A_DAY = 300;
-function problems({ storage, version: version2 }, now) {
+function problems({ storage, version: version2 }, now, inBackground) {
   const sameLimit = rateLimiter(SAME_A_DAY, DAY4);
   const allLimit = rateLimiter(ALL_A_DAY, DAY4);
   async function keepProblem(p) {
@@ -43479,7 +43479,7 @@ function problems({ storage, version: version2 }, now) {
   function failed(at, e) {
     console.error(`play: ${at}`, e);
     const text3 = cleanText(e instanceof Error ? `${e.name}: ${e.message}` : String(e));
-    void keepProblem({ where: "server", at, text: text3, code: e instanceof Error ? codePlaces(e.stack ?? "") : void 0 });
+    inBackground(keepProblem({ where: "server", at, text: text3, code: e instanceof Error ? codePlaces(e.stack ?? "") : void 0 }));
   }
   return { keepProblem, failed };
 }
@@ -43489,7 +43489,8 @@ function base2(cfg) {
   const { storage, mailer } = cfg;
   const signer = new Signer(cfg.secret);
   const now = cfg.now ?? Date.now;
-  const { keepProblem, failed } = problems(cfg, now);
+  const inBackground = cfg.inBackground ?? ((work) => void work);
+  const { keepProblem, failed } = problems(cfg, now, inBackground);
   const timeZone = cfg.timeZone ?? "Europe/Bucharest";
   const zoneAt = (doc) => (doc && zoneOf(doc)) ?? timeZone;
   const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
@@ -43507,7 +43508,7 @@ function base2(cfg) {
       return false;
     }
   }
-  const mailLater = createOutbox(mailQuietly);
+  const mailLater = createOutbox(mailQuietly, inBackground);
   const mailAdmins = (m) => mailLater([...admins].map((to) => ({ to, ...m })));
   const ip = (c) => {
     const last = c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim();
@@ -43582,6 +43583,7 @@ function base2(cfg) {
   return {
     cfg,
     storage,
+    inBackground,
     keepProblem,
     failed,
     mailQuietly,
@@ -44075,7 +44077,7 @@ function chores(ctx) {
 // server/app/context/events.ts
 var import_node_crypto9 = require("node:crypto");
 function events(ctx) {
-  const { cfg, storage, mailLater, now, zoneAt, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
+  const { cfg, storage, inBackground, mailLater, now, zoneAt, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
   const canManage = (u, doc) => !!u && u.status !== "banned" && (isAdmin(u) || barLocations(u, [doc]).length > 0);
   const runsEvent = (u, ev, doc) => canManage(u, doc) || !!u && !!ev.booking && ev.organizerId === u.id && u.status !== "banned" && !bannedHere(doc, u.id);
   const CUP_PATHS = /^\/api\/events\/[^/]+(\/break|\/queue|\/participants\/[^/]+\/break|\/tournaments(\/.*)?)?$/;
@@ -44116,18 +44118,18 @@ function events(ctx) {
       ev.updatedAt = Math.max(now(), before + 1, ev.updatedAt);
       return result;
     });
-    if (r && called.length) void pushCalled(r.ev, called);
+    if (r && called.length) inBackground(pushCalled(r.ev, called));
     return r ?? fail("err_not_found", 404);
   }
   async function pushCalled(ev, called) {
     const doc = await storage.getLocation(ev.locationId).catch(() => null);
     for (const m of called) {
       const table = doc?.tables.find((t) => t.id === m.tableId)?.name ?? "";
-      void pushTo(
+      inBackground(pushTo(
         m.players.filter((id) => !isLocalId(id)),
         (u) => ({ title: pushText(u, "match", { table }).title, body: m.names.join(" \u2013 "), url: `/#/e/${ev.id}/t/${m.tournamentId}`, tag: `match-${ev.id}` }),
         10 * 60
-      );
+      ));
     }
   }
   async function syncHold(ev) {
@@ -44138,7 +44140,7 @@ function events(ctx) {
     for (const b of cut) {
       const table = tableOf(doc, b.tableId);
       await log({ kind: "shorten", locationId: doc.id, tableId: b.tableId, userId: b.userId, by: "system", bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
-      void pushTo([b.userId], (u) => ({ ...pushText(u, "shortened", { table: table.name, at: b.endsAt, doc }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60);
+      inBackground(pushTo([b.userId], (u) => ({ ...pushText(u, "shortened", { table: table.name, at: b.endsAt, doc }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60));
     }
   }
   const takeTables = (ev, askCuts = false) => update(ev.locationId, (doc) => {
@@ -44182,11 +44184,11 @@ function events(ctx) {
     const link = `${cfg.publicUrl}/?e=${encodeURIComponent(ev.id)}`;
     const info = { event: ev.name, startsAt: ev.startsAt, where, link, by };
     if (!OWN_STEP.includes(kind))
-      void pushTo(
+      inBackground(pushTo(
         userIds,
         (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, zoneAt(doc)), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
         12 * 3600
-      );
+      ));
     const readers = (await storage.getUsers([...new Set(userIds)])).filter((u) => wantsMail(u, kind === "invite"));
     mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, zoneAt(doc)) })));
   }
@@ -44695,7 +44697,7 @@ var PUSH_TEXTS = {
 // server/app/context/push.ts
 var EVERY = 1e4;
 function push(ctx) {
-  const { cfg, storage, failed, now, zoneAt, liveLocations, update } = ctx;
+  const { cfg, storage, inBackground, failed, now, zoneAt, liveLocations, update } = ctx;
   const keys = vapidKeys(cfg.secret);
   const transport = cfg.push ?? fetchTransport;
   function pushText(u, kind, p = {}) {
@@ -44736,11 +44738,11 @@ function push(ctx) {
         if (!noticesDue(d, now())) continue;
         const { result } = await update(d.id, (x) => takeNotices(x, now()));
         for (const n of result)
-          void pushTo(
+          inBackground(pushTo(
             [n.userId],
             (u) => ({ ...pushText(u, n.kind === "ending" && !onlyBall(sportOf(n.table)) ? "ending_gear" : n.kind, { table: n.table.name, at: n.until, doc: d }), url: `/?t=${encodeURIComponent(n.table.qrToken)}`, tag: `table-${n.table.id}` }),
             (n.until - now()) / 1e3
-          );
+          ));
       }
     } catch (e) {
       failed("notices", e);
@@ -44882,7 +44884,7 @@ var bodyLimit = (options) => {
 var gzipAsync = (0, import_node_util3.promisify)(import_node_zlib2.gzip);
 var GZIP_FROM = 1024;
 function middleware(app, ctx) {
-  const { catchUp, pushDue } = ctx;
+  const { catchUp, pushDue, inBackground } = ctx;
   const smallBody = bodyLimit({ maxSize: 64 * 1024 });
   const imageBody = bodyLimit({ maxSize: Math.ceil((MAX_IMAGE_BYTES + MAX_SMALL_IMAGE_BYTES) * 4 / 3) + 8192 });
   const feedbackBody = bodyLimit({ maxSize: MAX_FEEDBACK_IMAGES * (Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 64) + 64 * 1024 });
@@ -44931,7 +44933,7 @@ function middleware(app, ctx) {
     const caughtUp = catchUp();
     if (c.req.path !== "/api/health") await caughtUp;
     await next();
-    void pushDue(c.req.method !== "GET");
+    inBackground(pushDue(c.req.method !== "GET"));
   });
   app.use("/api/*", async (c, next) => {
     const googleForm = c.req.method === "POST" && c.req.path === "/api/auth/google/callback";
@@ -45071,7 +45073,7 @@ var likeEscape = (s) => s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 // server/app/routes/account/auth.ts
 function authRoutes(app, ctx) {
-  const { cfg, storage, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
+  const { cfg, storage, inBackground, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
   app.get("/api/health", async (c) => {
     const ok = await databaseUp();
     return c.json({ ok, ...cfg.version ? { version: cfg.version } : {} }, ok ? 200 : 503);
@@ -45234,7 +45236,7 @@ function authRoutes(app, ctx) {
     if (!isStr(b.email)) return fail("err_bad_email");
     limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
-    if (u) void sendMail(u, "reset");
+    if (u) inBackground(sendMail(u, "reset"));
     return c.json({ ok: true });
   });
   app.post("/api/auth/reset", async (c) => {
@@ -45677,7 +45679,7 @@ function meRoutes(app, ctx) {
 
 // server/app/routes/account/push.ts
 function pushRoutes(app, ctx) {
-  const { storage, now, actionLimit, limit, needUser, needActive, pushKey, pushText, sendTo } = ctx;
+  const { storage, inBackground, now, actionLimit, limit, needUser, needActive, pushKey, pushText, sendTo } = ctx;
   app.get("/api/push/key", (c) => c.json({ key: pushKey }));
   app.post("/api/me/push", async (c) => {
     const u = await needActive(c);
@@ -45693,7 +45695,7 @@ function pushRoutes(app, ctx) {
       ...x,
       pushDevices: [...(x.pushDevices ?? []).filter((y) => y.endpoint !== d.endpoint), d].slice(-MAX_PUSH_DEVICES)
     }));
-    void sendTo(next ?? u, d, { ...pushText(u, "on"), url: "/", tag: "on" }, 600);
+    inBackground(sendTo(next ?? u, d, { ...pushText(u, "on"), url: "/", tag: "on" }, 600));
     return c.json({ ok: true });
   });
   app.delete("/api/me/push", async (c) => {
@@ -47771,10 +47773,27 @@ function createApp(cfg) {
   cronRoutes(app, ctx);
   problemRoutes(app, ctx);
   cfg.every?.(2e4, () => {
-    void ctx.pushDue();
-    void ctx.choresDue();
+    ctx.inBackground(ctx.pushDue());
+    ctx.inBackground(ctx.choresDue());
   });
   return app;
+}
+
+// server/background.ts
+function createBackground() {
+  const running2 = /* @__PURE__ */ new Set();
+  return {
+    /** The work tells about its own errors; here it only has to end. */
+    add(work) {
+      const ended = work.catch(() => void 0).then(() => void running2.delete(ended));
+      running2.add(ended);
+    },
+    count: () => running2.size,
+    /** When all of it has ended, with what it started meanwhile. */
+    async finished() {
+      while (running2.size) await Promise.all(running2);
+    }
+  };
 }
 
 // server/static.ts
@@ -48082,6 +48101,32 @@ function serveBuilt(app, publicDir) {
   app.get("*", serveStatic({ path: (0, import_node_path4.join)(root, "index.html") }));
 }
 
+// server/stop.ts
+var PATIENCE3 = 1e4;
+async function finish(server, background) {
+  setTimeout(() => {
+    console.error(`play: stopped after ${PATIENCE3 / 1e3} s, unfinished in the background: ${background.count()}`);
+    process.exit(0);
+  }, PATIENCE3);
+  await new Promise((closed) => server.close(closed));
+  await background.finished();
+  console.log("play: stopped");
+  process.exit(0);
+}
+function stopInOrder(server, background) {
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    void finish(server, background);
+  };
+  process.on("message", (m) => {
+    if (m === "shutdown") stop();
+  });
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+}
+
 // server/storage/memory.ts
 var import_node_fs5 = require("node:fs");
 
@@ -48373,35 +48418,34 @@ function memoryStorage(file) {
 
 // server/storage/mysql.ts
 var import_promise = __toESM(require_promise(), 1);
-async function mysqlStorage(config) {
-  const pool = import_promise.default.createPool({ ...config, connectionLimit: 5, charset: "utf8mb4" });
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_users (
+
+// server/storage/schema.ts
+var LOCK_WAIT = 30;
+async function firstTables(db) {
+  await db.query(`CREATE TABLE IF NOT EXISTS play_users (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     email VARCHAR(255) COLLATE utf8mb4_bin NOT NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
     created_at BIGINT NOT NULL,
     data TEXT NOT NULL
   ) DEFAULT CHARSET=utf8mb4`);
-  const [googleCol] = await pool.query("SHOW COLUMNS FROM play_users LIKE 'google_sub'");
-  if (!googleCol.length)
-    await pool.query("ALTER TABLE play_users ADD COLUMN google_sub VARCHAR(64) NULL UNIQUE").catch((e) => {
-      if (e.code !== "ER_DUP_FIELDNAME") throw e;
-    });
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_locations (
+  const [googleCol] = await db.query("SHOW COLUMNS FROM play_users LIKE 'google_sub'");
+  if (!googleCol.length) await db.query("ALTER TABLE play_users ADD COLUMN google_sub VARCHAR(64) NULL UNIQUE");
+  await db.query(`CREATE TABLE IF NOT EXISTS play_locations (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     data LONGTEXT NOT NULL,
     updated_at BIGINT NOT NULL
   ) DEFAULT CHARSET=utf8mb4`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_qr (
+  await db.query(`CREATE TABLE IF NOT EXISTS play_qr (
     token VARCHAR(64) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
     location_id VARCHAR(64) NOT NULL,
     INDEX (location_id)
   ) DEFAULT CHARSET=utf8mb4`);
   for (const [table, column, type] of [["play_users", "email", "VARCHAR(255)"], ["play_qr", "token", "VARCHAR(64)"]]) {
-    const [cols] = await pool.query(`SHOW FULL COLUMNS FROM ${table} LIKE '${column}'`);
-    if (cols[0].Collation !== "utf8mb4_bin") await pool.query(`ALTER TABLE ${table} MODIFY ${column} ${type} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL`);
+    const [cols] = await db.query(`SHOW FULL COLUMNS FROM ${table} LIKE '${column}'`);
+    if (cols[0].Collation !== "utf8mb4_bin") await db.query(`ALTER TABLE ${table} MODIFY ${column} ${type} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL`);
   }
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_events (
+  await db.query(`CREATE TABLE IF NOT EXISTS play_events (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     at BIGINT NOT NULL,
     kind VARCHAR(32) NOT NULL,
@@ -48413,7 +48457,7 @@ async function mysqlStorage(config) {
     INDEX (table_id, at),
     INDEX (user_id, at)
   ) DEFAULT CHARSET=utf8mb4`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_event_docs (
+  await db.query(`CREATE TABLE IF NOT EXISTS play_event_docs (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     location_id VARCHAR(64) NOT NULL,
     starts_at BIGINT NOT NULL,
@@ -48422,7 +48466,7 @@ async function mysqlStorage(config) {
     INDEX (location_id, starts_at),
     INDEX (starts_at)
   ) DEFAULT CHARSET=utf8mb4`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_images (
+  await db.query(`CREATE TABLE IF NOT EXISTS play_images (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     kind VARCHAR(16) NOT NULL,
     owner_id VARCHAR(64) NOT NULL,
@@ -48430,7 +48474,7 @@ async function mysqlStorage(config) {
     created_at BIGINT NOT NULL,
     INDEX (owner_id)
   ) DEFAULT CHARSET=utf8mb4`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_feedback (
+  await db.query(`CREATE TABLE IF NOT EXISTS play_feedback (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     user_id VARCHAR(64) NOT NULL,
     created_at BIGINT NOT NULL,
@@ -48438,7 +48482,7 @@ async function mysqlStorage(config) {
     INDEX (created_at),
     INDEX (user_id, created_at)
   ) DEFAULT CHARSET=utf8mb4`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_games (
+  await db.query(`CREATE TABLE IF NOT EXISTS play_games (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     booking_id VARCHAR(64) NOT NULL,
     at BIGINT NOT NULL,
@@ -48449,16 +48493,56 @@ async function mysqlStorage(config) {
     INDEX (at),
     INDEX (has_locals, at)
   ) DEFAULT CHARSET=utf8mb4`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_table_types (
+  await db.query(`CREATE TABLE IF NOT EXISTS play_table_types (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     created_at BIGINT NOT NULL,
     data TEXT NOT NULL
   ) DEFAULT CHARSET=utf8mb4`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_sports (
+  await db.query(`CREATE TABLE IF NOT EXISTS play_sports (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     created_at BIGINT NOT NULL,
     data TEXT NOT NULL
   ) DEFAULT CHARSET=utf8mb4`);
+}
+var STEPS = [{ name: "the first tables", run: firstTables }];
+async function stepsDone(db) {
+  const [[row]] = await db.query("SELECT MAX(step) AS last FROM play_schema");
+  return Number(row.last ?? 0);
+}
+async function prepareSchema(pool, steps = STEPS) {
+  const db = await pool.getConnection();
+  try {
+    await db.query(`CREATE TABLE IF NOT EXISTS play_schema (
+      step INT NOT NULL PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      done_at BIGINT NOT NULL
+    ) DEFAULT CHARSET=utf8mb4`);
+    if (await stepsDone(db) < steps.length) await doSteps(db, steps);
+    db.release();
+  } catch (e) {
+    db.destroy();
+    throw e;
+  }
+}
+async function doSteps(db, steps) {
+  const [[lock]] = await db.query("SELECT GET_LOCK(CONCAT('play_', MD5(DATABASE())), ?) AS got", [LOCK_WAIT]);
+  if (lock.got !== 1) throw new Error(`database: another server has been changing the tables for ${LOCK_WAIT} s`);
+  for (let step = await stepsDone(db) + 1; step <= steps.length; step++) {
+    const { name: name2, run } = steps[step - 1];
+    try {
+      await run(db);
+    } catch (e) {
+      throw new Error(`database: step ${step} (${name2}) failed`, { cause: e });
+    }
+    await db.query("INSERT INTO play_schema (step, name, done_at) VALUES (?, ?, ?)", [step, name2, Date.now()]);
+  }
+  await db.query("SELECT RELEASE_LOCK(CONCAT('play_', MD5(DATABASE())))");
+}
+
+// server/storage/mysql.ts
+async function mysqlStorage(config) {
+  const pool = import_promise.default.createPool({ ...config, connectionLimit: 5, charset: "utf8mb4" });
+  await prepareSchema(pool);
   const gameUsers = (g) => `,${g.userIds.join(",")},`;
   const hasLocals = (g) => g.sides.some((s) => s.some((p) => p.local && p.name)) ? 1 : 0;
   const evOf = (r) => JSON.parse(r.data);
@@ -48825,6 +48909,7 @@ async function main() {
   const here = typeof __dirname === "undefined" ? process.cwd() : __dirname;
   const versionFile = (0, import_node_path5.join)(here, "version.txt");
   const version2 = (0, import_node_fs6.existsSync)(versionFile) ? (0, import_node_fs6.readFileSync)(versionFile, "utf8").trim().slice(0, 40) : void 0;
+  const background = createBackground();
   const app = createApp({
     version: version2,
     storage,
@@ -48832,6 +48917,7 @@ async function main() {
     mailer: createMailer(env),
     push: env.PUSH === "log" ? async (r) => (console.log(`play: push to ${r.url}`), 201) : void 0,
     every: (ms, fn) => void setInterval(fn, ms).unref(),
+    inBackground: background.add,
     publicUrl: (env.PUBLIC_URL ?? (production ? "https://play.macsok.org" : "http://localhost:5174")).replace(/\/$/, ""),
     adminEmails: (env.ADMIN_EMAILS ?? "").split(","),
     secureCookies: production && env.COOKIE_SECURE !== "0",
@@ -48842,7 +48928,8 @@ async function main() {
   const publicDir = (0, import_node_path5.join)(here, "public");
   if ((0, import_node_fs6.existsSync)((0, import_node_path5.join)(publicDir, "index.html"))) serveBuilt(app, publicDir);
   const port = Number(env.PORT ?? 3002);
-  serve({ fetch: app.fetch, port }, () => console.log(`play: listening on ${port}`));
+  const server = serve({ fetch: app.fetch, port }, () => console.log(`play: listening on ${port}`));
+  stopInOrder(server, background);
 }
 main().catch((e) => {
   console.error(e);
