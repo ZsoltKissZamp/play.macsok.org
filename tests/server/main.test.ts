@@ -26,7 +26,8 @@ async function start(env: Record<string, string>) {
   await vi.waitFor(() => expect(seen.served.length + exit.mock.calls.length).toBeGreaterThan(0));
   const app = seen.served[0];
   const get = (path: string, init?: RequestInit) => app.fetch(new Request(`http://x${path}`, init));
-  return { exit, app, get };
+  const cron = (key: string) => get('/api/cron', { headers: { authorization: `Bearer ${key}` } });
+  return { exit, app, get, cron };
 }
 
 const LIVE = { DB_NAME: 'play', DB_USER: 'u', DB_PASSWORD: 'p', SESSION_SECRET: 'sixteen-characters' };
@@ -55,13 +56,13 @@ describe('starting the server', () => {
   });
 
   it('with a database: its settings, secure cookies, the live address', async () => {
-    const { exit, app, get } = await start(LIVE);
+    const { exit, app, get, cron } = await start(LIVE);
     expect(exit).not.toHaveBeenCalled();
     expect(app.port).toBe(3002);
     expect(seen.db).toEqual([{ host: 'localhost', port: 3306, database: 'play', user: 'u', password: 'p' }]);
     // Neither Google nor the cron without their keys.
     expect((await get('/api/auth/google/start')).status).toBe(404);
-    expect((await get('/api/cron?key=')).status).toBe(404);
+    expect((await cron('')).status).toBe(404);
     const out = await get('/api/auth/register', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -75,13 +76,13 @@ describe('starting the server', () => {
   });
 
   it('with everything set', async () => {
-    const { app, get } = await start({
+    const { app, get, cron } = await start({
       ...LIVE, DB_HOST: 'db', DB_PORT: '3307', PORT: '4000', PUBLIC_URL: 'https://other.test/', COOKIE_SECURE: '0',
       CRON_SECRET: 'sixteen-characters', GOOGLE_CLIENT_ID: ' id ', GOOGLE_CLIENT_SECRET: 'x', PUSH: 'log',
     });
     expect(app.port).toBe(4000);
     expect(seen.db).toMatchObject([{ host: 'db', port: 3307 }]);
-    expect((await get('/api/cron?key=sixteen-characters')).status).toBe(200);
+    expect((await cron('sixteen-characters')).status).toBe(200);
     const google = await get('/api/auth/google/start');
     expect(google.headers.get('set-cookie')).not.toMatch(/Secure/);
     const to = new URL(google.headers.get('location')!);
@@ -90,11 +91,11 @@ describe('starting the server', () => {
   });
 
   it('for development: no database and no secret needed', async () => {
-    const { exit, get } = await start({ CRON_SECRET: 'short' });
+    const { exit, get, cron } = await start({ CRON_SECRET: 'short' });
     expect(exit).not.toHaveBeenCalled();
     expect(seen.db).toEqual([]);
     expect(await (await get('/api/health')).json()).toMatchObject({ ok: true });
-    expect((await get('/api/cron?key=short')).status).toBe(404); // too short a key is none
+    expect((await cron('short')).status).toBe(404); // too short a key is none
   });
 });
 

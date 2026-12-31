@@ -9,6 +9,14 @@ import { createApp } from '../../server/app';
 /** What signing up sends with the boxes ticked. */
 export const TERMS = { acceptTerms: true, ageOk: true };
 
+export const CRON_KEY = 'cron-secret-cron-secret';
+
+/** The hourly round asked from outside, with its key in the header. */
+export async function askCron(app: ReturnType<typeof createApp>, authorization = `Bearer ${CRON_KEY}`) {
+  const res = await app.request('/api/cron', { headers: { authorization } });
+  return { status: res.status, json: (await res.json()) as { ok: boolean; reminded: number; purged: number } };
+}
+
 export function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
   let clock = Date.UTC(2026, 11, 7, 17, 0);
   const mails: Mail[] = [];
@@ -20,7 +28,7 @@ export function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
     publicUrl: 'https://play.test',
     adminEmails: ['boss@x.hu'],
     secureCookies: false,
-    cronSecret: 'cron-secret-cron-secret',
+    cronSecret: CRON_KEY,
     now: () => clock,
     ...extra,
   });
@@ -59,7 +67,7 @@ export function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
     return admin<AdminUserView & { error?: string }>('POST', `/api/admin/users/${u.id}/role`, { role, barOf });
   }
 
-  return { app, mails, storage, client, player, setRole, tick: (ms: number) => (clock += ms) };
+  return { app, mails, storage, client, player, setRole, cron: () => askCron(app), tick: (ms: number) => (clock += ms) };
 }
 
 export async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {

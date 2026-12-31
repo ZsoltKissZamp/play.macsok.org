@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LocationDoc } from '../../shared/types';
 import type { PlayEventRes } from '../../shared/api';
-import { setup } from './setup';
+import { askCron, CRON_KEY, setup } from './setup';
 import { settle } from '../helpers/testDb';
 
 const HOUR = 3_600_000;
@@ -43,7 +43,15 @@ describe('the hourly round', () => {
     s.tick(2 * HOUR);
     await run();
     expect(reminders()).toBe(1);
-    expect((await s.client()('GET', '/api/cron?key=')).status).toBe(404);
+    expect((await askCron(s.app, 'Bearer ')).status).toBe(404);
+  });
+
+  it('from outside: only with the right key, and never with one in the address', async () => {
+    const s = setup();
+    expect((await s.cron()).status).toBe(200);
+    for (const wrong of ['', 'Bearer', 'Bearer rossz', `Bearer ${CRON_KEY}x`, CRON_KEY]) expect([wrong, (await askCron(s.app, wrong)).status]).toEqual([wrong, 404]);
+    // An address is written into the logs of the web server.
+    expect((await s.client()('GET', `/api/cron?key=${CRON_KEY}`)).status).toBe(404);
   });
 
   it('an error does not stop the server; it is tried again in an hour', async () => {

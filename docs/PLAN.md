@@ -800,5 +800,6 @@ A 69 böngészős teszt egymás után kb. 7 perc, ezért a CI-ben párhuzamosan 
 - **A hibákról elég a napi levél (2026-12-30).** Admin oldal később jöhet hozzá. A feljegyzés a naplótáblába kerül (`problem`), név, e-mail-cím, QR- és meghívókulcs nélkül. Teendő: OPS-005.
 - **A megkezdett fióktörlés mindig befejeződik (2026-12-31).** A törlés első lépése egy jelölés a fiókon: ettől a fiók azonnal lezárul, belépni többé nem lehet. Ha utána bármi megszakad, a felhasználó akkor is sikeres választ kap, és a maradékot az óránkénti kör törli. Teendő: DATA-009.
 - **A belépés 180 nap után a szerveren is lejár (2026-12-31),** és használat közben nem újul meg: így egy lemásolt süti sem él tovább, és a tájékoztató szövege is pontos marad. A korábbi, lejárat nélküli sütiket a szerver 2027. augusztus 1-jéig fogadja el; addigra a böngészők maguktól eldobják őket. Utána az elfogadásuk kivehető a kódból (`ENDLESS_UNTIL`, `server/auth.ts`). Teendő: SEC-004.
+- **Az `/api/cron` kulcsa fejlécben utazik (2026-12-31),** nem a címben, mert a címek a webszerver naplójába kerülnek. A régi, `?key=` formát a szerver átmenet nélkül elutasítja: az óránkénti kört magától is elvégzi, így egy elavult külső hívás miatt nem marad el semmi. Teendő: SEC-005.
 
 A teendők leírása: [app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md](app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md).

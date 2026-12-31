@@ -95,7 +95,7 @@ describe('an event over a running booking', () => {
     const { s, location, event, until, cuts } = await playing();
     const ev: PlayEvent = (await s.storage.updatePlayEvent(event.id, (x) => void (x.status = 'published')))!.ev;
     await s.storage.updateLocation(location.id, (d) => void (d.eventHolds = [{ eventId: ev.id, name: ev.name, tableIds: ev.tableIds, from: T0 + 15 * MIN, until: ev.endsAt }]));
-    await s.client()('GET', '/api/cron?key=cron-secret-cron-secret');
+    await s.cron();
     expect([await until(), (await cuts()).length]).toEqual([15, 1]);
   });
 });

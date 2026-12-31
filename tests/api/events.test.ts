@@ -160,13 +160,12 @@ describe('API: events', () => {
     await boss('POST', `/api/events/${ev.id}/invite-link`);
     expect((await anon('GET', `/api/events/${ev.id}?i=${token}`)).status).toBe(404);
 
-    // The reminder: once, a day before; the key is needed.
-    expect((await anon('GET', '/api/cron?key=rossz')).status).toBe(404);
-    expect((await anon<{ reminded: number }>('GET', '/api/cron?key=cron-secret-cron-secret')).json.reminded).toBe(0);
+    // The reminder: once, a day before.
+    expect((await s.cron()).json.reminded).toBe(0);
     s.tick(day + 60_000);
     const m = s.mails.length;
-    expect((await anon<{ reminded: number }>('GET', '/api/cron?key=cron-secret-cron-secret')).json.reminded).toBe(1);
-    expect((await anon<{ reminded: number }>('GET', '/api/cron?key=cron-secret-cron-secret')).json.reminded).toBe(0);
+    expect((await s.cron()).json.reminded).toBe(1);
+    expect((await s.cron()).json.reminded).toBe(0);
     expect(s.mails.slice(m).map((x) => x.to).sort()).toEqual(['anna@x.hu', 'bea@x.hu']);
 
     // Cancelled: everyone on the list hears it.
