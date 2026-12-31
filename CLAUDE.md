@@ -4,6 +4,7 @@ Ingyenes csocsóasztal-foglalás a helyszínen: a játékos beolvassa az asztal 
 
 - [README.md](README.md): mit tud az app, fejlesztés, telepítés.
 - [PLAN.md](docs/PLAN.md): az üzleti döntések és az okuk. A kód megjegyzései szakaszszámmal hivatkoznak rá („PLAN.md 16.”). Hosszú, ezért ne olvasd végig: `grep -n '^##' docs/PLAN.md`, majd csak a kellő szakasz.
+- [OPERATIONS.md](docs/OPERATIONS.md): mi a teendő, ha az élő oldallal baj van.
 - `docs/app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md`, ha megvan a gépen: az egyetlen feladatlista. Csak a felhasználó által jóváhagyott feladatot kezdd el.
 - [.claude/README.md](.claude/README.md): ez a Claude Code-beállítás.
 

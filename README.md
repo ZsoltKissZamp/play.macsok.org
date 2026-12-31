@@ -107,6 +107,8 @@ Böngészős végigjátszás a megépített appon: `npm run build && npm run bui
 
 ## Telepítés (Plesk, play.macsok.org)
 
+**Baj van az élő oldallal?** [Üzemeltetési kézikönyv](docs/OPERATIONS.md): mit nézz meg, és mit tegyél.
+
 A GitHub Actions a `main` minden pusholásakor buildel, és a `deploy` ágba teszi az `app.js`-t (szerver) és a `public/`-ot (app). A Pleskben a domain Node.js oldalán:
 
 | Beállítás | Érték |
