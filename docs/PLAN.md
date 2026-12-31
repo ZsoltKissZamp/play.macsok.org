@@ -783,6 +783,8 @@ Az akadálymentességi teszt hibákat talált, javítva: a halvány szöveg a vi
 
 A 69 böngészős teszt egymás után kb. 7 perc, ezért a CI-ben párhuzamosan futnak: két részben Chromiumon (2,5 és 4 perc) és külön WebKiten.
 
+**2026-12-31:** a 113 teszt már 11 perc, ezért Chromiumon három rész van: a `look.e2e.ts` (4,5 perc) külön, a többi kettéosztva. A tesztek a PR-en futnak; a kiadás csak akkor futtatja újra őket, ha a `main` fájljai eltérnek attól, amit a PR tesztelt.
+
 ### 23.8 A két terv sorrendje
 
 1. Az IP-cím ellenőrzése (22.4) – kész.
