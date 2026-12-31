@@ -5,4 +5,4 @@ export { createOutbox } from './outbox';
 export { mailText } from './account';
 export { type EventMailKind, type EventMailInfo, eventMailText, eventPushText } from './events';
 export { locationMailText } from './locations';
-export { feedbackMailText, officialRequestMailText, tableTypeRequestMailText } from './admins';
+export { feedbackMailText, officialRequestMailText, problemsMailText, tableTypeRequestMailText } from './admins';

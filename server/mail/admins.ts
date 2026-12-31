@@ -1,4 +1,5 @@
-// Emails to the admins: feedback, official and table-type requests.
+// Emails to the admins: feedback, official and table-type requests, what failed.
+import type { ProblemGroup } from '../../shared/problems';
 
 const FEEDBACK_KIND_HU = { bug: 'Hiba', idea: 'Ötlet', other: 'Egyéb' } as const;
 
@@ -69,5 +70,29 @@ export function tableTypeRequestMailText(
       `Jóváhagyás vagy elutasítás az Admin oldalon: ${link}`,
       'Erre a levélre válaszolva a kérőnek írsz.',
     ].join('\n'),
+  };
+}
+
+/** So many kinds of problems are written out; the rest are only counted. */
+const MAX_PROBLEMS = 20;
+
+/** What failed in the app since the last such mail: to the admins, in Hungarian. */
+export function problemsMailText(groups: ProblemGroup[], tz: string): { subject: string; text: string } {
+  const time = new Intl.DateTimeFormat('hu-HU', { timeZone: tz, dateStyle: 'short', timeStyle: 'short' });
+  const one = (g: ProblemGroup) =>
+    [
+      `${g.count}× ${g.where === 'browser' ? 'Böngésző' : 'Szerver'}, ${g.at}`,
+      `  ${g.text}`,
+      ...(g.code ? [`  Kód: ${g.code}`] : []),
+      `  Utoljára: ${time.format(g.lastAt)}${g.version ? `, verzió: ${g.version}` : ''}`,
+    ].join('\n');
+  return {
+    subject: `MACSOK Play: ${groups.length} féle hiba`,
+    text: [
+      'Hibák az alkalmazásban az előző ilyen levél óta:',
+      ...groups.slice(0, MAX_PROBLEMS).map(one),
+      ...(groups.length > MAX_PROBLEMS ? [`És még ${groups.length - MAX_PROBLEMS} féle.`] : []),
+      'Ugyanabból naponta legfeljebb 20-at jegyzünk fel, tehát lehetett több is. A szerver hibáinak teljes leírása a Plesk naplójában van.\nIlyen levél naponta legfeljebb egy jön, és csak ha volt hiba.',
+    ].join('\n\n'),
   };
 }

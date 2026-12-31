@@ -15,6 +15,7 @@ import { pages, staffPages } from './lazyPages';
 import { NavBar } from './NavBar';
 import { keepPush } from './push';
 import { usePageStart } from './pageStart';
+import { tellProblem } from './problem';
 import { meDelay } from './status';
 import { StatusStrip } from './StatusStrip';
 import { pollDelay, useAction, useMe } from '../ui/lib/hooks';
@@ -66,6 +67,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
   componentDidCatch(e: unknown) {
     console.error('play: page failed', e);
+    tellProblem(e);
   }
   render() {
     return this.state.failed ? <Crashed /> : this.props.children;

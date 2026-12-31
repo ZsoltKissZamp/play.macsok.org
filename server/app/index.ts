@@ -10,6 +10,7 @@ import { cronRoutes } from './routes/cron';
 import { eventRoutes } from './routes/events';
 import { locationRoutes } from './routes/locations';
 import { pictureRoutes } from './routes/pictures';
+import { problemRoutes } from './routes/problems';
 
 export type { AppConfig } from './config';
 
@@ -23,6 +24,7 @@ export function createApp(cfg: AppConfig): Hono {
   adminRoutes(app, ctx);
   eventRoutes(app, ctx);
   cronRoutes(app, ctx);
+  problemRoutes(app, ctx);
   cfg.every?.(20_000, () => {
     void ctx.pushDue();
     void ctx.choresDue();

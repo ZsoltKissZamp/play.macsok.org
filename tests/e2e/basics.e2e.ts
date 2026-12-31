@@ -189,3 +189,18 @@ test('while the app is on its way its header is there, in the look last used; wh
   expect(Math.abs((await tabs.boundingBox())!.y - before)).toBeLessThanOrEqual(4);
   await call(admin, 'DELETE', `/events/${id}/tournaments/${cup.tournament.id}`);
 });
+
+test('a page that fails says so, and the server is told, without the address', async ({ browser }) => {
+  // Not with `as`: there a failed page fails the test.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  // An answer the page cannot draw.
+  await page.route('**/api/t/titkos-kulcs-123', (r) => r.fulfill({ json: { location: { id: 'x' } } }));
+  const told = page.waitForResponse('**/api/problems');
+  await page.goto('/#/t/titkos-kulcs-123');
+  await expect(page.locator('main').getByRole('button', { name: 'Újratöltés' })).toBeVisible();
+  const answer = await told;
+  expect(answer.status()).toBe(200);
+  expect(answer.request().postDataJSON().text).toContain('Error');
+  await context.close();
+});

@@ -5,6 +5,7 @@ import { gzip } from 'node:zlib';
 import type { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
+import { matchedRoutes } from 'hono/route';
 import { Fail } from '../../shared/errors';
 import { MAX_FEEDBACK_IMAGES, MAX_IMAGE_BYTES, MAX_SMALL_IMAGE_BYTES } from '../../shared/types';
 import type { Ctx } from './context';
@@ -103,7 +104,8 @@ export function middleware(app: Hono, ctx: Ctx) {
     // Hono's own refusals (a body over the limit: 413) keep their status; not a server error.
     if (err instanceof HTTPException) return c.json({ error: 'err_bad_request' }, err.status);
     if (err instanceof Fail) return c.json({ error: err.key, ...(err.params ? { params: err.params } : {}) }, err.status as 400);
-    console.error(err);
+    // The endpoint's pattern: the address itself may have a table's or an invitation's key in it.
+    ctx.failed(`${c.req.method} ${matchedRoutes(c).at(-1)?.path ?? '?'}`, err);
     return c.json({ error: 'err_server' }, 500);
   });
 }

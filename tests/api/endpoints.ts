@@ -84,6 +84,7 @@ export const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/admin/feedback': { who: ADMIN },
   'PATCH /api/admin/feedback/:id': { who: ADMIN, path: '/api/admin/feedback/f1', body: { done: true } },
   'DELETE /api/admin/feedback/:id': { who: ADMIN, path: '/api/admin/feedback/f1', body: {} },
+  'POST /api/problems': { who: ANYONE, body: { text: 'TypeError: x is undefined', stack: 'at a (index-a1.js:1:2)', page: '#/rules' } },
   'GET /api/push/key': { who: ANYONE },
   'POST /api/me/push': { who: ACTIVE, body: device },
   'DELETE /api/me/push': { who: USER, body: { endpoint: device.endpoint } },

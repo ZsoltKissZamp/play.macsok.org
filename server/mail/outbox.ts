@@ -5,7 +5,7 @@ import type { Mail } from './send';
 const AT_ONCE = 3;
 
 /** `send` must not fail. What has not gone when the server stops is lost. */
-export function createOutbox(send: (m: Mail) => Promise<void>) {
+export function createOutbox(send: (m: Mail) => Promise<unknown>) {
   const waiting: Mail[] = [];
   let senders = 0;
 

@@ -10,11 +10,13 @@ import type { Id, LocationDoc, LogEvent, Role, User } from '../../../shared/type
 import { rateLimiter, Signer } from '../../auth';
 import { createOutbox, type Mail } from '../../mail';
 import { type AppConfig, COOKIE_DAYS, MIN, SESSION_COOKIE, type Staff } from '../config';
+import { problems } from './problems';
 
 export function base(cfg: AppConfig) {
   const { storage, mailer } = cfg;
   const signer = new Signer(cfg.secret);
   const now = cfg.now ?? Date.now;
+  const { keepProblem, failed } = problems(cfg, now);
   const timeZone = cfg.timeZone ?? 'Europe/Bucharest';
   /** The zone a location's times are written in, in the mails and the notifications. */
   const zoneAt = (doc?: LocationDoc | null) => (doc && zoneOf(doc)) ?? timeZone;
@@ -26,12 +28,14 @@ export function base(cfg: AppConfig) {
   /** The search asks at every key press, and a full tournament is checked in one after the other. */
   const searchLimit = rateLimiter(300, 10 * MIN);
 
-  /** Sends an email; one that fails is only logged: it does not fail the action. */
-  async function mailQuietly(m: Mail) {
+  /** Sends an email; one that fails is only logged: it does not fail the action. Whether it went. */
+  async function mailQuietly(m: Mail): Promise<boolean> {
     try {
       await mailer(m);
+      return true;
     } catch (e) {
-      console.error('play: mail failed', e);
+      failed('mail failed', e);
+      return false;
     }
   }
 
@@ -154,7 +158,7 @@ export function base(cfg: AppConfig) {
   }
 
   return {
-    cfg, storage, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
+    cfg, storage, keepProblem, failed, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
     cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };
