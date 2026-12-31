@@ -43357,6 +43357,7 @@ async function checkPassword(pw, stored) {
   return want.length === got.length && (0, import_node_crypto8.timingSafeEqual)(want, got);
 }
 var sha2562 = (s) => (0, import_node_crypto8.createHash)("sha256").update(s).digest("base64url");
+var sameSecret = (a, b) => (0, import_node_crypto8.timingSafeEqual)(Buffer.from(sha2562(a)), Buffer.from(sha2562(b)));
 var newKey = (bytes = 18) => (0, import_node_crypto8.randomBytes)(bytes).toString("base64url");
 var ENDLESS_UNTIL = Date.UTC(2027, 7, 1);
 var Signer = class {
@@ -46534,7 +46535,8 @@ function adminRoutes(app, ctx) {
 function cronRoutes(app, ctx) {
   const { cfg, doChores } = ctx;
   app.get("/api/cron", async (c) => {
-    if (!cfg.cronSecret || c.req.query("key") !== cfg.cronSecret) return fail("err_not_found", 404);
+    const sent = c.req.header("authorization") ?? "";
+    if (!cfg.cronSecret || !sameSecret(sent, `Bearer ${cfg.cronSecret}`)) return fail("err_not_found", 404);
     return c.json({ ok: true, ...await doChores() });
   });
 }
