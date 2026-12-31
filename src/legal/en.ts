@@ -175,6 +175,7 @@ const en: LegalSource = ({ op, minAge, retentionYears }) => {
             '“play_g” cookie: during Google sign-in, at most 10 minutes.',
             'Local storage: your chosen language, appearance, where you first opened the app from (for signing up), whose notifications this device gets, and that you closed the welcome notice and the home screen tip.',
             'Local storage, for a day at most: the page you were on when we asked you to confirm your email, to lead you back there afterwards.',
+            'Local storage: a tournament you have not finished setting up, for a day at most, and a new event you have not finished, for seven days at most.',
             'No analytics, no advertising, no third-party tracking.',
           ],
         },

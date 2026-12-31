@@ -2,6 +2,7 @@
 // somebody in), a reload or the phone closing the page does not lose it. It holds the players' ids, not their names.
 import type { Formation, MatchSettings, ModeId, ModeOptions, TossRule } from '../../../../shared/engine/types';
 import type { Sport } from '../../../../shared/types';
+import { draftStore } from '../../lib/draftStore';
 
 /** What the organizer has chosen. */
 export interface Choices {
@@ -26,37 +27,9 @@ export interface Draft extends Choices {
   step: number;
 }
 
-const VERSION = 1;
-const KEEP_MS = 24 * 60 * 60_000;
-const keyOf = (eventId: string) => `play_wizard_${eventId}`;
-
-export function readDraft(eventId: string, now = Date.now()): Draft | null {
-  try {
-    const x = JSON.parse(localStorage.getItem(keyOf(eventId)) ?? 'null') as { v: number; at: number; draft: Draft } | null;
-    if (!x) return null;
-    if (x.v === VERSION && now - x.at < KEEP_MS) return x.draft;
-    dropDraft(eventId);
-  } catch {
-    /* private mode, or not ours */
-  }
-  return null;
-}
-
-export function saveDraft(eventId: string, draft: Draft, now = Date.now()) {
-  try {
-    localStorage.setItem(keyOf(eventId), JSON.stringify({ v: VERSION, at: now, draft }));
-  } catch {
-    /* private mode, full: it is not kept */
-  }
-}
-
-export function dropDraft(eventId: string) {
-  try {
-    localStorage.removeItem(keyOf(eventId));
-  } catch {
-    /* private mode */
-  }
-}
+const store = draftStore<Draft>('play_wizard_', 1);
+/** By the event's id. */
+export const { read: readDraft, save: saveDraft, drop: dropDraft } = store;
 
 /**
  * The draft's players now: without those who have left the list since, or were there then and are not

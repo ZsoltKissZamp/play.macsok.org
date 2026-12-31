@@ -175,6 +175,7 @@ const hu: LegalSource = ({ op, minAge, retentionYears }) => {
             '„play_g” süti: a Google-belépés közben, legfeljebb 10 percig.',
             'Helyi tárolás: a választott nyelv, a megjelenés, honnan nyitottad meg először az appot (a regisztrációhoz), hogy ezen az eszközön kinek szólnak az értesítések, és hogy az üdvözlő tájékoztatót és a főképernyő-tippet már bezártad.',
             'Helyi tárolás, legfeljebb egy napig: melyik oldalról indultál, amikor az e-mail-címed megerősítését kértük, hogy utána visszavezessünk oda.',
+            'Helyi tárolás: a félbehagyott versenyindítás legfeljebb egy napig, a félbehagyott új esemény legfeljebb hét napig.',
             'Nincs analitika, nincs reklám és nincs külső követés.',
           ],
         },

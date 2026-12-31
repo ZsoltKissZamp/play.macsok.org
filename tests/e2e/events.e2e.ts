@@ -41,6 +41,53 @@ test('the bar makes an event, publishes it and changes its name', async ({ as })
   await expect(guest.locator('main')).toContainText('E2E kupa 2');
 });
 
+test('a new event half filled in is still there after a reload, until it is created or started over', async ({ as }) => {
+  const page = await as('pult');
+  const main = page.locator('main');
+  const name = page.locator('input[name=name]');
+  const next = page.getByRole('button', { name: /Tovább/ });
+  const resumed = main.getByText('Onnan folytatod, ahol abbahagytad.');
+  const open = `/#/l/${SLUG}?tab=events&ev=new`;
+  await page.goto(open);
+  await expect(name).toHaveValue('');
+  // Only looked at: nothing to go on with.
+  await page.reload();
+  await expect(name).toHaveValue('');
+  await expect(resumed).toHaveCount(0);
+
+  await name.fill('Félbehagyott kupa');
+  await page.locator('textarea[name=description]').fill('Hosszú leírás');
+  await next.click();
+  await page.locator('input[name=startsAt]').fill('2027-07-10T18:00');
+  await page.reload();
+  await expect(resumed).toBeVisible();
+  await expect(page.locator('input[name=startsAt]')).toHaveValue('2027-07-10T18:00');
+  await page.getByRole('button', { name: /Vissza/ }).last().click();
+  await expect(resumed).toHaveCount(0);
+  await expect(name).toHaveValue('Félbehagyott kupa');
+  await expect(page.locator('textarea[name=description]')).toHaveValue('Hosszú leírás');
+
+  // Another organizer at the same browser does not get it.
+  const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('play_event_')));
+  expect(kept).toEqual([`play_event_dev-bar_${LOCATION}`]);
+
+  await page.reload();
+  await main.getByRole('button', { name: 'Elölről kezdem' }).click();
+  await expect(name).toHaveValue('');
+  await page.reload();
+  await expect(name).toHaveValue('');
+  await expect(resumed).toHaveCount(0);
+
+  await name.fill('Végül kész kupa');
+  await next.click();
+  await next.click();
+  await page.getByRole('button', { name: /Létrehozás/ }).click();
+  await expect(page.locator('main h1')).toContainText('Végül kész kupa');
+  await page.goto(open);
+  await expect(name).toHaveValue('');
+  await expect(resumed).toHaveCount(0);
+});
+
 test('a phone set to another zone shows and takes the location’s time, and tells the zone', async ({ as }) => {
   const [admin, there] = [await as('admin'), await as('admin', 'Europe/Bucharest')];
   // A summer evening and a winter one: the clocks change in between.
