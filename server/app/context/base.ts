@@ -16,7 +16,9 @@ export function base(cfg: AppConfig) {
   const { storage, mailer } = cfg;
   const signer = new Signer(cfg.secret);
   const now = cfg.now ?? Date.now;
-  const { keepProblem, failed } = problems(cfg, now);
+  /** For what the answer does not wait for: instead of `void`, which a stopping server would cut off. */
+  const inBackground = cfg.inBackground ?? ((work: Promise<unknown>) => void work);
+  const { keepProblem, failed } = problems(cfg, now, inBackground);
   const timeZone = cfg.timeZone ?? 'Europe/Bucharest';
   /** The zone a location's times are written in, in the mails and the notifications. */
   const zoneAt = (doc?: LocationDoc | null) => (doc && zoneOf(doc)) ?? timeZone;
@@ -40,7 +42,7 @@ export function base(cfg: AppConfig) {
   }
 
   /** Sends them after the answer: a slow mail server does not hold up who did something. */
-  const mailLater = createOutbox(mailQuietly);
+  const mailLater = createOutbox(mailQuietly, inBackground);
 
   /** To each admin (ADMIN_EMAILS), later; a reply goes to `replyTo`, who asked. */
   const mailAdmins = (m: Omit<Mail, 'to'>) => mailLater([...admins].map((to) => ({ to, ...m })));
@@ -158,7 +160,7 @@ export function base(cfg: AppConfig) {
   }
 
   return {
-    cfg, storage, keepProblem, failed, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
+    cfg, storage, inBackground, keepProblem, failed, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
     cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };

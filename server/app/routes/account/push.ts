@@ -7,7 +7,7 @@ import { body, isStr } from '../../config';
 import type { Ctx } from '../../context';
 
 export function pushRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, actionLimit, limit, needUser, needActive, pushKey, pushText, sendTo } = ctx;
+  const { storage, inBackground, now, actionLimit, limit, needUser, needActive, pushKey, pushText, sendTo } = ctx;
 
   /** The key a browser signs up with. */
   app.get('/api/push/key', (c) => c.json({ key: pushKey }));
@@ -28,7 +28,7 @@ export function pushRoutes(app: Hono, ctx: Ctx) {
       ...x,
       pushDevices: [...(x.pushDevices ?? []).filter((y) => y.endpoint !== d.endpoint), d].slice(-MAX_PUSH_DEVICES),
     }));
-    void sendTo(next ?? u, d, { ...pushText(u, 'on'), url: '/', tag: 'on' }, 600);
+    inBackground(sendTo(next ?? u, d, { ...pushText(u, 'on'), url: '/', tag: 'on' }, 600));
     return c.json({ ok: true });
   });
 

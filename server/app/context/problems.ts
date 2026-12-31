@@ -9,7 +9,7 @@ import { DAY } from '../config';
 const SAME_A_DAY = 20;
 const ALL_A_DAY = 300;
 
-export function problems({ storage, version }: AppConfig, now: () => number) {
+export function problems({ storage, version }: AppConfig, now: () => number, inBackground: (work: Promise<unknown>) => void) {
   const sameLimit = rateLimiter(SAME_A_DAY, DAY);
   const allLimit = rateLimiter(ALL_A_DAY, DAY);
 
@@ -27,7 +27,7 @@ export function problems({ storage, version }: AppConfig, now: () => number) {
   function failed(at: string, e: unknown) {
     console.error(`play: ${at}`, e);
     const text = cleanText(e instanceof Error ? `${e.name}: ${e.message}` : String(e));
-    void keepProblem({ where: 'server', at, text, code: e instanceof Error ? codePlaces(e.stack ?? '') : undefined });
+    inBackground(keepProblem({ where: 'server', at, text, code: e instanceof Error ? codePlaces(e.stack ?? '') : undefined }));
   }
 
   return { keepProblem, failed };

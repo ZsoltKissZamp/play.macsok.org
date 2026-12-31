@@ -15,6 +15,8 @@ export interface AppConfig {
   push?: PushTransport;
   /** Starts a timer, for what is due while nobody asks for anything. */
   every?: (ms: number, fn: () => void) => void;
+  /** Is given the work nobody waits for, so that a stopping server can finish it (server/background.ts). */
+  inBackground?: (work: Promise<unknown>) => void;
   /** Links in emails and QR codes start with this, e.g. https://play.macsok.org */
   publicUrl: string;
   /** These users administer everything. */

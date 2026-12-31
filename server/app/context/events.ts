@@ -13,7 +13,7 @@ import type { base } from './base';
 import type { push } from './push';
 
 export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
-  const { cfg, storage, mailLater, now, zoneAt, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
+  const { cfg, storage, inBackground, mailLater, now, zoneAt, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
 
   /** Admins, the location's local admins and its bar users organize its events. */
   const canManage = (u: User | null, doc: LocationDoc) =>
@@ -77,7 +77,7 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
       ev.updatedAt = Math.max(now(), before + 1, ev.updatedAt);
       return result;
     });
-    if (r && called.length) void pushCalled(r.ev, called);
+    if (r && called.length) inBackground(pushCalled(r.ev, called));
     return r ?? fail('err_not_found', 404);
   }
 
@@ -86,11 +86,11 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
     const doc = await storage.getLocation(ev.locationId).catch(() => null);
     for (const m of called) {
       const table = doc?.tables.find((t) => t.id === m.tableId)?.name ?? '';
-      void pushTo(
+      inBackground(pushTo(
         m.players.filter((id) => !C.isLocalId(id)),
         (u) => ({ title: pushText(u, 'match', { table }).title, body: m.names.join(' – '), url: `/#/e/${ev.id}/t/${m.tournamentId}`, tag: `match-${ev.id}` }),
         10 * 60,
-      );
+      ));
     }
   }
 
@@ -106,7 +106,7 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
     for (const b of cut) {
       const table = L.tableOf(doc, b.tableId);
       await log({ kind: 'shorten', locationId: doc.id, tableId: b.tableId, userId: b.userId, by: 'system', bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
-      void pushTo([b.userId], (u) => ({ ...pushText(u, 'shortened', { table: table.name, at: b.endsAt, doc }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60);
+      inBackground(pushTo([b.userId], (u) => ({ ...pushText(u, 'shortened', { table: table.name, at: b.endsAt, doc }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60));
     }
   }
 
@@ -177,11 +177,11 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
     const link = `${cfg.publicUrl}/?e=${encodeURIComponent(ev.id)}`;
     const info = { event: ev.name, startsAt: ev.startsAt, where, link, by };
     if (!OWN_STEP.includes(kind))
-      void pushTo(
+      inBackground(pushTo(
         userIds,
         (u) => ({ ...eventPushText(u.lang, kind, { ...info, name: u.name }, zoneAt(doc)), url: link.slice(cfg.publicUrl.length), tag: `event-${ev.id}` }),
         12 * 3600,
-      );
+      ));
     const readers = (await storage.getUsers([...new Set(userIds)])).filter((u) => wantsMail(u, kind === 'invite'));
     mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, zoneAt(doc)) })));
   }

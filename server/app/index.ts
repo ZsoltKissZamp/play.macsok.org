@@ -26,8 +26,8 @@ export function createApp(cfg: AppConfig): Hono {
   cronRoutes(app, ctx);
   problemRoutes(app, ctx);
   cfg.every?.(20_000, () => {
-    void ctx.pushDue();
-    void ctx.choresDue();
+    ctx.inBackground(ctx.pushDue());
+    ctx.inBackground(ctx.choresDue());
   });
   return app;
 }

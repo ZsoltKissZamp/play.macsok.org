@@ -8,6 +8,8 @@ import { serveBuilt } from '../../server/static';
 
 const seen = vi.hoisted(() => ({ served: [] as Array<{ fetch: (r: Request) => Promise<Response>; port: number }>, db: [] as unknown[], timers: 0 }));
 vi.mock('@hono/node-server', () => ({ serve: (o: (typeof seen.served)[number], ready: () => void) => (seen.served.push(o), ready()) }));
+// It would listen to the signals of the process the tests run in (stop.test.ts tries it in one of its own).
+vi.mock('../../server/stop', () => ({ stopInOrder: () => undefined }));
 vi.mock('../../server/storage', async (original) => {
   const real = await original<typeof import('../../server/storage')>();
   return { ...real, mysqlStorage: async (cfg: unknown) => (seen.db.push(cfg), real.memoryStorage()) };
