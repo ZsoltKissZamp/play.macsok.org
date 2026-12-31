@@ -14,7 +14,7 @@ paths:
 
 0. A PR-en lefut a `.github/workflows/check.yml`: ugyanaz az ellenőrzés, mint kiadáskor, a `main` akkori állapotával összeolvasztva. Nem ad ki semmit.
 1. Commit a `main` ágon (PR beolvasztása): elindul a `.github/workflows/deploy.yml`.
-2. Ha egy PR zöld `check.yml`-futása pontosan ezeket a fájlokat tesztelte (azonos git-fa, `.github/tested-run.sh`), az ott épített app megy ki, új teszt nélkül. Különben a kiadás meghívja a `check.yml`-t: `npm ci`, `npm run lint`, `npm test`, `npm run coverage`, build, a letöltött fájlok mérete (`npm run size`), majd böngészős tesztek Chromiumon (három részben: a `look.e2e.ts` külön) és WebKiten. Kézi indításkor mindig minden lefut. Ami itt elbukik, nem megy ki.
+2. Ha egy PR zöld `check.yml`-futása pontosan ezeket a fájlokat tesztelte (azonos git-fa, `.github/tested-run.sh`), az ott épített app megy ki, új teszt nélkül. Különben a kiadás meghívja a `check.yml`-t: `npm ci`, `npm run lint`, `npm test`, `npm run coverage`, build, a letöltött fájlok mérete (`npm run size`), majd böngészős tesztek Chromiumon (három részben: a `look.e2e.ts` külön) és WebKiten (két részben: az `events.e2e.ts` külön). Kézi indításkor mindig minden lefut. Ami itt elbukik, nem megy ki.
 3. A kész fájlok (`app.js`, `public/`, `version.txt`) új commitként a `deploy` ág tetejére kerülnek, a Plesk ezt húzza le.
 4. A Pleskben az appot újra kell indítani. A `tests/live.mjs` 15 percig várja az új verziót, és csak olvas.
 
