@@ -44767,6 +44767,17 @@ function freeSlug(name2, all, self2) {
   for (let n = 2; taken.has(s); n++) s = `${base3}-${n}`;
   return s;
 }
+function slugClashes(all) {
+  const settled = [...all].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)).map((d) => ({ id: d.id, name: d.name, slug: d.slug, oldSlugs: d.oldSlugs }));
+  const seen = /* @__PURE__ */ new Set();
+  return settled.flatMap((d) => {
+    const from = d.slug;
+    if (!from || !seen.has(from)) return from ? (seen.add(from), []) : [];
+    d.slug = freeSlug(d.name, settled, d.id);
+    seen.add(d.slug);
+    return [{ id: d.id, from, to: d.slug }];
+  });
+}
 function setSlug(doc, slug) {
   if (doc.slug === slug) return;
   const old = [...doc.oldSlugs ?? [], ...doc.slug ? [doc.slug] : []].filter((x) => x !== slug);
@@ -45760,6 +45771,7 @@ function usageOf(log, tables, tz, from, to) {
 }
 
 // server/app/routes/admin/locations.ts
+var MAKING_AT_MOST = MIN4;
 function adminLocationsRoutes(app, ctx) {
   const {
     cfg,
@@ -45934,6 +45946,31 @@ function adminLocationsRoutes(app, ctx) {
       ...more
     };
   }
+  async function addLocation(doc) {
+    await storage.createLocation(doc);
+    for (let clashes = slugClashes(await storage.listLocations()); clashes.length; clashes = slugClashes(await storage.listLocations()))
+      for (const { id, from, to } of clashes)
+        await storage.updateLocation(id, (d) => {
+          if (d.slug === from) d.slug = to;
+        });
+    return await storage.getLocation(doc.id) ?? doc;
+  }
+  async function addOwnLocation(u, make) {
+    const t = now();
+    await storage.updateUser(u.id, (x) => {
+      if (x.makingLocationAt && t - x.makingLocationAt < MAKING_AT_MOST) fail("err_own_location_limit");
+      return { ...x, makingLocationAt: t };
+    });
+    const ready = (madeId) => storage.updateUser(u.id, ({ makingLocationAt: _, ...x }) => madeId ? { ...x, managerOf: [.../* @__PURE__ */ new Set([...x.managerOf ?? [], madeId])] } : x);
+    try {
+      if (!canCreateOwn(await storage.listLocations(), u.id)) fail("err_own_location_limit");
+      const doc = await addLocation(await make());
+      return { doc, owner: await ready(doc.id) ?? u };
+    } catch (e) {
+      await ready();
+      throw e;
+    }
+  }
   app.post("/api/admin/locations", async (c) => {
     const admin = await needAdmin(c);
     const b = await body(c);
@@ -45943,8 +45980,7 @@ function adminLocationsRoutes(app, ctx) {
     const barEmail = typeof b.barEmail === "string" ? b.barEmail.trim() : "";
     const barUser = barEmail ? await storage.getUserByEmail(barEmail) : null;
     if (barEmail && (!barUser || barUser.status === "banned")) fail("err_bar_user");
-    const doc = await newLocation(b, sports, { public: b.public === true });
-    await storage.createLocation(doc);
+    const doc = await addLocation(await newLocation(b, sports, { public: b.public === true }));
     if (barUser && !isAdmin(barUser)) {
       const u = await storage.updateUser(barUser.id, (x) => ({ ...x, role: "bar", barOf: [.../* @__PURE__ */ new Set([...x.barOf ?? [], doc.id])] }));
       await log({ kind: "role", userId: barUser.id, by: admin.id, locationId: doc.id, data: { role: "bar", barOf: u?.barOf } });
@@ -45959,12 +45995,9 @@ function adminLocationsRoutes(app, ctx) {
     if (!isStr(b.name, 2, 100)) fail("err_bad_name");
     const sports = tableSports(b, 1, OWN_MAX_TABLES, await storage.listSports());
     if (sports === "too_many") return fail("err_too_many_tables");
-    if (!canCreateOwn(await storage.listLocations(), u.id)) fail("err_own_location_limit");
-    const doc = await newLocation(b, sports, { public: false, createdBy: u.id, official: { state: "none" } });
-    await storage.createLocation(doc);
-    const me2 = await storage.updateUser(u.id, (x) => ({ ...x, managerOf: [.../* @__PURE__ */ new Set([...x.managerOf ?? [], doc.id])] })) ?? u;
+    const { doc, owner } = await addOwnLocation(u, () => newLocation(b, sports, { public: false, createdBy: u.id, official: { state: "none" } }));
     await log({ kind: "location_create", locationId: doc.id, userId: u.id, by: u.id, data: { name: doc.name } });
-    return c.json(await adminRes(doc, me2));
+    return c.json(await adminRes(doc, owner));
   });
   app.post("/api/admin/locations/:id/official-request", async (c) => {
     const doc0 = await loadDoc(c.req.param("id"));
