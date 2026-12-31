@@ -187,7 +187,9 @@ test('accessible: what opens over the pages, in every look', async ({ as }) => {
   await admin.getByRole('button', { name: 'Megosztás' }).click();
   await look(admin, 'passing on an event');
   await open(admin, '/admin?tab=users');
-  await admin.locator('.user-card', { hasText: 'Játékos' }).first().getByRole('button', { name: /Szerkesztés/ }).click();
+  // Looked for: with those the other tests signed up, the list may have a second page.
+  await admin.locator('input[name=q]').fill('jatekos@example.com');
+  await admin.locator('.user-card', { hasText: 'jatekos@example.com' }).getByRole('button', { name: /Szerkesztés/ }).click();
   await look(admin, 'a user');
 
   // Said for a moment, and what is said first of all.
