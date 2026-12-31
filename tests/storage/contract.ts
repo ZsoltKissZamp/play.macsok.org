@@ -69,6 +69,17 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect(ids(await s.usersOfLocation('l_'))).toEqual([]);
     });
 
+    it('those whose account is being deleted, and nobody who only has the word in a text', async () => {
+      const s = await make();
+      await s.createUser(aUser('a', { name: '"deletingAt":1' }));
+      await s.createUser(aUser('b'));
+      await s.createUser(aUser('c'));
+      expect(await s.usersBeingDeleted()).toEqual([]);
+      for (const id of ['b', 'c']) await s.updateUser(id, (u) => ({ ...u, deletingAt: 5 }));
+      await s.deleteUser('c');
+      expect((await s.usersBeingDeleted()).map((u) => u.id)).toEqual(['b']);
+    });
+
     it('changes of one user at the same time are all kept', async () => {
       const s = await make();
       await s.createUser(aUser('a', { sessionVersion: 0 }));

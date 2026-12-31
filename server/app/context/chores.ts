@@ -9,13 +9,14 @@ import { groupProblems, type Problem } from '../../../shared/problems';
 import { problemsMailText } from '../../mail';
 import { DAY, MIN } from '../config';
 import type { base } from './base';
+import type { deletion } from './deletion';
 import type { events } from './events';
 import type { locations } from './locations';
 
 type Base = ReturnType<typeof base>;
 
-export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof locations>) {
-  const { storage, failed, admins, mailQuietly, timeZone, now, log, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold } = ctx;
+export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof locations> & ReturnType<typeof deletion>) {
+  const { storage, failed, admins, mailQuietly, timeZone, now, log, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
 
   /** An event and the hold on its tables are written one after the other: puts right what stopped in between. */
   async function fixHolds() {
@@ -56,6 +57,8 @@ export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof
     const t = now();
     // First, and by itself: a round that fails further down is told about too.
     await mailProblems().catch((e) => failed('the mail about the problems', e));
+    // Before the reminders: they are not for somebody who left.
+    await finishDeletions();
     let reminded = 0;
     for (const old of await storage.listPlayEvents({ startsFrom: t, startsBefore: t + 2 * DAY })) {
       if (!E.reminderDue(old, t)) continue;

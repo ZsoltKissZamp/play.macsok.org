@@ -122,6 +122,9 @@ export function memoryStorage(file?: string): Storage {
         users.delete(id);
         save();
       }),
+    async usersBeingDeleted() {
+      return [...users.values()].filter((u) => !!u.deletingAt).map(clone);
+    },
     async listUsers(q, limit = 100) {
       const s = q?.trim().toLowerCase();
       return [...users.values()]

@@ -45,6 +45,8 @@ export interface Storage {
   updateUser(id: Id, fn: (u: User) => User): Promise<User | null>;
   /** Removes the account for good (the user asked; their traces elsewhere are anonymised first). */
   deleteUser(id: Id): Promise<void>;
+  /** Whose account is marked for deletion (deletingAt), and is still there. */
+  usersBeingDeleted(): Promise<User[]>;
   /** For the admins. Newest first; `q` matches name or email. */
   listUsers(q?: string, limit?: number): Promise<User[]>;
   /** For anyone else who searches: by name only, as a match on a part of an email gives the email away. Newest first. */
