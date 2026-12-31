@@ -43349,9 +43349,12 @@ async function hashPassword(pw) {
   const salt = (0, import_node_crypto8.randomBytes)(16);
   return `scrypt$${salt.toString("base64url")}$${(await scryptAsync(pw, salt)).toString("base64url")}`;
 }
-async function checkPassword(pw, stored) {
+async function checkPassword(pw, stored = "") {
   const [kind, salt, hash] = stored.split("$");
-  if (kind !== "scrypt" || !salt || !hash) return false;
+  if (kind !== "scrypt" || !salt || !hash) {
+    await scryptAsync(pw, (0, import_node_crypto8.randomBytes)(16));
+    return false;
+  }
   const want = Buffer.from(hash, "base64url");
   const got = await scryptAsync(pw, Buffer.from(salt, "base64url"));
   return want.length === got.length && (0, import_node_crypto8.timingSafeEqual)(want, got);
@@ -43500,6 +43503,7 @@ function base2(cfg) {
   const zoneAt = (doc) => (doc && zoneOf(doc)) ?? timeZone;
   const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const authLimit = rateLimiter(20, 10 * MIN4);
+  const accountLimit = rateLimiter(100, 10 * MIN4);
   const mailLimit = rateLimiter(5, 60 * MIN4);
   const actionLimit = rateLimiter(120, MIN4);
   const uploadLimit = rateLimiter(40, 60 * MIN4);
@@ -43600,6 +43604,7 @@ function base2(cfg) {
     zoneAt,
     admins,
     authLimit,
+    accountLimit,
     mailLimit,
     actionLimit,
     uploadLimit,
@@ -45132,7 +45137,7 @@ var likeEscape = (s) => s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 // server/app/routes/account/auth.ts
 function authRoutes(app, ctx) {
-  const { cfg, storage, inBackground, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
+  const { cfg, storage, inBackground, signer, now, authLimit, accountLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
   app.get("/api/health", async (c) => {
     const ok = await databaseUp();
     return c.json({ ok, ...cfg.version ? { version: cfg.version } : {} }, ok ? 200 : 503);
@@ -45185,9 +45190,10 @@ function authRoutes(app, ctx) {
     const b = await body(c);
     limit(authLimit(ip(c)));
     if (!isStr(b.email) || typeof b.password !== "string") return fail("err_bad_login", 401);
-    limit(authLimit(norm(b.email)));
+    limit(accountLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
-    if (!u || u.deletingAt || !await checkPassword(b.password, u.passwordHash)) return fail("err_bad_login", 401);
+    const right = await checkPassword(b.password, u?.passwordHash);
+    if (!u || u.deletingAt || !right) return fail("err_bad_login", 401);
     login(c, u);
     return c.json(await me(c, u));
   });
