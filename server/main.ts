@@ -17,8 +17,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
+import { createBackground } from './background';
 import { createMailer } from './mail';
 import { serveBuilt } from './static';
+import { stopInOrder } from './stop';
 import { memoryStorage, mysqlStorage, type Storage } from './storage';
 
 async function main() {
@@ -50,6 +52,7 @@ async function main() {
   const versionFile = join(here, 'version.txt');
   const version = existsSync(versionFile) ? readFileSync(versionFile, 'utf8').trim().slice(0, 40) : undefined;
 
+  const background = createBackground();
   const app = createApp({
     version,
     storage,
@@ -57,6 +60,7 @@ async function main() {
     mailer: createMailer(env),
     push: env.PUSH === 'log' ? async (r) => (console.log(`play: push to ${r.url}`), 201) : undefined,
     every: (ms, fn) => void setInterval(fn, ms).unref(),
+    inBackground: background.add,
     publicUrl: (env.PUBLIC_URL ?? (production ? 'https://play.macsok.org' : 'http://localhost:5174')).replace(/\/$/, ''),
     adminEmails: (env.ADMIN_EMAILS ?? '').split(','),
     secureCookies: production && env.COOKIE_SECURE !== '0',
@@ -73,7 +77,8 @@ async function main() {
   if (existsSync(join(publicDir, 'index.html'))) serveBuilt(app, publicDir);
 
   const port = Number(env.PORT ?? 3002);
-  serve({ fetch: app.fetch, port }, () => console.log(`play: listening on ${port}`));
+  const server = serve({ fetch: app.fetch, port }, () => console.log(`play: listening on ${port}`));
+  stopInOrder(server, background);
 }
 
 main().catch((e) => {

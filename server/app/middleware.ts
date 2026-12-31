@@ -16,7 +16,7 @@ const gzipAsync = promisify(gzip);
 const GZIP_FROM = 1024;
 
 export function middleware(app: Hono, ctx: Ctx) {
-  const { catchUp, pushDue } = ctx;
+  const { catchUp, pushDue, inBackground } = ctx;
 
   // Pictures come as base64 in JSON (a third bigger than the bytes); everything else is small.
   const smallBody = bodyLimit({ maxSize: 64 * 1024 });
@@ -86,7 +86,7 @@ export function middleware(app: Hono, ctx: Ctx) {
     if (c.req.path !== '/api/health') await caughtUp;
     await next();
     // After the change this request made (the bar ended a booking: the next one's turn).
-    void pushDue(c.req.method !== 'GET');
+    inBackground(pushDue(c.req.method !== 'GET'));
   });
 
   app.use('/api/*', async (c, next) => {

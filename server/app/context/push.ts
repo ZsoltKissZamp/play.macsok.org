@@ -10,7 +10,7 @@ import type { base } from './base';
 const EVERY = 10_000;
 
 export function push(ctx: ReturnType<typeof base>) {
-  const { cfg, storage, failed, now, zoneAt, liveLocations, update } = ctx;
+  const { cfg, storage, inBackground, failed, now, zoneAt, liveLocations, update } = ctx;
   const keys = vapidKeys(cfg.secret);
   const transport = cfg.push ?? fetchTransport;
 
@@ -69,11 +69,11 @@ export function push(ctx: ReturnType<typeof base>) {
         if (!L.noticesDue(d, now())) continue;
         const { result } = await update(d.id, (x) => L.takeNotices(x, now()));
         for (const n of result)
-          void pushTo(
+          inBackground(pushTo(
             [n.userId],
             (u) => ({ ...pushText(u, n.kind === 'ending' && !onlyBall(sportOf(n.table)) ? 'ending_gear' : n.kind, { table: n.table.name, at: n.until, doc: d }), url: `/?t=${encodeURIComponent(n.table.qrToken)}`, tag: `table-${n.table.id}` }),
             (n.until - now()) / 1000,
-          );
+          ));
       }
     } catch (e) {
       failed('notices', e);

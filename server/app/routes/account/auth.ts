@@ -14,7 +14,7 @@ import { norm } from '../../../storage/util';
 import type { Ctx } from '../../context';
 
 export function authRoutes(app: Hono, ctx: Ctx) {
-  const { cfg, storage, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
+  const { cfg, storage, inBackground, signer, now, authLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
 
   /** Can the site be used? 503 without the database; the release that runs is told either way. */
   app.get('/api/health', async (c) => {
@@ -207,7 +207,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
     // The same answer either way, and as soon: no way to probe for accounts.
-    if (u) void sendMail(u, 'reset');
+    if (u) inBackground(sendMail(u, 'reset'));
     return c.json({ ok: true });
   });
 
