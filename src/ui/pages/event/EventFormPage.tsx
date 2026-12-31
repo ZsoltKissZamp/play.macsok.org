@@ -16,9 +16,11 @@ import { api } from '../../../api';
 import { type Key, useT } from '../../../i18n';
 import { Button, Card, ErrorBox, Loading, Steps } from '../../components';
 import { fromInput, otherClock, toDay, toInput, type Zone, zoneName } from '../../lib/format';
-import { useAction, usePoll } from '../../lib/hooks';
+import { draftStore } from '../../lib/draftStore';
+import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { evTypeKey, fmtSpan, modeKey, teamKey } from './common';
 import { useSaveEvent } from './saveEvent';
+import { DraftNote } from '../../components/DraftNote';
 import { Icon } from '../../components/Icon';
 
 interface Form {
@@ -37,6 +39,9 @@ interface Form {
   mode: EventMode | '';
   access: EventAccess;
 }
+
+/** New events not created yet, by who makes them and where. */
+const drafts = draftStore<{ form: Form; step: number }>('play_event_', 1);
 
 function newForm(tz: Zone): Form {
   return {
@@ -89,9 +94,12 @@ export function EditEventForm({ event, onSaved }: { event: PlayEventView; onSave
 /** A new event's form (the lists' "New event"). */
 export function NewEventForm({ locationId }: { locationId: string }) {
   const bar = usePoll(() => api<BarRes>('GET', `/bar/${locationId}`), [locationId], 0);
+  const userId = useMe()?.user?.id;
+  /** Started over: how many times. */
+  const [again, setAgain] = useState(0);
   if (bar.error) return <ErrorBox error={bar.error} />;
   if (!bar.data) return <Loading />;
-  return <EventForm locationId={locationId} bar={bar.data} />;
+  return <EventForm key={again} locationId={locationId} bar={bar.data} draftKey={`${userId}_${locationId}`} onAgain={() => setAgain(again + 1)} />;
 }
 
 /** The form's steps, and the checked fields on each. */
@@ -107,22 +115,44 @@ function EventForm({
   bar,
   event,
   onSaved,
+  draftKey,
+  onAgain,
 }: {
   locationId: string;
   bar: BarRes;
   event?: PlayEventView;
   onSaved?: (r: PlayEventRes) => void;
+  /** A new event's: where it is kept until it is created. */
+  draftKey?: string;
+  onAgain?: () => void;
 }) {
   const t = useT();
   const nav = useNavigate();
   const act = useAction();
-  const [f, setF] = useState<Form>(() => (event ? formOf(event) : newForm(bar.location.tz)));
+  /** Left half-done in this browser: goes on from there. */
+  const [draft] = useState(() => (draftKey ? drafts.read(draftKey) : null));
+  const [resumed, setResumed] = useState(!!draft);
+  const [f, setF] = useState<Form>(() => (event ? formOf(event) : (draft?.form ?? newForm(bar.location.tz))));
   // What the form was filled from: if the event was changed since, the server does not save over it.
   const [editedAt, setEditedAt] = useState(event?.editedAt);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(draft?.step ?? 0);
   // The steps left (or saved) once: all their mistakes show.
   const [tried, setTried] = useState<number[]>([]);
   const top = useRef<HTMLHeadingElement>(null);
+  // Kept as it is changed; what is only looked at is not worth going back to.
+  const written = JSON.stringify(f);
+  const untouched = useRef(draft ? null : written);
+  /** Created, or started over: not kept any more. */
+  const done = useRef(false);
+  useEffect(() => {
+    if (!draftKey || done.current) return;
+    if (written === untouched.current) drafts.drop(draftKey);
+    else drafts.save(draftKey, { form: JSON.parse(written) as Form, step });
+  }, [draftKey, written, step]);
+  const dropDraft = () => {
+    done.current = true;
+    if (draftKey) drafts.drop(draftKey);
+  };
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const loc = bar.location;
   const tables = loc.tables.filter((x) => x.active);
@@ -132,6 +162,7 @@ function EventForm({
   };
   const saveEvent = useSaveEvent(act);
   const saved = (r: PlayEventRes) => {
+    dropDraft();
     fill(r.event); // the form stays in the page, out of sight
     if (onSaved) onSaved(r);
     else nav(`/e/${r.event.id}`);
@@ -195,6 +226,7 @@ function EventForm({
       return { ...x, startsAt: v, endsAt: Number.isFinite(from) && long > 0 && long <= eventMaxMs(!!loc.public) ? toInput(from + long, loc.tz) : x.endsAt };
     });
   const go = (i: number) => {
+    setResumed(false);
     setStep(i);
     // After the new step is drawn: from its top.
     requestAnimationFrame(() => {
@@ -236,6 +268,14 @@ function EventForm({
       <h2 ref={top} tabIndex={-1} className="step-title">
         {t(EVENT_STEPS[step].title)}
       </h2>
+      {resumed && (
+        <DraftNote
+          onDrop={() => {
+            dropDraft();
+            onAgain?.();
+          }}
+        />
+      )}
       {step > 0 && (
         <p className="muted small">
           <b>{f.name}</b>

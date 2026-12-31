@@ -73,3 +73,10 @@ export function setup(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
 export async function anonGet(s: { client: () => (m: string, p: string) => Promise<{ json: unknown }> }, path: string) {
   return (await s.client()('GET', path)).json as PlayEventRes;
 }
+
+/** The `i`th request about anna@x.hu: the same address written otherwise each time, always from another network. */
+export function sameAddress(i: number, body: object = {}) {
+  const email = `${' '.repeat(i % 7)}${i % 2 ? 'Anna@X.hu' : 'anna@x.hu'}${'\t'.repeat(i % 5)}`;
+  const headers = { 'content-type': 'application/json', 'x-forwarded-for': `192.0.2.${i}` };
+  return { method: 'POST', headers, body: JSON.stringify({ email, ...body }) };
+}

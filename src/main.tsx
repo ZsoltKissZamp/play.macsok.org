@@ -7,6 +7,7 @@ import { App } from './app/App';
 import { routeOf } from './app/links';
 import { rememberSource } from './app/source';
 import { initTheme } from './app/theme';
+import { dropOldDrafts } from './ui/lib/draftStore';
 import './ui/styles/index.css';
 
 // Links from QR stickers and emails arrive as query parameters on the root (they work
@@ -16,6 +17,7 @@ const route = routeOf(location.search);
 if (route) history.replaceState(null, '', `/#${route}`);
 
 reloadOnNewVersion();
+dropOldDrafts();
 document.documentElement.lang = getLang();
 initTheme();
 

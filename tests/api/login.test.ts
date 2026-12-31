@@ -1,7 +1,7 @@
 // What a login gives away to a stranger, and what a stranger's tries do to the owner of the account.
 import { scrypt } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { setup } from './setup';
+import { sameAddress, setup } from './setup';
 
 vi.mock('node:crypto', async (original) => {
   const crypto = await original<typeof import('node:crypto')>();
@@ -38,4 +38,19 @@ it('a stranger who used up the tries does not lock the owner out', async () => {
   const tries = await Promise.all(Array.from({ length: 25 }, () => login(s, '192.0.2.1', 'anna@x.hu', 'nem ez az')));
   expect(tries.filter((x) => x.status === 429)).toHaveLength(5);
   expect((await login(s, '192.0.2.2', 'anna@x.hu', 'jelszo123')).status).toBe(200);
+});
+
+it('an account has one limit, however its address is written and wherever the tries come from', async () => {
+  const s = setup();
+  await s.player('anna');
+  // The limit is looked at, not the password: a hundred real ones would take seconds.
+  const real = vi.mocked(scrypt).getMockImplementation()!;
+  vi.mocked(scrypt).mockImplementation(((...args: unknown[]) => (args.at(-1) as (e: null, key: Buffer) => void)(null, Buffer.alloc(32))) as typeof scrypt);
+  try {
+    const codes: number[] = [];
+    for (let i = 0; i < 102; i++) codes.push((await s.app.request('/api/auth/login', sameAddress(i, { password: 'nem ez az' }))).status);
+    expect(codes).toEqual([...Array(100).fill(401), 429, 429]);
+  } finally {
+    vi.mocked(scrypt).mockImplementation(real);
+  }
 });

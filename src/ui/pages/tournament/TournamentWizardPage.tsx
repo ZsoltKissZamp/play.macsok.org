@@ -8,6 +8,7 @@ import type { Sport } from '../../../../shared/types';
 import { api, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { BackLink, Button, ErrorBox, Loading, Steps, useSports } from '../../components';
+import { DraftNote } from '../../components/DraftNote';
 import { Icon } from '../../components/Icon';
 import { PageError } from '../../components/NotFound';
 import { fmtDateTime, fmtTime, toDay } from '../../lib/format';
@@ -165,20 +166,13 @@ function Wizard({ res, tablesAll, onAgain }: { res: PlayEventRes; tablesAll: Wiz
         {titleOf[view]}
       </h2>
       {resumed && (
-        <div className="alert alert-ok row between" role="status">
-          <span>{t('tn_draft_on')}</span>
-          <Button
-            type="button"
-            size="dense"
-            onClick={() => {
-              started.current = true; // not saved again on the way out
-              dropDraft(ev.id);
-              onAgain();
-            }}
-          >
-            {t('tn_draft_drop')}
-          </Button>
-        </div>
+        <DraftNote
+          onDrop={() => {
+            started.current = true; // not saved again on the way out
+            dropDraft(ev.id);
+            onAgain();
+          }}
+        />
       )}
 
       {view === 'players' && (
