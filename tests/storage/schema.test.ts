@@ -42,7 +42,7 @@ describe.skipIf(!hasTestDb)('the steps of the database', () => {
     expect(new Set(wanted.columns.map((c) => c.t)).size).toBe(11);
     expect(await schemaOf(old)).toEqual(wanted);
     expect(await schemaOf(present)).toEqual(wanted);
-    for (const db of [empty, old, present]) expect(await stepsIn(db)).toEqual([[1, 'the first tables']]);
+    for (const db of [empty, old, present]) expect(await stepsIn(db)).toEqual([[1, 'the first tables'], [2, 'the log by time']]);
   });
 
   /** A step that fails if it is done twice, and takes a while. */

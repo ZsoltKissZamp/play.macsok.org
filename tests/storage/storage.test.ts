@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import mysql from 'mysql2/promise';
 import { afterAll, describe, expect, it } from 'vitest';
 import { memoryStorage, mysqlStorage } from '../../server/storage';
 import { aGame, aLocation, anEvent, aUser } from '../helpers/docs';
@@ -49,6 +50,28 @@ describe.skipIf(!hasTestDb)('MySQL', () => {
     }
     const r = await Promise.all(Array.from({ length: 20 }, (_, i) => (i % 2 ? a : b).updateLocation('l1', (d) => (d.barChangedAt += 1))));
     expect(new Set(r.map((x) => x!.result)).size).toBe(20);
+  });
+
+  it('the old log goes without reading what is kept, and in parts', async () => {
+    const db = await freshDb();
+    const s = await mysqlStorage(db);
+    // Kept lines are the most of it, as on the live site: an index is of no use for deleting nearly all.
+    const lines = Array.from({ length: 12_000 }, (_, i) => [i, 'book', '{}']);
+    await sql('INSERT INTO play_events (at, kind, data) VALUES ?', [lines], db.database);
+    await sql('ANALYZE TABLE play_events', [], db.database);
+    const other = await mysql.createConnection(db);
+    try {
+      // A line that is just being written: whoever reads through the whole table waits for it.
+      await other.beginTransaction();
+      await other.query("INSERT INTO play_events (at, kind, data) VALUES (20000, 'lock', '{}')");
+      expect(await s.purgeLog(1500)).toBe(1500);
+      expect(await s.purgeLog(1500)).toBe(0);
+      await other.commit();
+    } finally {
+      await other.end();
+    }
+    const [left] = await sql('SELECT COUNT(*) AS n, MIN(at) AS first FROM play_events', [], db.database);
+    expect([Number(left.n), Number(left.first)]).toEqual([10_501, 1500]);
   });
 
   it('the database does not take the log: the location stays as it was', async () => {

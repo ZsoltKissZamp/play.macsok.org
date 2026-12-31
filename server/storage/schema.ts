@@ -114,12 +114,21 @@ async function firstTables(db: mysql.PoolConnection) {
   ) DEFAULT CHARSET=utf8mb4`);
 }
 
+/** The hourly round deletes the log by its age, and looks in it for one kind: without these it reads all of it. */
+async function logByTime(db: mysql.PoolConnection) {
+  const [found] = await db.query<mysql.RowDataPacket[]>("SHOW INDEX FROM play_events WHERE Key_name = 'by_time'");
+  if (!found.length) await db.query('ALTER TABLE play_events ADD INDEX by_time (at), ADD INDEX by_kind (kind, at)');
+}
+
 /**
  * In this order, each once: its number is its place here. Only ever add to the end, and only what the
  * release before can live with (a rollback keeps the database). A step cut off half way runs again from
- * its beginning, since MySQL does not take back a change of a table: IF NOT EXISTS.
+ * its beginning, since MySQL does not take back a change of a table: IF NOT EXISTS, or a look first.
  */
-const STEPS: readonly SchemaStep[] = [{ name: 'the first tables', run: firstTables }];
+const STEPS: readonly SchemaStep[] = [
+  { name: 'the first tables', run: firstTables },
+  { name: 'the log by time', run: logByTime },
+];
 
 /** The number of the last step done; 0: none yet. */
 async function stepsDone(db: mysql.PoolConnection): Promise<number> {
