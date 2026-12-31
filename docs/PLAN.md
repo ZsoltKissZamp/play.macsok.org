@@ -2,6 +2,30 @@
 
 Terv, 2026-12-07 (2. változat, a válaszok alapján). Kiindulás: a Sevent stackje (React + Vite + TS, Hono + MySQL, Plesk Node 21, GitHub Actions → `deploy` ág).
 
+## Mi valósult meg másképp (2026-12-31)
+
+A szakaszok a döntéseket az eredeti szövegükkel őrzik. Ahol a megvalósítás eltér tőlük, ott ez a táblázat és a kód az irányadó.
+
+| Szakasz | A terv | A megvalósítás |
+| --- | --- | --- |
+| 3., 6.6 | Az asztal QR-kódja a `/t/<qrToken>` címre visz | `/?t=<token>` (8. szakasz 6. pont); az app onnan nyitja meg az asztal oldalát |
+| 4.8, 6.4, 7. | A hibajelentésnek állapota van (új, vizsgálva, javítva), a felhasználóhoz megjegyzés és figyelmeztetés írható | A hibajelzés naplóbejegyzés, állapot nélkül; a felhasználó tiltható |
+| 4.8, 8. | A szabályzat az admin felületén szerkeszthető | A szöveg a fordítások között van, a verziója `RULES_VERSION` |
+| 5., 7. | Később geolokáció | Nincs (8. szakasz 5. pont) |
+| 6.1 | Közös ellenőrzés a zod csomaggal | Saját ellenőrzés a `shared/` szabályaiban és a végpontokban |
+| 6.1 | A szerver néhány fájl (`app.ts`, `db.ts`, `booking.ts`…) | `server/app/`, `server/storage/`, `server/mail/`, `server/push/`; a foglalás szabályai a `shared/logic/` mappában |
+| 6.2 | Négy nyelv | 16 nyelv |
+| 6.3 | A jelszó argon2id-vel, vagy belépőlink e-mailben | A jelszó scrypt-tel (`server/auth.ts`), és Google-belépés; belépőlink nincs |
+| 6.3, 6.4 | A munkamenetek a `sessions` táblában | Aláírt süti, tábla nélkül; a `sessionVersion` növelése mindenhonnan kiléptet, 180 nap után magától lejár |
+| 6.4 | Külön tábla minden fogalomnak | Néhány `play_…` tábla, bennük JSON-dokumentumokkal: egy helyszín az asztalaival, foglalásaival és soraival együtt egy dokumentum (`server/storage/schema.ts`) |
+| 6.4 | Nem kell időzített feladat | Az állapotok lekéréskor számolódnak, de a futó szerver óránként takarít és emlékeztetőt küld (`server/app/context/chores.ts`) |
+| 6.5 | A végpontok listája | A teljes, tesztelt lista a `tests/api/endpoints.ts`; a foglalás műveletei a `/api/t/:qr/…` címeken vannak |
+| 6.6 | A profil a `/me`, a helyszín kezelése az `/admin/…` alatt | `/profile` és `/me/stats`; a helyszínt a saját oldala Kezelés fülén kezelik; az útvonalak a `src/app/App.tsx`-ben |
+| 8. | A napló megőrzése 12 hónap (javaslat) | 730 nap (`LOG_RETENTION_DAYS`) |
+| 11. | Levelek a `server/mail.ts`-ben, `/api/cron?key=…` | `server/mail/`, és a kulcs a fejlécben utazik (24. szakasz) |
+| 22.6 | 135 kB korlát a fő csomagra | Mért méret 5% ráhagyással (`tests/size.mjs`) |
+| 23. | 137 végpont | A szám változik; teszt ellenőrzi, hogy minden végpont szerepel a listában |
+
 ## 1. Cél
 
 Regisztrált játékos a helyszínen beszkenneli az asztal QR-kódját, látja, hogy szabad-e, és ha igen, **ingyen** lefoglalja fél vagy egy órára (hosszabbítható). A labdát a pultnál kapja meg a foglalás felmutatásával, és lejáratkor visszaviszi. Előre csak **szándékot** lehet jelezni („18:00 körül jövök”), ez nem foglal le semmit: **mindig az kapja az asztalt, aki már ott van.**

@@ -4,7 +4,9 @@ Ingyenes csocsóasztal-foglalás a helyszínen. A játékos beszkenneli az aszta
 
 Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös szabálylogika (`shared/`). Ugyanaz a felépítés, mint a Seventnél.
 
-## Állapot: 1. fázis kész
+## Mit tud ma
+
+Az app élesben fut. A foglalás, a pult, az események, a versenyek, a statisztika, a ranglista és az értesítések is készek, 16 nyelven. A [PLAN.md](docs/PLAN.md) elején táblázat mutatja, mi valósult meg másképp, mint az eredeti tervben.
 
 - Regisztráció, e-mail-megerősítés, belépés, elfelejtett jelszó (scrypt-tel hash-elt jelszó, aláírt sütik).
 - Szabályzat-kapu: a regisztráció után, az első használat előtt pontonként kipipálandó (a regisztráció űrlapja nem kéri), verziózott (`RULES_VERSION` a [shared/types/common.ts](shared/types/common.ts)-ben, a szöveg az `src/i18n/*` `rules_*` kulcsaiban).
@@ -66,8 +68,6 @@ Stack: React + Vite + TS (`src/`), Hono + MySQL szerver (`server/`), közös sza
 - Képek: profilkép (a Profil oldalon; a bejelentkezett felhasználók látják, a pult a foglalás jóváhagyásakor), a helyszín és az asztalok fényképei (a pult és az admin tölti fel a pult vagy a helyszín Kezelés oldalának Képek részén; helyszínenként 8, asztalonként 4, az első a borítókép). Alapból csak bejelentkezve láthatók; publikus helyszínen a pult belépés nélkül is megmutathatja őket. A böngésző feltöltés előtt kicsinyít (legfeljebb 1600 px, profilkép 512 px négyzet) és JPEG-gé alakít; a szerver csak JPEG-et fogad (legfeljebb 1 MB), és kiveszi belőle a metaadatokat (EXIF, GPS, XMP, IPTC, megjegyzés). A helyszín és az asztalok képeiből a böngésző egy kis változatot is készít (800 px, legfeljebb 200 KB; `/api/img/<id>?size=small`), a listák azt töltik; a korábban feltöltött képek a Képek fül megnyitásakor kapják meg, addig a teljes kép jön. Tárolás: `play_images` tábla (MySQL), fejlesztéskor a `DATA_FILE` melletti `-images.json`. A képek `Content-Security-Policy: sandbox` és `nosniff` fejléccel mennek ki (az API minden válasza `nosniff`), így egy képnek álcázott weboldal sem futhat le; nem odaillő profilképet az admin a Felhasználók fülön törölhet (naplózva).
 - Admin: helyszínek, asztalok (átnevezés, ki- és bekapcsolás, új QR-kód; akinek a kikapcsoláskor foglalása van, az befejezheti, de nem hosszabbíthatja, és ezt az app a kikapcsolás előtt jelzi), nyomtatható QR-matricák, beállítások, napló (ki, mikor, melyik asztalnál, név szerint), felhasználók: szerepkör és tiltás.
 - Nyelvek: hu (forrás), ro, en, de, es, fr, it, pt, nl, pl, cs, sk, hr, sr (latin betűs), sl, uk – a felület, a levelek és az értesítések is. Az első látogató a böngészője nyelvét kapja; ha az nincs meg, angolt. Akinek a fiókjában nincs nyelv, magyar levelet kap. Új nyelv: `src/i18n/<kód>.ts` + `LANGS` (`src/i18n/index.ts`) + `server/mail/`; a fordító ellenőrzi, hogy minden kulcs megvan, a teszt pedig a `{paraméterek}`et. Minden nyelv külön fájl (chunk): a böngésző csak a használtat tölti le.
-
-A 2. fázis tervei a [PLAN.md](docs/PLAN.md)-ben vannak: statisztika.
 
 ## Fejlesztés
 
@@ -148,7 +148,7 @@ Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Adm
 ### A csomagok frissítése
 
 - **Sérülékenység:** az [audit.yml](.github/workflows/audit.yml) hétfőnként megnézi, van-e ismert, súlyos sérülékenység az éles app csomagjaiban. Ha talál, a GitHub e-mailt küld. A kiadást nem állítja meg, mert azzal a javítást is feltartaná.
-- **Frissítés:** a Dependabot ([dependabot.yml](.github/dependabot.yml)) havonta egy-egy összevont PR-t nyit a csomagokhoz és a munkafolyamatokhoz. Főverzió-váltást nem kér, az külön feladat. A `@hono/node-server` a 2.1-es sorozaton marad, amíg a Pleskben nincs legalább 22.12-es Node: a 2.2.0 már azt ír elő. A PR-en nem futnak tesztek, csak beolvasztás után, a kiadás előtt; előtte helyben érdemes lefuttatni őket.
+- **Frissítés:** a Dependabot ([dependabot.yml](.github/dependabot.yml)) havonta egy-egy összevont PR-t nyit a csomagokhoz és a munkafolyamatokhoz. Főverzió-váltást nem kér, az külön feladat. A `@hono/node-server` a 2.1-es sorozaton marad, amíg a Pleskben nincs legalább 22.12-es Node: a 2.2.0 már azt ír elő. Ezeken a PR-eken is lefut minden teszt: csak zöldet olvassz be.
 
 ### Visszaállás egy korábbi kiadásra
 
