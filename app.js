@@ -43561,9 +43561,9 @@ function base2(cfg) {
   }
   async function update(id, fn) {
     const t = now();
-    const r = await storage.updateLocation(id, (doc) => {
+    const r = await storage.updateLocation(id, (doc, logWith) => {
       prune(doc, t);
-      return fn(doc);
+      return fn(doc, (e) => logWith({ at: t, locationId: id, ...e }));
     });
     return r ?? fail("err_not_found", 404);
   }
@@ -44171,13 +44171,15 @@ function events(ctx) {
     }
   }
   async function syncHold(ev) {
-    const { doc, result: cut } = await update(ev.locationId, (doc2) => {
+    const { doc, result: cut } = await update(ev.locationId, (doc2, logWith) => {
       applyHold(doc2, ev);
-      return cutForEvent(doc2, ev, now());
+      const cut2 = cutForEvent(doc2, ev, now());
+      for (const b of cut2)
+        logWith({ kind: "shorten", tableId: b.tableId, userId: b.userId, by: "system", bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
+      return cut2;
     });
     for (const b of cut) {
       const table = tableOf(doc, b.tableId);
-      await log({ kind: "shorten", locationId: doc.id, tableId: b.tableId, userId: b.userId, by: "system", bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
       inBackground(pushTo([b.userId], (u) => ({ ...pushText(u, "shortened", { table: table.name, at: b.endsAt, doc }), url: `/?t=${encodeURIComponent(table.qrToken)}`, tag: `table-${table.id}` }), 10 * 60));
     }
   }
@@ -44355,7 +44357,7 @@ function checkNewType(sport, label, own) {
 
 // server/app/context/locations.ts
 function locations(ctx) {
-  const { storage, now, actionLimit, limit, roleOf, isAdmin, needUser, canSee, liveLocations, loadDoc, update, needLocalAdmin, log } = ctx;
+  const { storage, now, actionLimit, limit, roleOf, isAdmin, needUser, canSee, liveLocations, loadDoc, update, needLocalAdmin } = ctx;
   async function tableByQr(qr, viewer) {
     const locId = await storage.locationOfQr(qr);
     const doc = locId ? await storage.getLocation(locId) : null;
@@ -44379,15 +44381,25 @@ function locations(ctx) {
     const { doc, tableId } = await tableByQr(c.req.param("qr") ?? "", user);
     const others = (await liveLocations()).filter((d) => d.id !== doc.id);
     const t = now();
-    const r = await update(doc.id, (d) => fn(d, tableId, user, activityOf([d, ...others], user.id, t), t));
+    const r = await update(
+      doc.id,
+      (d, logWith) => fn({
+        d,
+        tableId,
+        user,
+        t,
+        activity: activityOf([d, ...others], user.id, t),
+        logWith: (e) => logWith({ tableId, userId: user.id, by: user.id, ...e })
+      })
+    );
     return { user, tableId, ...r };
   }
   async function leaveElsewhere(userId, here) {
     for (const d of await liveLocations())
-      if (d.id !== here && d.queue.some((e) => e.userId === userId)) {
-        const { result } = await update(d.id, (x) => leaveQueue(x, userId, now()));
-        if (result) await log({ kind: "queue_leave", locationId: d.id, userId, by: userId });
-      }
+      if (d.id !== here && d.queue.some((e) => e.userId === userId))
+        await update(d.id, (x, logWith) => {
+          if (leaveQueue(x, userId, now())) logWith({ kind: "queue_leave", userId, by: userId });
+        });
   }
   function uploadedImage(b) {
     if (typeof b.data !== "string") return fail("err_bad_image");
@@ -44823,7 +44835,7 @@ var findLocation = (all, key2) => all.find((d) => d.id === key2) ?? all.find((d)
 
 // server/app/context/upkeep.ts
 function upkeep(ctx) {
-  const { storage, failed, now, log, liveLocations, update } = ctx;
+  const { storage, failed, now, liveLocations, update } = ctx;
   let hoursCheckAt = 0;
   let hoursRun = null;
   async function followHours() {
@@ -44834,11 +44846,10 @@ function upkeep(ctx) {
         if (!d.hours?.auto) continue;
         next = Math.min(next, hoursAround(hoursOf(d), t).next?.at ?? next);
         if (!dueByHours(d, t)) continue;
-        const { doc, result } = await update(d.id, (x) => {
+        await update(d.id, (x, logWith) => {
           const due2 = dueByHours(x, t);
-          return due2 ? { due: due2, ended: setBarOpen(x, due2.open, due2.at) } : null;
+          if (due2) for (const e of barLog(due2.open, setBarOpen(x, due2.open, due2.at))) logWith({ ...e, by: "system", at: due2.at });
         });
-        if (result) await logBar(doc.id, "system", result.due.open, result.ended, result.due.at);
       }
     } catch (e) {
       failed("opening hours", e);
@@ -44855,9 +44866,6 @@ function upkeep(ctx) {
       data: { reason: "close" }
     }))
   ];
-  async function logBar(locationId, by, open, ended, at) {
-    for (const e of barLog(open, ended)) await log({ ...e, locationId, by, at });
-  }
   let slugsDone = null;
   const fillSlugs = async () => {
     const all = (await storage.listLocations()).map((d) => ({ id: d.id, name: d.name, createdAt: d.createdAt, slug: d.slug, oldSlugs: d.oldSlugs }));
@@ -45908,25 +45916,22 @@ function adminLocationsRoutes(app, ctx) {
       (ev) => !ev.booking && ev.status === "published" && ev.endsAt > t
     );
     if (ahead.length) fail("err_location_events");
-    const { doc, result: ended } = await update(doc0.id, (d) => {
-      const ended2 = setBarOpen(d, false, t);
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      for (const x of setBarOpen(d, false, t))
+        logWith({
+          kind: x.status === "cancelled" ? "request_cancel" : "end",
+          tableId: x.tableId,
+          userId: x.userId,
+          bookingId: x.id,
+          by: admin.id,
+          data: { reason: "close" }
+        });
       d.queue = [];
       d.intents = [];
       d.deletedAt = t;
       d.deletedBy = admin.id;
-      return ended2;
+      logWith({ kind: "location_delete", by: admin.id, data: { name: d.name } });
     });
-    for (const x of ended)
-      await log({
-        kind: x.status === "cancelled" ? "request_cancel" : "end",
-        locationId: doc.id,
-        tableId: x.tableId,
-        userId: x.userId,
-        bookingId: x.id,
-        by: admin.id,
-        data: { reason: "close" }
-      });
-    await log({ kind: "location_delete", locationId: doc.id, by: admin.id, data: { name: doc.name } });
     return c.json(await adminRes(doc, admin));
   });
   app.post("/api/admin/locations/:id/restore", async (c) => {
@@ -47046,8 +47051,9 @@ function barRoutes(app, ctx) {
     const doc0 = await loadDoc(c.req.param("id") ?? "");
     const staff = await needStaff(c, doc0);
     const t = now();
-    const { doc, result } = await update(doc0.id, (d) => fn(d, staff, t));
-    for (const e of result) await log({ ...e, at: t, locationId: doc.id, by: staff.by });
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      for (const e of fn(d, staff, t)) logWith({ ...e, at: t, by: staff.by });
+    });
     return c.json(await barRes(doc));
   }
   app.post("/api/bar/:id/open", async (c) => {
@@ -47104,11 +47110,9 @@ function barRoutes(app, ctx) {
       return fail("err_wrong_location", 403);
     return fail("err_bad_confirm");
   }
-  async function oneRunning(locationId, asked) {
+  async function oneRunning(asked) {
     const running2 = sessionsOf(await liveLocations(), asked.userId, now()).filter((x) => x.kind === "booking" && !x.pending);
-    if (running2.length < 2) return;
-    await update(locationId, (d) => takeBackApproval(d, asked));
-    fail("err_booking_elsewhere", 409);
+    if (running2.length > 1) fail("err_booking_elsewhere", 409);
   }
   async function decide(c, find, decision) {
     const doc0 = await loadDoc(c.req.param("id") ?? "");
@@ -47118,23 +47122,27 @@ function barRoutes(app, ctx) {
     const user = await storage.getUser(b0.userId) ?? fail("err_not_found", 404);
     const others = (await liveLocations()).filter((d) => d.id !== doc0.id);
     const t = now();
-    let asked;
+    const entryOf = (x) => ({ at: t, tableId: x.tableId, userId: x.userId, bookingId: x.id, by: staff.by });
+    if (!decision.approve) {
+      const { reason, note } = decision;
+      const { doc: doc2 } = await update(doc0.id, (d, logWith) => {
+        const x = reject(d, b0.id, reason, note, staff.role, t);
+        logWith({ ...entryOf(x), kind: "reject", data: { reason, note } });
+      });
+      return c.json(await barRes(doc2));
+    }
     const { doc, result } = await update(doc0.id, (d) => {
-      if (!decision.approve) return reject(d, b0.id, decision.reason, decision.note, staff.role, t);
-      asked = structuredClone(bookingOf(d, b0.id));
-      return approve(d, b0.id, user, activityOf([d, ...others], user.id, t), t, decision.code);
+      const asked = structuredClone(bookingOf(d, b0.id));
+      return { asked, approved: approve(d, b0.id, user, activityOf([d, ...others], user.id, t), t, decision.code) };
     });
-    if (asked) await oneRunning(doc.id, asked);
-    await log({
-      kind: decision.approve ? "approve" : "reject",
-      at: t,
-      locationId: doc.id,
-      tableId: result.tableId,
-      userId: result.userId,
-      bookingId: result.id,
-      by: staff.by,
-      data: decision.approve ? { minutes: result.minutes, via: decision.code === void 0 ? "qr" : "code" } : { reason: decision.reason, note: decision.note }
-    });
+    try {
+      await oneRunning(result.asked);
+      const { minutes } = result.approved;
+      await log({ ...entryOf(result.approved), kind: "approve", locationId: doc.id, data: { minutes, via: decision.code === void 0 ? "qr" : "code" } });
+    } catch (e) {
+      await update(doc.id, (d) => takeBackApproval(d, result.asked));
+      throw e;
+    }
     return c.json(await barRes(doc));
   }
   async function decisionOf(c) {
@@ -47281,10 +47289,10 @@ function gamesRoutes(app, ctx) {
     limit(actionLimit(u.id));
     const { doc, tableId } = await tableByQr(c.req.param("qr") ?? "", u);
     const t = now();
-    const r = await update(doc.id, (d) => {
+    const r = await update(doc.id, (d, logWith) => {
       const b2 = heldOn(d, tableId, t);
       if (booker && (!b2 || b2.userId !== u.id)) fail("err_not_yours");
-      return { b: b2, out: fn(d, b2, u, t) };
+      return { b: b2, out: fn(d, b2, u, t, (e) => logWith({ tableId, userId: u.id, by: u.id, bookingId: b2?.id, ...e })) };
     });
     const b = r.result.b;
     if (b?.cupId) {
@@ -47308,8 +47316,10 @@ function gamesRoutes(app, ctx) {
     return c.json(tableRes(r.doc, r.tableId, r.u.id));
   });
   app.post("/api/t/:qr/game/join", async (c) => {
-    const r = await gameAction(c, false, (d, b, u, t) => joinGame(d, b, u, t));
-    await log({ kind: "game_join", locationId: r.doc.id, tableId: r.tableId, userId: r.u.id, by: r.u.id, bookingId: r.b?.id });
+    const r = await gameAction(c, false, (d, b, u, t, logWith) => {
+      joinGame(d, b, u, t);
+      logWith({ kind: "game_join" });
+    });
     return c.json(await gameRes(r.b, r.u));
   });
   app.post("/api/t/:qr/game/cup", async (c) => {
@@ -47447,7 +47457,7 @@ function inOrder(rows) {
 
 // server/app/routes/locations/locations.ts
 function locationsRoutes(app, ctx) {
-  const { storage, now, actionLimit, limit, log, currentUser, needUser, canSee, liveLocations, loadDoc, update, zoneAt, rankingCache } = ctx;
+  const { storage, now, actionLimit, limit, currentUser, needUser, canSee, liveLocations, loadDoc, update, zoneAt, rankingCache } = ctx;
   app.get("/api/locations", async (c) => {
     const t = now();
     const u = await currentUser(c);
@@ -47518,11 +47528,13 @@ function locationsRoutes(app, ctx) {
     const id = c.req.param("id");
     if (!canSee(u, await loadDoc(id))) fail("err_not_found", 404);
     const t = now();
-    const { doc, result } = await update(id, (d) => addIntent(d, u, Number(b.at), b.minutes, t, (0, import_node_crypto21.randomUUID)()));
+    const { doc } = await update(id, (d, logWith) => {
+      const { at, minutes } = addIntent(d, u, Number(b.at), b.minutes, t, (0, import_node_crypto21.randomUUID)());
+      logWith({ kind: "intent", userId: u.id, by: u.id, data: { at, minutes } });
+    });
     for (const other of await liveLocations())
       if (other.id !== id && other.intents.some((i) => i.userId === u.id))
         await update(other.id, (d) => void (d.intents = d.intents.filter((i) => i.userId !== u.id)));
-    await log({ kind: "intent", locationId: id, userId: u.id, by: u.id, data: { at: result.at, minutes: result.minutes } });
     return c.json({ location: locationView(doc, now(), u.id), serverNow: now() });
   });
   app.post("/api/locations/:id/intents/:intentId/join", async (c) => {
@@ -47530,15 +47542,18 @@ function locationsRoutes(app, ctx) {
     limit(actionLimit(u.id));
     const id = c.req.param("id");
     if (!canSee(u, await loadDoc(id))) fail("err_not_found", 404);
-    const { doc } = await update(id, (d) => joinIntent(d, u, c.req.param("intentId"), now()));
-    await log({ kind: "intent_join", locationId: id, userId: u.id, by: u.id });
+    const { doc } = await update(id, (d, logWith) => {
+      joinIntent(d, u, c.req.param("intentId"), now());
+      logWith({ kind: "intent_join", userId: u.id, by: u.id });
+    });
     return c.json({ location: locationView(doc, now(), u.id), serverNow: now() });
   });
   app.delete("/api/locations/:id/intents/:intentId/join", async (c) => {
     const u = await needUser(c);
     if (!canSee(u, await loadDoc(c.req.param("id")))) fail("err_not_found", 404);
-    const { doc, result } = await update(c.req.param("id"), (d) => leaveIntent(d, u.id, c.req.param("intentId")));
-    if (result) await log({ kind: "intent_leave", locationId: doc.id, userId: u.id, by: u.id });
+    const { doc } = await update(c.req.param("id"), (d, logWith) => {
+      if (leaveIntent(d, u.id, c.req.param("intentId"))) logWith({ kind: "intent_leave", userId: u.id, by: u.id });
+    });
     return c.json({ location: locationView(doc, now(), u.id), serverNow: now() });
   });
   app.delete("/api/locations/:id/intents/:intentId", async (c) => {
@@ -47574,56 +47589,56 @@ function tablesRoutes(app, ctx) {
       newCode: () => String((0, import_node_crypto22.randomInt)(1e4)).padStart(4, "0"),
       ...b.game ? { game: b.game } : {}
     };
-    const r = await playerAction(c, (d, tableId, user, act, t) => {
+    const r = await playerAction(c, ({ d, tableId, user, activity, t, logWith }) => {
       const conditionImageId = photoId && featureOn(d, "faultPhoto") ? photoId : void 0;
       if (conditionImageId) limit(uploadLimit(user.id));
-      return book(d, tableId, user, act, { ...req, conditionImageId }, t, (0, import_node_crypto22.randomUUID)());
+      const booked = book(d, tableId, user, activity, { ...req, conditionImageId }, t, (0, import_node_crypto22.randomUUID)());
+      logWith({ kind: "request", bookingId: booked.id, data: { minutes: b.minutes, conditionOk: b.conditionOk, ...b.game ? { game: b.game } : {} } });
+      if (!b.conditionOk || note)
+        logWith({ kind: "report", bookingId: booked.id, data: { note: note ?? "", atBooking: true, ...conditionImageId ? { imageId: conditionImageId } : {} } });
+      return booked;
     });
     await leaveElsewhere(r.user.id, r.doc.id);
     const imageId = r.result.conditionImageId;
     if (photo && imageId) await storage.putImage({ id: imageId, kind: "report", ownerId: r.doc.id, data: photo, createdAt: now() });
-    const base3 = { locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id };
-    await log({ ...base3, kind: "request", data: { minutes: b.minutes, conditionOk: b.conditionOk, ...b.game ? { game: b.game } : {} } });
-    if (!b.conditionOk || note) await log({ ...base3, kind: "report", data: { note: note ?? "", atBooking: true, ...imageId ? { imageId } : {} } });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
   app.delete("/api/t/:qr/book", async (c) => {
-    const r = await playerAction(c, (d, tableId, user, _a, t) => cancelOwn(d, tableId, user.id, t));
-    await log({ kind: "request_cancel", locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id });
+    const r = await playerAction(c, ({ d, tableId, user, t, logWith }) => {
+      const b = cancelOwn(d, tableId, user.id, t);
+      logWith({ kind: "request_cancel", bookingId: b.id });
+    });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
   app.post("/api/t/:qr/extend", async (c) => {
     const b = await body(c);
     if (!BOOKING_MINUTES.includes(b.minutes)) fail("err_bad_request");
-    const r = await playerAction(c, (d, tableId, user, _a, t) => extend(d, tableId, user.id, b.minutes, t));
-    await log({
-      kind: "extend",
-      locationId: r.doc.id,
-      tableId: r.tableId,
-      userId: r.user.id,
-      by: r.user.id,
-      bookingId: r.result.id,
-      data: { minutes: b.minutes }
+    const r = await playerAction(c, ({ d, tableId, user, t, logWith }) => {
+      const extended = extend(d, tableId, user.id, b.minutes, t);
+      logWith({ kind: "extend", bookingId: extended.id, data: { minutes: b.minutes } });
     });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
   app.post("/api/t/:qr/end", async (c) => {
-    const r = await playerAction(c, (d, tableId, user, _a, t) => endOwn(d, tableId, user.id, t));
-    await log({ kind: "end", locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id });
+    const r = await playerAction(c, ({ d, tableId, user, t, logWith }) => {
+      const ended = endOwn(d, tableId, user.id, t);
+      logWith({ kind: "end", bookingId: ended.id });
+    });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
   app.post("/api/t/:qr/queue", async (c) => {
-    const r = await playerAction(c, (d, tableId, user, act, t) => {
+    const r = await playerAction(c, ({ d, tableId, user, activity, t, logWith }) => {
       const fresh = !d.queue.some((e) => e.tableId === tableId && e.userId === user.id);
-      return { entry: joinQueue(d, tableId, user, act, t, (0, import_node_crypto22.randomUUID)()), fresh };
+      joinQueue(d, tableId, user, activity, t, (0, import_node_crypto22.randomUUID)());
+      if (fresh) logWith({ kind: "queue_join" });
     });
     await leaveElsewhere(r.user.id, r.doc.id);
-    if (r.result.fresh) await log({ kind: "queue_join", locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
   app.delete("/api/t/:qr/queue", async (c) => {
-    const r = await playerAction(c, (d, _t, user, _a, t) => leaveQueue(d, user.id, t));
-    if (r.result) await log({ kind: "queue_leave", locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id });
+    const r = await playerAction(c, ({ d, user, t, logWith }) => {
+      if (leaveQueue(d, user.id, t)) logWith({ kind: "queue_leave" });
+    });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
   app.post("/api/t/:qr/report", async (c) => {
@@ -48353,8 +48368,10 @@ function memoryStorage(file) {
       const l = locations2.get(id);
       if (!l) return null;
       const doc = clone(l);
-      const result = fn(doc);
+      const entries = [];
+      const result = fn(doc, (e) => void entries.push(clone(e)));
       locations2.set(id, clone(doc));
+      events2.push(...entries);
       save();
       return { doc: clone(doc), result };
     }),
@@ -48647,6 +48664,10 @@ async function mysqlStorage(config) {
       throw e;
     }
   };
+  const writeLog = async (conn, entries) => {
+    const rows = entries.map(({ at, kind, locationId, tableId, userId, ...rest }) => [at, kind, locationId ?? null, tableId ?? null, userId ?? null, JSON.stringify(rest)]);
+    if (rows.length) await conn.query("INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES ?", [rows]);
+  };
   const tokensOf = (doc) => doc.tables.map((t) => t.qrToken);
   const indexQr = async (conn, id, before, after) => {
     const gone = before.filter((x) => !after.includes(x));
@@ -48748,9 +48769,11 @@ async function mysqlStorage(config) {
       if (!rows.length) return null;
       const doc = upgradeDoc(JSON.parse(rows[0].data));
       const tokens = tokensOf(doc);
-      const result = fn(doc);
+      const entries = [];
+      const result = fn(doc, (e) => void entries.push(e));
       await conn.query("UPDATE play_locations SET data = ?, updated_at = GREATEST(?, updated_at + 1) WHERE id = ?", [JSON.stringify(doc), Date.now(), id]);
       await indexQr(conn, id, tokens, tokensOf(doc));
+      await writeLog(conn, entries);
       return { doc, result };
     }),
     async locationOfQr(token) {
@@ -48795,17 +48818,7 @@ async function mysqlStorage(config) {
       ]);
       return { ev, result };
     }),
-    async log(e) {
-      const { at, kind, locationId, tableId, userId, ...rest } = e;
-      await pool.query("INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES (?, ?, ?, ?, ?, ?)", [
-        at,
-        kind,
-        locationId ?? null,
-        tableId ?? null,
-        userId ?? null,
-        JSON.stringify(rest)
-      ]);
-    },
+    log: (e) => writeLog(pool, [e]),
     async purgeLog(before) {
       const [r] = await pool.query("DELETE FROM play_events WHERE at < ?", [before]);
       return r.affectedRows;
