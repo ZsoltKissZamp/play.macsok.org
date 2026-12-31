@@ -3,6 +3,7 @@ import type { AppConfig } from '../config';
 import { account } from './account';
 import { base } from './base';
 import { chores } from './chores';
+import { deletion } from './deletion';
 import { events } from './events';
 import { health } from './health';
 import { locations } from './locations';
@@ -14,7 +15,9 @@ export function createContext(cfg: AppConfig) {
   const b = { ...b0, ...push(b0) };
   const e = { ...b, ...events(b) };
   const l = { ...e, ...locations(e) };
-  return { ...l, ...upkeep(b), ...account(e), ...chores(l), ...health(b0) };
+  const a = { ...l, ...account(e) };
+  const d = { ...a, ...deletion(a) };
+  return { ...d, ...upkeep(b), ...chores(d), ...health(b0) };
 }
 
 export type Ctx = ReturnType<typeof createContext>;

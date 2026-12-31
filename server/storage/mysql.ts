@@ -121,6 +121,11 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     async deleteUser(id) {
       await pool.query('DELETE FROM play_users WHERE id = ?', [id]);
     },
+    async usersBeingDeleted() {
+      // Narrowed by the database; a text of theirs could have this in it, so it is looked at here.
+      const [rows] = await pool.query<Rows>("SELECT data FROM play_users WHERE data LIKE '%\"deletingAt\":%'");
+      return rows.map(userOf).filter((u) => !!u.deletingAt);
+    },
     async listUsers(q, limit = 100) {
       const s = q?.trim();
       const [rows] = s

@@ -4,9 +4,8 @@ import { deleteCookie } from 'hono/cookie';
 import type { UserStatsRes } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
 import { EVENT_MAX_MS } from '../../../../shared/events/eventForm';
-import * as G from '../../../../shared/games/games';
 import { TERMS_VERSION } from '../../../../shared/account/legal';
-import { anonymizeEvent, anonymizeLocation, blocksDeletion, DELETED_NAME } from '../../../../shared/account/privacy';
+import { blocksDeletion } from '../../../../shared/account/privacy';
 import { computeUserStats, SESSION_KINDS } from '../../../../shared/account/stats';
 import { RULES_VERSION, type Theme, THEMES } from '../../../../shared/types';
 import { checkPassword } from '../../../auth';
@@ -17,7 +16,7 @@ import type { Ctx } from '../../context';
 export function meRoutes(app: Hono, ctx: Ctx) {
   const {
     cfg, storage, now, authLimit, mailLimit, actionLimit, ip, limit, roleOf, log, currentUser, needUser, canSee,
-    update, me, statsCache, rankingCache, dropFeedback,
+    me, statsCache, rankingCache, deleteAccount,
   } = ctx;
 
   app.get('/api/me', async (c) => c.json(await me(c, await currentUser(c))));
@@ -207,19 +206,8 @@ export function meRoutes(app: Hono, ctx: Ctx) {
     if (!ok) fail('err_delete_confirm', 403);
     if (u.status === 'banned') fail('err_banned', 403);
     const t = now();
-    // A deleted location may be restored: the name goes from there too.
-    const docs = await storage.listLocations();
-    if (docs.some((d) => !d.deletedAt && d.bookings.some((x) => x.userId === u.id && blocksDeletion(x, t)))) fail('err_delete_active');
-    for (const d of docs) if (anonymizeLocation(structuredClone(d), u.id, now())) await update(d.id, (x) => void anonymizeLocation(x, u.id, now()));
-    for (const ev of await storage.listPlayEvents())
-      if (anonymizeEvent(structuredClone(ev), u.id, u.name)) await storage.updatePlayEvent(ev.id, (x) => void anonymizeEvent(x, u.id, u.name));
-    for (const g of await storage.listGames({ userId: u.id })) await storage.updateGame(g.id, (x) => G.anonymizeGame(x, u.id, DELETED_NAME));
-    if (u.avatarId) await storage.deleteImage(u.avatarId);
-    for (const f of await storage.listFeedback({ userId: u.id, limit: 100_000 })) await dropFeedback(f);
-    await log({ kind: 'account_delete', userId: u.id, by: u.id });
-    await storage.deleteUser(u.id);
-    statsCache.forEach((_, k) => k.startsWith(`${u.id}:`) && statsCache.delete(k));
-    rankingCache.clear();
+    if ((await storage.listLocations()).some((d) => !d.deletedAt && d.bookings.some((x) => x.userId === u.id && blocksDeletion(x, t)))) fail('err_delete_active');
+    await deleteAccount(u);
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
     return c.json(await me(c, null));
   });

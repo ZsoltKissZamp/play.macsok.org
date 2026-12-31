@@ -68,6 +68,8 @@ export interface User {
   managerOf?: Id[];
   /** Their own location is being made since then (server time); gone when it is ready or has failed. */
   makingLocationAt?: number;
+  /** They deleted their account then: nobody can log in to it, and what is left of it goes with the hourly round. */
+  deletingAt?: number;
   banNote?: string;
   /** Where they first came from, when they signed up (PLAN.md 17); missing: before it was kept. */
   source?: SignupSource;

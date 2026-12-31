@@ -197,6 +197,10 @@ describe('API: accounts', () => {
     expect((await meOf(squatter)).user).toBeNull();
     expect((await s.client()('POST', '/api/auth/login', { email: 'cili@x.hu', password: 'jelszo123' })).status).toBe(401);
 
+    // Into an account that is being deleted nobody gets, by Google either.
+    await s.storage.updateUser((await meOf(zoli)).user!.id, (u) => ({ ...u, deletingAt: 1 }));
+    expect(await viaGoogle(s.client(), { sub: 'g-zoli', email: 'zoli@gmail.com', name: 'Zoli' })).toBe('/#/login?error=err_google');
+
     // Refused: a forged state, an address Google did not check, a token for another app, a foreign next.
     const fail = '/#/login?error=err_google';
     expect(await viaGoogle(s.client(), { sub: 'g-x', email: 'x@x.hu' }, '/', (q) => q.replace(/state=[^&]+/, 'state=forged'))).toBe(fail);

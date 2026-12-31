@@ -78,7 +78,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     // By the address as it is looked up: spaces around it must not start a new count.
     limit(authLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
-    if (!u || !(await checkPassword(b.password, u.passwordHash))) return fail('err_bad_login', 401);
+    if (!u || u.deletingAt || !(await checkPassword(b.password, u.passwordHash))) return fail('err_bad_login', 401);
     login(c, u);
     return c.json(await me(c, u));
   });
@@ -145,6 +145,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
   async function googleUser(id: { sub: string; email: string; name: string }, lang?: string, src?: string): Promise<User | null> {
     const known = (await storage.getUserByGoogle(id.sub)) ?? (await storage.getUserByEmail(id.email));
     if (known) {
+      if (known.deletingAt) return null;
       // The address belongs to another Google account already.
       if (known.googleSub && known.googleSub !== id.sub) return null;
       if (known.googleSub) return known;
@@ -207,7 +208,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
     // The same answer either way, and as soon: no way to probe for accounts.
-    if (u) inBackground(sendMail(u, 'reset'));
+    if (u && !u.deletingAt) inBackground(sendMail(u, 'reset'));
     return c.json({ ok: true });
   });
 
@@ -218,7 +219,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
     if (!tok) return fail('err_bad_token');
     if (typeof b.password !== 'string' || b.password.length < 8 || b.password.length > 200) return fail('err_weak_password');
     const old = await storage.getUser(tok.userId);
-    if (!old || !signer.boundMatches(tok.bound, old.passwordHash)) return fail('err_bad_token');
+    if (!old || old.deletingAt || !signer.boundMatches(tok.bound, old.passwordHash)) return fail('err_bad_token');
     const hash = await hashPassword(b.password);
     const u = await storage.updateUser(old.id, (x) => ({ ...x, passwordHash: hash, verified: true, sessionVersion: x.sessionVersion + 1 }));
     login(c, u!);
