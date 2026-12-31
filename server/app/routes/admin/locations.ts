@@ -10,7 +10,7 @@ import { featureOn, parseFeatures } from '../../../../shared/location/features';
 import { dateAt, parseExceptions, parseHours } from '../../../../shared/location/hours';
 import * as L from '../../../../shared/logic';
 import * as O from '../../../../shared/location/official';
-import { freeSlug, setSlug } from '../../../../shared/location/slug';
+import { freeSlug, setSlug, slugClashes } from '../../../../shared/location/slug';
 import { USAGE_DAYS, usageOf } from '../../../../shared/location/usage';
 import { sportIds } from '../../../../shared/location/sports';
 import { parseTableInfo } from '../../../../shared/location/tableInfo';
@@ -29,6 +29,9 @@ import { newKey } from '../../../auth';
 import { locationMailText, officialRequestMailText, wantsMail } from '../../../mail';
 import { body, isStr, MIN } from '../../config';
 import type { Ctx } from '../../context';
+
+/** Making a location takes a moment; a mark older than this was left by a server that stopped meanwhile. */
+const MAKING_AT_MOST = MIN;
 
 export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   const {
@@ -219,6 +222,40 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     };
   }
 
+  /** Stores it, and gives it another address if one made at the same moment has the same; as it is then. */
+  async function addLocation(doc: LocationDoc): Promise<LocationDoc> {
+    await storage.createLocation(doc);
+    // Looked at again after every change: others may be putting the same ones right.
+    for (let clashes = slugClashes(await storage.listLocations()); clashes.length; clashes = slugClashes(await storage.listLocations()))
+      for (const { id, from, to } of clashes)
+        await storage.updateLocation(id, (d) => {
+          if (d.slug === from) d.slug = to;
+        });
+    return (await storage.getLocation(doc.id)) ?? doc;
+  }
+
+  /**
+   * Makes the user's own location, of which there can be one. The mark on the user is set under a lock, so
+   * of two requests at once only one gets to look whether there is one already.
+   */
+  async function addOwnLocation(u: User, make: () => Promise<LocationDoc>): Promise<{ doc: LocationDoc; owner: User }> {
+    const t = now();
+    await storage.updateUser(u.id, (x) => {
+      if (x.makingLocationAt && t - x.makingLocationAt < MAKING_AT_MOST) fail('err_own_location_limit');
+      return { ...x, makingLocationAt: t };
+    });
+    const ready = (madeId?: Id) =>
+      storage.updateUser(u.id, ({ makingLocationAt: _, ...x }) => (madeId ? { ...x, managerOf: [...new Set([...(x.managerOf ?? []), madeId])] } : x));
+    try {
+      if (!O.canCreateOwn(await storage.listLocations(), u.id)) fail('err_own_location_limit');
+      const doc = await addLocation(await make());
+      return { doc, owner: (await ready(doc.id)) ?? u };
+    } catch (e) {
+      await ready();
+      throw e;
+    }
+  }
+
   app.post('/api/admin/locations', async (c) => {
     const admin = await needAdmin(c);
     const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tables?: number; sport?: unknown; sports?: unknown }>(c);
@@ -229,8 +266,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const barUser = barEmail ? await storage.getUserByEmail(barEmail) : null;
     if (barEmail && (!barUser || barUser.status === 'banned')) fail('err_bar_user');
     // Hidden until the admin has set it up, unless asked otherwise.
-    const doc = await newLocation(b, sports, { public: b.public === true });
-    await storage.createLocation(doc);
+    const doc = await addLocation(await newLocation(b, sports, { public: b.public === true }));
     if (barUser && !isAdmin(barUser)) {
       const u = await storage.updateUser(barUser.id, (x) => ({ ...x, role: 'bar', barOf: [...new Set([...(x.barOf ?? []), doc.id])] }));
       await log({ kind: 'role', userId: barUser.id, by: admin.id, locationId: doc.id, data: { role: 'bar', barOf: u?.barOf } });
@@ -248,12 +284,9 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
     const sports = tableSports(b, 1, OWN_MAX_TABLES, await storage.listSports());
     if (sports === 'too_many') return fail('err_too_many_tables');
-    if (!O.canCreateOwn(await storage.listLocations(), u.id)) fail('err_own_location_limit');
-    const doc = await newLocation(b, sports, { public: false, createdBy: u.id, official: { state: 'none' } });
-    await storage.createLocation(doc);
-    const me2 = (await storage.updateUser(u.id, (x) => ({ ...x, managerOf: [...new Set([...(x.managerOf ?? []), doc.id])] }))) ?? u;
+    const { doc, owner } = await addOwnLocation(u, () => newLocation(b, sports, { public: false, createdBy: u.id, official: { state: 'none' } }));
     await log({ kind: 'location_create', locationId: doc.id, userId: u.id, by: u.id, data: { name: doc.name } });
-    return c.json(await adminRes(doc, me2));
+    return c.json(await adminRes(doc, owner));
   });
 
   // A local admin asks for the official approval; the admins get an email.

@@ -26,6 +26,22 @@ export function freeSlug(name: string, all: Named[], self?: Id): string {
   return s;
 }
 
+/**
+ * Locations made at the same moment may have got the same address. The oldest keeps it; the others, and
+ * what each should have instead.
+ */
+export function slugClashes(all: Array<Named & Pick<LocationDoc, 'createdAt'>>): Array<{ id: Id; from: string; to: string }> {
+  const settled = [...all].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)).map((d) => ({ id: d.id, name: d.name, slug: d.slug, oldSlugs: d.oldSlugs }));
+  const seen = new Set<string>();
+  return settled.flatMap((d) => {
+    const from = d.slug;
+    if (!from || !seen.has(from)) return from ? (seen.add(from), []) : [];
+    d.slug = freeSlug(d.name, settled, d.id);
+    seen.add(d.slug);
+    return [{ id: d.id, from, to: d.slug }];
+  });
+}
+
 /** The new one after a rename; links with the former one go on working. */
 export function setSlug(doc: LocationDoc, slug: string): void {
   if (doc.slug === slug) return;
