@@ -43503,6 +43503,8 @@ function base2(cfg) {
   const zoneAt = (doc) => (doc && zoneOf(doc)) ?? timeZone;
   const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const authLimit = rateLimiter(20, 10 * MIN4);
+  const networkLimit = rateLimiter(100, 10 * MIN4);
+  const signupLimit = rateLimiter(300, 24 * 60 * MIN4);
   const accountLimit = rateLimiter(100, 10 * MIN4);
   const mailLimit = rateLimiter(5, 60 * MIN4);
   const actionLimit = rateLimiter(120, MIN4);
@@ -43604,6 +43606,8 @@ function base2(cfg) {
     zoneAt,
     admins,
     authLimit,
+    networkLimit,
+    signupLimit,
     accountLimit,
     mailLimit,
     actionLimit,
@@ -45137,7 +45141,7 @@ var likeEscape = (s) => s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 // server/app/routes/account/auth.ts
 function authRoutes(app, ctx) {
-  const { cfg, storage, inBackground, signer, now, authLimit, accountLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
+  const { cfg, storage, inBackground, signer, now, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
   app.get("/api/health", async (c) => {
     const ok = await databaseUp();
     return c.json({ ok, ...cfg.version ? { version: cfg.version } : {} }, ok ? 200 : 503);
@@ -45158,7 +45162,8 @@ function authRoutes(app, ctx) {
   }
   const sourceLog = (u) => u.source ? { source: u.source.kind, ...u.source.locationId ? { locationId: u.source.locationId } : {} } : void 0;
   app.post("/api/auth/register", async (c) => {
-    limit(authLimit(ip(c)));
+    limit(networkLimit(`register:${ip(c)}`, now()));
+    limit(signupLimit(ip(c), now()));
     const b = await body(c);
     if (b.acceptTerms !== true || b.ageOk !== true) fail("err_terms");
     if (!isStr(b.name, 2, 60)) fail("err_bad_name");
@@ -45188,9 +45193,11 @@ function authRoutes(app, ctx) {
   });
   app.post("/api/auth/login", async (c) => {
     const b = await body(c);
-    limit(authLimit(ip(c)));
+    limit(networkLimit(`login:${ip(c)}`, now()));
     if (!isStr(b.email) || typeof b.password !== "string") return fail("err_bad_login", 401);
-    limit(accountLimit(norm(b.email)));
+    const email = norm(b.email);
+    limit(authLimit(`login:${ip(c)} ${email}`));
+    limit(accountLimit(email));
     const u = await storage.getUserByEmail(b.email);
     const right = await checkPassword(b.password, u?.passwordHash);
     if (!u || u.deletingAt || !right) return fail("err_bad_login", 401);
@@ -45202,7 +45209,7 @@ function authRoutes(app, ctx) {
   const safeNext = (x) => x && /^\/(?![/\\])[^\s]{0,300}$/.test(x) ? x : "/";
   app.get("/api/auth/google/start", (c) => {
     const g = cfg.google ?? fail("err_not_found", 404);
-    limit(authLimit(ip(c)));
+    limit(networkLimit(`google:${ip(c)}`, now()));
     const flow = newFlow();
     const next = Buffer.from(safeNext(c.req.query("next"))).toString("base64url");
     const asked = c.req.query("lang");
@@ -45298,7 +45305,7 @@ function authRoutes(app, ctx) {
   });
   app.post("/api/auth/forgot", async (c) => {
     const b = await body(c);
-    limit(authLimit(ip(c)));
+    limit(authLimit(`forgot:${ip(c)}`));
     if (!isStr(b.email)) return fail("err_bad_email");
     limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
@@ -45307,7 +45314,7 @@ function authRoutes(app, ctx) {
   });
   app.post("/api/auth/reset", async (c) => {
     const b = await body(c);
-    limit(authLimit(ip(c)));
+    limit(authLimit(`reset:${ip(c)}`));
     const tok = isStr(b.token, 1, 500) ? signer.readEmailToken("reset", b.token, now()) : null;
     if (!tok) return fail("err_bad_token");
     if (typeof b.password !== "string" || b.password.length < 8 || b.password.length > 200) return fail("err_weak_password");
