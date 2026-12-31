@@ -52,6 +52,10 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       throw e;
     }
   };
+  const writeLog = async (conn: mysql.Pool | mysql.PoolConnection, entries: LogEvent[]) => {
+    const rows = entries.map(({ at, kind, locationId, tableId, userId, ...rest }) => [at, kind, locationId ?? null, tableId ?? null, userId ?? null, JSON.stringify(rest)]);
+    if (rows.length) await conn.query('INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES ?', [rows]);
+  };
   const tokensOf = (doc: LocationDoc) => doc.tables.map((t) => t.qrToken);
   // Only the codes that changed: deleting by location locks the gap beside its rows too, and two
   // locations changed at once would wait for each other (deadlock).
@@ -164,9 +168,11 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         if (!rows.length) return null;
         const doc = upgradeDoc(JSON.parse(rows[0].data as string) as LocationDoc);
         const tokens = tokensOf(doc);
-        const result = fn(doc);
+        const entries: LogEvent[] = [];
+        const result = fn(doc, (e) => void entries.push(e));
         await conn.query('UPDATE play_locations SET data = ?, updated_at = GREATEST(?, updated_at + 1) WHERE id = ?', [JSON.stringify(doc), Date.now(), id]);
         await indexQr(conn, id, tokens, tokensOf(doc));
+        await writeLog(conn, entries);
         return { doc, result };
       }),
     async locationOfQr(token) {
@@ -214,17 +220,7 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         return { ev, result };
       }),
 
-    async log(e) {
-      const { at, kind, locationId, tableId, userId, ...rest } = e;
-      await pool.query('INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES (?, ?, ?, ?, ?, ?)', [
-        at,
-        kind,
-        locationId ?? null,
-        tableId ?? null,
-        userId ?? null,
-        JSON.stringify(rest),
-      ]);
-    },
+    log: (e) => writeLog(pool, [e]),
     async purgeLog(before) {
       const [r] = await pool.query<mysql.ResultSetHeader>('DELETE FROM play_events WHERE at < ?', [before]);
       return r.affectedRows;

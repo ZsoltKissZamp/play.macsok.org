@@ -3,12 +3,12 @@
 import { hoursAround } from '../../../shared/location/hours';
 import * as L from '../../../shared/logic';
 import { freeSlug } from '../../../shared/location/slug';
-import type { Booking, EventKind, Id } from '../../../shared/types';
+import type { Booking, EventKind } from '../../../shared/types';
 import { MIN } from '../config';
 import type { base } from './base';
 
 export function upkeep(ctx: ReturnType<typeof base>) {
-  const { storage, failed, now, log, liveLocations, update } = ctx;
+  const { storage, failed, now, liveLocations, update } = ctx;
 
   /** When the opening hours may ask for something next; at most a minute ahead. */
   let hoursCheckAt = 0;
@@ -24,11 +24,10 @@ export function upkeep(ctx: ReturnType<typeof base>) {
         if (!d.hours?.auto) continue;
         next = Math.min(next, hoursAround(L.hoursOf(d)!, t).next?.at ?? next);
         if (!L.dueByHours(d, t)) continue;
-        const { doc, result } = await update(d.id, (x) => {
+        await update(d.id, (x, logWith) => {
           const due = L.dueByHours(x, t);
-          return due ? { due, ended: L.setBarOpen(x, due.open, due.at) } : null;
+          if (due) for (const e of barLog(due.open, L.setBarOpen(x, due.open, due.at))) logWith({ ...e, by: 'system', at: due.at });
         });
-        if (result) await logBar(doc.id, 'system', result.due.open, result.ended, result.due.at);
       }
     } catch (e) {
       failed('opening hours', e); // again in a minute; the bar can do it by hand
@@ -46,10 +45,6 @@ export function upkeep(ctx: ReturnType<typeof base>) {
       data: { reason: 'close' },
     })),
   ];
-
-  async function logBar(locationId: Id, by: Id, open: boolean, ended: Booking[], at: number) {
-    for (const e of barLog(open, ended)) await log({ ...e, locationId, by, at });
-  }
 
   /** Those made before locations had a name in the address get theirs: once, at the first request. */
   let slugsDone: Promise<void> | null = null;

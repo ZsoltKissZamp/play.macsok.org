@@ -143,25 +143,22 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
       (ev) => !ev.booking && ev.status === 'published' && ev.endsAt > t,
     );
     if (ahead.length) fail('err_location_events');
-    const { doc, result: ended } = await update(doc0.id, (d) => {
-      const ended = L.setBarOpen(d, false, t);
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      for (const x of L.setBarOpen(d, false, t))
+        logWith({
+          kind: x.status === 'cancelled' ? 'request_cancel' : 'end',
+          tableId: x.tableId,
+          userId: x.userId,
+          bookingId: x.id,
+          by: admin.id,
+          data: { reason: 'close' },
+        });
       d.queue = [];
       d.intents = [];
       d.deletedAt = t;
       d.deletedBy = admin.id;
-      return ended;
+      logWith({ kind: 'location_delete', by: admin.id, data: { name: d.name } });
     });
-    for (const x of ended)
-      await log({
-        kind: x.status === 'cancelled' ? 'request_cancel' : 'end',
-        locationId: doc.id,
-        tableId: x.tableId,
-        userId: x.userId,
-        bookingId: x.id,
-        by: admin.id,
-        data: { reason: 'close' },
-      });
-    await log({ kind: 'location_delete', locationId: doc.id, by: admin.id, data: { name: doc.name } });
     return c.json(await adminRes(doc, admin));
   });
 

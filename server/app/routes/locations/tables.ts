@@ -35,63 +35,63 @@ export function tablesRoutes(app: Hono, ctx: Ctx) {
       newCode: () => String(randomInt(10_000)).padStart(4, '0'),
       ...(b.game ? { game: b.game as GameFormat } : {}),
     };
-    const r = await playerAction(c, (d, tableId, user, act, t) => {
+    const r = await playerAction(c, ({ d, tableId, user, activity, t, logWith }) => {
       // Switched off while the page was open: the booking goes without the photo.
       const conditionImageId = photoId && featureOn(d, 'faultPhoto') ? photoId : undefined;
       if (conditionImageId) limit(uploadLimit(user.id));
-      return L.book(d, tableId, user, act, { ...req, conditionImageId }, t, randomUUID());
+      const booked = L.book(d, tableId, user, activity, { ...req, conditionImageId }, t, randomUUID());
+      logWith({ kind: 'request', bookingId: booked.id, data: { minutes: b.minutes, conditionOk: b.conditionOk, ...(b.game ? { game: b.game } : {}) } });
+      if (!b.conditionOk || note)
+        logWith({ kind: 'report', bookingId: booked.id, data: { note: note ?? '', atBooking: true, ...(conditionImageId ? { imageId: conditionImageId } : {}) } });
+      return booked;
     });
     await leaveElsewhere(r.user.id, r.doc.id);
     const imageId = r.result.conditionImageId;
     if (photo && imageId) await storage.putImage({ id: imageId, kind: 'report', ownerId: r.doc.id, data: photo, createdAt: now() });
-    const base = { locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id };
-    await log({ ...base, kind: 'request', data: { minutes: b.minutes, conditionOk: b.conditionOk, ...(b.game ? { game: b.game } : {}) } });
-    if (!b.conditionOk || note) await log({ ...base, kind: 'report', data: { note: note ?? '', atBooking: true, ...(imageId ? { imageId } : {}) } });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 
   // The player withdraws a request the bar has not approved yet.
   app.delete('/api/t/:qr/book', async (c) => {
-    const r = await playerAction(c, (d, tableId, user, _a, t) => L.cancelOwn(d, tableId, user.id, t));
-    await log({ kind: 'request_cancel', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id });
+    const r = await playerAction(c, ({ d, tableId, user, t, logWith }) => {
+      const b = L.cancelOwn(d, tableId, user.id, t);
+      logWith({ kind: 'request_cancel', bookingId: b.id });
+    });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 
   app.post('/api/t/:qr/extend', async (c) => {
     const b = await body<{ minutes?: number }>(c);
     if (!BOOKING_MINUTES.includes(b.minutes as BookingMinutes)) fail('err_bad_request');
-    const r = await playerAction(c, (d, tableId, user, _a, t) => L.extend(d, tableId, user.id, b.minutes as BookingMinutes, t));
-    await log({
-      kind: 'extend',
-      locationId: r.doc.id,
-      tableId: r.tableId,
-      userId: r.user.id,
-      by: r.user.id,
-      bookingId: r.result.id,
-      data: { minutes: b.minutes },
+    const r = await playerAction(c, ({ d, tableId, user, t, logWith }) => {
+      const extended = L.extend(d, tableId, user.id, b.minutes as BookingMinutes, t);
+      logWith({ kind: 'extend', bookingId: extended.id, data: { minutes: b.minutes } });
     });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 
   app.post('/api/t/:qr/end', async (c) => {
-    const r = await playerAction(c, (d, tableId, user, _a, t) => L.endOwn(d, tableId, user.id, t));
-    await log({ kind: 'end', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id, bookingId: r.result.id });
+    const r = await playerAction(c, ({ d, tableId, user, t, logWith }) => {
+      const ended = L.endOwn(d, tableId, user.id, t);
+      logWith({ kind: 'end', bookingId: ended.id });
+    });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 
   app.post('/api/t/:qr/queue', async (c) => {
-    const r = await playerAction(c, (d, tableId, user, act, t) => {
+    const r = await playerAction(c, ({ d, tableId, user, activity, t, logWith }) => {
       const fresh = !d.queue.some((e) => e.tableId === tableId && e.userId === user.id);
-      return { entry: L.joinQueue(d, tableId, user, act, t, randomUUID()), fresh };
+      L.joinQueue(d, tableId, user, activity, t, randomUUID());
+      if (fresh) logWith({ kind: 'queue_join' });
     });
     await leaveElsewhere(r.user.id, r.doc.id);
-    if (r.result.fresh) await log({ kind: 'queue_join', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 
   app.delete('/api/t/:qr/queue', async (c) => {
-    const r = await playerAction(c, (d, _t, user, _a, t) => L.leaveQueue(d, user.id, t));
-    if (r.result) await log({ kind: 'queue_leave', locationId: r.doc.id, tableId: r.tableId, userId: r.user.id, by: r.user.id });
+    const r = await playerAction(c, ({ d, user, t, logWith }) => {
+      if (L.leaveQueue(d, user.id, t)) logWith({ kind: 'queue_leave' });
+    });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 

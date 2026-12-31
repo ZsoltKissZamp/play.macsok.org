@@ -124,6 +124,36 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect(await s.updateLocation('l9', () => 1)).toBeNull();
     });
 
+    it('a location and the log of its change are written together, or neither', async () => {
+      const s = await make();
+      await s.createLocation(aLocation('l1', { name: 'Régi' }));
+      await s.updateLocation('l1', (d, logWith) => {
+        d.name = 'Új';
+        logWith({ at: 5, kind: 'bar_open', locationId: 'l1', by: 'a' });
+        logWith({ at: 5, kind: 'end', locationId: 'l1', tableId: 't1', userId: 'b', bookingId: 'x', data: { reason: 'close' } });
+      });
+      const written = [
+        { at: 5, kind: 'end', locationId: 'l1', tableId: 't1', userId: 'b', bookingId: 'x', data: { reason: 'close' } },
+        { at: 5, kind: 'bar_open', locationId: 'l1', by: 'a' },
+      ];
+      expect(await s.events({})).toEqual(written);
+
+      const unwritable = { toJSON: () => { throw new Error('unwritable'); } };
+      const broken = s.updateLocation('l1', (d, logWith) => {
+        d.name = 'Rossz';
+        logWith({ at: 6, kind: 'lock', locationId: 'l1' });
+        logWith({ at: 6, kind: 'unlock', locationId: 'l1', data: unwritable });
+      });
+      await expect(broken).rejects.toThrow();
+      const refused = s.updateLocation('l1', (_d, logWith) => {
+        logWith({ at: 7, kind: 'lock', locationId: 'l1' });
+        throw new Error('rule');
+      });
+      await expect(refused).rejects.toThrow('rule');
+      expect((await s.getLocation('l1'))!.name).toBe('Új');
+      expect(await s.events({})).toEqual(written);
+    });
+
     it('a QR code leads to its location; a replaced or removed one nowhere', async () => {
       const s = await make();
       await Promise.all([s.createLocation(aLocation('l1')), s.createLocation(aLocation('l2')), s.createLocation(aLocation('l3', { tables: [] }))]);

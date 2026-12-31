@@ -159,8 +159,10 @@ export function memoryStorage(file?: string): Storage {
         const l = locations.get(id);
         if (!l) return null;
         const doc = clone(l);
-        const result = fn(doc); // throws: nothing is saved
+        const entries: LogEvent[] = [];
+        const result = fn(doc, (e) => void entries.push(clone(e))); // throws: nothing is saved
         locations.set(id, clone(doc));
+        events.push(...entries);
         save();
         return { doc: clone(doc), result };
       }),

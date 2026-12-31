@@ -15,7 +15,7 @@ import { body, MIN } from '../../config';
 import type { Ctx } from '../../context';
 
 export function locationsRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, actionLimit, limit, log, currentUser, needUser, canSee, liveLocations, loadDoc, update, zoneAt, rankingCache } = ctx;
+  const { storage, now, actionLimit, limit, currentUser, needUser, canSee, liveLocations, loadDoc, update, zoneAt, rankingCache } = ctx;
 
   // Who is coming is for registered players only: visitors see neither the names nor the count.
   app.get('/api/locations', async (c) => {
@@ -104,12 +104,14 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
     const id = c.req.param('id');
     if (!canSee(u, await loadDoc(id))) fail('err_not_found', 404);
     const t = now();
-    const { doc, result } = await update(id, (d) => L.addIntent(d, u, Number(b.at), b.minutes as IntentMinutes, t, randomUUID()));
+    const { doc } = await update(id, (d, logWith) => {
+      const { at, minutes } = L.addIntent(d, u, Number(b.at), b.minutes as IntentMinutes, t, randomUUID());
+      logWith({ kind: 'intent', userId: u.id, by: u.id, data: { at, minutes } });
+    });
     // One plan at a time: drop the user's plans elsewhere.
     for (const other of await liveLocations())
       if (other.id !== id && other.intents.some((i) => i.userId === u.id))
         await update(other.id, (d) => void (d.intents = d.intents.filter((i) => i.userId !== u.id)));
-    await log({ kind: 'intent', locationId: id, userId: u.id, by: u.id, data: { at: result.at, minutes: result.minutes } });
     return c.json({ location: L.locationView(doc, now(), u.id), serverNow: now() });
   });
 
@@ -119,16 +121,19 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
     limit(actionLimit(u.id));
     const id = c.req.param('id');
     if (!canSee(u, await loadDoc(id))) fail('err_not_found', 404);
-    const { doc } = await update(id, (d) => G.joinIntent(d, u, c.req.param('intentId'), now()));
-    await log({ kind: 'intent_join', locationId: id, userId: u.id, by: u.id });
+    const { doc } = await update(id, (d, logWith) => {
+      G.joinIntent(d, u, c.req.param('intentId'), now());
+      logWith({ kind: 'intent_join', userId: u.id, by: u.id });
+    });
     return c.json({ location: L.locationView(doc, now(), u.id), serverNow: now() });
   });
 
   app.delete('/api/locations/:id/intents/:intentId/join', async (c) => {
     const u = await needUser(c);
     if (!canSee(u, await loadDoc(c.req.param('id')))) fail('err_not_found', 404);
-    const { doc, result } = await update(c.req.param('id'), (d) => G.leaveIntent(d, u.id, c.req.param('intentId')));
-    if (result) await log({ kind: 'intent_leave', locationId: doc.id, userId: u.id, by: u.id });
+    const { doc } = await update(c.req.param('id'), (d, logWith) => {
+      if (G.leaveIntent(d, u.id, c.req.param('intentId'))) logWith({ kind: 'intent_leave', userId: u.id, by: u.id });
+    });
     return c.json({ location: L.locationView(doc, now(), u.id), serverNow: now() });
   });
 

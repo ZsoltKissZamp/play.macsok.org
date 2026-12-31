@@ -20,6 +20,7 @@ import {
 } from '../../../../shared/types';
 import { body, DAY } from '../../config';
 import type { Ctx } from '../../context';
+import type { LogWith } from '../../context/base';
 
 export function gamesRoutes(app: Hono, ctx: Ctx) {
   const {
@@ -98,15 +99,15 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
   }
 
   /** A change to the game at the table's booking; `booker`: only its booker may. */
-  async function gameAction<R>(c: Context, booker: boolean, fn: (d: LocationDoc, b: Booking | undefined, u: User, t: number) => R) {
+  async function gameAction<R>(c: Context, booker: boolean, fn: (d: LocationDoc, b: Booking | undefined, u: User, t: number, logWith: LogWith) => R) {
     const u = await needActive(c);
     limit(actionLimit(u.id));
     const { doc, tableId } = await tableByQr(c.req.param('qr') ?? '', u);
     const t = now();
-    const r = await update(doc.id, (d) => {
+    const r = await update(doc.id, (d, logWith) => {
       const b = heldOn(d, tableId, t);
       if (booker && (!b || b.userId !== u.id)) fail('err_not_yours');
-      return { b, out: fn(d, b, u, t) };
+      return { b, out: fn(d, b, u, t, (e) => logWith({ tableId, userId: u.id, by: u.id, bookingId: b?.id, ...e })) };
     });
     const b = r.result.b;
     // Its tournaments choose from the game's players.
@@ -136,8 +137,10 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
 
   // A registered player who is at the table: "I'm in" (they opened its QR code).
   app.post('/api/t/:qr/game/join', async (c) => {
-    const r = await gameAction(c, false, (d, b, u, t) => G.joinGame(d, b, u, t));
-    await log({ kind: 'game_join', locationId: r.doc.id, tableId: r.tableId, userId: r.u.id, by: r.u.id, bookingId: r.b?.id });
+    const r = await gameAction(c, false, (d, b, u, t, logWith) => {
+      G.joinGame(d, b, u, t);
+      logWith({ kind: 'game_join' });
+    });
     return c.json(await gameRes(r.b!, r.u));
   });
 
