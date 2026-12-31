@@ -1,5 +1,4 @@
-// A tournament at an event: its page, and the wizard that starts it.
+// A tournament at an event. The wizard that starts it is downloaded on its own (App.tsx).
 export { ScreenPage } from './ScreenPage';
 export { TournamentPage } from './TournamentPage';
-export { TournamentWizardPage } from './TournamentWizardPage';
 export { MyMatchHere } from './MyMatchBox';
