@@ -33,7 +33,9 @@ import { Icon } from '../ui/components/Icon';
 const { AdminPage, NewOwnLocationPage } = staffPages(() => import('../ui/pages/admin'));
 const { ConfirmLinkPage } = staffPages(() => import('../ui/pages/bar'));
 const { FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));
-const { ScreenPage, TournamentPage, TournamentWizardPage } = pages(() => import('../ui/pages/tournament'));
+const { ScreenPage, TournamentPage } = pages(() => import('../ui/pages/tournament'));
+// Only who starts a tournament needs it, not everybody who looks at one.
+const { TournamentWizardPage } = pages(() => import('../ui/pages/tournament/TournamentWizardPage'));
 const { ProfilePage } = pages(() => import('../ui/pages/account/Profile'));
 const { StatsPage } = pages(() => import('../ui/pages/account/Stats'));
 

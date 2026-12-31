@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 /** What everybody downloads first: all that index.html names, so splitting it into more files saves nothing here. */
 const START = { js: 154.4, css: 13.2 };
 /** The big ones downloaded when needed, by their names without the hash. */
-const LATER = { jsQR: 48.9, tournament: 12, locationTabs: 10.5 };
+const LATER = { jsQR: 48.9, tournament: 6.7, TournamentWizardPage: 7.3, locationTabs: 10.5 };
 /** Any other file: the biggest now is the Ukrainian texts. */
 const OTHER = 20.5;
 

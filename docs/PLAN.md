@@ -652,6 +652,8 @@ Minden kör előtt és után ugyanaz a mérés, a számok ide kerülnek. A CI-be
 
 **Módosítva (2026-12-30):** a fő csomag időközben 147 kB lett, és a 135 kB-os korlát ellenőrzése nem készült el. Mostantól a `npm run size` méri a kész csomagokat, a CI-ben is, a böngészős tesztek előtt. A korlát a mai méret 5% ráhagyással: induláskor 154,4 kB JS és 13,2 kB CSS, a külön töltött fájlokra a `tests/size.mjs` szerint. Emelni csak indoklással lehet, amely ide kerül. A 135 kB célnak megmarad, korlátnak nem.
 
+**Módosítva (2026-12-31):** a versenyindító varázsló külön töltődik, mert csak a szervezőnek kell. Aki egy versenyt megnéz, 11,4 kB helyett 6,3 kB-ot tölt le. A két fájl korlátja: 6,7 kB és 7,3 kB (varázsló).
+
 ## 23. Teljes tesztlefedettség (terv, 2026-12-14)
 
 **Kiindulás (mérve, 2026-12-14):** 227 egység- és API-teszt, 34 böngészős teszt, mind sikeres.
