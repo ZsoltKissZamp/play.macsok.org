@@ -249,6 +249,7 @@ describe('API: pictures', () => {
     // After the retention period it goes.
     s.tick(731 * 24 * 3600_000);
     await anon('GET', '/api/cron?key=cron-secret-cron-secret');
+    await boss('POST', '/api/auth/login', { email: 'boss@x.hu', password: 'jelszo123' }); // the old login is long over
     expect((await boss<AdminFeedbackView[]>('GET', '/api/admin/feedback')).json).toEqual([]);
   });
 });

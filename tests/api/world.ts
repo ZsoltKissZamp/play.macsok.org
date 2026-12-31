@@ -153,7 +153,7 @@ export async function world(who: Who, extra: Partial<AppConfig> = {}) {
   /** A request by someone; `raw`: the body as it is, not made JSON. */
   async function as(id: string, method: string, path: string, body?: unknown, raw?: string) {
     const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (id !== 'guest') headers.cookie = `play_s=${signer.session(id, 1)}`;
+    if (id !== 'guest') headers.cookie = `play_s=${signer.session(id, 1, clock + 60_000)}`;
     const payload = raw ?? (body === undefined ? undefined : JSON.stringify(body));
     const res = await app.request(path, { method, headers, body: method === 'GET' ? undefined : payload });
     const text = await res.text();

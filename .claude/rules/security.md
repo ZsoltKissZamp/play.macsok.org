@@ -20,7 +20,7 @@ paths:
 
 Ezek szándékos védelmek. Ha egy változás gyengítené valamelyiket, állj meg, és kérdezz.
 
-- **Munkamenet:** aláírt süti (`Signer`), adatbázissor nélkül. Kiléptetni a `sessionVersion` emelésével lehet: jelszócserénél és tiltásnál ez kötelező. Összehasonlítás csak `timingSafeEqual`-lal.
+- **Munkamenet:** aláírt süti (`Signer`), adatbázissor nélkül. A lejárata (`COOKIE_DAYS`) az aláírt értékben is benne van, és használat közben nem újul meg: egy lemásolt süti sem él tovább. Kiléptetni a `sessionVersion` emelésével lehet: jelszócserénél és tiltásnál ez kötelező. Összehasonlítás csak `timingSafeEqual`-lal.
 - **Jelszó-visszaállító és megerősítő link:** lejár, a visszaállító pedig a jelenlegi jelszóhoz kötött, így egyszer használható.
 - **Felderítés ellen:** a belépés és az elfelejtett jelszó válasza nem árulja el, létezik-e a cím. Rejtett vagy törölt helyszín: 404.
 - **Kéréskorlát:** az ügyfél címe az `X-Forwarded-For` **utolsó** eleme (`ip` a `base.ts`-ben). Az előtte állókat a kliens írja.
