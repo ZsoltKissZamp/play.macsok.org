@@ -3,7 +3,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { type AddressInfo, createServer, type Socket } from 'node:net';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBackground } from '../../server/background';
 import { stopInOrder } from '../../server/stop';
 
@@ -105,22 +105,40 @@ describe.each(WAYS)('stopping the server: %s', (_, stop) => {
   });
 });
 
-describe('what does not end', () => {
+// In the tests' own process, with a clock of its own: the coverage does not see into another process.
+describe('how long a stop takes', () => {
+  beforeEach(() => void vi.useFakeTimers());
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it('holds up the stop for ten seconds, not longer, and asking twice changes nothing', async () => {
-    vi.useFakeTimers();
+  /** A server ready to be stopped, that has no request running; `work`: what goes on in its background. */
+  function ready(work: Promise<unknown>) {
     const listeners = new Map<string | symbol, (x?: unknown) => void>();
     vi.spyOn(process, 'on').mockImplementation(((name: string, f: () => void) => listeners.set(name, f)) as never);
     const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const close = vi.fn((closed?: () => void) => closed?.());
     const background = createBackground();
-    background.add(new Promise(() => undefined));
+    background.add(work);
     stopInOrder({ close } as never, background);
+    return { listeners, exit, error, log, close };
+  }
+
+  it('as long as the work in the background', async () => {
+    const { listeners, exit, log } = ready(new Promise((r) => setTimeout(r, 3_000)));
+    listeners.get('SIGTERM')!();
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(exit).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(0);
+    expect(log).toHaveBeenCalledWith('play: stopped');
+  });
+
+  it('ten seconds at most, and asking twice changes nothing', async () => {
+    const { listeners, exit, error, close } = ready(new Promise(() => undefined));
 
     listeners.get('message')!('something else');
     expect(close).not.toHaveBeenCalled();
