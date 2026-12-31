@@ -26,6 +26,8 @@ paths:
 - Az Actions-lépések commit-azonosítóra rögzítettek. Új lépésnél is így legyen, és a `permissions` a lehető legszűkebb maradjon.
 - A régi és az új verzió egy ideig együtt él: a már megnyitott oldalak a régi felületet futtatják az új szerverrel. Az API változása legyen bővítő.
 
+Ha a kiadás menete, egy környezeti változó vagy egy induláskori hibaüzenet változik, a `docs/OPERATIONS.md` is változik.
+
 ## Visszaállás
 
 - A `deploy` ág megőrzi a korábbi kiadásokat. A `.github/workflows/rollback.yml` újraépítés nélkül visszateszi a megadottat, a lépések a README.md-ben vannak. A `deploy` ágra ezért soha nem kerül `push -f`.
