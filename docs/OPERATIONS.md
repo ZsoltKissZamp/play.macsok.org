@@ -30,6 +30,8 @@ A `version` a futó kiadás hét karaktere. Ugyanez áll a `deploy` ág legutols
 |---|---|
 | `SESSION_SECRET is missing or too short` | Hiányzik vagy 16 karakternél rövidebb ez a környezeti változó. Pótold, és indítsd újra az appot. |
 | `ECONNREFUSED`, `ETIMEDOUT`, `ER_ACCESS_DENIED_ERROR` | Az adatbázist nem éri el. Induláskor ilyenkor a szerver kilép. Lásd: [Nincs adatbázis](#nincs-adatbázis). |
+| `database: step … failed` | Az új kiadás nem tudta átalakítani az adatbázist. Alatta áll az ok. [Állj vissza](#hibás-kiadás) az előző kiadásra. Az előző kiadás a félbemaradt átalakítás mellett is működik. |
+| `another server has been changing the tables` | Egy másik szerverfolyamat épp átalakítja az adatbázist. Várj pár percet, és indítsd újra az appot. |
 | `Cannot find module`, `SyntaxError` | Hibás vagy hiányos a kiadás, vagy megváltozott a Node-verzió. Nézd meg, hogy a beállítások egyeznek-e a README táblázatával, aztán: [Hibás kiadás](#hibás-kiadás). |
 
 3. Ha a naplóban nincs semmi, a tárhellyel lehet baj. Nézd meg, működik-e a többi oldalad ugyanott, és írj a szolgáltatónak.

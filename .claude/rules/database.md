@@ -25,7 +25,8 @@ paths:
 
 ## Séma és régi adat
 
-- Nincs külön migrációs eszköz: a táblákat és új oszlopokat a `mysqlStorage` hozza létre induláskor. A lépés legyen ismételhető, és bírja, ha két szerverfolyamat egyszerre indul (lásd `google_sub`, `ER_DUP_FIELDNAME`).
+- Tábla vagy oszlop változása a `schema.ts` `STEPS` listájának végére kerülő új lépés. Induláskor, sorszám szerint, egyszer fut, zár alatt; a lefutottakat a `play_schema` tábla őrzi. Kiadott lépést ne módosíts, ne törölj, ne rendezz át.
+- Egy lépés félbeszakadhat, és akkor elölről fut újra: legyen ismételhető (`IF NOT EXISTS`). Az indulás megvárja, ezért nagy tábla átalakítása előtt mérd meg, meddig tart.
 - Új mező a dokumentumban: legyen elhagyható (`?`), vagy a helyszínnél kapjon alapértéket az `upgradeDoc`-ban. Az éles adatban a régi alak is ott van.
 - **A visszaállás miatt a változás csak bővítő lehet.** Az előző verziónak is el kell olvasnia az új adatot, mert a szerver frissítés nélkül, visszagörgetéskor is ugyanazt az adatbázist használja. Mező átnevezése, törlése, új jelentése: előbb egyeztess.
 - Éles adatbázishoz ne kapcsolódj, éles adatot javító parancsot ne futtass. Ha adatjavítás kell, írd le a felhasználónak.

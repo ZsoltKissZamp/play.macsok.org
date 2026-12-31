@@ -4,111 +4,13 @@ import { clearLocalNames } from '../../shared/games/games';
 import { upgradeDoc } from '../../shared/logic';
 import type { EventKind, Feedback, Game, LocationDoc, LogEvent, PlayEvent, CustomSport, TableType, User } from '../../shared/types';
 import { docCache } from '../docCache';
+import { prepareSchema } from './schema';
 import type { Storage, StoredImage } from './types';
 import { likeEscape, norm, worksAt } from './util';
 
 export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> {
   const pool = mysql.createPool({ ...config, connectionLimit: 5, charset: 'utf8mb4' });
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_users (
-    id VARCHAR(64) NOT NULL PRIMARY KEY,
-    email VARCHAR(255) COLLATE utf8mb4_bin NOT NULL UNIQUE,
-    name VARCHAR(255) NOT NULL,
-    created_at BIGINT NOT NULL,
-    data TEXT NOT NULL
-  ) DEFAULT CHARSET=utf8mb4`);
-  // Added later: the Google account, to find its user.
-  const [googleCol] = await pool.query<mysql.RowDataPacket[]>("SHOW COLUMNS FROM play_users LIKE 'google_sub'");
-  if (!googleCol.length)
-    await pool.query('ALTER TABLE play_users ADD COLUMN google_sub VARCHAR(64) NULL UNIQUE').catch((e: { code?: string }) => {
-      if (e.code !== 'ER_DUP_FIELDNAME') throw e; // another server starting at the same time added it
-    });
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_locations (
-    id VARCHAR(64) NOT NULL PRIMARY KEY,
-    data LONGTEXT NOT NULL,
-    updated_at BIGINT NOT NULL
-  ) DEFAULT CHARSET=utf8mb4`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_qr (
-    token VARCHAR(64) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
-    location_id VARCHAR(64) NOT NULL,
-    INDEX (location_id)
-  ) DEFAULT CHARSET=utf8mb4`);
-  // Emails and QR codes are compared letter by letter. The tables made before took "é" for "e" (one
-  // person's address could find another's account), and "A" for "a".
-  for (const [table, column, type] of [['play_users', 'email', 'VARCHAR(255)'], ['play_qr', 'token', 'VARCHAR(64)']]) {
-    const [cols] = await pool.query<mysql.RowDataPacket[]>(`SHOW FULL COLUMNS FROM ${table} LIKE '${column}'`);
-    if (cols[0].Collation !== 'utf8mb4_bin') await pool.query(`ALTER TABLE ${table} MODIFY ${column} ${type} CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL`);
-  }
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_events (
-    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    at BIGINT NOT NULL,
-    kind VARCHAR(32) NOT NULL,
-    location_id VARCHAR(64) NULL,
-    table_id VARCHAR(64) NULL,
-    user_id VARCHAR(64) NULL,
-    data TEXT NOT NULL,
-    INDEX (location_id, at),
-    INDEX (table_id, at),
-    INDEX (user_id, at)
-  ) DEFAULT CHARSET=utf8mb4`);
-
-  // `play_events` is the log; the gatherings are documents like the locations.
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_event_docs (
-    id VARCHAR(64) NOT NULL PRIMARY KEY,
-    location_id VARCHAR(64) NOT NULL,
-    starts_at BIGINT NOT NULL,
-    data LONGTEXT NOT NULL,
-    updated_at BIGINT NOT NULL,
-    INDEX (location_id, starts_at),
-    INDEX (starts_at)
-  ) DEFAULT CHARSET=utf8mb4`);
-
-  // Pictures (JPEG, at most MAX_IMAGE_BYTES): in the database, so a deploy or a backup keeps them.
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_images (
-    id VARCHAR(64) NOT NULL PRIMARY KEY,
-    kind VARCHAR(16) NOT NULL,
-    owner_id VARCHAR(64) NOT NULL,
-    data MEDIUMBLOB NOT NULL,
-    created_at BIGINT NOT NULL,
-    INDEX (owner_id)
-  ) DEFAULT CHARSET=utf8mb4`);
-
-  // Users' feedback (the pictures with it are in play_images).
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_feedback (
-    id VARCHAR(64) NOT NULL PRIMARY KEY,
-    user_id VARCHAR(64) NOT NULL,
-    created_at BIGINT NOT NULL,
-    data TEXT NOT NULL,
-    INDEX (created_at),
-    INDEX (user_id, created_at)
-  ) DEFAULT CHARSET=utf8mb4`);
-
-  // Games played at bookings (PLAN.md 16.). user_ids: ",id1,id2," for finding a player's games;
-  // has_locals: a nickname still to clear after LOCAL_NAME_DAYS.
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_games (
-    id VARCHAR(64) NOT NULL PRIMARY KEY,
-    booking_id VARCHAR(64) NOT NULL,
-    at BIGINT NOT NULL,
-    user_ids TEXT NOT NULL,
-    has_locals TINYINT NOT NULL DEFAULT 0,
-    data TEXT NOT NULL,
-    INDEX (booking_id),
-    INDEX (at),
-    INDEX (has_locals, at)
-  ) DEFAULT CHARSET=utf8mb4`);
-
-  // The table type catalog (PLAN.md 15.): a handful of rows.
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_table_types (
-    id VARCHAR(64) NOT NULL PRIMARY KEY,
-    created_at BIGINT NOT NULL,
-    data TEXT NOT NULL
-  ) DEFAULT CHARSET=utf8mb4`);
-
-  // The sports the admins added (PLAN.md 21.): a handful of rows.
-  await pool.query(`CREATE TABLE IF NOT EXISTS play_sports (
-    id VARCHAR(64) NOT NULL PRIMARY KEY,
-    created_at BIGINT NOT NULL,
-    data TEXT NOT NULL
-  ) DEFAULT CHARSET=utf8mb4`);
+  await prepareSchema(pool);
 
   type Rows = mysql.RowDataPacket[];
   const gameUsers = (g: Game) => `,${g.userIds.join(',')},`;
