@@ -48588,7 +48588,14 @@ async function firstTables(db) {
     data TEXT NOT NULL
   ) DEFAULT CHARSET=utf8mb4`);
 }
-var STEPS = [{ name: "the first tables", run: firstTables }];
+async function logByTime(db) {
+  const [found] = await db.query("SHOW INDEX FROM play_events WHERE Key_name = 'by_time'");
+  if (!found.length) await db.query("ALTER TABLE play_events ADD INDEX by_time (at), ADD INDEX by_kind (kind, at)");
+}
+var STEPS = [
+  { name: "the first tables", run: firstTables },
+  { name: "the log by time", run: logByTime }
+];
 async function stepsDone(db) {
   const [[row]] = await db.query("SELECT MAX(step) AS last FROM play_schema");
   return Number(row.last ?? 0);
@@ -48624,6 +48631,7 @@ async function doSteps(db, steps) {
 }
 
 // server/storage/mysql.ts
+var PURGE_AT_ONCE = 1e3;
 async function mysqlStorage(config) {
   const pool = import_promise.default.createPool({ ...config, connectionLimit: 5, charset: "utf8mb4" });
   await prepareSchema(pool);
@@ -48820,8 +48828,12 @@ async function mysqlStorage(config) {
     }),
     log: (e) => writeLog(pool, [e]),
     async purgeLog(before) {
-      const [r] = await pool.query("DELETE FROM play_events WHERE at < ?", [before]);
-      return r.affectedRows;
+      let gone = 0;
+      for (; ; ) {
+        const [r] = await pool.query("DELETE FROM play_events WHERE at < ? ORDER BY at LIMIT ?", [before, PURGE_AT_ONCE]);
+        gone += r.affectedRows;
+        if (r.affectedRows < PURGE_AT_ONCE) return gone;
+      }
     },
     async events(q) {
       if (q.kinds && !q.kinds.length) return [];
