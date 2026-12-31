@@ -42471,6 +42471,25 @@ function tableTypeRequestMailText(r, from, link) {
     ].join("\n")
   };
 }
+var MAX_PROBLEMS = 20;
+function problemsMailText(groups, tz) {
+  const time = new Intl.DateTimeFormat("hu-HU", { timeZone: tz, dateStyle: "short", timeStyle: "short" });
+  const one = (g) => [
+    `${g.count}\xD7 ${g.where === "browser" ? "B\xF6ng\xE9sz\u0151" : "Szerver"}, ${g.at}`,
+    `  ${g.text}`,
+    ...g.code ? [`  K\xF3d: ${g.code}`] : [],
+    `  Utolj\xE1ra: ${time.format(g.lastAt)}${g.version ? `, verzi\xF3: ${g.version}` : ""}`
+  ].join("\n");
+  return {
+    subject: `MACSOK Play: ${groups.length} f\xE9le hiba`,
+    text: [
+      "Hib\xE1k az alkalmaz\xE1sban az el\u0151z\u0151 ilyen lev\xE9l \xF3ta:",
+      ...groups.slice(0, MAX_PROBLEMS).map(one),
+      ...groups.length > MAX_PROBLEMS ? [`\xC9s m\xE9g ${groups.length - MAX_PROBLEMS} f\xE9le.`] : [],
+      "Ugyanabb\xF3l naponta legfeljebb 20-at jegyz\xFCnk fel, teh\xE1t lehetett t\xF6bb is. A szerver hib\xE1inak teljes le\xEDr\xE1sa a Plesk napl\xF3j\xE1ban van.\nIlyen lev\xE9l naponta legfeljebb egy j\xF6n, \xE9s csak ha volt hiba."
+    ].join("\n\n")
+  };
+}
 
 // server/app/config.ts
 var SESSION_COOKIE = "play_s";
@@ -42778,11 +42797,64 @@ function rateLimiter(max, windowMs, maxKeys = 1e4) {
   };
 }
 
+// shared/problems.ts
+var MAX_TEXT = 200;
+var MAX_PLACES = 3;
+function cleanText(text3) {
+  return text3.slice(0, 2e3).replace(/\s+/g, " ").replace(/\b[a-z]+:\/\/\S+/gi, "\u2026").replace(/["“„].*["”“]/g, '"\u2026"').replace(/`.*`/g, "`\u2026`").replace(/(?<!\b(?:reading|setting|evaluating) )'(?!\)).*'/g, "'\u2026'").replace(/\S+@\S+/g, "\u2026").replace(/(?=[\w-]*\d)[\w-]{8,}/g, "\u2026").replace(/\d{4,}/g, "\u2026").trim().slice(0, MAX_TEXT);
+}
+var PAGE_WORDS = new Set(
+  "l t e c bar photos events past ranking my-events poster tv edit tournament new login register forgot reset verify rules terms privacy profile feedback admin me stats manage new-location users qr".split(" ")
+);
+function pagePattern(address) {
+  const path3 = address.slice(0, 300).replace(/^#/, "").split("?")[0];
+  const words = path3.split("/").filter(Boolean).slice(0, 8);
+  return `/${words.map((w) => PAGE_WORDS.has(w) ? w : ":x").join("/")}`;
+}
+function codePlaces(stack) {
+  const places = [...stack.slice(0, 4e3).matchAll(/([\w.-]{1,60}\.(?:js|cjs|mjs|ts|tsx)):(\d{1,7}):(\d{1,7})/g)].map((m) => m[0]);
+  return places.slice(0, MAX_PLACES).join(" \u2190 ") || void 0;
+}
+function groupProblems(list) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const { time, ...p } of list) {
+    const key2 = JSON.stringify([p.where, p.text, p.at, p.version]);
+    const had = groups.get(key2);
+    if (had) had.count++;
+    else groups.set(key2, { ...p, count: 1, lastAt: time });
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
+// server/app/context/problems.ts
+var SAME_A_DAY = 20;
+var ALL_A_DAY = 300;
+function problems({ storage, version: version2 }, now) {
+  const sameLimit = rateLimiter(SAME_A_DAY, DAY4);
+  const allLimit = rateLimiter(ALL_A_DAY, DAY4);
+  async function keepProblem(p) {
+    const t = now();
+    if (!sameLimit(`${p.where} ${p.at} ${p.text}`, t) || !allLimit("all", t)) return;
+    try {
+      await storage.log({ kind: "problem", at: t, by: "system", data: { ...p, ...version2 ? { version: version2 } : {} } });
+    } catch (e) {
+      console.error("play: a problem could not be kept", e);
+    }
+  }
+  function failed(at, e) {
+    console.error(`play: ${at}`, e);
+    const text3 = cleanText(e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+    void keepProblem({ where: "server", at, text: text3, code: e instanceof Error ? codePlaces(e.stack ?? "") : void 0 });
+  }
+  return { keepProblem, failed };
+}
+
 // server/app/context/base.ts
 function base2(cfg) {
   const { storage, mailer } = cfg;
   const signer = new Signer(cfg.secret);
   const now = cfg.now ?? Date.now;
+  const { keepProblem, failed } = problems(cfg, now);
   const timeZone = cfg.timeZone ?? "Europe/Bucharest";
   const zoneAt = (doc) => (doc && zoneOf(doc)) ?? timeZone;
   const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
@@ -42794,8 +42866,10 @@ function base2(cfg) {
   async function mailQuietly(m) {
     try {
       await mailer(m);
+      return true;
     } catch (e) {
-      console.error("play: mail failed", e);
+      failed("mail failed", e);
+      return false;
     }
   }
   const mailLater = createOutbox(mailQuietly);
@@ -42873,6 +42947,8 @@ function base2(cfg) {
   return {
     cfg,
     storage,
+    keepProblem,
+    failed,
     mailQuietly,
     mailLater,
     mailAdmins,
@@ -43289,7 +43365,7 @@ function anonymizeEvent(ev, userId, oldName) {
 
 // server/app/context/chores.ts
 function chores(ctx) {
-  const { storage, now, log, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold } = ctx;
+  const { storage, failed, admins, mailQuietly, timeZone, now, log, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold } = ctx;
   async function fixHolds() {
     const docs = await liveLocations();
     const events2 = await storage.listPlayEvents();
@@ -43306,8 +43382,20 @@ function chores(ctx) {
         }
       }
   }
+  async function mailProblems() {
+    const t = now();
+    const [last] = await storage.events({ kinds: ["problem_mail"], limit: 1 });
+    if (last && last.at > t - DAY4) return;
+    const kept = await storage.events({ kinds: ["problem"], from: last?.at, to: t, limit: 5e3 });
+    if (!kept.length) return;
+    const groups = groupProblems(kept.map((e) => ({ ...e.data, time: e.at })));
+    const mail = problemsMailText(groups, timeZone);
+    const went = await Promise.all([...admins].map((to) => mailQuietly({ to, ...mail })));
+    if (went.some(Boolean)) await log({ kind: "problem_mail", at: t, by: "system", data: { count: kept.length } });
+  }
   async function doChores() {
     const t = now();
+    await mailProblems().catch((e) => failed("the mail about the problems", e));
     let reminded = 0;
     for (const old of await storage.listPlayEvents({ startsFrom: t, startsBefore: t + 2 * DAY4 })) {
       if (!reminderDue(old, t)) continue;
@@ -43343,7 +43431,7 @@ function chores(ctx) {
     try {
       await doChores();
     } catch (e) {
-      console.error("play: hourly round", e);
+      failed("hourly round", e);
     }
   }
   return { doChores, choresDue };
@@ -43972,7 +44060,7 @@ var PUSH_TEXTS = {
 // server/app/context/push.ts
 var EVERY = 1e4;
 function push(ctx) {
-  const { cfg, storage, now, zoneAt, liveLocations, update } = ctx;
+  const { cfg, storage, failed, now, zoneAt, liveLocations, update } = ctx;
   const keys = vapidKeys(cfg.secret);
   const transport = cfg.push ?? fetchTransport;
   function pushText(u, kind, p = {}) {
@@ -43999,7 +44087,7 @@ function push(ctx) {
         await Promise.all(devices.map((d) => sendTo(u, d, message(u), ttl)));
       }
     } catch (e) {
-      console.error("play: push", e);
+      failed("push", e);
     }
   }
   let checkAt = 0;
@@ -44020,7 +44108,7 @@ function push(ctx) {
           );
       }
     } catch (e) {
-      console.error("play: notices", e);
+      failed("notices", e);
     } finally {
       running2 = false;
     }
@@ -44049,7 +44137,7 @@ var findLocation = (all, key2) => all.find((d) => d.id === key2) ?? all.find((d)
 
 // server/app/context/upkeep.ts
 function upkeep(ctx) {
-  const { storage, now, log, liveLocations, update } = ctx;
+  const { storage, failed, now, log, liveLocations, update } = ctx;
   let hoursCheckAt = 0;
   let hoursRun = null;
   async function followHours() {
@@ -44067,7 +44155,7 @@ function upkeep(ctx) {
         if (result) await logBar(doc.id, "system", result.due.open, result.ended, result.due.at);
       }
     } catch (e) {
-      console.error("play: opening hours", e);
+      failed("opening hours", e);
     }
     hoursCheckAt = next;
   }
@@ -44096,7 +44184,7 @@ function upkeep(ctx) {
   async function catchUp() {
     slugsDone ??= fillSlugs().catch((e) => {
       slugsDone = null;
-      console.error("play: location names", e);
+      failed("location names", e);
     });
     await slugsDone;
     if (now() >= hoursCheckAt) hoursRun ??= followHours().finally(() => hoursRun = null);
@@ -44221,7 +44309,7 @@ function middleware(app, ctx) {
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: "err_bad_request" }, err.status);
     if (err instanceof Fail) return c.json({ error: err.key, ...err.params ? { params: err.params } : {} }, err.status);
-    console.error(err);
+    ctx.failed(`${c.req.method} ${matchedRoutes(c).at(-1)?.path ?? "?"}`, err);
     return c.json({ error: "err_server" }, 500);
   });
 }
@@ -47021,6 +47109,20 @@ function pictureRoutes(app, ctx) {
   photosRoutes(app, ctx);
 }
 
+// server/app/routes/problems.ts
+function problemRoutes(app, ctx) {
+  const { keepProblem, limit, ip, now } = ctx;
+  const reportLimit = rateLimiter(10, 10 * MIN4);
+  app.post("/api/problems", async (c) => {
+    limit(reportLimit(ip(c), now()));
+    const b = await body(c);
+    const text3 = isStr(b.text, 1, 1e4) ? cleanText(b.text) : "";
+    const page = typeof b.page === "string" ? b.page : "";
+    await keepProblem({ where: "browser", at: pagePattern(page), text: text3 || "?", code: typeof b.stack === "string" ? codePlaces(b.stack) : void 0 });
+    return c.json({ ok: true });
+  });
+}
+
 // server/app/index.ts
 function createApp(cfg) {
   const app = new Hono3();
@@ -47032,6 +47134,7 @@ function createApp(cfg) {
   adminRoutes(app, ctx);
   eventRoutes(app, ctx);
   cronRoutes(app, ctx);
+  problemRoutes(app, ctx);
   cfg.every?.(2e4, () => {
     void ctx.pushDue();
     void ctx.choresDue();
