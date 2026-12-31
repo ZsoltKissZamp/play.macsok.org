@@ -8,7 +8,7 @@ import { MIN } from '../config';
 import type { base } from './base';
 
 export function upkeep(ctx: ReturnType<typeof base>) {
-  const { storage, now, log, liveLocations, update } = ctx;
+  const { storage, failed, now, log, liveLocations, update } = ctx;
 
   /** When the opening hours may ask for something next; at most a minute ahead. */
   let hoursCheckAt = 0;
@@ -31,7 +31,7 @@ export function upkeep(ctx: ReturnType<typeof base>) {
         if (result) await logBar(doc.id, 'system', result.due.open, result.ended, result.due.at);
       }
     } catch (e) {
-      console.error('play: opening hours', e); // again in a minute; the bar can do it by hand
+      failed('opening hours', e); // again in a minute; the bar can do it by hand
     }
     hoursCheckAt = next;
   }
@@ -67,7 +67,7 @@ export function upkeep(ctx: ReturnType<typeof base>) {
   async function catchUp() {
     slugsDone ??= fillSlugs().catch((e) => {
       slugsDone = null; // the next request tries again; until then the ids do
-      console.error('play: location names', e);
+      failed('location names', e);
     });
     await slugsDone;
     // Nothing runs between requests: the first one after an opening or a closing does it.

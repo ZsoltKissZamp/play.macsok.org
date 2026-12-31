@@ -10,7 +10,7 @@ import type { base } from './base';
 const EVERY = 10_000;
 
 export function push(ctx: ReturnType<typeof base>) {
-  const { cfg, storage, now, zoneAt, liveLocations, update } = ctx;
+  const { cfg, storage, failed, now, zoneAt, liveLocations, update } = ctx;
   const keys = vapidKeys(cfg.secret);
   const transport = cfg.push ?? fetchTransport;
 
@@ -47,7 +47,7 @@ export function push(ctx: ReturnType<typeof base>) {
         await Promise.all(devices.map((d) => sendTo(u, d, message(u), ttl)));
       }
     } catch (e) {
-      console.error('play: push', e);
+      failed('push', e);
     }
   }
 
@@ -76,7 +76,7 @@ export function push(ctx: ReturnType<typeof base>) {
           );
       }
     } catch (e) {
-      console.error('play: notices', e);
+      failed('notices', e);
     } finally {
       running = false;
     }

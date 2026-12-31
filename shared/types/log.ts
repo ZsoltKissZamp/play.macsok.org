@@ -57,7 +57,10 @@ export type EventKind =
   | 'game_join'
   | 'game_result'
   | 'game_confirm'
-  | 'manager';
+  | 'manager'
+  /** Something failed (shared/problems.ts), and the admins were mailed about those so far. */
+  | 'problem'
+  | 'problem_mail';
 
 /** The log: who did what, when, at which table. Kept for the vandalism log. */
 export interface LogEvent {

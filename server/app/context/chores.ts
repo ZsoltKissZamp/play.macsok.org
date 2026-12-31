@@ -5,6 +5,8 @@ import * as E from '../../../shared/events';
 import * as G from '../../../shared/games/games';
 import { LOG_RETENTION_DAYS } from '../../../shared/account/legal';
 import { DELETED_NAME } from '../../../shared/account/privacy';
+import { groupProblems, type Problem } from '../../../shared/problems';
+import { problemsMailText } from '../../mail';
 import { DAY, MIN } from '../config';
 import type { base } from './base';
 import type { events } from './events';
@@ -13,7 +15,7 @@ import type { locations } from './locations';
 type Base = ReturnType<typeof base>;
 
 export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof locations>) {
-  const { storage, now, log, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold } = ctx;
+  const { storage, failed, admins, mailQuietly, timeZone, now, log, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold } = ctx;
 
   /** An event and the hold on its tables are written one after the other: puts right what stopped in between. */
   async function fixHolds() {
@@ -34,9 +36,26 @@ export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof
       }
   }
 
+  /** What failed since the last such mail, to the admins: at most once a day, and only if there was something. */
+  async function mailProblems() {
+    const t = now();
+    const [last] = await storage.events({ kinds: ['problem_mail'], limit: 1 });
+    if (last && last.at > t - DAY) return;
+    // Up to now, without this very moment: the next mail starts with it.
+    const kept = await storage.events({ kinds: ['problem'], from: last?.at, to: t, limit: 5000 });
+    if (!kept.length) return;
+    const groups = groupProblems(kept.map((e) => ({ ...(e.data as unknown as Problem), time: e.at })));
+    const mail = problemsMailText(groups, timeZone);
+    const went = await Promise.all([...admins].map((to) => mailQuietly({ to, ...mail })));
+    // None went: with the next round again.
+    if (went.some(Boolean)) await log({ kind: 'problem_mail', at: t, by: 'system', data: { count: kept.length } });
+  }
+
   /** Safe to call as often as wanted, by two servers too: every event is reminded once. */
   async function doChores() {
     const t = now();
+    // First, and by itself: a round that fails further down is told about too.
+    await mailProblems().catch((e) => failed('the mail about the problems', e));
     let reminded = 0;
     for (const old of await storage.listPlayEvents({ startsFrom: t, startsBefore: t + 2 * DAY })) {
       if (!E.reminderDue(old, t)) continue;
@@ -80,7 +99,7 @@ export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof
     try {
       await doChores();
     } catch (e) {
-      console.error('play: hourly round', e);
+      failed('hourly round', e);
     }
   }
 
