@@ -28,7 +28,12 @@ export function base(cfg: AppConfig) {
   /** The zone a location's times are written in, in the mails and the notifications. */
   const zoneAt = (doc?: LocationDoc | null) => (doc && zoneOf(doc)) ?? timeZone;
   const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
+  /** One person's tries: at one account from one address, and at the rarer steps. */
   const authLimit = rateLimiter(20, 10 * MIN);
+  /** Everybody behind one address: a tournament's players sign up and log in on the bar's wifi. */
+  const networkLimit = rateLimiter(100, 10 * MIN);
+  /** New accounts from one address: each sends a mail to whatever address was typed in. */
+  const signupLimit = rateLimiter(300, 24 * 60 * MIN);
   /** Logins to one account from anywhere. Above `authLimit`, so that one stranger's tries do not lock the owner out. */
   const accountLimit = rateLimiter(100, 10 * MIN);
   const mailLimit = rateLimiter(5, 60 * MIN);
@@ -168,7 +173,7 @@ export function base(cfg: AppConfig) {
   }
 
   return {
-    cfg, storage, inBackground, keepProblem, failed, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, accountLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
+    cfg, storage, inBackground, keepProblem, failed, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
     cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };

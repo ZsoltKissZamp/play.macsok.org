@@ -14,7 +14,7 @@ import { norm } from '../../../storage/util';
 import type { Ctx } from '../../context';
 
 export function authRoutes(app: Hono, ctx: Ctx) {
-  const { cfg, storage, inBackground, signer, now, authLimit, accountLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
+  const { cfg, storage, inBackground, signer, now, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
 
   /** Can the site be used? 503 without the database; the release that runs is told either way. */
   app.get('/api/health', async (c) => {
@@ -41,7 +41,8 @@ export function authRoutes(app: Hono, ctx: Ctx) {
   const sourceLog = (u: User) => (u.source ? { source: u.source.kind, ...(u.source.locationId ? { locationId: u.source.locationId } : {}) } : undefined);
 
   app.post('/api/auth/register', async (c) => {
-    limit(authLimit(ip(c)));
+    limit(networkLimit(`register:${ip(c)}`, now()));
+    limit(signupLimit(ip(c), now()));
     const b = await body<{ name?: string; email?: string; password?: string; lang?: string; acceptTerms?: unknown; ageOk?: unknown; source?: unknown }>(c);
     // The terms and the privacy notice, and the age: before anything is stored.
     if (b.acceptTerms !== true || b.ageOk !== true) fail('err_terms');
@@ -73,10 +74,12 @@ export function authRoutes(app: Hono, ctx: Ctx) {
 
   app.post('/api/auth/login', async (c) => {
     const b = await body<{ email?: string; password?: string }>(c);
-    limit(authLimit(ip(c)));
+    limit(networkLimit(`login:${ip(c)}`, now()));
     if (!isStr(b.email) || typeof b.password !== 'string') return fail('err_bad_login', 401);
     // By the address as it is looked up: spaces around it must not start a new count.
-    limit(accountLimit(norm(b.email)));
+    const email = norm(b.email);
+    limit(authLimit(`login:${ip(c)} ${email}`));
+    limit(accountLimit(email));
     const u = await storage.getUserByEmail(b.email);
     // Checked before anything is refused: every refusal takes as long.
     const right = await checkPassword(b.password, u?.passwordHash);
@@ -93,7 +96,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
 
   app.get('/api/auth/google/start', (c) => {
     const g = cfg.google ?? fail('err_not_found', 404);
-    limit(authLimit(ip(c)));
+    limit(networkLimit(`google:${ip(c)}`, now()));
     const flow = newFlow();
     const next = Buffer.from(safeNext(c.req.query('next'))).toString('base64url');
     const asked = c.req.query('lang');
@@ -205,7 +208,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
 
   app.post('/api/auth/forgot', async (c) => {
     const b = await body<{ email?: string }>(c);
-    limit(authLimit(ip(c)));
+    limit(authLimit(`forgot:${ip(c)}`));
     if (!isStr(b.email)) return fail('err_bad_email');
     limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
@@ -216,7 +219,7 @@ export function authRoutes(app: Hono, ctx: Ctx) {
 
   app.post('/api/auth/reset', async (c) => {
     const b = await body<{ token?: string; password?: string }>(c);
-    limit(authLimit(ip(c)));
+    limit(authLimit(`reset:${ip(c)}`));
     const tok = isStr(b.token, 1, 500) ? signer.readEmailToken('reset', b.token, now()) : null;
     if (!tok) return fail('err_bad_token');
     if (typeof b.password !== 'string' || b.password.length < 8 || b.password.length > 200) return fail('err_weak_password');
