@@ -12,6 +12,9 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # From 2.2.0 on it asks for Node 22.12; the live server has 21.7.3. Goes when Plesk has a newer one.
+      - dependency-name: '@hono/node-server'
+        versions: ['>=2.2.0']
   - package-ecosystem: github-actions
     directory: /
     schedule:

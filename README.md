@@ -144,7 +144,7 @@ Első indulás: regisztrálj az `ADMIN_EMAILS`-ben megadott címmel, majd az Adm
 ### A csomagok frissítése
 
 - **Sérülékenység:** az [audit.yml](.github/workflows/audit.yml) hétfőnként megnézi, van-e ismert, súlyos sérülékenység az éles app csomagjaiban. Ha talál, a GitHub e-mailt küld. A kiadást nem állítja meg, mert azzal a javítást is feltartaná.
-- **Frissítés:** a Dependabot ([dependabot.yml](.github/dependabot.yml)) havonta egy-egy összevont PR-t nyit a csomagokhoz és a munkafolyamatokhoz. Főverzió-váltást nem kér, az külön feladat. A PR-en nem futnak tesztek, csak beolvasztás után, a kiadás előtt; előtte helyben érdemes lefuttatni őket.
+- **Frissítés:** a Dependabot ([dependabot.yml](.github/dependabot.yml)) havonta egy-egy összevont PR-t nyit a csomagokhoz és a munkafolyamatokhoz. Főverzió-váltást nem kér, az külön feladat. A `@hono/node-server` a 2.1-es sorozaton marad, amíg a Pleskben nincs legalább 22.12-es Node: a 2.2.0 már azt ír elő. A PR-en nem futnak tesztek, csak beolvasztás után, a kiadás előtt; előtte helyben érdemes lefuttatni őket.
 
 ### Visszaállás egy korábbi kiadásra
 
