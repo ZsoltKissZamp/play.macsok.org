@@ -1,0 +1,85 @@
+# Every test, on the built app: on a pull request, together with what main has by then, and before
+# each release (deploy.yml calls it). It publishes nothing, and may only read the repository.
+name: Check
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A newer commit makes the earlier one's run needless. Not the group of deploy.yml: that one waits for this.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Promises nobody waits for, and React hooks (.oxlintrc.json).
+      - run: npm run lint
+      - run: npm test
+      # All of it again on a real database (a throwaway MariaDB in Docker), with the coverage's lower limit.
+      - run: npm run coverage
+      - run: npm run build
+      # What the phones download must not grow unnoticed.
+      - run: npm run size
+      - run: npm run build:server
+      # What is tested in the browsers is what goes out: the same files.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built
+          path: |
+            dist
+            dist-server
+          # public/.htaccess
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  # The built app in real browsers (tests/e2e/), in parallel: what fails here is not published.
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: chromium-1
+            install: --only-shell chromium
+            run: --project=chromium --shard=1/2
+          - name: chromium-2
+            install: --only-shell chromium
+            run: --project=chromium --shard=2/2
+          # The iPhones' browser.
+          - name: webkit
+            install: webkit
+            run: --project=webkit
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built
+      - run: npx playwright install --with-deps ${{ matrix.install }}
+      - run: npx playwright test ${{ matrix.run }}
+      # Screenshots and traces of what failed (npx playwright show-trace trace.zip).
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-tests-${{ matrix.name }}
+          path: test-results
+          retention-days: 7
+          if-no-files-found: ignore

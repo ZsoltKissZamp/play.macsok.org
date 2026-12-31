@@ -18,7 +18,7 @@ A `version` a futó kiadás hét karaktere. Ugyanez áll a `deploy` ág legutols
 
 **Ami magától szól, ha baj van:**
 
-- A GitHub levele: elbukott egy kiadás, vagy az óránkénti ellenőrzés („Health”) nem érte el az oldalt.
+- A GitHub levele: elbukott egy kiadás („Build and publish”), vagy az óránkénti ellenőrzés („Health”) nem érte el az oldalt. A „Check” levele nem baj az élő oldallal: egy még be nem olvasztott PR hibás.
 - Az app napi levele az `ADMIN_EMAILS` címekre: hiba történt a szerveren vagy valakinek a böngészőjében. Ha a levelezés nem működik, ez sem jön meg.
 
 ## Nem indul a szerver

@@ -109,7 +109,7 @@ Böngészős végigjátszás a megépített appon: `npm run build && npm run bui
 
 **Baj van az élő oldallal?** [Üzemeltetési kézikönyv](docs/OPERATIONS.md): mit nézz meg, és mit tegyél.
 
-A GitHub Actions a `main` minden pusholásakor buildel, és a `deploy` ágba teszi az `app.js`-t (szerver) és a `public/`-ot (app). A Pleskben a domain Node.js oldalán:
+Minden PR-en lefut az összes teszt (**Check**, kb. 10 perc): csak zöld PR-t olvassz be. A GitHub Actions a `main` minden pusholásakor újra ellenőriz, buildel, és a `deploy` ágba teszi az `app.js`-t (szerver) és a `public/`-ot (app). A Pleskben a domain Node.js oldalán:
 
 | Beállítás | Érték |
 |---|---|
