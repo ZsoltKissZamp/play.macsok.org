@@ -242,7 +242,7 @@ export const de: Record<StaffKey, string> = {
   src_title: 'Woher neue Nutzer kamen',
   src_30: 'Letzte 30 Tage',
   src_all: 'Gesamt',
-  src_total: '{n} Registrierungen',
+  src_total: '{n} {n|Registrierung|Registrierungen}',
   src_table: 'QR-Code eines Tisches',
   src_event: 'Link einer Veranstaltung',
   src_code: 'Buchungscode',

@@ -242,7 +242,7 @@ export const cs: Record<StaffKey, string> = {
   src_title: 'Odkud přišli noví uživatelé',
   src_30: 'Posledních 30 dní',
   src_all: 'Celkem',
-  src_total: '{n} registrací',
+  src_total: '{n} {n|registrace|registrace|registrací}',
   src_table: 'QR kód stolu',
   src_event: 'Odkaz na akci',
   src_code: 'Kód rezervace',

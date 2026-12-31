@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { eventMailText, mailText } from '../../server/mail';
 import { hu } from '../../src/i18n/hu';
-import { detectLang, LANGS, loadLang, loadStaffTexts, translate } from '../../src/i18n/index';
+import { detectLang, formsOf, LANGS, loadLang, loadStaffTexts, translate } from '../../src/i18n/index';
 import { hu as huStaff } from '../../src/i18n/staff/hu';
 
 const params = (s: string) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort();
@@ -22,6 +22,25 @@ describe('translations', () => {
       }
     }
     expect(Object.keys(huStaff).filter((k) => k in hu)).toEqual([]);
+  });
+
+  it('a word after a number has as many forms as its language tells apart', async () => {
+    let words = 0;
+    for (const l of LANGS) {
+      const count = formsOf(new Intl.PluralRules(l.locale)).length;
+      for (const part of ['load', 'staff'] as const) {
+        for (const [key, text] of Object.entries((await l[part]()) as Record<string, string>)) {
+          for (const [, name, forms] of text.matchAll(/\{(\w+)\|([^}]*)\}/g)) {
+            words++;
+            expect(forms.split('|').map((x) => x.trim()).filter(Boolean), `${l.code}.${key}`).toHaveLength(count);
+            expect(text, `${l.code}.${key}`).toContain(`{${name}}`);
+          }
+          // Nothing half written: every brace is a parameter or a word's forms.
+          expect(text.replace(/\{\w+(\|[^{}|]+)*\}/g, ''), `${l.code}.${key}`).not.toMatch(/[{}]/);
+        }
+      }
+    }
+    expect(words).toBeGreaterThan(100);
   });
 
   it('the staff’s texts come with their pages, in the language in use and in the one switched to', async () => {
@@ -78,6 +97,20 @@ describe('translations', () => {
       expect(e.text).toContain('Bob');
       expect(e.text).not.toMatch(/\{\w+\}/);
     }
+  });
+
+  it.each([
+    ['en', 'tn_n_players', ['1 player', '2 players', '5 players', '22 players']],
+    ['fr', 'tn_tables_idle', ['1 table reste vide.', '2 tables restent vides.', '5 tables restent vides.', '22 tables restent vides.']],
+    ['ro', 'tn_n_players', ['1 jucător', '2 jucători', '5 jucători', '22 de jucători']],
+    ['pl', 'src_total', ['1 rejestracja', '2 rejestracje', '5 rejestracji', '22 rejestracje']],
+    ['cs', 'src_total', ['1 registrace', '2 registrace', '5 registrací', '22 registrací']],
+    ['sk', 'ev_interested_n', ['1 záujemca', '2 záujemcovia', '5 záujemcov', '22 záujemcov']],
+    ['hu', 'tn_n_players', ['1 játékos', '2 játékos', '5 játékos', '22 játékos']],
+  ] as const)('%s: the word after 1, 2, 5 and 22', async (lang, key, texts) => {
+    await Promise.all([loadLang(lang), loadStaffTexts()]);
+    expect([1, 2, 5, 22].map((n) => translate(lang, key, { n }))).toEqual(texts);
+    expect(translate(lang, key, { n: 1_000_000 })).not.toMatch(/undefined|\|/);
   });
 });
 

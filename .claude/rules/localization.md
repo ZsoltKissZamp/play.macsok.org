@@ -28,6 +28,7 @@ Az adminoknak menő levelek csak magyarul készülnek (`server/mail/admins.ts`).
 
 - Egy kulcs vagy játékosszöveg, vagy kezelői, a kettőben egyszerre nem lehet. A `tests/ui/i18n.test.ts` a forráskódból állapítja meg, melyik hová való, tehát egy szöveg áthelyezése oldalak között a kulcs áthelyezését is jelentheti.
 - A `{param}` nevek minden nyelvben azonosak. A mondatot ne darabokból rakd össze, mert a szórend nyelvenként más: egy kulcs, benne paraméter.
+- Szám utáni szó alakjai: `{n} {n|player|players}`. Annyi alak kell, ahányat a nyelv megkülönböztet (angol 2, román, cseh, lengyel 3, szlovén 4), 1-től felfelé; a teszt számolja. Magyarul nem kell. Ha a mondat szám nélkül is jó („Mecze: {n}”), az egyszerűbb.
 - Dátumot, számot a `t.locale` szerinti formázó ír ki (`src/ui/lib/format.ts`), nem kézzel összerakott szöveg.
 - A hangnem közvetlen, tegező. A meglévő szakszavakat vedd át az adott nyelv fájljából (asztal, pult, labda, sor), ne fordítsd újra.
 - Emoji és írásjel-ikon nem kerülhet a szövegbe.
