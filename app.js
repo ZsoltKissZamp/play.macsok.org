@@ -44006,7 +44006,7 @@ function anonymizeEvent(ev, userId, oldName) {
 
 // server/app/context/chores.ts
 function chores(ctx) {
-  const { storage, failed, admins, mailQuietly, timeZone, now, log, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold } = ctx;
+  const { storage, failed, admins, mailQuietly, timeZone, now, log, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
   async function fixHolds() {
     const docs = await liveLocations();
     const events2 = await storage.listPlayEvents();
@@ -44037,6 +44037,7 @@ function chores(ctx) {
   async function doChores() {
     const t = now();
     await mailProblems().catch((e) => failed("the mail about the problems", e));
+    await finishDeletions();
     let reminded = 0;
     for (const old of await storage.listPlayEvents({ startsFrom: t, startsBefore: t + 2 * DAY4 })) {
       if (!reminderDue(old, t)) continue;
@@ -44076,6 +44077,38 @@ function chores(ctx) {
     }
   }
   return { doChores, choresDue };
+}
+
+// server/app/context/deletion.ts
+function deletion(ctx) {
+  const { storage, failed, now, log, update, dropFeedback, statsCache, rankingCache } = ctx;
+  async function removeUser(u) {
+    for (const d of await storage.listLocations()) if (anonymizeLocation(structuredClone(d), u.id, now())) await update(d.id, (x) => void anonymizeLocation(x, u.id, now()));
+    for (const ev of await storage.listPlayEvents())
+      if (anonymizeEvent(structuredClone(ev), u.id, u.name)) await storage.updatePlayEvent(ev.id, (x) => void anonymizeEvent(x, u.id, u.name));
+    for (const g of await storage.listGames({ userId: u.id })) await storage.updateGame(g.id, (x) => anonymizeGame(x, u.id, DELETED_NAME));
+    if (u.avatarId) await storage.deleteImage(u.avatarId);
+    for (const f of await storage.listFeedback({ userId: u.id, limit: 1e5 })) await dropFeedback(f);
+    await log({ kind: "account_delete", userId: u.id, by: u.id });
+    await storage.deleteUser(u.id);
+    statsCache.forEach((_, k) => k.startsWith(`${u.id}:`) && statsCache.delete(k));
+    rankingCache.clear();
+  }
+  async function removeQuietly(u) {
+    try {
+      await removeUser(u);
+    } catch (e) {
+      failed("account deletion, goes on in the next hourly round", e);
+    }
+  }
+  async function deleteAccount(u) {
+    const marked = await storage.updateUser(u.id, (x) => ({ ...x, deletingAt: now(), sessionVersion: x.sessionVersion + 1 }));
+    if (marked) await removeQuietly(marked);
+  }
+  async function finishDeletions() {
+    for (const u of await storage.usersBeingDeleted()) await removeQuietly(u);
+  }
+  return { deleteAccount, finishDeletions };
 }
 
 // server/app/context/events.ts
@@ -44854,7 +44887,9 @@ function createContext(cfg) {
   const b = { ...b0, ...push(b0) };
   const e = { ...b, ...events(b) };
   const l = { ...e, ...locations(e) };
-  return { ...l, ...upkeep(b), ...account(e), ...chores(l), ...health(b0) };
+  const a = { ...l, ...account(e) };
+  const d = { ...a, ...deletion(a) };
+  return { ...d, ...upkeep(b), ...chores(d), ...health(b0) };
 }
 
 // server/app/middleware.ts
@@ -45143,7 +45178,7 @@ function authRoutes(app, ctx) {
     if (!isStr(b.email) || typeof b.password !== "string") return fail("err_bad_login", 401);
     limit(authLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
-    if (!u || !await checkPassword(b.password, u.passwordHash)) return fail("err_bad_login", 401);
+    if (!u || u.deletingAt || !await checkPassword(b.password, u.passwordHash)) return fail("err_bad_login", 401);
     login(c, u);
     return c.json(await me(c, u));
   });
@@ -45196,6 +45231,7 @@ function authRoutes(app, ctx) {
   async function googleUser(id, lang, src) {
     const known = await storage.getUserByGoogle(id.sub) ?? await storage.getUserByEmail(id.email);
     if (known) {
+      if (known.deletingAt) return null;
       if (known.googleSub && known.googleSub !== id.sub) return null;
       if (known.googleSub) return known;
       const takeover = !known.verified;
@@ -45251,7 +45287,7 @@ function authRoutes(app, ctx) {
     if (!isStr(b.email)) return fail("err_bad_email");
     limit(mailLimit(norm(b.email)));
     const u = await storage.getUserByEmail(b.email);
-    if (u) inBackground(sendMail(u, "reset"));
+    if (u && !u.deletingAt) inBackground(sendMail(u, "reset"));
     return c.json({ ok: true });
   });
   app.post("/api/auth/reset", async (c) => {
@@ -45261,7 +45297,7 @@ function authRoutes(app, ctx) {
     if (!tok) return fail("err_bad_token");
     if (typeof b.password !== "string" || b.password.length < 8 || b.password.length > 200) return fail("err_weak_password");
     const old = await storage.getUser(tok.userId);
-    if (!old || !signer.boundMatches(tok.bound, old.passwordHash)) return fail("err_bad_token");
+    if (!old || old.deletingAt || !signer.boundMatches(tok.bound, old.passwordHash)) return fail("err_bad_token");
     const hash = await hashPassword(b.password);
     const u = await storage.updateUser(old.id, (x) => ({ ...x, passwordHash: hash, verified: true, sessionVersion: x.sessionVersion + 1 }));
     login(c, u);
@@ -45492,11 +45528,10 @@ function meRoutes(app, ctx) {
     currentUser,
     needUser,
     canSee,
-    update,
     me,
     statsCache,
     rankingCache,
-    dropFeedback
+    deleteAccount
   } = ctx;
   app.get("/api/me", async (c) => c.json(await me(c, await currentUser(c))));
   app.patch("/api/me", async (c) => {
@@ -45667,18 +45702,8 @@ function meRoutes(app, ctx) {
     if (!ok) fail("err_delete_confirm", 403);
     if (u.status === "banned") fail("err_banned", 403);
     const t = now();
-    const docs = await storage.listLocations();
-    if (docs.some((d) => !d.deletedAt && d.bookings.some((x) => x.userId === u.id && blocksDeletion(x, t)))) fail("err_delete_active");
-    for (const d of docs) if (anonymizeLocation(structuredClone(d), u.id, now())) await update(d.id, (x) => void anonymizeLocation(x, u.id, now()));
-    for (const ev of await storage.listPlayEvents())
-      if (anonymizeEvent(structuredClone(ev), u.id, u.name)) await storage.updatePlayEvent(ev.id, (x) => void anonymizeEvent(x, u.id, u.name));
-    for (const g of await storage.listGames({ userId: u.id })) await storage.updateGame(g.id, (x) => anonymizeGame(x, u.id, DELETED_NAME));
-    if (u.avatarId) await storage.deleteImage(u.avatarId);
-    for (const f of await storage.listFeedback({ userId: u.id, limit: 1e5 })) await dropFeedback(f);
-    await log({ kind: "account_delete", userId: u.id, by: u.id });
-    await storage.deleteUser(u.id);
-    statsCache.forEach((_, k) => k.startsWith(`${u.id}:`) && statsCache.delete(k));
-    rankingCache.clear();
+    if ((await storage.listLocations()).some((d) => !d.deletedAt && d.bookings.some((x) => x.userId === u.id && blocksDeletion(x, t)))) fail("err_delete_active");
+    await deleteAccount(u);
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
     return c.json(await me(c, null));
   });
@@ -48300,6 +48325,9 @@ function memoryStorage(file) {
       users.delete(id);
       save();
     }),
+    async usersBeingDeleted() {
+      return [...users.values()].filter((u) => !!u.deletingAt).map(clone);
+    },
     async listUsers(q, limit = 100) {
       const s = q?.trim().toLowerCase();
       return [...users.values()].filter((u) => !s || u.name.toLowerCase().includes(s) || u.email.toLowerCase().includes(s)).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit).map(clone);
@@ -48680,6 +48708,10 @@ async function mysqlStorage(config) {
     }),
     async deleteUser(id) {
       await pool.query("DELETE FROM play_users WHERE id = ?", [id]);
+    },
+    async usersBeingDeleted() {
+      const [rows] = await pool.query(`SELECT data FROM play_users WHERE data LIKE '%"deletingAt":%'`);
+      return rows.map(userOf).filter((u) => !!u.deletingAt);
     },
     async listUsers(q, limit = 100) {
       const s = q?.trim();
