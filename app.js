@@ -48187,7 +48187,9 @@ async function finish(server, background) {
     console.error(`play: stopped after ${PATIENCE3 / 1e3} s, unfinished in the background: ${background.count()}`);
     process.exit(0);
   }, PATIENCE3);
+  const dropAnswered = setInterval(() => server.closeIdleConnections?.(), 50);
   await new Promise((closed) => server.close(closed));
+  clearInterval(dropAnswered);
   await background.finished();
   console.log("play: stopped");
   process.exit(0);
