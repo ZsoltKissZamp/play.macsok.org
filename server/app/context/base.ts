@@ -29,6 +29,8 @@ export function base(cfg: AppConfig) {
   const zoneAt = (doc?: LocationDoc | null) => (doc && zoneOf(doc)) ?? timeZone;
   const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const authLimit = rateLimiter(20, 10 * MIN);
+  /** Logins to one account from anywhere. Above `authLimit`, so that one stranger's tries do not lock the owner out. */
+  const accountLimit = rateLimiter(100, 10 * MIN);
   const mailLimit = rateLimiter(5, 60 * MIN);
   const actionLimit = rateLimiter(120, MIN);
   const uploadLimit = rateLimiter(40, 60 * MIN);
@@ -166,7 +168,7 @@ export function base(cfg: AppConfig) {
   }
 
   return {
-    cfg, storage, inBackground, keepProblem, failed, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
+    cfg, storage, inBackground, keepProblem, failed, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, accountLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
     cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };
