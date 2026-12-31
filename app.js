@@ -43358,6 +43358,7 @@ async function checkPassword(pw, stored) {
 }
 var sha2562 = (s) => (0, import_node_crypto8.createHash)("sha256").update(s).digest("base64url");
 var newKey = (bytes = 18) => (0, import_node_crypto8.randomBytes)(bytes).toString("base64url");
+var ENDLESS_UNTIL = Date.UTC(2027, 7, 1);
 var Signer = class {
   constructor(secret) {
     this.secret = secret;
@@ -43382,13 +43383,16 @@ var Signer = class {
     if (want.length !== got.length || !(0, import_node_crypto8.timingSafeEqual)(want, got)) return null;
     return payload.split(".");
   }
-  // User session cookie: u.<userId>.<sessionVersion>
-  session(userId, version2) {
-    return this.sign("u", userId, version2);
+  // User session cookie: u.<userId>.<sessionVersion>.<expires>. Its end is in it, as a copied cookie
+  // knows nothing of the browser's.
+  session(userId, version2, expires) {
+    return this.sign("u", userId, version2, expires);
   }
-  readSession(token) {
+  readSession(token, now) {
     const p = this.verify(token);
-    return p && p[0] === "u" && p.length === 3 ? { userId: p[1], version: Number(p[2]) } : null;
+    if (!p || p[0] !== "u" || p.length < 3 || p.length > 4) return null;
+    const expires = p.length === 3 ? ENDLESS_UNTIL : Number(p[3]);
+    return now < expires ? { userId: p[1], version: Number(p[2]) } : null;
   }
   // Email tokens: <kind>.<userId>.<expires>[.<bound>]. A reset token is bound to the current
   // password hash, so it works once.
@@ -43526,7 +43530,7 @@ function base2(cfg) {
   const isAdmin = (u) => roleOf(u) === "admin";
   const log = (e) => storage.log({ at: now(), ...e });
   async function currentUser(c) {
-    const s = signer.readSession(getCookie(c, SESSION_COOKIE));
+    const s = signer.readSession(getCookie(c, SESSION_COOKIE), now());
     if (!s) return null;
     const u = await storage.getUser(s.userId);
     return u && u.sessionVersion === s.version ? u : null;
@@ -43538,7 +43542,7 @@ function base2(cfg) {
     const u = await needUser(c);
     return u.status === "banned" ? fail("err_banned", 403) : u;
   }
-  const login = (c, u) => setCookie(c, SESSION_COOKIE, signer.session(u.id, u.sessionVersion), cookieOpts);
+  const login = (c, u) => setCookie(c, SESSION_COOKIE, signer.session(u.id, u.sessionVersion, now() + COOKIE_DAYS * DAY4), cookieOpts);
   const canSee = (u, doc) => !doc.deletedAt && doc.public || !!u && u.status !== "banned" && (isAdmin(u) || barLocations(u, [doc]).length > 0);
   function barLocations(u, docs) {
     if (!u || u.status === "banned") return [];
