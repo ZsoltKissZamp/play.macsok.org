@@ -34,29 +34,32 @@ async function slowSmtp() {
   return { arrived, port: (server.address() as AddressInfo).port };
 }
 
-async function freePort(): Promise<number> {
-  const s = createServer().listen(0, '127.0.0.1');
-  await once(s, 'listening');
-  const { port } = s.address() as AddressInfo;
-  s.close();
-  await once(s, 'close');
-  return port;
-}
-
 /** What Phusion Passenger does to a Node app: no signal, its input is closed, and that becomes a message. */
 const PASSENGER = `data:text/javascript,${encodeURIComponent(
   "process.stdin.on('end', () => process.listeners('message').length ? process.emit('message', 'shutdown') : process.exit(0)).resume();",
 )}`;
 
+/** The server takes a free port itself, and this tells which: one looked for here could be taken by the time it starts. */
+const TELL_PORT = `data:text/javascript,${encodeURIComponent(
+  "import { Server } from 'node:http'; const { listen } = Server.prototype;" +
+    "Server.prototype.listen = function (...a) { return listen.apply(this.once('listening', () => console.log('port=' + this.address().port)), a); };",
+)}`;
+
 async function startServer(smtpPort: number) {
-  const port = await freePort();
   // Nothing of this machine's own settings: only what is needed to run.
-  const env = { PATH: process.env.PATH, PORT: String(port), SMTP_HOST: '127.0.0.1', SMTP_PORT: String(smtpPort) };
-  const child = spawn(process.execPath, ['--import', 'tsx', '--import', PASSENGER, 'server/main.ts'], { env, stdio: ['pipe', 'pipe', 'inherit'] });
+  const env = { PATH: process.env.PATH, PORT: '0', SMTP_HOST: '127.0.0.1', SMTP_PORT: String(smtpPort) };
+  const child = spawn(process.execPath, ['--import', 'tsx', '--import', PASSENGER, '--import', TELL_PORT, 'server/main.ts'], { env, stdio: ['pipe', 'pipe', 'inherit'] });
   closing.push(() => child.kill('SIGKILL'));
   const exited = once(child, 'exit');
-  for await (const text of child.stdout.iterator({ destroyOnReturn: false })) if (String(text).includes('listening')) break;
-  child.stdout.resume();
+  const port = await new Promise<string>((found, failed) => {
+    let said = '';
+    child.stdout.on('data', (text) => {
+      said += String(text);
+      const told = /port=(\d+)\n/.exec(said);
+      if (told) found(told[1]);
+    });
+    child.on('exit', () => failed(new Error(`the server did not start: ${said}`)));
+  });
   const post = (path: string, body: object) =>
     fetch(`http://127.0.0.1:${port}/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   return { child, exited, post };
