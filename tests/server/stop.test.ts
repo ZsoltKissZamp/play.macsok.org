@@ -89,7 +89,8 @@ describe.each(WAYS)('stopping the server: %s', (_, stop) => {
     await expect(post('auth/forgot', { email: ANNA.email })).rejects.toThrow(); // takes no new one
     mails.arrived[0].accept();
     expect((await registering).status).toBe(200);
-    expect(await exited).toEqual([0, null]);
+    // At once: it does not wait for the connection the browser keeps open for its next request.
+    await expect(Promise.race([exited, new Promise((r) => setTimeout(r, 1500, 'still runs'))])).resolves.toEqual([0, null]);
   });
 
   it('a mail sent after the answer is waited for too', async () => {
