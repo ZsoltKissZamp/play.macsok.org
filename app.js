@@ -26148,7 +26148,7 @@ function promote(ev) {
   }
   return up;
 }
-var registrationOpen = (ev, now) => ev.status === "published" && now < ev.registrationEndsAt;
+var registrationOpen = (ev, now) => ev.status === "published" && now < (ev.lateSignup ? ev.endsAt : ev.registrationEndsAt);
 function register(ev, user, now, withLink = false) {
   if (!registrationOpen(ev, now)) fail("err_event_closed");
   if (user.status === "banned") fail("err_banned", 403);
@@ -26262,6 +26262,8 @@ function parseEventInput(raw2, loc) {
     endsAt: endsAt ?? openEnd(startsAt),
     ...endsAt === null ? { endOpen: true } : {},
     registrationEndsAt,
+    // Not sent by a form opened before this field existed: what is set stays.
+    ...typeof b.lateSignup === "boolean" ? { lateSignup: b.lateSignup } : {},
     tableIds: [...new Set(b.tableIds)],
     setupMin,
     capacity,
@@ -28198,6 +28200,7 @@ function eventView(ev, loc, viewerId, canManage, now, withLink = false) {
     endsAt: ev.endsAt,
     ...ev.endOpen ? { endOpen: true } : {},
     registrationEndsAt: ev.registrationEndsAt,
+    lateSignup: !!ev.lateSignup,
     tables: ev.tableIds.map((id) => {
       const table = loc.tables.find((t) => t.id === id);
       return { id, name: table?.name ?? "?", sport: sportOf(table ?? {}) };
