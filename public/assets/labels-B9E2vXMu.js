@@ -1,0 +1,1 @@
+var e=(e,t)=>e(`tn_mode_${t}`),t=(e,t)=>e(`tn_mode_${t}_desc`),n=(e,t)=>e(`tn_formation_${t}`);export{t as n,e as r,n as t};

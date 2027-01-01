@@ -26095,6 +26095,7 @@ var REJECT_REASONS = ["not_here", "ball_debt", "table_bad", "other"];
 
 // shared/types/games.ts
 var GAME_FORMATS = ["singles", "doubles", "dyp"];
+var RANKING_PERIODS = ["month", "all"];
 
 // shared/types/locations.ts
 var DEFAULT_SETTINGS = {
@@ -47482,7 +47483,6 @@ var import_node_crypto21 = require("node:crypto");
 
 // shared/location/ranking.ts
 var RANKING_ROWS = 50;
-var RANKING_PERIODS = ["month", "all"];
 function rankingOf(players, events2, games, from = 0) {
   const rows = players.map((userId) => {
     const c = casualStats(
