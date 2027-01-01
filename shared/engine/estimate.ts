@@ -1,6 +1,7 @@
 // About how long a tournament takes, before it starts: how many matches it has, and how many times
 // the tables are filled one after the other ("turns") when every match is equally long.
 import { modeById } from './modes';
+import { rulesAt } from './result';
 import { minutesPerUnit } from './sports';
 import { canStartNextRound, createTournament, recordResult, startNextRound, validateInput, type NewTournamentInput } from './tournament';
 import type { Sport } from '../types';
@@ -44,17 +45,16 @@ function playThrough(start: Tournament, rng: Rng): Estimate {
   let t = start;
   let matches = 0;
   let turns = 0;
-  const quick = t.settings.scoring === 'quick';
-  const score = quick ? 1 : t.settings.goalsToWin;
-  const sets = quick ? 1 : t.settings.winningSets;
   for (;;) {
     const now: Match[] = t.matches.filter((m) => m.status === 'pending' && m.tableId);
     if (now.length) {
       turns++;
       for (const m of now) {
+        const { scoring, goalsToWin, winningSets } = rulesAt(t, m);
+        const score = scoring === 'quick' ? 1 : goalsToWin;
         const first = rng() < 0.5;
         const set = first ? { a: score, b: 0 } : { a: 0, b: score };
-        t = recordResult(t, m.id, Array.from({ length: sets }, () => set));
+        t = recordResult(t, m.id, Array.from({ length: scoring === 'quick' ? 1 : winningSets }, () => set));
         matches++;
       }
     } else if (canStartNextRound(t)) t = startNextRound(t, rng);
@@ -89,9 +89,11 @@ export function endsLate(minutes: number, time: { startsAt: number; endsAt: numb
 }
 
 /** About how many minutes one match takes with these rules, with changing over to the next one. */
-export function matchMinutes(s: Pick<MatchSettings, 'scoring' | 'goalsToWin' | 'winningSets'>, sport: Sport = 'foosball'): number {
+export function matchMinutes(s: Pick<MatchSettings, 'scoring' | 'goalsToWin' | 'winningSets' | 'lower'>, sport: Sport = 'foosball'): number {
   if (s.scoring === 'quick') return 10;
   // Best of three is not always three sets.
-  const sets = 1 + (s.winningSets - 1) * 1.5;
-  return Math.min(60, Math.max(3, Math.round(sets * s.goalsToWin * minutesPerUnit(sport) + 2)));
+  const minutes = (x: Pick<MatchSettings, 'goalsToWin' | 'winningSets'>) => (1 + (x.winningSets - 1) * 1.5) * x.goalsToWin * minutesPerUnit(sport) + 2;
+  // About half of the matches are in the lower bracket.
+  const average = s.lower ? (minutes(s) + minutes(s.lower)) / 2 : minutes(s);
+  return Math.min(60, Math.max(3, Math.round(average)));
 }

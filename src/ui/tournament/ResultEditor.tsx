@@ -1,6 +1,6 @@
 // Entering a match's result: under the match on a wide screen, a sheet from the bottom on a phone.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { endsByTwo, evaluateSets, setByTwo } from '../../../shared/engine/result';
+import { endsByTwo, evaluateSets, rulesAt, setByTwo } from '../../../shared/engine/result';
 import type { Match, SetScore, Tournament } from '../../../shared/engine/types';
 import { useT } from '../../i18n';
 import { Dialog } from '../components/Dialog';
@@ -67,7 +67,7 @@ function byTwo(v: number, other: number | null, target: number): number | null {
 
 export function ResultEditor({ tournament: tn, match, onSave, onClear, onCancel }: EditorProps) {
   const t = useT();
-  const { settings } = tn;
+  const settings = rulesAt(tn, match);
   const maxSets = settings.winningSets * 2 - 1;
   const [sets, setSets] = useState<Partial[]>(() => (match.sets.length ? match.sets.map((s) => ({ ...s })) : [{ a: null, b: null }]));
   // The match is followed live underneath: another organizer may enter a result meanwhile.

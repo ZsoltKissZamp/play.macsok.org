@@ -12,7 +12,8 @@ export function settingsSummary(t: T, s: MatchSettings, sport: Sport): string {
     s.scoring === 'goals' && s.winningSets > 1 ? t('tn_sum_sets', { n: s.winningSets }) : null,
     s.allowDraw ? t('tn_sum_draw') : null,
   ];
-  return parts.filter(Boolean).join(', ');
+  const main = parts.filter(Boolean).join(', ');
+  return s.lower ? `${main}; ${t('tn_sum_lower', { rules: settingsSummary(t, { ...s, ...s.lower, lower: undefined }, sport) })}` : main;
 }
 
 export const tournamentSummary = (t: T, x: Tournament) =>

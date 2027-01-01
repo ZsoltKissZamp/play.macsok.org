@@ -9,7 +9,7 @@ import type { Length, Plan, WizardTable } from './wizard';
 
 export function WizardSummary({ plan, choices, tablesAll, length, onChange }: { plan: Plan; choices: Choices; tablesAll: WizardTable[]; length: Length | null; onChange: () => void }) {
   const t = useT();
-  const { mode, tableIds, settings, sport, toss } = choices;
+  const { mode, tableIds, sport, toss } = choices;
   const { players, pairs, formation } = plan;
   return (
     <Card>
@@ -31,7 +31,7 @@ export function WizardSummary({ plan, choices, tablesAll, length, onChange }: { 
         <dd>{tablesAll.filter((x) => tableIds.includes(x.id)).map((x) => x.name).join(', ') || '–'}</dd>
         <dt>{t('tn_wiz_rules')}</dt>
         <dd>
-          {settingsSummary(t, settings, sport)}
+          {settingsSummary(t, plan.input.settings, sport)}
           {toss.mode !== 'off' && ` · ${t('tn_toss_title')}`}
         </dd>
         {length && (

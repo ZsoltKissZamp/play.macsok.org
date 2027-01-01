@@ -13,7 +13,7 @@ import type {
 } from './types';
 import { fail, msg, type Msg } from './msg';
 import { modeById } from './modes';
-import { evaluateSets } from './result';
+import { evaluateSets, rulesAt } from './result';
 import type { Sport } from '../types';
 import { newId, type Rng, shuffle } from './util';
 
@@ -175,7 +175,7 @@ export function recordResult(t: Tournament, matchId: Id, sets: SetScore[]): Tour
   const m = t.matches.find((x) => x.id === matchId);
   if (!m) return fail('err_no_match');
   if (!canEditMatch(t, m)) fail('err_locked');
-  const check = evaluateSets(sets, t.settings);
+  const check = evaluateSets(sets, rulesAt(t, m));
   if (!check.ok) fail(check.error!.key, check.error!.params);
   let matches = t.matches.map((x) =>
     x.id === matchId ? { ...x, sets, winner: check.winner, status: 'done' as const } : x,

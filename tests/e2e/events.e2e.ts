@@ -519,6 +519,50 @@ test('two organizers with the same thing open: the second one is asked before th
   await call(admin, 'PATCH', `/events/${id}`, { status: 'cancelled' });
 });
 
+test('double elimination with other rules in the lower bracket: set in the wizard, and the match there is over after one set', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await tournamentEvent(admin, 'Két ág kupa', inHours(64));
+  await admin.goto(`/#/e/${id}/tournament/new`);
+  const next = admin.getByRole('button', { name: /Tovább/ });
+  for (const name of ['Játékos', 'Felhasználó', 'Pultos', 'Admin']) {
+    const chip = admin.locator('.people .chip', { hasText: name });
+    if (!/\bon\b/.test((await chip.getAttribute('class')) ?? '')) await chip.click();
+  }
+  await next.click();
+  const change = admin.getByRole('button', { name: 'Módosítom' });
+  if (await change.isVisible()) await change.click();
+  await admin.locator('.mode', { hasText: 'Dupla kiesés' }).first().click();
+  await next.click();
+  await admin.locator('select[name=goalsToWin]').selectOption('5');
+  await admin.locator('select[name=winningSets]').selectOption('2');
+  await admin.getByRole('checkbox', { name: 'Az alsó ágon más a szabály' }).check();
+  await admin.locator('select[name=lowerGoalsToWin]').selectOption('7');
+  await expect(admin.locator('select[name=lowerWinningSets]')).toHaveValue('1');
+  await admin.getByRole('button', { name: /Verseny indítása/ }).click();
+  await expect(admin.locator('main')).toContainText('5 gólig, 2 nyert szett; alsó ágon: 7 gólig');
+
+  // The first round above is played; the two who lost meet below.
+  const url = `/events/${id}/tournaments/${admin.url().match(/\/t\/([^/?]+)/)![1]}`;
+  const at = async () => (await call<TournamentRes>(admin, 'GET', url)).tournament.matches.filter((m) => m.status === 'pending' && m.tableId);
+  let below = (await at()).find((m) => m.bracket?.stage === 'losers');
+  for (let i = 0; i < 3 && !below; i++) {
+    await call(admin, 'POST', `${url}/result`, { matchId: (await at())[0].id, sets: [{ a: 5, b: 1 }, { a: 5, b: 1 }] });
+    below = (await at()).find((m) => m.bracket?.stage === 'losers');
+  }
+  const { tournament } = await call<TournamentRes>(admin, 'GET', url);
+  const [one, two] = below!.sides.map((x) => tournament.participants.find((p) => p.id === x.participantIds[0])!.name);
+  await admin.goto(`/#/e/${id}/t/${tournament.id}?tab=matches`);
+  await admin.locator('.match', { hasText: one }).filter({ hasText: two }).first().click();
+  const loser = admin.locator('.editor .score-btns').nth(1);
+  await expect(loser.getByRole('button')).toHaveCount(8); // 0 to 7
+  await loser.getByRole('button', { name: '3', exact: true }).click();
+  await expect(admin.locator('.editor .score-row')).toHaveCount(1);
+  await admin.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
+  await expect(admin.locator('.editor')).toHaveCount(0);
+  await expect.poll(async () => (await call<TournamentRes>(admin, 'GET', url)).tournament.matches.find((m) => m.id === below!.id)?.sets).toEqual([{ a: 7, b: 3 }]);
+  await call(admin, 'PATCH', `/events/${id}`, { status: 'cancelled' });
+});
+
 test('two players enter their result: corrected, confirmed, disputed and settled', async ({ as }) => {
   const admin = await as('admin');
   const id = await tournamentEvent(admin, 'Telefonos kupa', inHours(60));

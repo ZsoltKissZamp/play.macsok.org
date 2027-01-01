@@ -35,6 +35,7 @@ it('the rules of a match in a line', () => {
   expect(sum({ winBy: 2, winningSets: 3, allowDraw: true }).split(', ')).toHaveLength(4);
   expect(sum({ winBy: 2, winByIn: 'last', winningSets: 2 })).toContain(t('tn_sum_by_two_last'));
   expect(sum({ winBy: 2, winByIn: 'last' })).toContain(t('tn_sum_by_two'));
+  expect(sum({ goalsToWin: 5, winningSets: 2, lower: { goalsToWin: 7, winningSets: 1 } })).toBe('5 gólig, 2 nyert szett; alsó ágon: 7 gólig');
   expect(sum({ scoring: 'quick', winBy: 2, winningSets: 3 })).toBe(t('tn_sum_quick'));
 });
 

@@ -35,6 +35,8 @@ export interface MatchSettings {
   pointsDraw: number;
   /** A bye counts as a won match (points and win). */
   rateByes: boolean;
+  /** Double elimination: the lower bracket is played to this instead. Missing: the same everywhere. */
+  lower?: Pick<MatchSettings, 'goalsToWin' | 'winningSets'>;
 }
 
 export type ModeId =

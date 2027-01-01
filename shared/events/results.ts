@@ -1,6 +1,6 @@
 // The day: results entered by the players and the organizers, and who plays where.
 import type { NowView, PlayEventView } from '../api';
-import { evaluateSets } from '../engine/result';
+import { evaluateSets, rulesAt } from '../engine/result';
 import { canEditMatch, clearResult, recordResult, waitsForStart } from '../engine/tournament';
 import type { SetScore, Tournament } from '../engine/types';
 import { Fail, fail } from '../errors';
@@ -63,7 +63,7 @@ export function reportResult(
   if (!staff && side === null) fail('err_not_your_match', 403);
   if (t.status !== 'running' || !canEditMatch(t, m)) fail('err_locked');
   if (!staff && waitsForStart(t, m)) fail('err_match_not_started');
-  const check = evaluateSets(sets, t.settings);
+  const check = evaluateSets(sets, rulesAt(t, m));
   if (!check.ok) throw new Fail(check.error!.key, 400, check.error!.params);
   const others = (ev.matchReports ?? []).filter((r) => !(r.tournamentId === tid && r.matchId === matchId));
   const old = reportsOf(ev, tid, matchId);
@@ -119,7 +119,7 @@ export function setResultConfirm(ev: PlayEvent, mode: ResultConfirm, now: number
       const t = tournamentOf(ev, t0.id);
       const m = t.matches.find((x) => x.id === m0.id);
       const last = rs.at(-1)!;
-      if (!m || m.status === 'done' || !canEditMatch(t, m) || !evaluateSets(last.sets, t.settings).ok) continue;
+      if (!m || m.status === 'done' || !canEditMatch(t, m) || !evaluateSets(last.sets, rulesAt(t, m)).ok) continue;
       changeTournament(ev, t.id, (x) => recordResult(x, m.id, last.sets), now);
       applied++;
     }
