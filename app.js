@@ -26461,9 +26461,11 @@ function holdOf2(ev) {
   if (ev.booking || ev.status !== "published" || !ev.tableIds.length) return null;
   return { eventId: ev.id, name: ev.name, tableIds: ev.tableIds, from: ev.startsAt - ev.setupMin * MIN, until: ev.endsAt };
 }
-function applyHold(doc, ev) {
+function applyHold(doc, ev, now) {
   const h = holdOf2(ev);
+  const held = doc.tables.filter((t) => holdOf(doc, t.id, now));
   doc.eventHolds = [...(doc.eventHolds ?? []).filter((x) => x.eventId !== ev.id), ...h ? [h] : []];
+  for (const t of held) if (!holdOf(doc, t.id, now)) t.unlockedAt = now;
 }
 function checkHoldFree(doc, h) {
   for (const o of doc.eventHolds ?? [])
@@ -42906,7 +42908,9 @@ var EVENT_TEXTS = {
 };
 function parts(lang, i, timeZone) {
   const l = mailLang(lang);
-  const when = new Intl.DateTimeFormat(LOCALES[l], { timeZone, dateStyle: "full", timeStyle: "short" }).format(i.startsAt);
+  const format = (o) => new Intl.DateTimeFormat(LOCALES[l], { timeZone, ...o });
+  const zone = format({ timeZoneName: "short" }).formatToParts(i.startsAt).find((x) => x.type === "timeZoneName")?.value ?? timeZone;
+  const when = `${format({ dateStyle: "full", timeStyle: "short" }).format(i.startsAt)} ${zone}`;
   const fill = (s) => s.replaceAll("{event}", i.event).replaceAll("{when}", when).replaceAll("{where}", i.where).replaceAll("{by}", i.by ?? "").replaceAll("{name}", i.name);
   return { l, when, fill };
 }
@@ -44193,7 +44197,7 @@ function events(ctx) {
   }
   async function syncHold(ev) {
     const { doc, result: cut } = await update(ev.locationId, (doc2, logWith) => {
-      applyHold(doc2, ev);
+      applyHold(doc2, ev, now());
       const cut2 = cutForEvent(doc2, ev, now());
       for (const b of cut2)
         logWith({ kind: "shorten", tableId: b.tableId, userId: b.userId, by: "system", bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
@@ -44208,7 +44212,7 @@ function events(ctx) {
     const hold = holdOf2(ev);
     if (hold) checkHoldFree(doc, hold);
     if (hold && askCuts) checkNoCuts(doc, hold, now());
-    applyHold(doc, ev);
+    applyHold(doc, ev, now());
   });
   async function changeWithTables(old, change, askCuts) {
     const planned = structuredClone(old);
@@ -46379,6 +46383,7 @@ function adminTablesRoutes(app, ctx) {
       const t = tableOf(d, c.req.param("tid"));
       checkModel(info, own, info.sport ?? sportOf(t), t.model);
       if (b.name !== void 0) t.name = b.name.trim();
+      if (b.active === true && !t.active) t.unlockedAt = now();
       if (typeof b.active === "boolean") t.active = b.active;
       applyTableInfo(t, info);
     });
