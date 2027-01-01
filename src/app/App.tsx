@@ -9,6 +9,7 @@ import { LANGS, setLang, useT, type Lang } from '../i18n';
 import { Button, Loading } from '../ui/components';
 import { AskProvider } from '../ui/components/Ask';
 import { STALE_PLACE } from '../ui/components/Stale';
+import { LargePhotos } from '../ui/components/pictures';
 import { Toasts } from '../ui/components/Toast';
 import { NotFound } from '../ui/components/NotFound';
 import { pages, staffPages } from './lazyPages';
@@ -105,7 +106,9 @@ function SafeGate() {
   usePageStart();
   return (
     <Boundary key={pathname}>
-      <Gate />
+      <LargePhotos>
+        <Gate />
+      </LargePhotos>
     </Boundary>
   );
 }

@@ -1,5 +1,5 @@
 // Pictures: profile pictures, galleries, the large view, choosing one to send.
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { imgUrl, smallImgUrl } from '../lib/images';
 import { Dialog } from './Dialog';
@@ -29,28 +29,48 @@ export function Avatar({ id, name, size = 40 }: { id?: string; name: string; siz
   );
 }
 
+/** The photos made large, and which of them is shown. */
+interface Shown {
+  ids: string[];
+  at: number;
+  alt: string;
+}
+
+const ShowLarge = createContext<(photos: Shown) => void>(() => undefined);
+
+/**
+ * The large photo belongs to the page, not to its thumbnails: those may be drawn anew under it, when the
+ * bar's part of a location's page arrives.
+ */
+export function LargePhotos({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState<Shown | null>(null);
+  return (
+    <ShowLarge.Provider value={setShown}>
+      {children}
+      {shown && <Lightbox {...shown} onMove={(at) => setShown({ ...shown, at })} onClose={() => setShown(null)} />}
+    </ShowLarge.Provider>
+  );
+}
+
 /**
  * Thumbnails; a tap shows the picture large (arrows and swipes step through them). `noSmall`: for
  * pictures that are only stored in full (feedback, fault reports).
  */
 export function Gallery({ ids, alt, small = false, noSmall = false }: { ids: string[]; alt: string; small?: boolean; noSmall?: boolean }) {
-  const [open, setOpen] = useState<number | null>(null);
+  const showLarge = useContext(ShowLarge);
   if (!ids.length) return null;
   return (
-    <>
-      <div className={`gallery ${small ? 'gallery-small' : ''}`}>
-        {ids.map((id, i) => (
-          <button key={id} type="button" className="gallery-item" onClick={() => setOpen(i)}>
-            <img src={noSmall ? imgUrl(id) : smallImgUrl(id)} alt={alt} loading="lazy" />
-          </button>
-        ))}
-      </div>
-      {open !== null && <Lightbox ids={ids} at={open} alt={alt} onMove={setOpen} onClose={() => setOpen(null)} />}
-    </>
+    <div className={`gallery ${small ? 'gallery-small' : ''}`}>
+      {ids.map((id, i) => (
+        <button key={id} type="button" className="gallery-item" onClick={() => showLarge({ ids, at: i, alt })}>
+          <img src={noSmall ? imgUrl(id) : smallImgUrl(id)} alt={alt} loading="lazy" />
+        </button>
+      ))}
+    </div>
   );
 }
 
-function Lightbox(p: { ids: string[]; at: number; alt: string; onMove: (i: number) => void; onClose: () => void }) {
+function Lightbox(p: Shown & { onMove: (i: number) => void; onClose: () => void }) {
   const t = useT();
   const n = p.ids.length;
   const step = (d: number) => p.onMove((p.at + d + n) % n);

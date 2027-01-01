@@ -40,6 +40,40 @@ test('a location’s photo: the list loads its small version', async ({ as }) =>
   await widthOf(player, '.lightbox img').toBe(1600);
 });
 
+test('a large photo stays open while the bar’s part of the page arrives', async ({ as }) => {
+  const bar = await as('pult');
+  await bar.goto('/');
+  const data = (await picture(bar, 800, 600)).buffer.toString('base64');
+  for (const tableId of [undefined, 'dev-t1']) await call(bar, 'POST', `/locations/${LOCATION}/photos`, { data, small: data, tableId });
+
+  // Its code comes late, then what goes on at the tables.
+  const gate = () => {
+    let open = () => {};
+    return { opened: new Promise<void>((r) => (open = r)), open: () => open() };
+  };
+  const [code, tables] = [gate(), gate()];
+  await bar.route(/\/assets\/staff-[^/]+\.js$/, async (r) => (await code.opened, r.continue()));
+  await bar.route(`**/api/bar/${LOCATION}`, async (r) => (await tables.opened, r.continue()));
+  await bar.goto(`/#/l/${SLUG}`);
+  await bar.locator('.gallery-item').first().click();
+  await expect(bar.locator('.lightbox')).toBeVisible();
+  code.open();
+  await expect(bar.locator('.tab-panel')).not.toHaveCount(0);
+  await expect(bar.locator('.lightbox')).toBeVisible();
+  await bar.locator('.lightbox-close').click();
+  await expect(bar.locator('.lightbox')).toHaveCount(0);
+
+  // A table's photo, on the card that the bar's own one takes the place of.
+  await bar.locator('.tab-panel:visible .gallery-item').first().click();
+  await expect(bar.locator('.lightbox')).toBeVisible();
+  tables.open();
+  await expect(bar.locator('.bar-table').first()).toBeAttached();
+  await expect(bar.locator('.lightbox')).toBeVisible();
+  // It goes with the page.
+  await bar.evaluate(() => (location.hash = '#/rules'));
+  await expect(bar.locator('.lightbox')).toHaveCount(0);
+});
+
 test('a photo from before gets its small version when the bar opens the page', async ({ as }) => {
   const bar = await as('pult');
   await bar.goto('/');
