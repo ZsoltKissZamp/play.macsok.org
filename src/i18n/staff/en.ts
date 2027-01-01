@@ -134,6 +134,8 @@ export const en: Record<StaffKey, string> = {
   admin_public: 'Public location',
   admin_public_on: 'Everyone sees it in the list, and anyone can book its tables.',
   admin_public_off: 'Not public: only admins and the location’s bar staff see it. Its QR codes do not work for players until you make it public.',
+  loc_hidden_warn: 'This location is not public: its QR codes do not work for players now, so they cannot book.',
+  loc_hidden_ask: 'The location’s admin can make it public.',
   admin_bar_email: 'Bar email',
   admin_bar_users: 'Bar staff',
   admin_no_bar_users: 'This location has no bar staff. Add someone below by e-mail.',

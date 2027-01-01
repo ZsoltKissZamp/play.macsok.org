@@ -143,6 +143,8 @@ export const hu = {
   admin_public: 'Publikus helyszín',
   admin_public_on: 'Mindenki látja a listában, és bárki foglalhat az asztalainál.',
   admin_public_off: 'Nem publikus: csak az adminok és a helyszín pultosai látják. A játékosoknak a QR-kódok sem működnek, amíg nem teszed publikussá.',
+  loc_hidden_warn: 'Ez a helyszín nem publikus: a játékosoknak a QR-kódok most nem működnek, ezért nem tudnak foglalni.',
+  loc_hidden_ask: 'A helyszín adminja teheti publikussá.',
   admin_bar_email: 'Pultos e-mail',
   admin_bar_users: 'Pultosok',
   admin_no_bar_users: 'Ennek a helyszínnek nincs pultosa. Lent adhatsz hozzá e-mail-cím alapján.',

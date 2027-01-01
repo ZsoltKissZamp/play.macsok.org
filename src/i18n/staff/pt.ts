@@ -134,6 +134,8 @@ export const pt: Record<StaffKey, string> = {
   admin_public: 'Local público',
   admin_public_on: 'Todos o veem na lista e qualquer pessoa pode reservar as suas mesas.',
   admin_public_off: 'Não público: só os admins e o pessoal do balcão do local o veem. Os seus códigos QR não funcionam para os jogadores até o tornares público.',
+  loc_hidden_warn: 'Este local não é público: agora os códigos QR não funcionam para os jogadores, por isso não podem reservar.',
+  loc_hidden_ask: 'O admin do local pode torná-lo público.',
   admin_bar_email: 'E-mail do balcão',
   admin_bar_users: 'Pessoal do balcão',
   admin_no_bar_users: 'Este local não tem pessoal de bar. Adiciona alguém abaixo por e-mail.',

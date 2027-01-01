@@ -3,6 +3,7 @@
 // bar user has the reports and the photos; the local admin and the admins one tab, the management,
 // with those and the whole setup in it (Manage.tsx). Downloaded only by them.
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { TAB_FEATURES, tabShown, type Features } from '../../../../shared/location/features';
 import { useT } from '../../../i18n';
 import { type Tab, Tabs } from '../../components/Tabs';
@@ -20,6 +21,26 @@ export { DeletedLocation } from '../admin/locationTabs';
 
 /** The order of the tabs. */
 const ORDER = ['tables', 'intents', 'events', 'reports', 'photos', 'manage'];
+
+/**
+ * Players cannot open a hidden location's tables, whatever the bar does: said where it is opened and
+ * where the stickers are printed. `canEdit`: may change that, and gets the way there.
+ */
+function HiddenWarning({ canEdit }: { canEdit: boolean }) {
+  const t = useT();
+  return (
+    <p className="alert alert-warn no-print">
+      {t('loc_hidden_warn')}{' '}
+      {canEdit ? (
+        <Link className="link-line" to={{ search: '?tab=details' }}>
+          {t('admin_visibility')}
+        </Link>
+      ) : (
+        t('loc_hidden_ask')
+      )}
+    </p>
+  );
+}
 
 /**
  * `head`: the location's name; `below`: what is under it (photos, the bar's state). `tabs`: the
@@ -57,7 +78,15 @@ export function LocationStaffTabs({
   const all: Record<string, Tab> = {};
   for (const x of tabs) all[x.id] = x;
   Object.assign(all, bar.tabs, admin.tabs);
-  all.tables = tablesTab(canBar ? { top: bar.top, work: bar.work, count: bar.count } : undefined);
+  // Who may change it sees it in the setup's data first.
+  const hidden = (admin.data ?? bar.data)?.location.public === false && <HiddenWarning canEdit={canEdit} />;
+  const top = (
+    <>
+      {hidden}
+      {bar.top}
+    </>
+  );
+  all.tables = tablesTab(canBar ? { top, work: bar.work, count: bar.count } : undefined);
   // The organizers' list: a new event too, and for the local admin the deleted ones.
   all.events = {
     id: 'events',
@@ -77,6 +106,7 @@ export function LocationStaffTabs({
       label: t('manage_tables'),
       content: (
         <>
+          {hidden}
           <Button type="button" className="self-start" onClick={() => bar.print(bar.data?.location.tables.filter((x) => x.active) ?? [])}>
             <Icon name="print" /> {t('print')}: {t('tab_qr')}
           </Button>

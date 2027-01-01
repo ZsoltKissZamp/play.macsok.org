@@ -134,6 +134,8 @@ export const cs: Record<StaffKey, string> = {
   admin_public: 'Veřejný podnik',
   admin_public_on: 'Všichni ho vidí v seznamu a kdokoli může rezervovat jeho stoly.',
   admin_public_off: 'Neveřejný: vidí ho jen admini a obsluha baru podniku. Jeho QR kódy hráčům nefungují, dokud ho nezveřejníš.',
+  loc_hidden_warn: 'Tento podnik není veřejný: QR kódy teď hráčům nefungují, takže nemohou rezervovat.',
+  loc_hidden_ask: 'Zveřejnit ho může admin podniku.',
   admin_bar_email: 'E-mail baru',
   admin_bar_users: 'Obsluha baru',
   admin_no_bar_users: 'Toto místo nemá obsluhu baru. Přidej někoho níže podle e-mailu.',
