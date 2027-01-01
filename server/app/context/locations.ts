@@ -32,7 +32,9 @@ export function locations(ctx: ReturnType<typeof base>) {
     const locId = await storage.locationOfQr(qr);
     const doc = locId ? await storage.getLocation(locId) : null;
     const table = doc?.tables.find((t) => t.qrToken === qr);
-    if (!doc || doc.deletedAt || !table || !L.tableShown(doc, table, viewer?.id, now()) || !canSee(viewer, doc)) return fail('err_not_found', 404);
+    if (!doc || doc.deletedAt || !table) return fail('err_not_found', 404);
+    const open = table.active && canSee(viewer, doc);
+    if (!open && !L.takesPartAt(doc, table.id, viewer?.id, now())) fail('err_not_found', 404);
     return { doc, tableId: table.id };
   }
 

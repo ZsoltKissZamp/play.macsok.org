@@ -6,7 +6,7 @@
 //
 // A booking starts as a request (pending): the player shows a QR code at the bar, and the
 // clock starts only when the bar approves it, handing over the ball at the same time.
-export { MIN, statusOf, bookingEnd, isRunning, isPending, lockOf, holdOf, nextHold, tableOf, runningBooking, pendingBooking, holdingBooking, queueOf, type Offer, offerState, tableShown, tableState } from './state';
+export { MIN, statusOf, bookingEnd, isRunning, isPending, lockOf, holdOf, nextHold, tableOf, runningBooking, pendingBooking, holdingBooking, queueOf, type Offer, offerState, takesPartAt, tableState } from './state';
 export { photosShown, tableView, locationView, locationSummary, activityOf, sessionsOf } from './views';
 export { bannedHere, checkPlayer, type BookRequest, book, extend, cancelOwn, endOwn, joinQueue, leaveQueue, addIntent, removeIntent } from './player';
 export { bookingOf, approve, takeBackApproval, reject, setBall, staffEnd, lockTable, unlockTable, setBarOpen, hoursOf, dueByHours, closesAt } from './bar';

@@ -45,12 +45,19 @@ export function tableOf(doc: LocationDoc, tableId: Id): Table {
 }
 
 /**
- * Whether a table's page opens for this user. One switched off opens only for whoever asked for it or
- * plays on it, until the ball is back too: they have to be able to finish.
+ * Whether the user is in the middle of something at the table: asked for it, plays on it (in the booker's
+ * game too), still has its ball, or waits for it. They have to be able to finish, also when nobody new
+ * gets in: the table was switched off, or its location hidden.
  */
-export function tableShown(doc: LocationDoc, table: Table, userId: Id | undefined, now: number): boolean {
-  if (table.active) return true;
-  return doc.bookings.some((b) => b.tableId === table.id && b.userId === userId && (isRunning(b, now) || isPending(b, now) || b.ball === 'out'));
+export function takesPartAt(doc: LocationDoc, tableId: Id, userId: Id | undefined, now: number): boolean {
+  if (!userId) return false;
+  if (queueOf(doc, tableId, now).some((e) => e.userId === userId)) return true;
+  return doc.bookings.some((b) => {
+    if (b.tableId !== tableId) return false;
+    const held = isRunning(b, now) || isPending(b, now);
+    if (b.userId === userId) return held || b.ball === 'out';
+    return held && !!b.game?.players.some((p) => p.userId === userId);
+  });
 }
 
 export function runningBooking(doc: LocationDoc, tableId: Id, now: number): Booking | undefined {
