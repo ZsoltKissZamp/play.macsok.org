@@ -9,6 +9,10 @@ export interface ModeDef {
   formations: Formation[];
   /** Minimum number of participants (teams in team modes, players in rotating modes). */
   minParticipants: number;
+  /** The same for teams, where a mode has both (then the above is for players). */
+  minTeams?: number;
+  /** Only at a foosball table. */
+  foosballOnly?: true;
   /** Matches are generated one round at a time ("Következő kör"). */
   roundByRound: boolean;
   /** The mode has a natural end (otherwise the organiser closes it). */
@@ -26,6 +30,10 @@ export interface ModeDef {
   afterResult?(t: Tournament): Match[];
   isFinished(t: Tournament): boolean;
 }
+
+/** The fewest units it can start with in this formation. */
+export const fewestIn = (mode: ModeDef, formation: Formation): number =>
+  formation === 'fixed_pairs' || formation === 'draw_pairs' ? (mode.minTeams ?? mode.minParticipants) : mode.minParticipants;
 
 export const ids = (t: Tournament): Id[] => [...t.participants].sort((a, b) => a.seed - b.seed).map((p) => p.id);
 export const allDone = (t: Tournament) => t.matches.every((m) => m.status === 'done');

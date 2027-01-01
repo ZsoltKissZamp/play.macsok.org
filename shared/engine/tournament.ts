@@ -12,7 +12,7 @@ import type {
   Tournament,
 } from './types';
 import { fail, msg, type Msg } from './msg';
-import { modeById } from './modes';
+import { fewestIn, modeById } from './modes';
 import { evaluateSets, rulesAt } from './result';
 import type { Sport } from '../types';
 import { newId, type Rng, shuffle } from './util';
@@ -51,6 +51,7 @@ export function drawPairs(players: Player[], rng: Rng): Array<[Player, Player]> 
 export function validateInput(input: NewTournamentInput): Msg | null {
   const mode = modeById(input.mode);
   if (!mode.formations.includes(input.formation)) return msg('err_formation');
+  if (mode.foosballOnly && (input.sport ?? 'foosball') !== 'foosball') return msg('err_foosball_only');
   const n = input.players.length;
   if ((input.formation === 'draw_pairs' || input.formation === 'fixed_pairs') && n % 2) {
     return msg('err_even_pairs');
@@ -62,8 +63,9 @@ export function validateInput(input: NewTournamentInput): Msg | null {
     if (paired.length !== n || new Set(paired).size !== n || !paired.every((id) => all.has(id))) return msg('err_all_paired');
   }
   const units = input.formation === 'draw_pairs' || input.formation === 'fixed_pairs' ? n / 2 : n;
-  if (units < mode.minParticipants) {
-    return msg(input.formation === 'rotating' || input.formation === 'single' ? 'err_min_players' : 'err_min_pairs', { n: mode.minParticipants });
+  const fewest = fewestIn(mode, input.formation);
+  if (units < fewest) {
+    return msg(input.formation === 'rotating' || input.formation === 'single' ? 'err_min_players' : 'err_min_pairs', { n: fewest });
   }
   const sizeProblem = mode.sizeProblem?.(units);
   if (sizeProblem) return sizeProblem;

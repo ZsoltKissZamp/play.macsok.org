@@ -124,6 +124,7 @@ export const ERR_KEYS = [
   'err_no_result',
   'err_no_table',
   'err_whist_size',
+  'err_foosball_only',
 ] as const;
 
 export type ErrKey = (typeof ERR_KEYS)[number];

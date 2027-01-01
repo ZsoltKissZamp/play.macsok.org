@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import type { TournamentRes } from '../../../../shared/api';
 import { tableNameOf } from '../../../../shared/events/tableChoice';
+import type { TablePosition } from '../../../../shared/engine/positions';
 import { waitsForStart } from '../../../../shared/engine/tournament';
 import type { Match, SetScore, TossRule, Tournament } from '../../../../shared/engine/types';
 import { useT } from '../../../i18n';
@@ -33,6 +34,7 @@ export function MyMatchCard({
   t: tn,
   m,
   side,
+  position,
   reports,
   toss,
   rule,
@@ -47,6 +49,8 @@ export function MyMatchCard({
   t: Tournament;
   m: Match;
   side: 0 | 1;
+  /** Where the viewer plays, if the tournament says so. */
+  position?: TablePosition;
   reports: Reports;
   toss?: Toss;
   /** The tournament's toss: by button the players toss, by the server it comes with the table. */
@@ -76,6 +80,7 @@ export function MyMatchCard({
           <b>{m.tableId ? t('tn_my_match_table', { table: tableNameOf(m, tableName)! }) : t('tn_my_match_wait')}</b>
         </p>
       )}
+      {m.status === 'pending' && position && <p>{t(`tn_position_${position}`)}</p>}
       {m.status === 'pending' && m.otherTableId && <p className="muted small">{t('tn_alternate', { table: tableName(m.tableId) })}</p>}
       {m.startedAt && (
         <p className="match-clock">

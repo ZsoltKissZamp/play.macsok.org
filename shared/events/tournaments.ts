@@ -53,7 +53,7 @@ function parseSettings(raw: unknown, sport: Sport, mode: ModeId): MatchSettings 
   return lower ? { ...main, lower } : main;
 }
 
-function parseOptions(raw: unknown): ModeOptions {
+function parseOptions(raw: unknown, mode: ModeId): ModeOptions {
   const b = (raw ?? {}) as Partial<Record<keyof ModeOptions, unknown>>;
   const d = DEFAULT_OPTIONS;
   return {
@@ -62,6 +62,7 @@ function parseOptions(raw: unknown): ModeOptions {
     doubleRound: b.doubleRound === true,
     thirdPlace: b.thirdPlace !== false,
     lives: between(b.lives, 1, 10, d.lives),
+    ...(mode === 'fixed_positions' ? { positionTimes: between(b.positionTimes, 1, 4, 1) } : {}),
   };
 }
 
@@ -100,7 +101,7 @@ export function parseTournamentInput(raw: unknown, ev: PlayEvent, loc: LocationD
     pairs: pairs as Array<[Id, Id]> | undefined,
     tableIds: [...new Set(b.tableIds as string[])],
     settings: parseSettings(b.settings, sport, b.mode as ModeId),
-    options: parseOptions(b.options),
+    options: parseOptions(b.options, b.mode as ModeId),
   };
 }
 
@@ -110,6 +111,8 @@ export const openForPlay = (ev: PlayEvent) => ev.status === 'published' || ev.st
 export function addTournament(ev: PlayEvent, input: NewTournamentInput, now: number, rng: Rng = Math.random, rules: Pick<Tournament, 'toss' | 'startsByButton'> = {}, loc?: LocationDoc): Tournament {
   openForPlay(ev);
   const made = { ...createTournament(input, rng, now), ...rules };
+  // Who plays on which side is given: a toss can only be for the kick-off.
+  if (made.toss && made.mode === 'fixed_positions') made.toss = { ...made.toss, decides: 'kickoff' };
   const t = loc ? withTableModels(made, loc) : made;
   ev.tournaments = [...(ev.tournaments ?? []), t];
   ev.updatedAt = now;

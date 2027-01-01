@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { modeById } from '../../shared/engine/modes';
 import type { Choices, Draft } from '../../src/ui/pages/tournament/draft';
-import { drawnPairs, firstChoices, fitOf, matchesPerRound, moved, planOf } from '../../src/ui/pages/tournament/wizard';
+import { drawnPairs, firstChoices, fitOf, matchesPerRound, modesFor, moved, planOf } from '../../src/ui/pages/tournament/wizard';
 
 type Event = Parameters<typeof firstChoices>[0];
 type Person = NonNullable<Event['participants']>[number];
@@ -84,6 +84,15 @@ it('which systems so many can play', () => {
   // Whist has no draw for every number.
   expect([4, 5, 6, 7, 8].map((n) => fitOf(modeById('whist'), n, 'rotating').badSize)).toEqual([4, 5, 6, 7, 8].map((n) => !!modeById('whist').sizeProblem!(n)));
   expect([matchesPerRound(9, 'single'), matchesPerRound(9, 'fixed_pairs'), matchesPerRound(9, 'rotating')]).toEqual([4, 2, 2]);
+});
+
+it('fixed positions: four players or two pairs, and only at a foosball table', () => {
+  const fixed = modeById('fixed_positions');
+  expect(fitOf(fixed, 3, 'rotating')).toMatchObject({ fewest: 4, tooFew: true });
+  expect(fitOf(fixed, 4, 'fixed_pairs')).toMatchObject({ units: 2, fewest: 2, tooFew: false });
+  expect(modesFor('foosball')).toContain(fixed);
+  expect(modesFor('darts')).not.toContain(fixed);
+  expect(planOf({ ...open(event()), mode: 'fixed_positions' }, event(), 'x').problem?.key).toBe('err_foosball_only');
 });
 
 it('one is moved up or down, but not over the ends', () => {

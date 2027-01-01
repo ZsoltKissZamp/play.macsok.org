@@ -132,6 +132,7 @@ export function TournamentPage() {
         <div className="alert alert-ok">{t('tn_round_done', { n: tn.round })}</div>
       )}
 
+      {tn.mode === 'fixed_positions' && <p className="muted small">{t('tn_positions_hint')}</p>}
       <Views key={tn.id} live={live} data={res.data} userId={userId} />
       {running && queue?.several && (
         <Link className="link-line self-start" to={`/e/${event.id}?tab=play`}>

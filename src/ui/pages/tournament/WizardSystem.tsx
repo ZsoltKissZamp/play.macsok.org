@@ -1,5 +1,5 @@
 // The wizard's step about how they play: the system, the teams, and what that system can be told.
-import { MODES } from '../../../../shared/engine/modes';
+import type { ModeDef } from '../../../../shared/engine/modes';
 import type { ModeOptions } from '../../../../shared/engine/types';
 import { useT } from '../../../i18n';
 import { Button, Card, Chip } from '../../components';
@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon';
 import { formationLabel, modeDesc, modeLabel } from '../../tournament/labels';
 import type { Choices } from './draft';
 import { NumberSelect } from './NumberSelect';
-import { type Change, drawnPairs, fitOf, type Plan, unitsFor } from './wizard';
+import { type Change, drawnPairs, fitOf, modesFor, type Plan, unitsFor } from './wizard';
 
 interface StepProps {
   plan: Plan;
@@ -25,7 +25,7 @@ export function WizardSystem({ plan, choices, change, ...picking }: StepProps & 
   return (
     <>
       <div className="mode-grid">
-        {MODES.map((m) => (
+        {modesFor(choices.sport).map((m) => (
           <ModeCard key={m.id} mode={m} players={plan.players.length} choices={choices} onChoose={() => change({ mode: m.id })} />
         ))}
       </div>
@@ -53,9 +53,9 @@ export function WizardSystem({ plan, choices, change, ...picking }: StepProps & 
   );
 }
 
-function ModeCard({ mode, players, choices, onChoose }: { mode: (typeof MODES)[number]; players: number; choices: Choices; onChoose: () => void }) {
+function ModeCard({ mode, players, choices, onChoose }: { mode: ModeDef; players: number; choices: Choices; onChoose: () => void }) {
   const t = useT();
-  const { formation, units, tooFew, badSize } = fitOf(mode, players, choices.formation);
+  const { formation, units, fewest, tooFew, badSize } = fitOf(mode, players, choices.formation);
   const on = choices.mode === mode.id;
   return (
     <button className={`mode ${on ? 'on' : ''}`} aria-pressed={on} disabled={tooFew || badSize} onClick={onChoose}>
@@ -63,7 +63,7 @@ function ModeCard({ mode, players, choices, onChoose }: { mode: (typeof MODES)[n
       <p className="mode-desc">{modeDesc(t, mode.id)}</p>
       <p>
         {tooFew || badSize ? (
-          <span className="badge badge-warn">{badSize ? t('tn_size_bad', { n: units }) : t('tn_min_needed', { n: mode.minParticipants })}</span>
+          <span className="badge badge-warn">{badSize ? t('tn_size_bad', { n: units }) : t('tn_min_needed', { n: fewest })}</span>
         ) : (
           <span className="badge badge-ok">{t(formation === 'single' || formation === 'rotating' ? 'tn_n_players' : 'tn_n_pairs', { n: units })}</span>
         )}{' '}
@@ -140,6 +140,12 @@ function ModeSettings({ plan, choices: { mode, options }, change }: StepProps) {
           <input name="thirdPlace" type="checkbox" checked={options.thirdPlace} onChange={(e) => set({ thirdPlace: e.target.checked })} />
           {t('tn_third_place')}
         </label>
+      )}
+      {mode === 'fixed_positions' && (
+        <div className="row between">
+          <span>{t('tn_position_times')}</span>
+          <NumberSelect name="positionTimes" value={options.positionTimes ?? 1} max={4} onChange={(positionTimes) => set({ positionTimes })} />
+        </div>
       )}
       {mode === 'last_one_standing' && (
         <div className="row between">

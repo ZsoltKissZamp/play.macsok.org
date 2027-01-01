@@ -1,5 +1,6 @@
 // A tournament's rules and names in words.
-import type { MatchSettings, Side, Tournament } from '../../../shared/engine/types';
+import { sideLabel } from '../../../shared/engine/positions';
+import type { MatchSettings, Tournament } from '../../../shared/engine/types';
 import { tournamentSport, unitOf } from '../../../shared/engine/sports';
 import type { Sport } from '../../../shared/types';
 import type { T } from '../../i18n';
@@ -19,5 +20,4 @@ export function settingsSummary(t: T, s: MatchSettings, sport: Sport): string {
 export const tournamentSummary = (t: T, x: Tournament) =>
   `${modeLabel(t, x.mode)} · ${formationLabel(t, x.formation)} · ${settingsSummary(t, x.settings, tournamentSport(x))}`;
 
-export const sideName = (t: Tournament, side: Side): string =>
-  side.participantIds.map((id) => t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ');
+export const sideName = sideLabel;

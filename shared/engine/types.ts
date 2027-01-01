@@ -47,7 +47,8 @@ export type ModeId =
   | 'double_elimination'
   | 'monster_dyp'
   | 'last_one_standing'
-  | 'whist';
+  | 'whist'
+  | 'fixed_positions';
 
 /**
  * How players become the units that play each other.
@@ -72,6 +73,8 @@ export interface Participant {
 /** One side of a match. Team modes: one participant. Rotating modes: two players. */
 export interface Side {
   participantIds: Id[];
+  /** Which of its two people plays in front, where the tournament says so (positions.ts). */
+  front?: 0 | 1;
 }
 
 export interface SetScore {
@@ -119,6 +122,8 @@ export interface ModeOptions {
   thirdPlace: boolean;
   /** last_one_standing: lives per player. */
   lives: number;
+  /** fixed_positions: how many times everybody plays in each position. Missing: once. */
+  positionTimes?: number;
 }
 
 /** The coin toss before matches (shared/events/toss.ts). */

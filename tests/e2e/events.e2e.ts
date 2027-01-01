@@ -644,6 +644,45 @@ test('double elimination with other rules in the lower bracket: set in the wizar
   await call(admin, 'PATCH', `/events/${id}`, { status: 'cancelled' });
 });
 
+test('fixed positions: chosen in the wizard, and the player is told where to play', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await tournamentEvent(admin, 'Négy hely', inHours(68));
+  await admin.goto(`/#/e/${id}/tournament/new`);
+  const next = admin.getByRole('button', { name: /Tovább/ });
+  for (const name of ['Játékos', 'Felhasználó', 'Pultos', 'Admin']) {
+    const chip = admin.locator('.people .chip', { hasText: name });
+    if (!/\bon\b/.test((await chip.getAttribute('class')) ?? '')) await chip.click();
+  }
+  await next.click();
+  const change = admin.getByRole('button', { name: 'Módosítom' });
+  if (await change.isVisible()) await change.click();
+  await admin.locator('.mode', { hasText: 'Fix pozíciók' }).click();
+  await admin.locator('select[name=positionTimes]').selectOption('2');
+  await next.click();
+  // Who plays on which side is given: there is nothing to choose about the toss.
+  await admin.locator('details', { hasText: 'Pénzfeldobás' }).locator('summary').click();
+  await admin.locator('select[name=tossMode]').selectOption('button');
+  await expect(admin.locator('select[name=tossDecides]')).toHaveCount(0);
+  await admin.getByRole('button', { name: /Verseny indítása/ }).click();
+  await expect(admin).toHaveURL(/\/t\/[^/]+$/);
+  await expect(admin.locator('main')).toContainText('8 meccs hátra');
+  await expect(admin.locator('main')).toContainText('az elsőnek írt játékos van elöl');
+
+  const tid = admin.url().match(/\/t\/([^/?]+)/)![1];
+  const res = await call<TournamentRes>(admin, 'GET', `/events/${id}/tournaments/${tid}`);
+  expect(res.toss.decides).toBe('kickoff');
+  const { tournament } = res;
+  const now = tournament.matches.find((m) => m.tableId)!;
+  const seat = now.sides.flatMap((x) => x.participantIds).findIndex((x) => tournament.participants.find((p) => p.id === x)!.playerIds.includes('dev-player'));
+  const player = await as('jatekos');
+  const told = ['A bal oldalon, elöl játszol.', 'A bal oldalon, hátul játszol.', 'A jobb oldalon, elöl játszol.', 'A jobb oldalon, hátul játszol.'][seat];
+  for (const path of [`/#/e/${id}/t/${tid}`, `/#/e/${id}`]) {
+    await player.goto(path);
+    await expect(player.locator('.card-accent', { hasText: 'A meccsed' })).toContainText(told);
+  }
+  await call(admin, 'PATCH', `/events/${id}`, { status: 'cancelled' });
+});
+
 test('two players enter their result: corrected, confirmed, disputed and settled', async ({ as }) => {
   const admin = await as('admin');
   const id = await tournamentEvent(admin, 'Telefonos kupa', inHours(60));

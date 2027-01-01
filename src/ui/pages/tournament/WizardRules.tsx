@@ -45,7 +45,7 @@ export function WizardRules({ ev, plan, choices, tablesAll, length, change }: {
           <h2>{t('tn_wiz_rules')}</h2>
           <SettingsForm sport={sport} value={settings} onChange={(x) => change({ settings: x })} usesPoints={def.usesPoints} allowsDraw={def.allowsDraw} lowerBracket={hasLowerBracket(mode)} />
         </Card>
-        <Toss toss={toss} onChange={(x) => change({ toss: x })} />
+        <Toss toss={toss} sidesGiven={mode === 'fixed_positions'} onChange={(x) => change({ toss: x })} />
       </div>
 
       {length && <LengthCard length={length} tables={tableIds.length} change={change} />}
@@ -63,7 +63,8 @@ export function WizardRules({ ev, plan, choices, tablesAll, length, change }: {
   );
 }
 
-function Toss({ toss, onChange }: { toss: TossRule; onChange: (x: TossRule) => void }) {
+/** `sidesGiven`: the system says who plays on which side, so the toss is for the kick-off. */
+function Toss({ toss, sidesGiven, onChange }: { toss: TossRule; sidesGiven: boolean; onChange: (x: TossRule) => void }) {
   const t = useT();
   return (
     <details className="card">
@@ -81,7 +82,7 @@ function Toss({ toss, onChange }: { toss: TossRule; onChange: (x: TossRule) => v
             ))}
           </select>
         </label>
-        {toss.mode !== 'off' && (
+        {toss.mode !== 'off' && !sidesGiven && (
           <label>
             {t('tn_toss_decides')}
             <select name="tossDecides" value={toss.decides} onChange={(e) => onChange({ ...toss, decides: e.target.value as TossRule['decides'] })}>
