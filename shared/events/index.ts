@@ -9,7 +9,7 @@ export { promote, registrationOpen, register, leave, removeParticipant, invite, 
 export { parseTournamentInput, addTournament, tournamentOf, changeTournament, removeTournament, podiumOf, tournamentSummary, withoutUserIds } from './tournaments';
 export { sideOf, reportsOf, disputedMatches, type ReportOutcome, resultConfirmOf, reportResult, setResultConfirm, clearMatch, checkResultSeen, checkNoDisputes, myMatch, OVERRUN_MS, tournamentsNow } from './results';
 export { countsInStats, rankingListOf, statsOptional } from './statistics';
-export { modelsAt, modelsToChoose, setTableModel, tableNameOf, withTableModels } from './tableChoice';
+export { hasTableModel, modelsAt, modelsToChoose, renameTableModel, setTableModel, tableNameOf, withTableModels } from './tableChoice';
 export { startMatch } from './start';
 export { tossRuleOf, parseTossRule, tossesOf, tossOf, tossCoin, autoToss } from './toss';
 export { eventSummary, eventView } from './views';

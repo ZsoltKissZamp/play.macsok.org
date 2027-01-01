@@ -305,6 +305,21 @@ test('the locations can be filtered by sport, and "Back" keeps it', async ({ as 
   await expect(tiles).toHaveCount(2);
 });
 
+test('who says they are coming is on the list, even if the network drops right after', async ({ as }) => {
+  const page = await as('user');
+  await page.goto(`/#/l/${SLUG}?tab=intents`);
+  await page.locator('select[name=day]').selectOption('1');
+  await page.locator('input[name=time]').fill('18:00');
+  // What only refreshes the header fails: nothing is wrong on the page (an error there fails the test).
+  await page.route(/\/api\/me$/, (r) => r.abort());
+  const dropped = page.waitForEvent('requestfailed', (r) => r.url().endsWith('/api/me'));
+  await page.getByRole('button', { name: 'Jelzem' }).click();
+  await dropped;
+  await expect(page.locator('main')).toContainText('(te)');
+  await page.getByRole('button', { name: 'Visszavonom' }).click();
+  await expect(page.locator('main')).not.toContainText('(te)');
+});
+
 test('an empty list says what will be there, and leads on: by who looks at it', async ({ as }) => {
   const empty = (page: Page) => page.route(/\/api\/events(\?.*)?$/, (r) => r.fulfill({ json: [] }));
   const guest = await as('guest');

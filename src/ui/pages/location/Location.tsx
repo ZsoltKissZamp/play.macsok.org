@@ -11,7 +11,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { LocationView } from '../../../../shared/api';
 import { tabShown } from '../../../../shared/location/features';
 import { INTENT_MINUTES, type IntentMinutes } from '../../../../shared/types';
-import { api, serverNow } from '../../../api';
+import { api, refreshMe, serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { Button, BackLink, Card, ErrorBox, Gallery, HiddenBadge, Loading, TableDetails, UnofficialTag, StateBadge } from '../../components';
 import { PageError } from '../../components/NotFound';
@@ -170,8 +170,10 @@ export function LocationPage() {
               busy={act.busy}
               onSend={(at, minutes) =>
                 act.run(() => api<Res>('POST', `/locations/${id}/intents`, { at, minutes })).then((r) => {
-                  if (r) res.set(r);
-                  void api('GET', '/me');
+                  if (!r) return;
+                  res.set(r);
+                  // For the strip under the header. If it does not come now, the next poll brings it.
+                  void refreshMe().catch(() => undefined);
                 })
               }
             />

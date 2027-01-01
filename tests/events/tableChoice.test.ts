@@ -52,6 +52,26 @@ const key = (fn: () => unknown) => {
 };
 
 describe('choosing a table type', () => {
+  it('follows when its make is renamed, in a running tournament too', () => {
+    const ev = event({ a: 'Bonzini', b: 'Bonzini', c: 'Garlando', d: null });
+    const tid = add(ev);
+    const renamed = { ...loc, tables: loc.tables.map((x) => (x.model === 'Bonzini' ? { ...x, model: 'Bonzini B90' } : x)) } as LocationDoc;
+    expect([E.hasTableModel(ev, 'Bonzini'), E.hasTableModel(ev, 'Tornado')]).toEqual([true, false]);
+    const places = now(ev);
+    change(ev, () => E.renameTableModel(ev, renamed, { sport: 'foosball', from: 'Bonzini', to: 'Bonzini B90' }));
+    expect(ev.participants.map((p) => p.tableModel)).toEqual(['Bonzini B90', 'Bonzini B90', 'Garlando', undefined]);
+    expect(E.tournamentOf(ev, tid).tableModels).toEqual({ g1: 'Garlando', b1: 'Bonzini B90' });
+    expect(now(ev)).toEqual(places);
+  });
+
+  it('is left alone while another sport’s table here is still called the same', () => {
+    const two = { ...loc, tables: [table('g1', 'Garlando'), table('b1', 'Tornado B'), table('h1', 'Tornado', 'air_hockey'), table('h2', 'Buffalo', 'air_hockey')] } as unknown as LocationDoc;
+    const ev = event({ a: null }, ['g1', 'b1', 'h1', 'h2']);
+    E.setTableModel(ev, two, 'a', 'Tornado');
+    E.renameTableModel(ev, two, { sport: 'foosball', from: 'Tornado', to: 'Tornado B' });
+    expect(ev.participants[0].tableModel).toBe('Tornado');
+  });
+
   it('of the makes at the event, where a sport has more than one', () => {
     expect(E.modelsToChoose(loc.tables)).toEqual(['Bonzini', 'Garlando']);
     expect(E.modelsToChoose(loc.tables.filter((x) => x.id !== 'b1'))).toEqual([]);
