@@ -38,7 +38,7 @@ paths:
 - Hibát `fail('err_…', státusz)` ad. A nem látható dolog 404, nem 403, hogy a léte se derüljön ki. 500 soha nem lehet hibás bemenet következménye.
 - Változtató kérésnek JSON törzse van (`{}` is jó): ez véd a más oldalról küldött űrlapoktól. Kivételt ne vegyél fel.
 - A `middleware.ts` sorrendje számít (méretkorlát, fejlécek, ETag, tömörítés, esedékes teendők).
-- Külső szolgáltatás hibája (levél, push, Google) nem buktathatja el a műveletet: `mailQuietly`, illetve naplózás `play: ` kezdetű üzenettel.
+- Külső szolgáltatás hibája (levél, push, Google) nem buktathatja el a műveletet: levélnél `mailLater`, illetve `mailNow`, ha a válasz megvárja az első próbát; a többinél naplózás `play: ` kezdetű üzenettel.
 - Levelet a válasz után küldj (`mailLater`, `mailAdmins`), hogy a lassú levelezés ne tartsa fel a kérést. Csak a megerősítő levelet várjuk meg.
 - Amire a válasz nem vár (értesítés, levél), azt `inBackground(…)` kapja, ne `void`: leálláskor a szerver csak ezeket várja meg.
 - Időt a `now()` ad, ne `Date.now()`: a tesztek saját órát használnak.

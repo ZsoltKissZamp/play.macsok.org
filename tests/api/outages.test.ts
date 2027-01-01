@@ -44,6 +44,82 @@ describe('the mail server is away', () => {
   });
 });
 
+describe('the mail server is away for a while', () => {
+  const MIN = 60_000;
+  const away = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ESOCKET' });
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  /** A mail server that fails until the test says otherwise; `tries`: to whom, in order. */
+  async function start(error: () => Error = away) {
+    const server = { down: true, tries: [] as string[], sent: [] as string[] };
+    const w = await world('manager', {
+      mailer: async (m) => {
+        server.tries.push(m.to);
+        if (server.down) throw error();
+        server.sent.push(m.to);
+      },
+    });
+    const problems = async () => (await w.storage.events({ kinds: ['problem'] })).map((e) => e.data?.at);
+    return { w, server, problems };
+  }
+
+  for (const name of ['POST /api/auth/register', 'POST /api/auth/forgot', 'POST /api/events/:id/delete'])
+    it(`${name}: the mail goes a minute later, once, and is no problem to tell about`, async () => {
+      const { w, server, problems } = await start();
+      const { method, path, body } = await requestOf(name, w);
+      expect((await w.as('manager', method, path, body)).status).toBe(200);
+      await vi.waitFor(() => expect(said()).toContain('tried again in 1 min'));
+      const people = [...server.tries];
+      server.down = false;
+      await vi.advanceTimersByTimeAsync(MIN - 10_000); // not to the last moment: waitFor moves this clock a little too
+      expect(server.sent).toEqual([]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(server.sent.sort()).toEqual(people.sort());
+      await vi.advanceTimersByTimeAsync(60 * MIN);
+      expect(server.tries).toHaveLength(2 * people.length);
+      expect(await problems()).toEqual([]);
+    });
+
+  it('it stays away: tried after 1, 5 and 20 minutes more, then given up and kept as a problem', async () => {
+    const { w, server, problems } = await start();
+    const { email } = (await w.storage.getUser('mate'))!;
+    await w.as('guest', 'POST', '/api/auth/forgot', { email });
+    await vi.waitFor(() => expect(server.tries).toHaveLength(1));
+    for (const [minutes, tries] of [[1, 2], [5, 3], [19, 3]]) {
+      await vi.advanceTimersByTimeAsync(minutes * MIN);
+      expect(server.tries).toHaveLength(tries);
+      expect(await problems()).toEqual([]);
+    }
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(server.tries).toHaveLength(4);
+    expect(await problems()).toEqual(['mail failed']);
+    await vi.advanceTimersByTimeAsync(600 * MIN);
+    expect(server.tries).toHaveLength(4);
+  });
+
+  it('a mail refused for good is not tried again', async () => {
+    const { w, server, problems } = await start(() => Object.assign(new Error('no such mailbox'), { code: 'EENVELOPE', responseCode: 550 }));
+    const { email } = (await w.storage.getUser('mate'))!;
+    await w.as('guest', 'POST', '/api/auth/forgot', { email });
+    await vi.waitFor(async () => expect(await problems()).toEqual(['mail failed']));
+    await vi.advanceTimersByTimeAsync(600 * MIN);
+    expect(server.tries).toEqual([email]);
+  });
+
+  it('the daily mail about the problems waits for the next round instead', async () => {
+    const { w, server } = await start();
+    await w.storage.log({ kind: 'problem', at: T - MIN, by: 'system', data: { where: 'server', at: 'x', text: 'y' } });
+    const triesToAdmin = () => server.tries.filter((to) => to === 'boss@x.hu');
+    await w.cron();
+    expect(triesToAdmin()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(600 * MIN);
+    expect(triesToAdmin()).toHaveLength(1);
+    await w.cron();
+    expect(triesToAdmin()).toHaveLength(2);
+  });
+});
+
 describe('the mail server is slow', () => {
   /** Mails that arrive when the test lets them. */
   function slowMailer() {

@@ -41,6 +41,19 @@ export function createMailer(env: NodeJS.ProcessEnv, patience = PATIENCE): Maile
   };
 }
 
+/** The mail server cannot be reached, or stops answering: nodemailer's names for it. */
+const AWAY = new Set<unknown>(['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS']);
+
+/**
+ * Whether the same mail may go later: the server was away, or said "not now" (a 4xx answer).
+ * One that fell silent at the very end may have taken the mail, which then arrives twice: better than not at all.
+ */
+export function mayWorkLater(e: unknown): boolean {
+  const { code, responseCode } = (e ?? {}) as { code?: unknown; responseCode?: unknown };
+  if (typeof responseCode === 'number') return responseCode >= 400 && responseCode < 500;
+  return AWAY.has(code);
+}
+
 /** The languages the emails and notifications are written in: the app's (shared/langs). */
 export type MailLang = Lang;
 export const isMailLang = isLang;
