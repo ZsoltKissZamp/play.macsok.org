@@ -14,7 +14,7 @@ import { norm } from '../../../storage/util';
 import type { Ctx } from '../../context';
 
 export function authRoutes(app: Hono, ctx: Ctx) {
-  const { cfg, storage, inBackground, signer, now, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
+  const { cfg, storage, inBackground, signer, now, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, ip, limit, cookieOpts, logLine, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
 
   /** Can the site be used? 503 without the database; the release that runs is told either way. */
   app.get('/api/health', async (c) => {
@@ -64,9 +64,11 @@ export function authRoutes(app: Hono, ctx: Ctx) {
       lang: isMailLang(b.lang) ? b.lang : undefined,
       source: await signupSource(b.source),
     };
-    if (!(await storage.createUser(user))) fail('err_email_taken', 409);
-    await log({ kind: 'register', userId: user.id, by: user.id, data: sourceLog(user) });
-    await log({ kind: 'terms_accept', userId: user.id, by: user.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } });
+    const lines = [
+      logLine({ kind: 'register', userId: user.id, by: user.id, data: sourceLog(user) }),
+      logLine({ kind: 'terms_accept', userId: user.id, by: user.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } }),
+    ];
+    if (!(await storage.createUser(user, lines))) fail('err_email_taken', 409);
     await sendMail(user, 'verify');
     login(c, user);
     return c.json(await me(c, user));
@@ -157,14 +159,15 @@ export function authRoutes(app: Hono, ctx: Ctx) {
       // Linking. Someone may have registered this address without owning it (it was never
       // verified): their password and sessions go, the owner of the address takes it over.
       const takeover = !known.verified;
-      const linked = await storage.updateUser(known.id, (x) => ({
-        ...x,
-        googleSub: id.sub,
-        verified: true,
-        ...(takeover ? { passwordHash: '', sessionVersion: x.sessionVersion + 1 } : {}),
-      }));
-      await log({ kind: 'google_link', userId: known.id, by: known.id, data: takeover ? { unverifiedBefore: true } : undefined });
-      return linked;
+      return storage.updateUser(known.id, (x, logWith) => {
+        logWith(logLine({ kind: 'google_link', userId: x.id, by: x.id, data: takeover ? { unverifiedBefore: true } : undefined }));
+        return {
+          ...x,
+          googleSub: id.sub,
+          verified: true,
+          ...(takeover ? { passwordHash: '', sessionVersion: x.sessionVersion + 1 } : {}),
+        };
+      });
     }
     const user: User = {
       id: randomUUID(),
@@ -180,8 +183,8 @@ export function authRoutes(app: Hono, ctx: Ctx) {
       lang,
       source: await signupSource(src),
     };
-    if (!(await storage.createUser(user))) return storage.getUserByEmail(id.email); // created meanwhile
-    await log({ kind: 'register', userId: user.id, by: user.id, data: { google: true, ...sourceLog(user) } });
+    const line = logLine({ kind: 'register', userId: user.id, by: user.id, data: { google: true, ...sourceLog(user) } });
+    if (!(await storage.createUser(user, [line]))) return storage.getUserByEmail(id.email); // created meanwhile
     return user;
   }
 

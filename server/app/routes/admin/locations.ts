@@ -18,6 +18,7 @@ import {
   DEFAULT_SETTINGS,
   type Id,
   type LocationDoc,
+  type LogEvent,
   MAX_NEW_TABLES,
   OWN_MAX_TABLES,
   type Settings,
@@ -35,7 +36,7 @@ const MAKING_AT_MOST = MIN;
 
 export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   const {
-    cfg, storage, mailLater, mailAdmins, now, roleOf, isAdmin, log, needActive, loadDoc, update, needAdmin, needLocalAdmin,
+    cfg, storage, mailLater, mailAdmins, now, roleOf, isAdmin, logLine, needActive, loadDoc, update, needAdmin, needLocalAdmin,
     recheckHours, zoneAt, names, adminRes, visitorsOf, adminChange,
   } = ctx;
 
@@ -90,7 +91,8 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     if (isAdmin(target) || target.managerOf?.includes(doc0.id) || target.id === by.id) fail('err_role_locked', 403);
     if (!(await visitorsOf(doc0)).has(target.id)) fail('err_not_found', 404);
     const t = now();
-    await update(doc0.id, (d) => {
+    await update(doc0.id, (d, logWith) => {
+      logWith({ kind: b.banned ? 'loc_ban' : 'loc_unban', userId: target.id, by: by.id, data: b.banned ? { note } : undefined });
       d.bans = (d.bans ?? []).filter((x) => x.userId !== target.id);
       if (b.banned) {
         d.bans.push({ userId: target.id, note, by: by.id, at: t });
@@ -100,7 +102,6 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
       }
       if (!d.bans.length) delete d.bans;
     });
-    await log({ kind: b.banned ? 'loc_ban' : 'loc_unban', locationId: doc0.id, userId: target.id, by: by.id, data: b.banned ? { note } : undefined });
     return c.json({ ok: true });
   });
 
@@ -166,11 +167,11 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const admin = await needAdmin(c);
     const doc0 = await loadDoc(c.req.param('id'), true);
     if (!doc0.deletedAt) return c.json(await adminRes(doc0, admin));
-    const { doc } = await update(doc0.id, (d) => {
+    const { doc } = await update(doc0.id, (d, logWith) => {
       delete d.deletedAt;
       delete d.deletedBy;
+      logWith({ kind: 'location_restore', by: admin.id, data: { name: d.name } });
     });
-    await log({ kind: 'location_restore', locationId: doc.id, by: admin.id, data: { name: doc.name } });
     return c.json(await adminRes(doc, admin));
   });
 
@@ -220,8 +221,8 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   }
 
   /** Stores it, and gives it another address if one made at the same moment has the same; as it is then. */
-  async function addLocation(doc: LocationDoc): Promise<LocationDoc> {
-    await storage.createLocation(doc);
+  async function addLocation(doc: LocationDoc, log: LogEvent[] = []): Promise<LocationDoc> {
+    await storage.createLocation(doc, log);
     // Looked at again after every change: others may be putting the same ones right.
     for (let clashes = slugClashes(await storage.listLocations()); clashes.length; clashes = slugClashes(await storage.listLocations()))
       for (const { id, from, to } of clashes)
@@ -245,13 +246,22 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
       storage.updateUser(u.id, ({ makingLocationAt: _, ...x }) => (madeId ? { ...x, managerOf: [...new Set([...(x.managerOf ?? []), madeId])] } : x));
     try {
       if (!O.canCreateOwn(await storage.listLocations(), u.id)) fail('err_own_location_limit');
-      const doc = await addLocation(await make());
+      const made = await make();
+      const doc = await addLocation(made, [logLine({ kind: 'location_create', locationId: made.id, userId: u.id, by: u.id, data: { name: made.name } })]);
       return { doc, owner: (await ready(doc.id)) ?? u };
     } catch (e) {
       await ready();
       throw e;
     }
   }
+
+  /** Gives a user the bar of one more location; `had`: the ones they keep. */
+  const giveBar = (userId: Id, locationId: Id, by: User, had: (u: User) => Id[] | undefined) =>
+    storage.updateUser(userId, (x, logWith) => {
+      const barOf = [...new Set([...(had(x) ?? []), locationId])];
+      logWith(logLine({ kind: 'role', userId, by: by.id, locationId, data: { role: 'bar', barOf } }));
+      return { ...x, role: 'bar', barOf };
+    });
 
   app.post('/api/admin/locations', async (c) => {
     const admin = await needAdmin(c);
@@ -264,10 +274,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     if (barEmail && (!barUser || barUser.status === 'banned')) fail('err_bar_user');
     // Hidden until the admin has set it up, unless asked otherwise.
     const doc = await addLocation(await newLocation(b, sports, { public: b.public === true }));
-    if (barUser && !isAdmin(barUser)) {
-      const u = await storage.updateUser(barUser.id, (x) => ({ ...x, role: 'bar', barOf: [...new Set([...(x.barOf ?? []), doc.id])] }));
-      await log({ kind: 'role', userId: barUser.id, by: admin.id, locationId: doc.id, data: { role: 'bar', barOf: u?.barOf } });
-    }
+    if (barUser && !isAdmin(barUser)) await giveBar(barUser.id, doc.id, admin, (x) => x.barOf);
     return c.json(await adminRes(doc, admin));
   });
 
@@ -282,7 +289,6 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const sports = tableSports(b, 1, OWN_MAX_TABLES, await storage.listSports());
     if (sports === 'too_many') return fail('err_too_many_tables');
     const { doc, owner } = await addOwnLocation(u, () => newLocation(b, sports, { public: false, createdBy: u.id, official: { state: 'none' } }));
-    await log({ kind: 'location_create', locationId: doc.id, userId: u.id, by: u.id, data: { name: doc.name } });
     return c.json(await adminRes(doc, owner));
   });
 
@@ -291,8 +297,10 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const doc0 = await loadDoc(c.req.param('id'));
     const by = await needLocalAdmin(c, doc0);
     const note = O.officialText((await body<{ note?: unknown }>(c)).note);
-    const { doc } = await update(doc0.id, (d) => O.requestOfficial(d, by.id, note, now()));
-    await log({ kind: 'location_request', locationId: doc.id, by: by.id, data: note ? { note } : undefined });
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      O.requestOfficial(d, by.id, note, now());
+      logWith({ kind: 'location_request', by: by.id, data: note ? { note } : undefined });
+    });
     const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/admin?tab=locations`);
     mailAdmins({ replyTo: by.email, ...m });
     return c.json(await adminRes(doc, by));
@@ -307,10 +315,13 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const decision = b.decision as O.OfficialDecision;
     if (!['approve', 'reject', 'revoke', 'ack'].includes(decision)) fail('err_bad_request');
     const reason = O.officialText(b.reason);
-    const { doc } = await update(doc0.id, (d) => O.decideOfficial(d, decision, admin.id, reason, now(), b.public === true));
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      O.decideOfficial(d, decision, admin.id, reason, now(), b.public === true);
+      if (decision === 'ack') return;
+      const kind = ({ approve: 'location_approve', reject: 'location_reject', revoke: 'location_revoke' } as const)[decision];
+      logWith({ kind, by: admin.id, data: { name: d.name, ...(reason ? { reason } : {}), ...(d.public ? { public: true } : {}) } });
+    });
     if (decision === 'ack') return c.json(await adminRes(doc, admin));
-    const kind = ({ approve: 'location_approve', reject: 'location_reject', revoke: 'location_revoke' } as const)[decision];
-    await log({ kind, locationId: doc.id, by: admin.id, data: { name: doc.name, ...(reason ? { reason } : {}), ...(doc.public ? { public: true } : {}) } });
     const owner = doc.createdBy ? await storage.getUser(doc.createdBy) : null;
     if (owner && wantsMail(owner)) {
       const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/l/${doc.slug ?? doc.id}?tab=details` });
@@ -347,25 +358,17 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     if (!isAdmin(by) && !O.isOfficial(doc)) fail('err_bar_not_official');
     const target = await grantee((await body<{ email?: string }>(c)).email, 'err_bar_user');
     barTarget(doc, by, target);
-    const u = await storage.updateUser(target.id, (x) => ({
-      ...x,
-      role: 'bar',
-      barOf: [...new Set([...(roleOf(x) === 'bar' ? (x.barOf ?? []) : []), doc.id])],
-    }));
-    await log({ kind: 'role', userId: target.id, by: by.id, locationId: doc.id, data: { role: 'bar', barOf: u?.barOf } });
+    await giveBar(target.id, doc.id, by, (x) => (roleOf(x) === 'bar' ? x.barOf : []));
     return c.json(await adminRes(doc, by));
   });
 
-  /** Takes a right from the user as they are now (locked); the changed user, or null if it was gone already. */
-  async function takeRight(userId: Id, without: (u: User) => User): Promise<User | null> {
-    let had = false;
-    const u = await storage.updateUser(userId, (x) => {
+  /** Takes a right from the user as they are now (locked), and logs it: not if it was gone already. */
+  const takeRight = (userId: Id, without: (u: User) => User, line: (next: User) => LogEvent) =>
+    storage.updateUser(userId, (x, logWith) => {
       const next = without(x);
-      had = next !== x;
+      if (next !== x) logWith(line(next));
       return next;
     });
-    return had ? u : null;
-  }
 
   // Taking the bar of the last location makes a plain user again.
   app.delete('/api/admin/locations/:id/bar-users/:uid', async (c) => {
@@ -374,8 +377,11 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
     if (roleOf(target) !== 'bar' || !target.barOf?.includes(doc.id)) return c.json(await adminRes(doc, by));
     barTarget(doc, by, target);
-    const u = await takeRight(target.id, (x) => withoutBar(x, doc.id));
-    if (u) await log({ kind: 'role', userId: target.id, by: by.id, locationId: doc.id, data: { role: u.role, barOf: u.barOf } });
+    await takeRight(
+      target.id,
+      (x) => withoutBar(x, doc.id),
+      (next) => logLine({ kind: 'role', userId: target.id, by: by.id, locationId: doc.id, data: { role: next.role, barOf: next.barOf } }),
+    );
     return c.json(await adminRes(doc, by));
   });
 
@@ -384,10 +390,11 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const admin = await needAdmin(c);
     const doc = await loadDoc(c.req.param('id'), true);
     const target = await grantee((await body<{ email?: string }>(c)).email, 'err_manager_user');
-    if (!target.managerOf?.includes(doc.id)) {
-      await storage.updateUser(target.id, (x) => ({ ...x, managerOf: [...new Set([...(x.managerOf ?? []), doc.id])] }));
-      await log({ kind: 'manager', userId: target.id, by: admin.id, locationId: doc.id, data: { action: 'add' } });
-    }
+    if (!target.managerOf?.includes(doc.id))
+      await storage.updateUser(target.id, (x, logWith) => {
+        logWith(logLine({ kind: 'manager', userId: target.id, by: admin.id, locationId: doc.id, data: { action: 'add' } }));
+        return { ...x, managerOf: [...new Set([...(x.managerOf ?? []), doc.id])] };
+      });
     return c.json(await adminRes(doc, admin));
   });
 
@@ -395,8 +402,11 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const admin = await needAdmin(c);
     const doc = await loadDoc(c.req.param('id'), true);
     const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
-    if (await takeRight(target.id, (x) => withoutManager(x, doc.id)))
-      await log({ kind: 'manager', userId: target.id, by: admin.id, locationId: doc.id, data: { action: 'remove' } });
+    await takeRight(
+      target.id,
+      (x) => withoutManager(x, doc.id),
+      () => logLine({ kind: 'manager', userId: target.id, by: admin.id, locationId: doc.id, data: { action: 'remove' } }),
+    );
     return c.json(await adminRes(doc, admin));
   });
 

@@ -15,7 +15,7 @@ import type { Ctx } from '../../context';
 
 export function meRoutes(app: Hono, ctx: Ctx) {
   const {
-    cfg, storage, now, authLimit, mailLimit, actionLimit, ip, limit, roleOf, log, currentUser, needUser, canSee,
+    cfg, storage, now, authLimit, mailLimit, actionLimit, ip, limit, roleOf, logLine, currentUser, needUser, canSee,
     me, statsCache, rankingCache, deleteAccount,
   } = ctx;
 
@@ -89,8 +89,10 @@ export function meRoutes(app: Hono, ctx: Ctx) {
     const u = await needUser(c);
     const b = await body<{ version?: unknown; ageOk?: unknown }>(c);
     if (b.version !== TERMS_VERSION || b.ageOk !== true) fail('err_terms');
-    const next = await storage.updateUser(u.id, (x) => ({ ...x, termsVersion: TERMS_VERSION, termsAcceptedAt: now() }));
-    await log({ kind: 'terms_accept', userId: u.id, by: u.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } });
+    const next = await storage.updateUser(u.id, (x, logWith) => {
+      logWith(logLine({ kind: 'terms_accept', userId: u.id, by: u.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } }));
+      return { ...x, termsVersion: TERMS_VERSION, termsAcceptedAt: now() };
+    });
     return c.json(await me(c, next));
   });
 
@@ -216,8 +218,10 @@ export function meRoutes(app: Hono, ctx: Ctx) {
     const u = await needUser(c);
     const b = await body<{ version?: number }>(c);
     if (b.version !== RULES_VERSION) fail('err_bad_request');
-    const next = await storage.updateUser(u.id, (x) => ({ ...x, rulesVersion: RULES_VERSION, rulesAcceptedAt: now() }));
-    await log({ kind: 'rules_accept', userId: u.id, by: u.id, data: { version: RULES_VERSION, ip: ip(c) } });
+    const next = await storage.updateUser(u.id, (x, logWith) => {
+      logWith(logLine({ kind: 'rules_accept', userId: u.id, by: u.id, data: { version: RULES_VERSION, ip: ip(c) } }));
+      return { ...x, rulesVersion: RULES_VERSION, rulesAcceptedAt: now() };
+    });
     return c.json(await me(c, next));
   });
 }

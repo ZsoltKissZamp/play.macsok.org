@@ -16,7 +16,7 @@ import type { locations } from './locations';
 type Base = ReturnType<typeof base>;
 
 export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof locations> & ReturnType<typeof deletion>) {
-  const { storage, failed, admins, mailQuietly, timeZone, now, log, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
+  const { storage, failed, admins, mailQuietly, timeZone, now, log, eventLine, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
 
   /** An event and the hold on its tables are written one after the other: puts right what stopped in between. */
   async function fixHolds() {
@@ -62,14 +62,14 @@ export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof
     let reminded = 0;
     for (const old of await storage.listPlayEvents({ startsFrom: t, startsBefore: t + 2 * DAY })) {
       if (!E.reminderDue(old, t)) continue;
-      const r = await storage.updatePlayEvent(old.id, (ev) => {
+      const r = await storage.updatePlayEvent(old.id, (ev, logWith) => {
         if (!E.reminderDue(ev, t)) return false;
         ev.remindedAt = t;
+        logWith(eventLine('event_remind', ev, 'system'));
         return true;
       });
       if (!r?.result) continue;
       await mailEvent('reminder', r.ev, ids(r.ev.participants.filter((p) => p.status === 'registered')));
-      await log({ kind: 'event_remind', locationId: r.ev.locationId, by: 'system', data: { eventId: r.ev.id, name: r.ev.name } });
       reminded++;
     }
     // The log is kept for the retention period (the privacy notice says so), then it goes.

@@ -24,7 +24,7 @@ import type { LogWith } from '../../context/base';
 
 export function gamesRoutes(app: Hono, ctx: Ctx) {
   const {
-    storage, now, actionLimit, limit, log, needUser, needActive, liveLocations, loadDoc, update, changeEvent, statsCache,
+    storage, now, actionLimit, limit, logLine, needUser, needActive, liveLocations, loadDoc, update, changeEvent, statsCache,
     tableByQr, tableRes,
   } = ctx;
 
@@ -193,8 +193,8 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
       sentBefore ? G.checkSameResult(sentBefore, b, u.id, input, t) : G.recordResult(d, b, u.id, input, t, id),
     );
     // Two of the same at once: both get here, one is kept.
-    if (r.out && (await storage.createGame(r.out)))
-      await log({
+    if (r.out) {
+      const line = logLine({
         kind: 'game_result',
         locationId: r.doc.id,
         tableId: r.tableId,
@@ -202,6 +202,8 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
         bookingId: r.b?.id,
         data: { gameId: r.out.id, score: r.out.score, status: r.out.status },
       });
+      await storage.createGame(r.out, [line]);
+    }
     return c.json(await gameRes(r.b!, r.u));
   });
 
@@ -210,8 +212,11 @@ export function gamesRoutes(app: Hono, ctx: Ctx) {
     const u = await needActive(c);
     const ok = (await body<{ ok?: unknown }>(c)).ok;
     if (typeof ok !== 'boolean') fail('err_bad_request');
-    const r = (await storage.updateGame(c.req.param('id'), (g) => G.confirmGame(g, u.id, ok as boolean, now()))) ?? fail('err_not_found', 404);
-    await log({ kind: 'game_confirm', locationId: r.game.locationId, tableId: r.game.tableId, by: u.id, bookingId: r.game.bookingId, data: { gameId: r.game.id, ok } });
+    const confirmed = await storage.updateGame(c.req.param('id'), (g, logWith) => {
+      G.confirmGame(g, u.id, ok as boolean, now());
+      logWith(logLine({ kind: 'game_confirm', locationId: g.locationId, tableId: g.tableId, by: u.id, bookingId: g.bookingId, data: { gameId: g.id, ok } }));
+    });
+    const r = confirmed ?? fail('err_not_found', 404);
     for (const id of r.game.userIds) statsCache.forEach((_, k) => k.startsWith(`${id}:`) && statsCache.delete(k));
     return c.json(gameRow(r.game, u.id));
   });

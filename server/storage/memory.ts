@@ -77,12 +77,18 @@ export function memoryStorage(file?: string): Storage {
     chain = p.catch(() => undefined);
     return p;
   };
+  /** Runs a change; the lines it gives for the log, to be kept once the change is. Throws: nothing is kept. */
+  const withLog = <R>(fn: (logWith: (e: LogEvent) => void) => R): { result: R; lines: LogEvent[] } => {
+    const lines: LogEvent[] = [];
+    return { result: fn((e) => void lines.push(clone(e))), lines };
+  };
 
   return {
     ping: async () => undefined,
-    createUser: (u) =>
+    createUser: (u, log = []) =>
       serial(() => {
         if ([...users.values()].some((x) => norm(x.email) === norm(u.email))) return false;
+        events.push(...clone(log));
         users.set(u.id, clone(u));
         save();
         return true;
@@ -112,8 +118,9 @@ export function memoryStorage(file?: string): Storage {
       serial(() => {
         const u = users.get(id);
         if (!u) return null;
-        const next = fn(clone(u));
+        const { result: next, lines } = withLog((logWith) => fn(clone(u), logWith));
         users.set(id, clone(next));
+        events.push(...lines);
         save();
         return clone(next);
       }),
@@ -149,8 +156,9 @@ export function memoryStorage(file?: string): Storage {
       const l = locations.get(id);
       return l ? clone(l) : null;
     },
-    createLocation: (doc) =>
+    createLocation: (doc, log = []) =>
       serial(() => {
+        events.push(...clone(log));
         locations.set(doc.id, clone(doc));
         save();
       }),
@@ -159,10 +167,9 @@ export function memoryStorage(file?: string): Storage {
         const l = locations.get(id);
         if (!l) return null;
         const doc = clone(l);
-        const entries: LogEvent[] = [];
-        const result = fn(doc, (e) => void entries.push(clone(e))); // throws: nothing is saved
+        const { result, lines } = withLog((logWith) => fn(doc, logWith));
         locations.set(id, clone(doc));
-        events.push(...entries);
+        events.push(...lines);
         save();
         return { doc: clone(doc), result };
       }),
@@ -186,9 +193,10 @@ export function memoryStorage(file?: string): Storage {
       const e = playEvents.get(id);
       return e ? clone(e) : null;
     },
-    createPlayEvent: (ev) =>
+    createPlayEvent: (ev, log = []) =>
       serial(() => {
         if (playEvents.has(ev.id)) return false;
+        events.push(...clone(log));
         playEvents.set(ev.id, clone(ev));
         save();
         return true;
@@ -198,8 +206,9 @@ export function memoryStorage(file?: string): Storage {
         const e = playEvents.get(id);
         if (!e) return null;
         const ev = clone(e);
-        const result = fn(ev);
+        const { result, lines } = withLog((logWith) => fn(ev, logWith));
         playEvents.set(id, clone(ev));
+        events.push(...lines);
         save();
         return { ev: clone(ev), result };
       }),
@@ -297,9 +306,10 @@ export function memoryStorage(file?: string): Storage {
         save();
       }),
 
-    createGame: (g) =>
+    createGame: (g, log = []) =>
       serial(() => {
         if (games.has(g.id)) return false;
+        events.push(...clone(log));
         games.set(g.id, clone(g));
         save();
         return true;
@@ -313,8 +323,9 @@ export function memoryStorage(file?: string): Storage {
         const g = games.get(id);
         if (!g) return null;
         const next = clone(g);
-        const result = fn(next);
+        const { result, lines } = withLog((logWith) => fn(next, logWith));
         games.set(id, clone(next));
+        events.push(...lines);
         save();
         return { game: clone(next), result };
       }),

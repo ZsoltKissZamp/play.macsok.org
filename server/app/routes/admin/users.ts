@@ -17,7 +17,7 @@ import { body, DAY, isStr } from '../../config';
 import type { Ctx } from '../../context';
 
 export function adminUsersRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, isFixedAdmin, roleOf, log, liveLocations, needAdmin, names } = ctx;
+  const { storage, now, isFixedAdmin, roleOf, logLine, liveLocations, needAdmin, names } = ctx;
 
   /** The names a user's sign-up source is shown with: locations (with their tables) and events. */
   type SourceNames = { docs: LocationDoc[]; events: Map<Id, string> };
@@ -147,9 +147,11 @@ export function adminUsersRoutes(app: Hono, ctx: Ctx) {
       barOf = [...new Set(b.barOf as Id[])];
     }
     const target = await otherUser(c, admin);
-    const u = await storage.updateUser(target.id, (x) => ({ ...x, role, barOf: role === 'bar' ? barOf : undefined }));
+    const u = await storage.updateUser(target.id, (x, logWith) => {
+      logWith(logLine({ kind: 'role', userId: x.id, by: admin.id, data: { role, barOf: role === 'bar' ? barOf : undefined } }));
+      return { ...x, role, barOf: role === 'bar' ? barOf : undefined };
+    });
     if (!u) return fail('err_not_found', 404);
-    await log({ kind: 'role', userId: u.id, by: admin.id, data: { role, barOf: role === 'bar' ? barOf : undefined } });
     return c.json(userView(u));
   });
 
@@ -159,14 +161,16 @@ export function adminUsersRoutes(app: Hono, ctx: Ctx) {
     if (typeof b.banned !== 'boolean') fail('err_bad_request');
     const note = isStr(b.note, 1, 500) ? b.note.trim() : undefined;
     const target = await otherUser(c, admin);
-    const u = await storage.updateUser(target.id, (x) => ({
-      ...x,
-      status: b.banned ? 'banned' : 'active',
-      banNote: b.banned ? note : undefined,
-      sessionVersion: b.banned ? x.sessionVersion + 1 : x.sessionVersion,
-    }));
+    const u = await storage.updateUser(target.id, (x, logWith) => {
+      logWith(logLine({ kind: b.banned ? 'ban' : 'unban', userId: x.id, by: admin.id, data: note ? { note } : undefined }));
+      return {
+        ...x,
+        status: b.banned ? 'banned' : 'active',
+        banNote: b.banned ? note : undefined,
+        sessionVersion: b.banned ? x.sessionVersion + 1 : x.sessionVersion,
+      };
+    });
     if (!u) return fail('err_not_found', 404);
-    await log({ kind: b.banned ? 'ban' : 'unban', userId: u.id, by: admin.id, data: note ? { note } : undefined });
     return c.json({ ok: true });
   });
 
@@ -175,13 +179,13 @@ export function adminUsersRoutes(app: Hono, ctx: Ctx) {
     const admin = await needAdmin(c);
     const target = (await storage.getUser(c.req.param('uid'))) ?? fail('err_not_found', 404);
     if (!target.avatarId) return c.json(userView(target));
-    const u = await storage.updateUser(target.id, (x) => {
+    const u = await storage.updateUser(target.id, (x, logWith) => {
       const y = { ...x };
       delete y.avatarId;
+      logWith(logLine({ kind: 'photo', userId: x.id, by: admin.id, data: { action: 'avatar_remove', imageId: target.avatarId } }));
       return y;
     });
     await storage.deleteImage(target.avatarId);
-    await log({ kind: 'photo', userId: target.id, by: admin.id, data: { action: 'avatar_remove', imageId: target.avatarId } });
     return c.json(userView(u ?? target));
   });
 }
