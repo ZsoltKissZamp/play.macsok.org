@@ -263,7 +263,10 @@ export interface EventMailInfo {
 /** An event message's language, its time, and the filling in of its texts. */
 function parts(lang: string | undefined, i: EventMailInfo, timeZone: string) {
   const l = mailLang(lang);
-  const when = new Intl.DateTimeFormat(LOCALES[l], { timeZone, dateStyle: 'full', timeStyle: 'short' }).format(i.startsAt);
+  const format = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALES[l], { timeZone, ...o });
+  // Always with its zone ("19:00 EET"): who reads it may be where the clocks show something else.
+  const zone = format({ timeZoneName: 'short' }).formatToParts(i.startsAt).find((x) => x.type === 'timeZoneName')?.value ?? timeZone;
+  const when = `${format({ dateStyle: 'full', timeStyle: 'short' }).format(i.startsAt)} ${zone}`;
   const fill = (s: string) =>
     s.replaceAll('{event}', i.event).replaceAll('{when}', when).replaceAll('{where}', i.where).replaceAll('{by}', i.by ?? '').replaceAll('{name}', i.name);
   return { l, when, fill };
