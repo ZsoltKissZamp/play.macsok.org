@@ -23,7 +23,7 @@ export function BasicsStep({ f, set, bad, msg }: StepProps) {
   const t = useT();
   return (
     <Card>
-      <div className="form-row">
+      <div className="form-row form-row-top">
         <label>
           {t('ev_type')}
           <select name="type" value={f.type} onChange={(e) => set('type', e.target.value as EventType)}>
