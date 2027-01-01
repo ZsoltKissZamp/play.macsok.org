@@ -18,6 +18,8 @@ export interface Form {
   registrationEndsAt: string;
   /** Missing from a draft kept before this field existed. */
   lateSignup?: boolean;
+  /** Missing from such a draft too: it counts. */
+  inStats?: boolean;
   tableIds: string[];
   setupMin: number;
   capacity: string;
@@ -58,6 +60,7 @@ export function formOf(ev: PlayEventView): Form {
     // The default (the start; with no end, until it is closed) is an empty field.
     registrationEndsAt: ev.registrationEndsAt === (ev.endOpen ? ev.endsAt : ev.startsAt) ? '' : toInput(ev.registrationEndsAt, ev.tz),
     lateSignup: ev.lateSignup,
+    inStats: ev.inStats,
     tableIds: ev.tables.map((x) => x.id),
     setupMin: ev.setupMin,
     capacity: ev.capacity === null ? '' : String(ev.capacity),
@@ -95,6 +98,7 @@ export function fieldsToSend(f: Form, tz: Zone, tableIds: string[]) {
     prizes: f.prizes,
     fee: f.fee,
     lateSignup: !!f.lateSignup,
+    inStats: f.inStats !== false,
     tableIds: f.tableIds.filter((x) => tableIds.includes(x)), // not one switched off since
     setupMin: f.setupMin,
     teamForm: f.teamForm,

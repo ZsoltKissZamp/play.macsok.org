@@ -7,9 +7,9 @@ import { goals } from '../engine/result';
 import { tournamentSport, unitOf } from '../engine/sports';
 import { computeStandings } from '../engine/standings';
 import type { Match, Tournament } from '../engine/types';
-import { isActive, sideOf } from '../events';
+import { countsInStats, isActive, sideOf } from '../events';
 import { casualStats } from '../games/games';
-import type { Game, Id, LogEvent, PlayEvent } from '../types';
+import { EVENT_TYPES, type EventType, type Game, type Id, type LogEvent, type PlayEvent } from '../types';
 
 const MIN = 60_000;
 /** The tournaments shown in the list (newest first); the counts cover all of them. */
@@ -114,6 +114,7 @@ export function computeUserStats(
   games: Game[] = [],
 ): UserStats {
   const matches = { played: 0, won: 0, lost: 0, drawn: 0, goalsFor: 0, goalsAgainst: 0 };
+  const perType = new Map<EventType, { played: number; won: number }>();
   const tournaments: TournamentPlace[] = [];
   const byTable = new Map<string, { locationId: Id; tableId: Id; sessions: number; minutes: number; lastAt: number }>();
   const playedAt = (locationId: Id, tableId: Id, at: number, minutes?: number) => {
@@ -128,6 +129,8 @@ export function computeUserStats(
   for (const ev of events) {
     if (!inPeriod(ev.startsAt, period) || ev.status === 'draft' || ev.status === 'cancelled') continue;
     const p = ev.participants.find((x) => x.userId === userId);
+    const counts = countsInStats(ev);
+    const type = ev.booking ? 'other' : ev.type;
     let played = false;
     for (const t of ev.tournaments ?? []) {
       if (!t.participants.some((x) => x.playerIds.includes(userId))) continue;
@@ -136,14 +139,16 @@ export function computeUserStats(
         if (m.status !== 'done' || m.bye || m.winner === null) continue;
         if (sideOf(t, m.id, userId) === null) continue;
         if (m.tableId) playedAt(ev.locationId, m.tableId, ev.startsAt);
-        const o = matchOutcome(t, m, userId);
+        const o = counts ? matchOutcome(t, m, userId) : null;
         if (!o) continue;
+        const sum = perType.get(type) ?? { played: 0, won: 0 };
+        perType.set(type, { played: sum.played + 1, won: sum.won + (o.result === 'won' ? 1 : 0) });
         matches.played++;
         matches.goalsFor += o.goalsFor;
         matches.goalsAgainst += o.goalsAgainst;
         matches[o.result]++;
       }
-      tournaments.push({
+      if (counts) tournaments.push({
         eventId: ev.id,
         eventName: ev.name,
         tournamentId: t.id,
@@ -178,6 +183,7 @@ export function computeUserStats(
 
   return {
     matches,
+    byType: EVENT_TYPES.flatMap((type) => (perType.has(type) ? [{ type, ...perType.get(type)! }] : [])),
     tournaments: {
       played: tournaments.length,
       wins: places.filter((x) => x === 1).length,

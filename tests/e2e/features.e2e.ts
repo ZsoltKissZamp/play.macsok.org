@@ -43,6 +43,10 @@ test('the switches of a location, and what they bring', async ({ as }) => {
   // The player sees the ranking; to be on it, the way is to the profile, where it is asked for.
   await player.reload();
   const ranking = player.locator('.card', { has: player.getByRole('heading', { name: 'Ranglista' }) });
+  // A ranking for each type of event: the tournaments' first.
+  await expect(ranking).toContainText('A „Verseny” típusú események');
+  await ranking.getByLabel('Típus').selectOption({ label: 'Egyéb' });
+  await expect(ranking).toContainText('Ide számítanak a foglalások visszaigazolt játékai is.');
   await ranking.getByRole('link', { name: 'Profil' }).click();
   await player.getByLabel('Szerepeljek a helyszínek ranglistáin').click();
   await expect(player.getByLabel('Szerepeljek a helyszínek ranglistáin')).toBeChecked();

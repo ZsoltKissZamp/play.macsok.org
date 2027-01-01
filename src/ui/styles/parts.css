@@ -292,4 +292,8 @@ mark.placeholder { background: var(--warn-soft); color: var(--warn-text); border
 .rank-table tr > :nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
 .rank-table tr > :first-child { width: 40px; text-align: center; }
 .rank-table .me td { background: var(--accent-soft); font-weight: 700; }
+.type-table { width: 100%; border-collapse: collapse; }
+.type-table th { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); text-align: left; }
+.type-table :is(th, td) { padding: var(--sp-1) 0; }
+.type-table tr > :nth-child(n + 2) { text-align: right; font-variant-numeric: tabular-nums; }
 .rank-who { display: flex; align-items: center; gap: var(--sp-2); }

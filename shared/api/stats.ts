@@ -1,5 +1,5 @@
 // The player's own summary.
-import type { Id } from '../types';
+import type { EventType, Id } from '../types';
 
 /** A tournament the player played in, with their place once it is over. */
 export interface TournamentPlace {
@@ -31,6 +31,8 @@ export interface PlayedTable {
 export interface UserStats {
   /** Tournament matches with a result (byes not counted). */
   matches: { played: number; won: number; lost: number; drawn: number; goalsFor: number; goalsAgainst: number };
+  /** The same by the type of the event, only the types played at; a booking's tournaments are among the others. */
+  byType: Array<{ type: EventType; played: number; won: number }>;
   tournaments: { played: number; wins: number; podiums: number; best: number | null; list: TournamentPlace[] };
   /** Signed up (or played), and were there (checked in, or played). */
   events: { joined: number; attended: number };

@@ -79,6 +79,8 @@ export interface PlayEventView {
   registrationEndsAt: number;
   /** Signing up goes on after that too, until the end. */
   lateSignup: boolean;
+  /** Its matches count in the players' statistics. */
+  inStats: boolean;
   tables: Array<{ id: Id; name: string; sport: Sport }>;
   setupMin: number;
   capacity: number | null;

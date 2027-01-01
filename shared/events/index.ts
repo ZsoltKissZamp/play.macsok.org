@@ -8,6 +8,7 @@ export { holdOf, applyHold, checkHoldFree, checkNoCuts, cutForEvent, wrongHolds 
 export { promote, registrationOpen, register, leave, removeParticipant, invite, reminderDue, setPartner, checkInOpen, checkIn, addWalkIn } from './players';
 export { parseTournamentInput, addTournament, tournamentOf, changeTournament, removeTournament, podiumOf, tournamentSummary, withoutUserIds } from './tournaments';
 export { sideOf, reportsOf, disputedMatches, type ReportOutcome, resultConfirmOf, reportResult, setResultConfirm, clearMatch, checkResultSeen, checkNoDisputes, myMatch, OVERRUN_MS, tournamentsNow } from './results';
+export { countsInStats, rankingListOf, statsOptional } from './statistics';
 export { startMatch } from './start';
 export { tossRuleOf, parseTossRule, tossesOf, tossOf, tossCoin, autoToss } from './toss';
 export { eventSummary, eventView } from './views';

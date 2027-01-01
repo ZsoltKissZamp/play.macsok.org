@@ -5,7 +5,7 @@ import type { Id } from './common';
 // "Event" here is a tournament, club night… at a location. Not to be mixed up with the log
 // (LogEvent / EventKind), which is older and keeps its name.
 
-export const EVENT_TYPES = ['tournament', 'club_night', 'league', 'private', 'other'] as const;
+export const EVENT_TYPES = ['tournament', 'club_night', 'practice', 'league', 'private', 'other'] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -86,6 +86,8 @@ export interface PlayEvent {
   registrationEndsAt: number;
   /** New players may sign up after registrationEndsAt too, until the end. */
   lateSignup?: boolean;
+  /** False: its matches count in no statistics, where the type leaves that to the organizer (shared/events/statistics.ts). */
+  inStats?: boolean;
   tableIds: Id[];
   /** The tables are held from this many minutes before the start. */
   setupMin: number;

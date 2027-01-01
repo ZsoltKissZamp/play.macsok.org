@@ -120,6 +120,15 @@ describe('the player summary', () => {
     expect(st.lastPlayedAt).toBe(e.startsAt);
     // Someone who was not there.
     expect(computeUserStats('z', [], [e], names, T0)).toMatchObject({ matches: { played: 0 }, tournaments: { played: 0 }, events: { joined: 0 } });
+    // By type; one the organizer left out is only an event they were at.
+    expect(st.byType).toEqual([{ type: 'tournament', played: 2, won: 2 }]);
+    expect(computeUserStats('a', [], [{ ...e, type: 'practice' }, { ...e, type: 'private', booking: { id: 'b', tableId: 't1' } }], names, T0).byType).toEqual([
+      { type: 'practice', played: 2, won: 2 },
+      { type: 'other', played: 2, won: 2 },
+    ]);
+    expect(computeUserStats('a', [], [{ ...e, type: 'practice', inStats: false }], names, T0)).toMatchObject({
+      matches: { played: 0 }, byType: [], tournaments: { played: 0 }, events: { joined: 1, attended: 1 }, tables: { top: st.tables.top },
+    });
     // Cancelled events do not count.
     e.status = 'cancelled';
     expect(computeUserStats('a', [], [e], names, T0).matches.played).toBe(0);

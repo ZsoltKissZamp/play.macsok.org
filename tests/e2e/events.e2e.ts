@@ -41,6 +41,34 @@ test('the bar makes an event, publishes it and changes its name', async ({ as })
   await expect(guest.locator('main')).toContainText('E2E kupa 2');
 });
 
+test('the type of the event says where its matches count; a practice may be left out of the statistics', async ({ as }) => {
+  const page = await as('pult');
+  await page.goto(`/#/bar/${SLUG}?tab=events`);
+  await page.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
+  const type = page.locator('select[name=type]');
+  await expect(page.getByText('A meccsek ebbe a ranglistába számítanak: Verseny.')).toBeVisible();
+  await expect(page.locator('input[name=inStats]')).toHaveCount(0);
+  await expect(type.locator('option')).toHaveText(['Verseny', 'Klubest', 'Gyakorlás', 'Zártkörű', 'Egyéb']); // a league round is an admin's
+  await type.selectOption('practice');
+  await page.locator('input[name=inStats]').uncheck();
+  await expect(page.getByText('A meccsek nem számítanak a statisztikába.')).toBeVisible();
+  await page.locator('input[name=name]').fill('Edzés');
+  const next = page.getByRole('button', { name: /Tovább/ });
+  await next.click();
+  await next.click();
+  await page.getByRole('button', { name: /Létrehozás/ }).click();
+  await expect(page.locator('main h1')).toContainText('Edzés');
+  await expect(page.locator('main')).toContainText('Gyakorlás');
+  await page.getByRole('tab', { name: 'Adatok' }).click();
+  await expect(page.locator('main')).toContainText('A meccsek nem számítanak a statisztikába.');
+
+  const admin = await as('admin');
+  await admin.goto(`/#/bar/${SLUG}?tab=events`);
+  await admin.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
+  await admin.locator('select[name=type]').selectOption('league');
+  await expect(admin.getByText('A meccsek csak a játékosok saját statisztikájába számítanak, ranglistába nem.')).toBeVisible();
+});
+
 test('the fields beside each other stay in line when one of them has a mistake', async ({ as }) => {
   const page = await as('pult');
   await page.setViewportSize({ width: 1000, height: 800 });

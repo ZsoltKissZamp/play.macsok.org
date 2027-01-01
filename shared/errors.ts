@@ -44,6 +44,7 @@ export const ERR_KEYS = [
   'err_event_soon',
   'err_event_closed',
   'err_event_invalid',
+  'err_event_league',
   'err_event_name',
   'err_event_start',
   'err_event_end',

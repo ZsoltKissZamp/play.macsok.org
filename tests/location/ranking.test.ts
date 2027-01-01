@@ -21,11 +21,33 @@ function cup(id: string, who: string, startsAt: number, extra: Partial<PlayEvent
 const show = (...x: Parameters<typeof rankingOf>) => rankingOf(...x).map((r) => `${r.place}. ${r.userId} ${r.won}/${r.played}`);
 
 describe('who wins the most here', () => {
-  it('tournament matches and confirmed games together; only those who asked to be on it', () => {
-    const events = [cup('one', 'abc', T), cup('two', 'cd', T)];
-    const game = aGame('g', ['b', 'a'], T, { sides: [[{ key: 'u:b', userId: 'b', name: 'b' }], [{ key: 'u:a', userId: 'a', name: 'a' }]], status: 'confirmed', winLoss: true });
-    // a: 2 of 3, b: 2 of 3 (one a game), c: 1 of 3; d is not asked about, e has not played.
-    expect(show(['a', 'b', 'c', 'e'], events, [game])).toEqual(['1. a 2/3', '1. b 2/3', '3. c 1/3']);
+  const game = aGame('g', ['b', 'a'], T, { sides: [[{ key: 'u:b', userId: 'b', name: 'b' }], [{ key: 'u:a', userId: 'a', name: 'a' }]], status: 'confirmed', winLoss: true });
+
+  it('only those who asked to be on it', () => {
+    // a: 2 of 2, c: 1 of 3; b is not asked about, e has not played.
+    expect(show('tournament', ['a', 'c', 'e'], [cup('one', 'abc', T), cup('two', 'cd', T)], [])).toEqual(['1. a 2/2', '2. c 1/3']);
+  });
+
+  it('each type of event has its own; the games and tournaments at bookings are among the others', () => {
+    const events = [
+      cup('t', 'ab', T),
+      cup('c', 'ba', T, { type: 'club_night' }),
+      cup('p', 'ab', T, { type: 'practice' }),
+      cup('o', 'ba', T, { type: 'other' }),
+      cup('b', 'ab', T, { type: 'private', booking: { id: 'x', tableId: 'l-t1' } }),
+      cup('closed', 'ab', T, { type: 'private' }),
+      cup('round', 'ab', T, { type: 'league' }),
+    ];
+    expect(show('tournament', ['a', 'b'], events, [game])).toEqual(['1. a 1/1', '2. b 0/1']);
+    expect(show('club_night', ['a', 'b'], events, [game])).toEqual(['1. b 1/1', '2. a 0/1']);
+    expect(show('practice', ['a', 'b'], events, [game])).toEqual(['1. a 1/1', '2. b 0/1']);
+    expect(show('other', ['a', 'b'], events, [game])).toEqual(['1. b 2/3', '2. a 1/3']);
+  });
+
+  it('the organizer may leave out a practice or another event, a tournament not', () => {
+    expect(show('practice', ['a'], [cup('p', 'ab', T, { type: 'practice', inStats: false })], [])).toEqual([]);
+    expect(show('other', ['a'], [cup('o', 'ab', T, { type: 'other', inStats: false })], [])).toEqual([]);
+    expect(show('tournament', ['a'], [cup('t', 'ab', T, { inStats: false })], [])).toEqual(['1. a 1/1']);
   });
 
   it('several locations added up: wins and matches summed, the places made again', () => {
@@ -36,14 +58,14 @@ describe('who wins the most here', () => {
   });
 
   it('of the same number of wins, fewer matches go first', () => {
-    expect(show(['a', 'c', 'd'], [cup('one', 'abc', T), cup('two', 'cde', T)], [])).toEqual(['1. a 2/2', '2. c 2/4', '3. d 1/2']);
+    expect(show('tournament', ['a', 'c', 'd'], [cup('one', 'abc', T), cup('two', 'cde', T)], [])).toEqual(['1. a 2/2', '2. c 2/4', '3. d 1/2']);
   });
 
   it('not yet played, drafts, cancelled ones, before the month: left out', () => {
-    expect(show(['a'], [cup('x', 'ab', T, {}, false)], [])).toEqual([]);
-    expect(show(['a'], [cup('x', 'ab', T, { status: 'draft' }), cup('y', 'ab', T, { status: 'cancelled' })], [])).toEqual([]);
-    expect(show(['a'], [cup('x', 'ab', T), cup('y', 'ab', T + 10)], [], T + 5)).toEqual(['1. a 1/1']);
+    expect(show('tournament', ['a'], [cup('x', 'ab', T, {}, false)], [])).toEqual([]);
+    expect(show('tournament', ['a'], [cup('x', 'ab', T, { status: 'draft' }), cup('y', 'ab', T, { status: 'cancelled' })], [])).toEqual([]);
+    expect(show('tournament', ['a'], [cup('x', 'ab', T), cup('y', 'ab', T + 10)], [], T + 5)).toEqual(['1. a 1/1']);
     // Against local players only: no win or loss.
-    expect(show(['b'], [], [aGame('g', ['b'], T)])).toEqual([]);
+    expect(show('other', ['b'], [], [aGame('g', ['b'], T)])).toEqual([]);
   });
 });

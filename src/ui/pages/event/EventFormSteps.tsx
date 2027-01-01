@@ -2,11 +2,13 @@
 import type { ReactNode } from 'react';
 import type { BarRes } from '../../../../shared/api';
 import { EVENT_CAPACITY, type EventField, isMultiDay, OPEN_END_MS } from '../../../../shared/events/eventForm';
+import { countsInStats, rankingListOf, statsOptional } from '../../../../shared/events/statistics';
 import { EVENT_MODES, EVENT_TYPES, type EventAccess, type EventMode, type EventType, TEAM_FORMS, type TeamForm } from '../../../../shared/types';
 import { useT } from '../../../i18n';
 import { Button, Card } from '../../components';
 import { fromInput, otherClock, zoneName } from '../../lib/format';
 import { evTypeKey, modeKey, teamKey } from './common';
+import { useMe } from '../../lib/hooks';
 import type { Form, mistakesIn } from './eventFields';
 
 export interface StepProps {
@@ -19,15 +21,36 @@ export interface StepProps {
   loc: BarRes['location'];
 }
 
+/** Where the matches of such an event count, and whether they do where that is the organizer's choice. */
+function InStats({ f, set }: Pick<StepProps, 'f' | 'set'>) {
+  const t = useT();
+  const counts = { type: f.type, inStats: f.inStats };
+  const list = rankingListOf(counts);
+  return (
+    <>
+      {statsOptional(f.type) && (
+        <label className="check">
+          <input name="inStats" type="checkbox" checked={f.inStats !== false} onChange={(e) => set('inStats', e.target.checked)} />
+          {t('ev_in_stats')}
+        </label>
+      )}
+      <p className="muted small">{list ? t('ev_stats_ranking', { type: t(evTypeKey(list)) }) : t(countsInStats(counts) ? 'ev_stats_own' : 'ev_no_stats')}</p>
+    </>
+  );
+}
+
 export function BasicsStep({ f, set, bad, msg }: StepProps) {
   const t = useT();
+  const admin = useMe()?.user?.role === 'admin';
+  // A league round is the admins' to make; one that is there keeps its type.
+  const types = EVENT_TYPES.filter((x) => x !== 'league' || admin || f.type === 'league');
   return (
     <Card>
       <div className="form-row form-row-top">
         <label>
           {t('ev_type')}
           <select name="type" value={f.type} onChange={(e) => set('type', e.target.value as EventType)}>
-            {EVENT_TYPES.map((x) => (
+            {types.map((x) => (
               <option key={x} value={x}>
                 {t(evTypeKey(x))}
               </option>
@@ -40,6 +63,7 @@ export function BasicsStep({ f, set, bad, msg }: StepProps) {
           {msg('name')}
         </label>
       </div>
+      <InStats f={f} set={set} />
       <label>
         {t('ev_description')}
         <textarea autoComplete="off" name="description" rows={4} maxLength={4000} value={f.description} onChange={(e) => set('description', e.target.value)} />

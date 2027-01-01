@@ -65,7 +65,7 @@ describe('the ranking', () => {
       game(1, 'a', 'b'), game(2, 'a', 'c'), game(3, 'b', 'c'), game(4, 'c', 'b'), game(5, 'd', 'a'),
       game(6, 'b', 'a', { status: 'pending' }), game(7, 'b', 'a', { status: 'final', winLoss: false }),
     ];
-    const rows = (from?: number) => rankingOf(['a', 'b', 'c', 'e'], [], games, from).map((r) => [r.place, r.userId, r.won, r.played]);
+    const rows = (from?: number) => rankingOf('other', ['a', 'b', 'c', 'e'], [], games, from).map((r) => [r.place, r.userId, r.won, r.played]);
     expect(rows()).toEqual([[1, 'a', 2, 3], [2, 'b', 1, 3], [2, 'c', 1, 3]]);
     expect(rows(4)).toEqual([[1, 'c', 1, 1], [2, 'a', 0, 1], [2, 'b', 0, 1]]);
   });
