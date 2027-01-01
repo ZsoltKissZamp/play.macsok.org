@@ -68,6 +68,8 @@ export const nl: Record<StaffKey, string> = {
   admin_new_location: 'Nieuwe locatie',
   admin_name: 'Naam',
   admin_address: 'Adres',
+  admin_zone: 'Tijdzone',
+  admin_zone_hint: 'Alle tijden hier worden in deze tijdzone getoond en ingevoerd. Als je die wijzigt, blijven de openingstijden gelijk, maar al gemaakte evenementen tonen een andere begintijd: controleer ze.',
   admin_create: 'Aanmaken',
   hours_text: 'Optioneel. Spelers zien ze op de pagina van de locatie.',
   feat_title: 'Functies',

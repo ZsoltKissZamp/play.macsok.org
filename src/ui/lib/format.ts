@@ -8,7 +8,7 @@ export type Zone = string | null;
 /** For what belongs to no location. */
 export const HERE = 'here';
 
-const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const zoneName = (tz: Zone): string => (tz === HERE ? deviceZone() : (tz ?? getMe()?.timeZone ?? deviceZone()));
 
 const MIN = 60_000;

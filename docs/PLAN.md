@@ -209,7 +209,7 @@ user_notes(id, user_id, admin_id, kind ENUM('note','warning','ban'), text, creat
 
 Időpontok UTC-ben, megjelenítéskor a helyszín időzónájában. Az `overdue` és a lejárt sor/szándék szintén lekéréskor számolódik (nem kell cron).
 
-**Pontosítva (2026-12-30):** a helyszín időzónája a nyitvatartásáé; ha nincs neki, a szerveré (`TIME_ZONE`). Ebben jelenik meg és ebben értendő beíráskor minden helyszínhez kötött időpont az appban, a levelekben és az értesítésekben. Ha a készülék órája mást mutat, az időpont mögött ott a zóna (pl. „19:00 EET”). Az események leveleiben és értesítéseiben mindig ott van (2027-01-01), mert a szerver nem tudja, hol olvassák. Ami nem helyszínhez kötött (például a regisztráció ideje az adminnál), a készülék ideje szerint látszik.
+**Pontosítva (2026-12-30):** a helyszín időzónája a nyitvatartásáé; ha nincs neki, a szerveré (`TIME_ZONE`). **2027-01-01:** a helyszínnek saját időzónája van (`LocationDoc.tz`): az új helyszín a létrehozója böngészőjéét kapja, és a Kezelés → Adatok részben átállítható. A nyitvatartáséval mindig azonos, és a nyitvatartás törlése után is megmarad. Átállításkor a nyitvatartás órái maradnak, az események pillanata nem változik, csak más órát mutat. A szerveré azoké marad, amelyeknek egyik sincs. Ebben jelenik meg és ebben értendő beíráskor minden helyszínhez kötött időpont az appban, a levelekben és az értesítésekben. Ha a készülék órája mást mutat, az időpont mögött ott a zóna (pl. „19:00 EET”). Az események leveleiben és értesítéseiben mindig ott van (2027-01-01), mert a szerver nem tudja, hol olvassák. Ami nem helyszínhez kötött (például a regisztráció ideje az adminnál), a készülék ideje szerint látszik.
 
 ### 6.5 API (Hono)
 
@@ -607,7 +607,7 @@ Döntések:
 
 ## 20. Nyitvatartás (2026-12-12) – kész
 
-- `LocationDoc.hours` (nem kötelező): hét nap, naponta egy idősáv vagy zárva, időzónával (aki először beállítja, annak a böngészőjéé) és `auto` kapcsolóval. Ha a zárás nem későbbi a nyitásnál, másnapra szól; azonos idő: egész nap.
+- `LocationDoc.hours` (nem kötelező): hét nap, naponta egy idősáv vagy zárva, időzónával (a helyszínéé; ha nincs neki, aki beállítja, annak a böngészőjéé) és `auto` kapcsolóval. Ha a zárás nem későbbi a nyitásnál, másnapra szól; azonos idő: egész nap.
 - `auto`: a pult a váltás utáni első kérésnél nyit vagy zár (a `/api/cron` is ilyen), a naplóban `system` néven, a váltás idejével. Csak a beállítás utáni váltások számítanak, és csak ha azóta kézzel nem nyitottak vagy zártak. A zárás ugyanaz, mint a kézi: a futó foglalások véget érnek, a sorok kiürülnek.
 - Ünnepnap, kivételes nap nincs: ilyenkor kézzel kell zárni vagy nyitni.
 

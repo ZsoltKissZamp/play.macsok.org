@@ -6,6 +6,7 @@ import { OWN_MAX_TABLES } from '../../../../shared/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { Button, BackLink, Card, ErrorBox } from '../../components';
+import { deviceZone } from '../../lib/format';
 import { useAction, useMe, usePageTitle } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
@@ -34,7 +35,7 @@ export function NewOwnLocationPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void act
-              .run(() => api<AdminLocationRes>('POST', '/locations', { name, address, sports: sportRows(sports) }))
+              .run(() => api<AdminLocationRes>('POST', '/locations', { name, address, tz: deviceZone(), sports: sportRows(sports) }))
               .then(async (r) => {
                 if (!r) return;
                 await refreshMe().catch(() => undefined);

@@ -7,7 +7,7 @@ import { SESSION_KINDS } from '../../../../shared/account/stats';
 import { fail } from '../../../../shared/errors';
 import { EVENT_MAX_MS } from '../../../../shared/events/eventForm';
 import { featureOn, parseFeatures } from '../../../../shared/location/features';
-import { dateAt, parseExceptions, parseHours } from '../../../../shared/location/hours';
+import { dateAt, isZone, parseExceptions, parseHours } from '../../../../shared/location/hours';
 import * as L from '../../../../shared/logic';
 import * as O from '../../../../shared/location/official';
 import { freeSlug, setSlug, slugClashes } from '../../../../shared/location/slug';
@@ -201,13 +201,15 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     sports.map((sport, i) => ({ id: randomUUID(), name: `#${i + 1}`, qrToken: newKey(9), active: true, ...(sport ? { sport } : {}) }));
 
   /** A new location, empty and with the bar closed; `more` is what an admin's and a user's own differ in. */
-  async function newLocation(b: { name?: string; address?: unknown }, sports: Array<Sport | undefined>, more: Pick<LocationDoc, 'public'> & Partial<LocationDoc>): Promise<LocationDoc> {
+  async function newLocation(b: { name?: string; address?: unknown; tz?: unknown }, sports: Array<Sport | undefined>, more: Pick<LocationDoc, 'public'> & Partial<LocationDoc>): Promise<LocationDoc> {
     const t = now();
     return {
       id: randomUUID(),
       name: b.name!.trim(),
       slug: freeSlug(b.name!, await storage.listLocations()),
       address: isStr(b.address, 1, 200) ? b.address.trim() : '',
+      // The browser's; one it knows and the server does not is no reason to refuse the location.
+      ...(isZone(b.tz) ? { tz: b.tz } : {}),
       createdAt: t,
       settings: { ...DEFAULT_SETTINGS },
       barOpen: false,
@@ -270,7 +272,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
 
   app.post('/api/admin/locations', async (c) => {
     const admin = await needAdmin(c);
-    const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tables?: number; sport?: unknown; sports?: unknown }>(c);
+    const b = await body<{ name?: string; address?: string; barEmail?: string; public?: boolean; tz?: unknown; tables?: number; sport?: unknown; sports?: unknown }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
     const sports = tableSports(b, 0, MAX_NEW_TABLES, await storage.listSports());
     if (sports === 'too_many') return fail('err_bad_request');
@@ -289,7 +291,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     const u = await needActive(c);
     if (!u.verified) fail('err_not_verified', 403);
     if (isAdmin(u)) fail('err_forbidden', 403);
-    const b = await body<{ name?: string; address?: string; tables?: number; sport?: unknown; sports?: unknown }>(c);
+    const b = await body<{ name?: string; address?: string; tz?: unknown; tables?: number; sport?: unknown; sports?: unknown }>(c);
     if (!isStr(b.name, 2, 100)) fail('err_bad_name');
     const sports = tableSports(b, 1, OWN_MAX_TABLES, await storage.listSports());
     if (sports === 'too_many') return fail('err_too_many_tables');
@@ -425,9 +427,10 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
   };
 
   app.patch('/api/admin/locations/:id', async (c) => {
-    const b = await body<{ name?: string; address?: string; public?: boolean; settings?: Partial<Settings>; hours?: unknown; exceptions?: unknown; features?: unknown }>(c);
+    const b = await body<{ name?: string; address?: string; public?: boolean; tz?: unknown; settings?: Partial<Settings>; hours?: unknown; exceptions?: unknown; features?: unknown }>(c);
     if (b.name !== undefined && !isStr(b.name, 2, 100)) fail('err_bad_name');
     if (b.public !== undefined && typeof b.public !== 'boolean') fail('err_bad_request');
+    const tz = b.tz === undefined ? undefined : isZone(b.tz) ? b.tz : fail('err_bad_request');
     const settings: Partial<Settings> = {};
     for (const [k, v] of Object.entries(b.settings ?? {})) {
       const range = SETTING_RANGES[k as keyof Settings];
@@ -449,7 +452,11 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
       }
       d.settings = { ...d.settings, ...settings };
       if (hours) d.hours = { ...hours, since: now() };
-      else if (b.hours === null) delete d.hours;
+      else if (tz && d.hours) d.hours = { ...d.hours, tz, since: now() };
+      // One zone for both; it stays when the hours go.
+      const zone = d.hours?.tz ?? tz;
+      if (zone) d.tz = zone;
+      if (b.hours === null) delete d.hours;
       if (b.exceptions !== undefined) {
         const list = d.hours ? parseExceptions(b.exceptions, dateAt(now(), d.hours.tz)) : null;
         if (!list) return fail('err_bad_request');
@@ -459,7 +466,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
       if (features) d.features = { ...d.features, ...features };
       // As with the hours themselves: they act from now on, never on what was before.
       if (d.hours && (b.exceptions !== undefined || features?.hoursExceptions !== undefined)) d.hours.since = now();
-      if (b.hours !== undefined || b.exceptions !== undefined || features) recheckHours();
+      if (b.hours !== undefined || tz || b.exceptions !== undefined || features) recheckHours();
       if (!isAdmin(by) && before !== `${d.name}\n${d.address}`) O.noteOfficialChange(d, now());
     });
     if (b.name !== undefined) await settleSlugs();

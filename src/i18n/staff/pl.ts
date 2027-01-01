@@ -68,6 +68,8 @@ export const pl: Record<StaffKey, string> = {
   admin_new_location: 'Nowy lokal',
   admin_name: 'Nazwa',
   admin_address: 'Adres',
+  admin_zone: 'Strefa czasowa',
+  admin_zone_hint: 'Wszystkie godziny są tu pokazywane i wpisywane w tej strefie czasowej. Jeśli ją zmienisz, godziny otwarcia pozostaną bez zmian, ale utworzone już wydarzenia pokażą inną godzinę rozpoczęcia: sprawdź je.',
   admin_create: 'Utwórz',
   hours_text: 'Opcjonalne. Gracze widzą je na stronie miejsca.',
   feat_title: 'Funkcje',

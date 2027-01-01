@@ -6,6 +6,7 @@ import { MAX_NEW_TABLES } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Button, Card, ErrorBox } from '../../components';
+import { deviceZone } from '../../lib/format';
 import { useAction, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { type CountBySport, SportCountsField, sportRows } from './tables';
@@ -46,7 +47,7 @@ function NewLocationForm({ onClose }: { onClose: () => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           void act
-            .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, barEmail, public: isPublic, sports: sportRows(sports) }))
+            .run(() => api<AdminLocationRes>('POST', '/admin/locations', { name, address, tz: deviceZone(), barEmail, public: isPublic, sports: sportRows(sports) }))
             .then((r) => r && nav(`/l/${locKey(r.location.id)}?tab=details`));
         }}
       >

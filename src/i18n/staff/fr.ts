@@ -68,6 +68,8 @@ export const fr: Record<StaffKey, string> = {
   admin_new_location: 'Nouveau lieu',
   admin_name: 'Nom',
   admin_address: 'Adresse',
+  admin_zone: 'Fuseau horaire',
+  admin_zone_hint: 'Ici, toutes les heures sont affichées et saisies dans ce fuseau horaire. Si tu le changes, les horaires d’ouverture restent les mêmes, mais les événements déjà créés afficheront une autre heure de début : vérifie-les.',
   admin_create: 'Créer',
   hours_text: 'Facultatif. Les joueurs les voient sur la page du lieu.',
   feat_title: 'Fonctions',

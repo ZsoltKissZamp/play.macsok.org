@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { LocationView } from '../../../shared/api';
 import { clock, weekdayAt, type OpeningHours } from '../../../shared/location/hours';
 import { useT, type T } from '../../i18n';
-import { dayName, fmtDayHours, otherClock, toDay, toMinutes } from '../lib/format';
+import { dayName, deviceZone, fmtDayHours, otherClock, toDay, toMinutes } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { Card } from '.';
 import { ExceptionList } from './HoursExceptions';
@@ -62,7 +62,8 @@ interface Row {
   close: string;
 }
 
-export function HoursForm({ hours, busy, onSave }: { hours?: OpeningHours; busy: boolean; onSave: (h: OpeningHours | null) => void }) {
+/** `zone`: the location's, if it has one. */
+export function HoursForm({ hours, zone, busy, onSave }: { hours?: OpeningHours; zone: string | null; busy: boolean; onSave: (h: OpeningHours | null) => void }) {
   const t = useT();
   const [use, setUse] = useState(!!hours);
   const [auto, setAuto] = useState(hours?.auto ?? true);
@@ -72,8 +73,8 @@ export function HoursForm({ hours, busy, onSave }: { hours?: OpeningHours; busy:
       return { on: hours ? !!d : true, open: d ? clock(d.open) : '10:00', close: d ? clock(d.close) : '22:00' };
     }),
   );
-  // The location's time zone stays as it was set; a new one gets the zone of whoever sets it.
-  const tz = hours?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // The location's time zone stays as it was set; where there is none, that of whoever sets the hours.
+  const tz = zone ?? deviceZone();
   const set = (i: number, x: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...x } : r)));
   const first = rows.find((r) => r.on);
   return (

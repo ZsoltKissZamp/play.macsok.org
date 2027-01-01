@@ -68,6 +68,8 @@ export const ro: Record<StaffKey, string> = {
   admin_new_location: 'Locație nouă',
   admin_name: 'Nume',
   admin_address: 'Adresă',
+  admin_zone: 'Fus orar',
+  admin_zone_hint: 'Toate orele de aici sunt afișate și introduse în acest fus orar. Dacă îl schimbi, programul rămâne același, dar evenimentele deja create vor arăta altă oră de început: verifică-le.',
   admin_create: 'Creează',
   hours_text: 'Opțional. Jucătorii îl văd pe pagina locației.',
   feat_title: 'Funcții',

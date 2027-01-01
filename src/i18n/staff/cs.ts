@@ -68,6 +68,8 @@ export const cs: Record<StaffKey, string> = {
   admin_new_location: 'Nový podnik',
   admin_name: 'Název',
   admin_address: 'Adresa',
+  admin_zone: 'Časové pásmo',
+  admin_zone_hint: 'Všechny časy se tu zobrazují a zadávají v tomto časovém pásmu. Když ho změníš, otevírací doba zůstane stejná, ale u už vytvořených akcí se ukáže jiný čas začátku: zkontroluj je.',
   admin_create: 'Vytvořit',
   hours_text: 'Nepovinné. Hráči ji vidí na stránce místa.',
   feat_title: 'Funkce',

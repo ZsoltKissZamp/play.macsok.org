@@ -68,6 +68,8 @@ export const de: Record<StaffKey, string> = {
   admin_new_location: 'Neuer Ort',
   admin_name: 'Name',
   admin_address: 'Adresse',
+  admin_zone: 'Zeitzone',
+  admin_zone_hint: 'Alle Zeiten hier werden in dieser Zeitzone angezeigt und eingegeben. Wenn du sie änderst, bleiben die Öffnungszeiten gleich, bereits angelegte Veranstaltungen zeigen aber eine andere Startzeit: Prüfe sie.',
   admin_create: 'Anlegen',
   hours_text: 'Optional. Die Spieler sehen sie auf der Seite des Standorts.',
   feat_title: 'Funktionen',
