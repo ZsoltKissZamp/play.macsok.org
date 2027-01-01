@@ -10,7 +10,8 @@ export function Ticking({ since }: { since: number }) {
   return <>{fmtLeft(useNow() - since)}</>;
 }
 
-function Running({ since }: { since: number }) {
+/** The same in words. */
+export function Running({ since }: { since: number }) {
   return <>{useT()('tn_started', { time: fmtLeft(useNow() - since) })}</>;
 }
 

@@ -42,6 +42,20 @@ const key = (fn: () => unknown) => {
 };
 
 describe('the start of a match', () => {
+  it('the event tells its player whether the match waits for it, and since when it has been played', () => {
+    const s = start();
+    const m = s.playing();
+    const [one] = s.players(m);
+    const waits = [...'abcd'].find((x) => !s.players(m).includes(x))!;
+    expect(E.myMatch(s.ev, loc, one)).toMatchObject({ matchId: m.id, toStart: true });
+    expect(E.myMatch(s.ev, loc, waits)).not.toHaveProperty('toStart');
+    s.begin(m.id, one, T0 + MIN);
+    expect(E.myMatch(s.ev, loc, one)).toMatchObject({ startedAt: T0 + MIN });
+    expect(E.myMatch(s.ev, loc, one)).not.toHaveProperty('toStart');
+    const old = start('round_robin', false);
+    expect(E.myMatch(old.ev, loc, old.players(old.playing())[0])).not.toHaveProperty('toStart');
+  });
+
   it('its players enter the result only after it; the first entry stops the clock', () => {
     const s = start();
     const m = s.playing();

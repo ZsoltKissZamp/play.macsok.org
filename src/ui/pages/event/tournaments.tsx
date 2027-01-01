@@ -9,6 +9,7 @@ import { PushOffer } from '../../components/Push';
 import { Button, BackLink, Card, SportLabel } from '../../components';
 import { fmtTime } from '../../lib/format';
 import { modeLabel } from '../../tournament/labels';
+import { Running } from '../../tournament/MatchClock';
 import { locKey } from '../../lib/where';
 import { Podium } from './common';
 import { Icon } from '../../components/Icon';
@@ -23,7 +24,7 @@ export const { MyMatchHere } = pages(() => import('../tournament'));
 export function MyMatch({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEventRes) => void }) {
   const t = useT();
   if (!ev.myMatch) return null;
-  const { tournamentId, tournamentName, tableName, opponent } = ev.myMatch;
+  const { tournamentId, tournamentName, tableName, opponent, toStart, startedAt } = ev.myMatch;
   const path = `/e/${ev.id}/t/${tournamentId}`;
   return (
     <Card className="card-accent">
@@ -32,13 +33,19 @@ export function MyMatch({ ev, onChange }: { ev: PlayEventView; onChange: (r: Pla
       <p>
         <b>{tableName ? t('tn_my_match_table', { table: tableName }) : t('tn_my_match_wait')}</b>
       </p>
+      {startedAt && (
+        <p className="match-clock">
+          <Running since={startedAt} />
+        </p>
+      )}
       {tableName ? (
         <Button kind="primary" size="big" to={path}>
-          {t('tn_enter_result')}
+          {toStart && <Icon name="play" />} {t(toStart ? 'tn_start' : 'tn_enter_result')}
         </Button>
       ) : (
         <PushOffer />
       )}
+      {toStart && <p className="muted small">{t('tn_start_hint')}</p>}
       {ev.queue?.plays && <MyBreak eventId={ev.id} tz={ev.tz} q={ev.queue} onChange={onChange} />}
       <Link className="link-line self-start" to={path}>
         {t('ev_my_match_open')}: {tournamentName}
