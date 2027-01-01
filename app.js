@@ -46239,7 +46239,7 @@ function tableTypesRoutes(app, ctx) {
     mailAdmins,
     now,
     isAdmin,
-    log,
+    logLine,
     needActive,
     managedLocations,
     liveLocations,
@@ -46301,8 +46301,7 @@ function tableTypesRoutes(app, ctx) {
       ...admin ? { decidedAt: t, decidedBy: u.id } : {}
     };
     if (!entry.note) delete entry.note;
-    await storage.putTableType(entry);
-    await log({ kind: "table_type", locationId: doc?.id, by: u.id, data: { action: admin ? "add" : "request", label: typeLabel(entry) } });
+    await storage.putTableType(entry, [logLine({ kind: "table_type", locationId: doc?.id, by: u.id, data: { action: admin ? "add" : "request", label: typeLabel(entry) } })]);
     if (!admin) {
       const m = tableTypeRequestMailText({ label: typeLabel(entry), location: doc.name, note: entry.note }, u, `${cfg.publicUrl}/#/admin?tab=types`);
       mailAdmins({ replyTo: u.email, ...m });
@@ -46318,8 +46317,7 @@ function tableTypesRoutes(app, ctx) {
     if (x.status !== "pending") fail("err_official_state");
     if (b.decision === "reject" && !reason) fail("err_reason_required");
     const next = { ...x, status: b.decision === "approve" ? "approved" : "rejected", decidedAt: now(), decidedBy: admin.id, ...reason ? { reason } : {} };
-    await storage.putTableType(next);
-    await log({ kind: "table_type", locationId: x.locationId, by: admin.id, data: { action: b.decision, label: typeLabel(x), ...reason ? { reason } : {} } });
+    await storage.putTableType(next, [logLine({ kind: "table_type", locationId: x.locationId, by: admin.id, data: { action: b.decision, label: typeLabel(x), ...reason ? { reason } : {} } })]);
     return c.json(await tableTypesRes(admin));
   });
   app.patch("/api/admin/table-types/:id", async (c) => {
@@ -46331,26 +46329,23 @@ function tableTypesRoutes(app, ctx) {
     const { brand, model } = parseTypeInput({ sport, brand: b.brand, model: b.model }, await storage.listSports());
     const [from, label] = [typeLabel(x), typeLabel({ brand, model })];
     checkNewType(sport, label, own.filter((y) => y.id !== x.id));
-    await storage.putTableType({ ...x, brand, model });
+    await storage.putTableType({ ...x, brand, model }, [logLine({ kind: "table_type", by: admin.id, data: { action: "edit", label, from } })]);
     for (const d of await storage.listLocations())
       if (d.tables.some((y) => sportOf(y) === sport && y.model === from))
         await update(d.id, (doc) => doc.tables.forEach((y) => sportOf(y) === sport && y.model === from && (y.model = label)));
-    await log({ kind: "table_type", by: admin.id, data: { action: "edit", label, from } });
     return c.json(await tableTypesRes(admin));
   });
   app.delete("/api/admin/table-types/:id", async (c) => {
     const admin = await needAdmin(c);
     const id = c.req.param("id");
     if (isBuiltin(id)) fail("err_bad_request");
-    await storage.deleteTableType(id);
-    await log({ kind: "table_type", by: admin.id, data: { action: "remove", id } });
+    await storage.deleteTableType(id, [logLine({ kind: "table_type", by: admin.id, data: { action: "remove", id } })]);
     return c.json(await tableTypesRes(admin));
   });
   app.post("/api/admin/sports", async (c) => {
     const admin = await needAdmin(c);
     const input = parseSportInput(await body(c), await storage.listSports());
-    await storage.putSport({ id: `x_${(0, import_node_crypto16.randomUUID)()}`, ...input, createdAt: now(), createdBy: admin.id });
-    await log({ kind: "sport", by: admin.id, data: { action: "add", name: input.name } });
+    await storage.putSport({ id: `x_${(0, import_node_crypto16.randomUUID)()}`, ...input, createdAt: now(), createdBy: admin.id }, [logLine({ kind: "sport", by: admin.id, data: { action: "add", name: input.name } })]);
     return c.json(await tableTypesRes(admin));
   });
   const ownSport = async (id) => (await storage.listSports()).find((x) => x.id === id && !x.deletedAt) ?? fail("err_not_found", 404);
@@ -46358,16 +46353,14 @@ function tableTypesRoutes(app, ctx) {
     const admin = await needAdmin(c);
     const x = await ownSport(c.req.param("id"));
     const input = parseSportInput(await body(c), await storage.listSports(), x.id);
-    await storage.putSport({ ...x, ...input });
-    await log({ kind: "sport", by: admin.id, data: { action: "edit", name: input.name, from: x.name } });
+    await storage.putSport({ ...x, ...input }, [logLine({ kind: "sport", by: admin.id, data: { action: "edit", name: input.name, from: x.name } })]);
     return c.json(await tableTypesRes(admin));
   });
   app.delete("/api/admin/sports/:id", async (c) => {
     const admin = await needAdmin(c);
     const x = await ownSport(c.req.param("id"));
     if (sportInUse(x.id, await storage.listLocations())) fail("err_sport_in_use");
-    await storage.putSport({ ...x, deletedAt: now() });
-    await log({ kind: "sport", by: admin.id, data: { action: "remove", name: x.name } });
+    await storage.putSport({ ...x, deletedAt: now() }, [logLine({ kind: "sport", by: admin.id, data: { action: "remove", name: x.name } })]);
     return c.json(await tableTypesRes(admin));
   });
 }
@@ -48564,17 +48557,21 @@ function memoryStorage(file) {
     async listTableTypes() {
       return [...tableTypes.values()].sort((a, b) => a.createdAt - b.createdAt).map(clone);
     },
-    putTableType: (t) => serial(() => {
+    putTableType: (t, log = []) => serial(() => {
+      events2.push(...clone(log));
       tableTypes.set(t.id, clone(t));
       save();
     }),
-    deleteTableType: (id) => serial(() => {
-      if (tableTypes.delete(id)) save();
+    deleteTableType: (id, log = []) => serial(() => {
+      events2.push(...clone(log));
+      tableTypes.delete(id);
+      save();
     }),
     async listSports() {
       return [...sports.values()].sort((a, b) => a.createdAt - b.createdAt).map(clone);
     },
-    putSport: (s) => serial(() => {
+    putSport: (s, log = []) => serial(() => {
+      events2.push(...clone(log));
       sports.set(s.id, clone(s));
       save();
     }),
@@ -48778,12 +48775,13 @@ async function mysqlStorage(config) {
     const rows = entries.map(({ at, kind, locationId, tableId, userId, ...rest }) => [at, kind, locationId ?? null, tableId ?? null, userId ?? null, JSON.stringify(rest)]);
     if (rows.length) await conn.query("INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES ?", [rows]);
   };
+  const write = (sql, values, log) => inTransaction(async (conn) => {
+    await conn.query(sql, values);
+    await writeLog(conn, log);
+  });
   const inserted = async (sql, values, log) => {
     try {
-      await inTransaction(async (conn) => {
-        await conn.query(sql, values);
-        await writeLog(conn, log);
-      });
+      await write(sql, values, log);
       return true;
     } catch (e) {
       if (isTaken(e)) return false;
@@ -49059,26 +49057,26 @@ async function mysqlStorage(config) {
       const [rows] = await pool.query("SELECT data FROM play_table_types ORDER BY created_at");
       return rows.map((r) => JSON.parse(r.data));
     },
-    async putTableType(t) {
-      await pool.query("INSERT INTO play_table_types (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)", [
+    async putTableType(t, log = []) {
+      await write("INSERT INTO play_table_types (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)", [
         t.id,
         t.createdAt,
         JSON.stringify(t)
-      ]);
+      ], log);
     },
     async listSports() {
       const [rows] = await pool.query("SELECT data FROM play_sports ORDER BY created_at");
       return rows.map((r) => JSON.parse(r.data));
     },
-    async putSport(s) {
-      await pool.query("INSERT INTO play_sports (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)", [
+    async putSport(s, log = []) {
+      await write("INSERT INTO play_sports (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)", [
         s.id,
         s.createdAt,
         JSON.stringify(s)
-      ]);
+      ], log);
     },
-    async deleteTableType(id) {
-      await pool.query("DELETE FROM play_table_types WHERE id = ?", [id]);
+    async deleteTableType(id, log = []) {
+      await write("DELETE FROM play_table_types WHERE id = ?", [id], log);
     },
     async deleteFeedback(id) {
       await pool.query("DELETE FROM play_feedback WHERE id = ?", [id]);
