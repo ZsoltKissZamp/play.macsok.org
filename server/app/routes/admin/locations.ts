@@ -220,15 +220,20 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     };
   }
 
-  /** Stores it, and gives it another address if one made at the same moment has the same; as it is then. */
-  async function addLocation(doc: LocationDoc, log: LogEvent[] = []): Promise<LocationDoc> {
-    await storage.createLocation(doc, log);
+  /** Of locations made or renamed at the same moment with the same address, all but one get another. */
+  async function settleSlugs() {
     // Looked at again after every change: others may be putting the same ones right.
     for (let clashes = slugClashes(await storage.listLocations()); clashes.length; clashes = slugClashes(await storage.listLocations()))
       for (const { id, from, to } of clashes)
         await storage.updateLocation(id, (d) => {
           if (d.slug === from) d.slug = to;
         });
+  }
+
+  /** Stores it with an address of its own; as it is then. */
+  async function addLocation(doc: LocationDoc, log: LogEvent[] = []): Promise<LocationDoc> {
+    await storage.createLocation(doc, log);
+    await settleSlugs();
     return (await storage.getLocation(doc.id)) ?? doc;
   }
 
@@ -433,7 +438,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
     if (b.hours && !hours) fail('err_bad_request');
     const features = b.features === undefined ? undefined : (parseFeatures(b.features) ?? fail('err_bad_request'));
     const all = b.name !== undefined ? await storage.listLocations() : [];
-    return adminChange(c, (d, by) => {
+    const res = await adminChange(c, (d, by) => {
       if (b.name !== undefined && b.name.trim() !== d.name) setSlug(d, freeSlug(b.name, all, d.id));
       const before = `${d.name}\n${d.address}`;
       if (b.name !== undefined) d.name = b.name.trim();
@@ -457,5 +462,7 @@ export function adminLocationsRoutes(app: Hono, ctx: Ctx) {
       if (b.hours !== undefined || b.exceptions !== undefined || features) recheckHours();
       if (!isAdmin(by) && before !== `${d.name}\n${d.address}`) O.noteOfficialChange(d, now());
     });
+    if (b.name !== undefined) await settleSlugs();
+    return res;
   });
 }

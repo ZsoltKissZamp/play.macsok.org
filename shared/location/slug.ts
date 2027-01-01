@@ -27,7 +27,7 @@ export function freeSlug(name: string, all: Named[], self?: Id): string {
 }
 
 /**
- * Locations made at the same moment may have got the same address. The oldest keeps it; the others, and
+ * Locations made or renamed at the same moment may have got the same address. The oldest keeps it; the others, and
  * what each should have instead.
  */
 export function slugClashes(all: Array<Named & Pick<LocationDoc, 'createdAt'>>): Array<{ id: Id; from: string; to: string }> {

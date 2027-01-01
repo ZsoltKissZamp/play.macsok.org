@@ -241,3 +241,16 @@ describe('new locations at the same moment', () => {
     expect(await s.storage.getUser(id)).not.toHaveProperty('makingLocationAt');
   });
 });
+
+it('of locations renamed to the same name, each has an address of its own, and the old links work', async () => {
+  const s = setup();
+  const boss = await s.player('boss');
+  for (let round = 0; round < ROUNDS; round++) {
+    const made: string[] = [];
+    for (let i = 0; i < 3; i++) made.push((await klub(boss, `Régi ${round} ${i}`)).id);
+    await atOnce(3, (i) => ok(boss<AdminLocationRes>('PATCH', `/api/admin/locations/${made[i]}`, { name: `Új ${round}` })));
+    const slugs = await Promise.all(made.map(async (id) => (await s.storage.getLocation(id))!.slug));
+    expect(slugs.sort()).toEqual([`uj-${round}`, `uj-${round}-2`, `uj-${round}-3`]);
+    for (const [i, id] of made.entries()) expect((await ok(boss<{ id: string }>('GET', `/api/where/regi-${round}-${i}`))).id).toBe(id);
+  }
+});
