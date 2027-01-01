@@ -27655,6 +27655,14 @@ function withTableModels(t, loc) {
   const { tableModels: _, ...rest } = t;
   return modelsToChoose(tables).length ? { ...rest, tableModels: Object.fromEntries(tables.flatMap((x) => x.model ? [[x.id, x.model]] : [])) } : rest;
 }
+var hasTableModel = (ev, model) => ev.participants.some((p) => p.tableModel === model) || !!ev.tournaments?.some((t) => Object.values(t.tableModels ?? {}).includes(model));
+function renameTableModel(ev, loc, { sport, from, to }) {
+  const ofSport = new Set(loc.tables.filter((x) => sportOf(x) === sport).map((x) => x.id));
+  for (const t of ev.tournaments ?? [])
+    for (const [id, model] of Object.entries(t.tableModels ?? {})) if (model === from && ofSport.has(id)) t.tableModels[id] = to;
+  if (loc.tables.some((x) => ev.tableIds.includes(x.id) && x.model === from)) return;
+  for (const p of ev.participants) if (p.tableModel === from) p.tableModel = to;
+}
 function chosenBySides(ev, t, m) {
   if (!ev.tableChoice || !t.tableModels) return [[], []];
   const there = new Set(t.tableIds.map((id) => t.tableModels[id]));
@@ -46580,7 +46588,8 @@ function tableTypesRoutes(app, ctx) {
     loadDoc,
     needAdmin,
     needLocalAdmin,
-    update
+    update,
+    changeEvent
   } = ctx;
   async function typeViews(list, withRequester) {
     const out = [];
@@ -46665,8 +46674,11 @@ function tableTypesRoutes(app, ctx) {
     checkNewType(sport, label, own.filter((y) => y.id !== x.id));
     await storage.putTableType({ ...x, brand, model }, [logLine({ kind: "table_type", by: admin.id, data: { action: "edit", label, from } })]);
     for (const d of await storage.listLocations())
-      if (d.tables.some((y) => sportOf(y) === sport && y.model === from))
-        await update(d.id, (doc) => doc.tables.forEach((y) => sportOf(y) === sport && y.model === from && (y.model = label)));
+      if (d.tables.some((y) => sportOf(y) === sport && y.model === from)) {
+        const { doc } = await update(d.id, (doc2) => doc2.tables.forEach((y) => sportOf(y) === sport && y.model === from && (y.model = label)));
+        for (const ev of await storage.listPlayEvents({ locationId: d.id }))
+          if (hasTableModel(ev, from)) await changeEvent(ev.id, (x2) => renameTableModel(x2, doc, { sport, from, to: label }));
+      }
     return c.json(await tableTypesRes(admin));
   });
   app.delete("/api/admin/table-types/:id", async (c) => {
