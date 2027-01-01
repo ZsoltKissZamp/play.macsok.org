@@ -134,6 +134,8 @@ export const nl: Record<StaffKey, string> = {
   admin_public: 'Openbare locatie',
   admin_public_on: 'Iedereen ziet hem in de lijst en iedereen kan de tafels reserveren.',
   admin_public_off: 'Niet openbaar: alleen admins en het barpersoneel van de locatie zien hem. De QR-codes werken niet voor spelers totdat je hem openbaar maakt.',
+  loc_hidden_warn: 'Deze locatie is niet openbaar: de QR-codes werken nu niet voor spelers, dus ze kunnen niet reserveren.',
+  loc_hidden_ask: 'De admin van de locatie kan hem openbaar maken.',
   admin_bar_email: 'E-mail van de bar',
   admin_bar_users: 'Barpersoneel',
   admin_no_bar_users: 'Deze locatie heeft geen barpersoneel. Voeg hieronder iemand toe via e-mail.',

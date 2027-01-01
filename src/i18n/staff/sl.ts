@@ -134,6 +134,8 @@ export const sl: Record<StaffKey, string> = {
   admin_public: 'Javna lokacija',
   admin_public_on: 'Vsi jo vidijo na seznamu in kdor koli lahko rezervira njene mize.',
   admin_public_off: 'Ni javna: vidijo jo le admini in osebje šanka. Njene kode QR za igralce ne delujejo, dokler je ne objaviš.',
+  loc_hidden_warn: 'Ta lokacija ni javna: kode QR za igralce zdaj ne delujejo, zato ne morejo rezervirati.',
+  loc_hidden_ask: 'Javno jo lahko naredi admin lokacije.',
   admin_bar_email: 'E-pošta šanka',
   admin_bar_users: 'Osebje šanka',
   admin_no_bar_users: 'Ta lokacija nima osebja šanka. Spodaj dodaj nekoga z e-naslovom.',

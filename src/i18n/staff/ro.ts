@@ -134,6 +134,8 @@ export const ro: Record<StaffKey, string> = {
   admin_public: 'Locație publică',
   admin_public_on: 'Toată lumea o vede în listă și oricine poate rezerva mesele ei.',
   admin_public_off: 'Nepublică: doar adminii și barmanii locației o văd. Codurile QR nu funcționează pentru jucători până nu o faci publică.',
+  loc_hidden_warn: 'Locația nu este publică: codurile QR nu funcționează acum pentru jucători, așa că nu pot rezerva.',
+  loc_hidden_ask: 'Adminul locației o poate face publică.',
   admin_bar_email: 'E-mail barman',
   admin_bar_users: 'Barmani',
   admin_no_bar_users: 'Această locație nu are personal de bar. Adaugă pe cineva mai jos după e-mail.',

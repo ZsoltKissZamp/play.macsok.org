@@ -134,6 +134,8 @@ export const es: Record<StaffKey, string> = {
   admin_public: 'Local público',
   admin_public_on: 'Todos lo ven en la lista y cualquiera puede reservar sus mesas.',
   admin_public_off: 'No público: solo lo ven los admins y el personal de barra del local. Sus códigos QR no funcionan para los jugadores hasta que lo hagas público.',
+  loc_hidden_warn: 'Este local no es público: ahora los códigos QR no funcionan para los jugadores, así que no pueden reservar.',
+  loc_hidden_ask: 'El admin del local puede hacerlo público.',
   admin_bar_email: 'Correo de la barra',
   admin_bar_users: 'Personal de barra',
   admin_no_bar_users: 'Este local no tiene personal de barra. Añade a alguien abajo por e-mail.',

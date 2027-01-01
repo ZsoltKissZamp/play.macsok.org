@@ -191,3 +191,37 @@ test('on a phone the work and the three tables fit on the screen; the menus from
   await call(asks, 'DELETE', `/t/${two.qrToken}/book`);
   await giveBack(plays, admin, one);
 });
+
+test('a hidden location: the bar and its admin are told that players cannot book there', async ({ as }) => {
+  const admin = await as('admin');
+  const bar = await as('pult');
+  const player = await as('jatekos');
+  const table = await seedTable(admin, 'dev-t1');
+  const warning = (page: Page) => page.locator('.alert-warn:visible', { hasText: 'Ez a helyszín nem publikus' });
+  await bar.goto(`/#/l/${SLUG}?tab=tables`);
+  await expect(tile(bar, table.name)).toBeVisible();
+  await expect(warning(bar)).toHaveCount(0);
+
+  await call(admin, 'PATCH', `/admin/locations/${LOCATION}`, { public: false });
+  try {
+    // What it is about: the sticker leads nowhere.
+    await player.goto(`/#/t/${table.qrToken}`);
+    await expect(player.locator('main')).toContainText('Ilyen asztal nincs');
+    await expect(warning(bar)).toContainText('A helyszín adminja teheti publikussá.');
+    await expect(warning(bar).getByRole('link')).toHaveCount(0);
+
+    // Beside the stickers too, with the way to the switch; gone with it.
+    await admin.goto(`/#/l/${SLUG}?tab=setup`);
+    await expect(warning(admin)).toBeVisible();
+    await admin.goto(`/#/l/${SLUG}?tab=tables`);
+    await warning(admin).getByRole('link', { name: 'Láthatóság' }).click();
+    await admin.locator('input[name=public]:visible').click();
+    await expect(admin.locator('main')).toContainText('Mindenki látja a listában');
+    await admin.goto(`/#/l/${SLUG}?tab=tables`);
+    await expect(tile(admin, table.name)).toBeVisible();
+    await expect(warning(admin)).toHaveCount(0);
+    await expect(warning(bar)).toHaveCount(0);
+  } finally {
+    await call(admin, 'PATCH', `/admin/locations/${LOCATION}`, { public: true });
+  }
+});

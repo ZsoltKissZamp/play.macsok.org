@@ -25,7 +25,7 @@ type Res = { location: LocationView; serverNow: number };
 
 /** The tables' tab for who works the bar (from staff.tsx). */
 export interface TablesOfStaff {
-  /** A failed action. */
+  /** Above it: a failed action, and that the location is hidden. */
   top: ReactNode;
   /** What is to be done and the tables; until it has come (null), the visitors' cards. */
   work: ReactNode;

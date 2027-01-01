@@ -134,6 +134,8 @@ export const de: Record<StaffKey, string> = {
   admin_public: 'Öffentlicher Ort',
   admin_public_on: 'Alle sehen ihn in der Liste, und jeder kann seine Tische buchen.',
   admin_public_off: 'Nicht öffentlich: nur Admins und das Theken-Personal des Ortes sehen ihn. Seine QR-Codes funktionieren für Spieler erst, wenn du ihn öffentlich machst.',
+  loc_hidden_warn: 'Dieser Ort ist nicht öffentlich: Die QR-Codes funktionieren für Spieler gerade nicht, sie können also nicht buchen.',
+  loc_hidden_ask: 'Der Admin des Ortes kann ihn öffentlich machen.',
   admin_bar_email: 'Bar-E-Mail',
   admin_bar_users: 'Theken-Personal',
   admin_no_bar_users: 'Dieser Standort hat kein Thekenpersonal. Unten per E-Mail hinzufügen.',
