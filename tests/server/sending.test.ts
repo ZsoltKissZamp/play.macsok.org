@@ -3,7 +3,7 @@
 import { createServer as createHttp } from 'node:http';
 import { type AddressInfo, createServer } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMailer } from '../../server/mail';
+import { createMailer, mayWorkLater } from '../../server/mail';
 import { fetchTransport } from '../../server/push';
 
 const closing: Array<() => void> = [];
@@ -74,6 +74,24 @@ describe('sending an email', () => {
     const { port } = await smtp(null);
     const send = createMailer({ SMTP_HOST: '127.0.0.1', SMTP_PORT: port }, { connect: 1000, answer: 100 });
     await expect(send({ to: 'anna@x.hu', subject: 'x', text: 'x' })).rejects.toThrow(/timeout/i);
+  });
+
+  it('which failure may pass: the server is away, silent or busy; not one it refuses for good', async () => {
+    const silent = createServer((s) => void s.on('error', () => undefined));
+    await new Promise<void>((r) => silent.listen(0, '127.0.0.1', r));
+    closing.push(() => silent.close());
+    const passes = async (port: string, to = 'anna@x.hu') => {
+      const send = createMailer({ SMTP_HOST: '127.0.0.1', SMTP_PORT: port }, { connect: 100, answer: 100 });
+      return mayWorkLater(await send({ to, subject: 'x', text: 'x' }).then(() => 'sent', (e: unknown) => e));
+    };
+    expect(await passes(String((silent.address() as AddressInfo).port))).toBe(true);
+    expect(await passes('1')).toBe(true); // nobody listens there
+    expect(await passes((await smtp(null)).port)).toBe(true);
+    expect(await passes((await smtp('451 try later')).port)).toBe(true);
+    expect(await passes((await smtp('554 no')).port)).toBe(false);
+    expect(await passes((await smtp()).port, '')).toBe(false); // no address
+    expect(mayWorkLater(Object.assign(new Error('Invalid login'), { code: 'EAUTH', responseCode: 535 }))).toBe(false);
+    expect(mayWorkLater(null)).toBe(false);
   });
 
   it('without a server it is printed', async () => {

@@ -66,7 +66,7 @@ Jele: nem érkezik meg a megerősítő vagy a jelszó-visszaállító levél. Ak
 3. Ha ilyen sor nincs, de a levél szövege ott van a naplóban, akkor hiányzik az `SMTP_HOST` változó: ilyenkor a szerver csak kiírja a leveleket.
 4. Hibás belépésnél (`EAUTH`) vesd össze az `SMTP_*` változókat a Plesk postafiókjával. Ha a jelszót javítottad, indítsd újra az appot.
 
-Az elmaradt leveleket a szerver nem küldi újra. Aki megerősítő levélre vár, belépve az oldal tetején kérhet újat („Újraküldés”).
+Ha a levelezőszerver csak átmenetileg nem érhető el, a szerver 1, majd 5, majd 20 perc múlva újra próbálja a levelet (`play: mail failed, tried again in … min`). Ha a negyedik próba sem sikerül, a levelezőszerver végleg elutasítja a levelet, vagy az app közben újraindul, a levél elmarad. Aki megerősítő levélre vár, belépve az oldal tetején kérhet újat („Újraküldés”).
 
 ## Elveszett vagy elromlott adat
 

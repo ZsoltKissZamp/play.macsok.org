@@ -42,8 +42,10 @@ export function base(cfg: AppConfig) {
   /** The search asks at every key press, and a full tournament is checked in one after the other. */
   const searchLimit = rateLimiter(300, 10 * MIN);
 
-  /** Sends an email; one that fails is only logged: it does not fail the action. Whether it went. */
-  async function mailQuietly(m: Mail): Promise<boolean> {
+  const { mailNow, mailLater } = createOutbox({ mailer, inBackground, failed });
+
+  /** One try, for who tries again by themselves; a failure is only logged. Whether it went. */
+  async function mailOnce(m: Mail): Promise<boolean> {
     try {
       await mailer(m);
       return true;
@@ -52,9 +54,6 @@ export function base(cfg: AppConfig) {
       return false;
     }
   }
-
-  /** Sends them after the answer: a slow mail server does not hold up who did something. */
-  const mailLater = createOutbox(mailQuietly, inBackground);
 
   /** To each admin (ADMIN_EMAILS), later; a reply goes to `replyTo`, who asked. */
   const mailAdmins = (m: Omit<Mail, 'to'>) => mailLater([...admins].map((to) => ({ to, ...m })));
@@ -175,7 +174,7 @@ export function base(cfg: AppConfig) {
   }
 
   return {
-    cfg, storage, inBackground, keepProblem, failed, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
+    cfg, storage, inBackground, keepProblem, failed, mailOnce, mailNow, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
     cookieOpts, isFixedAdmin, roleOf, isAdmin, log, logLine, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };
