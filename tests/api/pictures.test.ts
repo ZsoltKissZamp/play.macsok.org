@@ -1,5 +1,5 @@
 // Pictures and feedback.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanJpeg } from '../../shared/images';
 import type { AdminFeedbackView, AdminUserView, AdminUsersRes, AdminLocationRes, BarRes, ConfirmView, TableRes, LocationSummary, LocationView, MeRes } from '../../shared/api';
 import { makeJpeg, toBase64 } from '../helpers/jpeg';
@@ -175,6 +175,55 @@ describe('API: pictures', () => {
     expect(off.location.faultPhoto).toBe(false);
     expect((await boss<ConfirmView>('GET', `/api/bar/${loc.id}/confirm/${off.table.mine!.pending!.token}`)).json).toMatchObject({ conditionNote: 'Laza rúd' });
     expect((await boss<BarRes>('GET', `/api/bar/${loc.id}`)).json.reports.filter((x) => x.imageId)).toHaveLength(1);
+  });
+
+  describe('a fault and its photo are stored together, or neither', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    async function faulty() {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const s = setup();
+      const boss = await s.player('boss');
+      const anna = await s.player('anna');
+      const { location } = (await boss<AdminLocationRes>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 1 })).json;
+      await boss('POST', `/api/bar/${location.id}/open`, { open: true });
+      const url = `/api/t/${location.tables[0].qrToken}`;
+      const fault = { note: 'Laza rúd', data: toBase64(makeJpeg()) };
+      const book = (who = anna) => who<TableRes>('POST', `${url}/book`, { ...fault, minutes: 30, conditionOk: false });
+      const report = () => anna('POST', `${url}/report`, fault);
+      const reports = async () => (await s.storage.events({ kinds: ['report'] })).length;
+      const put = vi.spyOn(s.storage, 'putImage');
+      /** How many of the photos sent are kept. */
+      const kept = async () => (await Promise.all(put.mock.calls.map(([img]) => s.storage.getImage(img.id)))).filter(Boolean).length;
+      return { s, anna, url, book, report, reports, put, kept };
+    }
+
+    it('the photo cannot be stored: there is no booking, and it can be asked for again', async () => {
+      const { anna, url, book, reports, put, kept } = await faulty();
+      put.mockRejectedValueOnce(new Error('disk full'));
+      expect((await book()).status).toBe(500);
+      expect((await anna<TableRes>('GET', url)).json.table.mine).toBeUndefined();
+      expect(await reports()).toBe(0);
+      expect((await book()).status).toBe(200);
+      expect([await reports(), await kept()]).toEqual([1, 1]);
+    });
+
+    it('the booking is refused: its photo is not kept', async () => {
+      const { s, book, kept, put } = await faulty();
+      await book();
+      const bela = await s.player('bela');
+      expect((await book(bela)).status).toBe(400);
+      expect([put.mock.calls.length, await kept()]).toEqual([2, 1]);
+    });
+
+    it('the report cannot be written: its photo is not kept', async () => {
+      const { s, report, kept, put } = await faulty();
+      vi.spyOn(s.storage, 'log').mockRejectedValueOnce(new Error('the database is away'));
+      expect((await report()).status).toBe(500);
+      expect([put.mock.calls.length, await kept()]).toEqual([1, 0]);
+      expect((await report()).status).toBe(200);
+      expect(await kept()).toBe(1);
+    });
   });
 
   it('feedback: logged-in users send it with pictures, only the admins see it; it goes with the account and after 2 years', async () => {

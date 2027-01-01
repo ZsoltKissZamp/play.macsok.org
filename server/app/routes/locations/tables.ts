@@ -1,16 +1,41 @@
 // The table page: asking for it, more time, giving it back, the queue, reporting a fault.
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import { randomInt, randomUUID } from 'node:crypto';
 import { fail } from '../../../../shared/errors';
 import { featureOn } from '../../../../shared/location/features';
 import * as L from '../../../../shared/logic';
-import { BOOKING_MINUTES, type BookingMinutes, GAME_FORMATS, type GameFormat } from '../../../../shared/types';
+import { BOOKING_MINUTES, type BookingMinutes, GAME_FORMATS, type GameFormat, type Id } from '../../../../shared/types';
 import { newKey } from '../../../auth';
 import { body, isStr } from '../../config';
 import type { Ctx } from '../../context';
 
 export function tablesRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, actionLimit, uploadLimit, uploadedImage, limit, log, currentUser, needActive, tableByQr, tableRes, playerAction, leaveElsewhere, noteVisit } = ctx;
+  const { storage, now, actionLimit, uploadLimit, uploadedImage, limit, log, currentUser, needUser, needActive, tableByQr, tableRes, playerAction, leaveElsewhere, noteVisit } = ctx;
+
+  /**
+   * Writes a fault down with its photo. The photo goes first: if it cannot be stored, nothing has happened.
+   * If the fault cannot be written down, the photo goes too: only the log knows when to delete it.
+   */
+  async function withFaultPhoto<R>(photo: { locationId: Id; data: Uint8Array } | undefined, write: (imageId?: Id) => Promise<R>): Promise<R> {
+    if (!photo) return write();
+    const id = randomUUID();
+    await storage.putImage({ id, kind: 'report', ownerId: photo.locationId, data: photo.data, createdAt: now() });
+    try {
+      return await write(id);
+    } catch (e) {
+      await storage.deleteImage(id).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  /** A photo sent with a booking; none where it was switched off while the page was open: the booking goes without it. */
+  async function photoTaken(c: Context, data: Uint8Array) {
+    const user = await needUser(c);
+    const { doc } = await tableByQr(c.req.param('qr') ?? '', user);
+    if (!featureOn(doc, 'faultPhoto')) return undefined;
+    limit(uploadLimit(user.id));
+    return { locationId: doc.id, data };
+  }
 
   app.get('/api/t/:qr', async (c) => {
     const u = await currentUser(c);
@@ -25,8 +50,7 @@ export function tablesRoutes(app: Hono, ctx: Ctx) {
     if (!BOOKING_MINUTES.includes(b.minutes as BookingMinutes) || typeof b.conditionOk !== 'boolean') fail('err_bad_request');
     if (b.game !== undefined && b.game !== null && !GAME_FORMATS.includes(b.game as GameFormat)) fail('err_bad_request');
     const note = isStr(b.note, 1, 1000) ? b.note.trim() : undefined;
-    const photo = b.data === undefined || b.conditionOk ? undefined : uploadedImage(b);
-    const photoId = photo && randomUUID();
+    const sent = b.data === undefined || b.conditionOk ? undefined : uploadedImage(b);
     const req: L.BookRequest = {
       minutes: b.minutes as BookingMinutes,
       conditionOk: b.conditionOk!,
@@ -35,19 +59,16 @@ export function tablesRoutes(app: Hono, ctx: Ctx) {
       newCode: () => String(randomInt(10_000)).padStart(4, '0'),
       ...(b.game ? { game: b.game as GameFormat } : {}),
     };
-    const r = await playerAction(c, ({ d, tableId, user, activity, t, logWith }) => {
-      // Switched off while the page was open: the booking goes without the photo.
-      const conditionImageId = photoId && featureOn(d, 'faultPhoto') ? photoId : undefined;
-      if (conditionImageId) limit(uploadLimit(user.id));
-      const booked = L.book(d, tableId, user, activity, { ...req, conditionImageId }, t, randomUUID());
-      logWith({ kind: 'request', bookingId: booked.id, data: { minutes: b.minutes, conditionOk: b.conditionOk, ...(b.game ? { game: b.game } : {}) } });
-      if (!b.conditionOk || note)
-        logWith({ kind: 'report', bookingId: booked.id, data: { note: note ?? '', atBooking: true, ...(conditionImageId ? { imageId: conditionImageId } : {}) } });
-      return booked;
-    });
+    const r = await withFaultPhoto(sent && (await photoTaken(c, sent)), (conditionImageId) =>
+      playerAction(c, ({ d, tableId, user, activity, t, logWith }) => {
+        const booked = L.book(d, tableId, user, activity, { ...req, conditionImageId }, t, randomUUID());
+        logWith({ kind: 'request', bookingId: booked.id, data: { minutes: b.minutes, conditionOk: b.conditionOk, ...(b.game ? { game: b.game } : {}) } });
+        if (!b.conditionOk || note)
+          logWith({ kind: 'report', bookingId: booked.id, data: { note: note ?? '', atBooking: true, ...(conditionImageId ? { imageId: conditionImageId } : {}) } });
+        return booked;
+      }),
+    );
     await leaveElsewhere(r.user.id, r.doc.id);
-    const imageId = r.result.conditionImageId;
-    if (photo && imageId) await storage.putImage({ id: imageId, kind: 'report', ownerId: r.doc.id, data: photo, createdAt: now() });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
 
@@ -103,14 +124,11 @@ export function tablesRoutes(app: Hono, ctx: Ctx) {
     if (!isStr(b.note, 1, 1000)) fail('err_bad_request');
     const { doc, tableId } = await tableByQr(c.req.param('qr'), u);
     const running = L.runningBooking(doc, tableId, now());
-    let imageId: string | undefined;
-    if (b.data !== undefined) {
-      limit(uploadLimit(u.id));
-      const data = uploadedImage(b);
-      imageId = randomUUID();
-      await storage.putImage({ id: imageId, kind: 'report', ownerId: doc.id, data, createdAt: now() });
-    }
-    await log({ kind: 'report', locationId: doc.id, tableId, userId: u.id, by: u.id, bookingId: running?.id, data: { note: b.note!.trim(), ...(imageId ? { imageId } : {}) } });
+    if (b.data !== undefined) limit(uploadLimit(u.id));
+    const photo = b.data === undefined ? undefined : { locationId: doc.id, data: uploadedImage(b) };
+    await withFaultPhoto(photo, (imageId) =>
+      log({ kind: 'report', locationId: doc.id, tableId, userId: u.id, by: u.id, bookingId: running?.id, data: { note: b.note!.trim(), ...(imageId ? { imageId } : {}) } }),
+    );
     return c.json({ ok: true });
   });
 }
