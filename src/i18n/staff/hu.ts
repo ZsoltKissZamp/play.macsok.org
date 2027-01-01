@@ -77,6 +77,8 @@ export const hu = {
   admin_new_location: 'Új helyszín',
   admin_name: 'Név',
   admin_address: 'Cím',
+  admin_zone: 'Időzóna',
+  admin_zone_hint: 'Itt minden időpont ebben az időzónában látszik és értendő. Ha átállítod, a nyitvatartás órái maradnak, a már kiírt események kezdete viszont más órát mutat: nézd át őket.',
   admin_create: 'Létrehozás',
   hours_text: 'Nem kötelező. A játékosok a helyszín oldalán látják.',
   feat_title: 'Funkciók',

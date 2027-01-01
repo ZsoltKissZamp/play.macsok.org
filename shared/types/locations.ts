@@ -37,6 +37,8 @@ export interface LocationDoc {
   slug?: string;
   oldSlugs?: string[];
   address: string;
+  /** Its time zone (IANA name), the same as the opening hours'. Missing: theirs, or the server's. */
+  tz?: string;
   createdAt: number;
   settings: Settings;
   /** Listed for everyone. Otherwise only admins and the location's bar users see it (and its tables). */

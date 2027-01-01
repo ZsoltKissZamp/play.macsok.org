@@ -68,6 +68,8 @@ export const sl: Record<StaffKey, string> = {
   admin_new_location: 'Nova lokacija',
   admin_name: 'Ime',
   admin_address: 'Naslov',
+  admin_zone: 'Časovni pas',
+  admin_zone_hint: 'Vsi časi so tukaj prikazani in vneseni v tem časovnem pasu. Če ga spremeniš, delovni čas ostane enak, že ustvarjeni dogodki pa bodo kazali drugo uro začetka: preveri jih.',
   admin_create: 'Ustvari',
   hours_text: 'Neobvezno. Igralci ga vidijo na strani lokacije.',
   feat_title: 'Funkcije',

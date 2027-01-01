@@ -17,7 +17,7 @@ import { useAction, useMe, usePoll, usePageTitle } from '../../lib/hooks';
 import { FeaturesCard } from './Features';
 import { LocationUsers } from './LocationUsers';
 import { OfficialBox } from './OfficialBox';
-import { DetailsForm, EmailAdd, SettingsForm } from './locationForms';
+import { DetailsForm, EmailAdd, SettingsForm, ZoneForm } from './locationForms';
 import { EventLog } from './logs';
 import { TypeRequestList } from './tableTypes';
 import { AddTableForm, RenameTable, TableInfoForm } from './tables';
@@ -182,6 +182,11 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
             />
           </Card>
 
+          <Card>
+            <h2>{t('admin_zone')}</h2>
+            <ZoneForm key={loc.tz} tz={loc.tz} busy={act.busy} onSave={(tz) => save({ tz })} />
+          </Card>
+
           {canDelete && (
             <Card>
               <h2>{t('admin_delete_title')}</h2>
@@ -309,6 +314,7 @@ export function useAdminParts(id: string, on: boolean, onChange?: () => void): A
           <HoursForm
             key={JSON.stringify([loc.hours?.days, loc.hours?.auto])}
             hours={loc.hours}
+            zone={loc.tz}
             busy={act.busy}
             onSave={(hours) => save({ hours })}
           />

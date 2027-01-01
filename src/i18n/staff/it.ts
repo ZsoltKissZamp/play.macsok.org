@@ -68,6 +68,8 @@ export const it: Record<StaffKey, string> = {
   admin_new_location: 'Nuovo locale',
   admin_name: 'Nome',
   admin_address: 'Indirizzo',
+  admin_zone: 'Fuso orario',
+  admin_zone_hint: 'Qui tutti gli orari sono mostrati e inseriti in questo fuso orario. Se lo cambi, gli orari di apertura restano uguali, ma gli eventi già creati mostreranno un altro orario di inizio: controllali.',
   admin_create: 'Crea',
   hours_text: 'Facoltativo. I giocatori li vedono nella pagina del luogo.',
   feat_title: 'Funzioni',

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Settings } from '../../../../shared/types';
 import { type Key, useT } from '../../../i18n';
 import { Button } from '../../components/controls';
+import { deviceZone, zoneName } from '../../lib/format';
 
 const SETTING_KEYS: Array<keyof Settings> = ['extendWindowMin', 'maxTotalMin', 'offerMin', 'queueTtlMin', 'ballGraceMin', 'confirmMin'];
 
@@ -55,6 +56,37 @@ export function DetailsForm({ name: n0, address: a0, busy, onSave }: { name: str
       <Button disabled={busy}>
         {t('save')}
       </Button>
+    </form>
+  );
+}
+
+/** The location's time zone; it has none of its own (`tz` null): the server's, which its times are shown in. */
+export function ZoneForm({ tz, busy, onSave }: { tz: string | null; busy: boolean; onSave: (tz: string) => void }) {
+  const t = useT();
+  const now = zoneName(tz);
+  const [zone, setZone] = useState(now);
+  // This device's first: most often that is the one looked for.
+  const zones = [...new Set([deviceZone(), now, ...Intl.supportedValuesOf('timeZone')])];
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(zone);
+      }}
+    >
+      <p className="muted small">{t('admin_zone_hint')}</p>
+      <div className="form-row">
+        <label>
+          <span className="sr-only">{t('admin_zone')}</span>
+          <select name="tz" value={zone} onChange={(e) => setZone(e.target.value)}>
+            {zones.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <Button disabled={busy}>{t('save')}</Button>
+      </div>
     </form>
   );
 }

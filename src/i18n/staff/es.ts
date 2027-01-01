@@ -68,6 +68,8 @@ export const es: Record<StaffKey, string> = {
   admin_new_location: 'Nuevo local',
   admin_name: 'Nombre',
   admin_address: 'Dirección',
+  admin_zone: 'Zona horaria',
+  admin_zone_hint: 'Aquí todas las horas se muestran y se introducen en esta zona horaria. Si la cambias, el horario de apertura sigue igual, pero los eventos ya creados mostrarán otra hora de inicio: revísalos.',
   admin_create: 'Crear',
   hours_text: 'Opcional. Los jugadores lo ven en la página del local.',
   feat_title: 'Funciones',

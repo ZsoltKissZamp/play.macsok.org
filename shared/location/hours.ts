@@ -29,8 +29,8 @@ export interface HoursException {
 export const MAX_HOURS_EXCEPTIONS = 40;
 export const MAX_HOURS_NOTE = 80;
 
-/** The location's time zone, if it has one: the opening hours tell it. */
-export const zoneOf = (doc: { hours?: OpeningHours }): string | null => doc.hours?.tz ?? null;
+/** The location's time zone, if it has one. Those from before it had its own: the opening hours tell it. */
+export const zoneOf = (doc: { tz?: string; hours?: OpeningHours }): string | null => doc.hours?.tz ?? doc.tz ?? null;
 
 const MIN = 60_000;
 const DAY_MIN = 24 * 60;
@@ -143,16 +143,22 @@ export function parseExceptions(x: unknown, today: string): HoursException[] | n
   return out.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
 }
 
+/** A time zone known here ("Europe/Budapest"). */
+export function isZone(x: unknown): x is string {
+  if (typeof x !== 'string' || !x || x.length > 64) return false;
+  try {
+    formatOf(x);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** What was sent, checked; null when it is not opening hours (or there is no open day). */
 export function parseHours(x: unknown): OpeningHours | null {
   const h = x as Partial<OpeningHours> | null;
   if (!h || typeof h !== 'object' || !Array.isArray(h.days) || h.days.length !== 7 || typeof h.auto !== 'boolean') return null;
-  if (typeof h.tz !== 'string' || h.tz.length > 64) return null;
-  try {
-    formatOf(h.tz);
-  } catch {
-    return null;
-  }
+  if (!isZone(h.tz)) return null;
   const days: OpeningHours['days'] = [];
   for (const d of h.days) {
     if (d === null) days.push(null);

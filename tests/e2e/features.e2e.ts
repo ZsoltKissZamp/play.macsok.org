@@ -102,3 +102,20 @@ test('a fault found at booking goes with a photo', async ({ as }) => {
   await expect(asked.locator('.gallery-item img')).toBeVisible();
   await call(player, 'DELETE', `/t/${qr}/book`);
 });
+
+test('a location has a time zone of its own, changed in its details', async ({ as }) => {
+  const admin = await as('admin');
+  await admin.goto(`/#/l/${SLUG}?tab=details`);
+  const zone = admin.locator('select[name=tz]');
+  await expect(zone).toHaveValue('Europe/Budapest');
+  await zone.selectOption('Europe/Bucharest');
+  await admin.locator('form', { has: zone }).getByRole('button', { name: 'Mentés' }).click();
+  await expect(admin.getByRole('status').filter({ hasText: 'Mentve' })).toBeVisible();
+  // Its times are entered by that clock now, and the form says so.
+  await admin.goto(`/#/l/${SLUG}?tab=events&ev=new`);
+  await admin.locator('.ev-form input[name=name]').fill('Időzóna kupa');
+  await admin.getByRole('button', { name: /Tovább/ }).click();
+  await expect(admin.locator('main')).toContainText('Időzóna: Europe/Bucharest.');
+  // As it was, for the other tests.
+  await call(admin, 'PATCH', `/admin/locations/${LOCATION}`, { tz: 'Europe/Budapest' });
+});

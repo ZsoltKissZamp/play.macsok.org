@@ -68,6 +68,8 @@ export const hr: Record<StaffKey, string> = {
   admin_new_location: 'Nova lokacija',
   admin_name: 'Naziv',
   admin_address: 'Adresa',
+  admin_zone: 'Vremenska zona',
+  admin_zone_hint: 'Sva se vremena ovdje prikazuju i unose u ovoj vremenskoj zoni. Ako je promijeniš, radno vrijeme ostaje isto, ali će već izrađeni događaji prikazivati drugo vrijeme početka: provjeri ih.',
   admin_create: 'Stvori',
   hours_text: 'Neobavezno. Igrači ga vide na stranici lokacije.',
   feat_title: 'Funkcije',
