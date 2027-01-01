@@ -16,7 +16,7 @@ import type { locations } from './locations';
 type Base = ReturnType<typeof base>;
 
 export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof locations> & ReturnType<typeof deletion>) {
-  const { storage, failed, admins, mailQuietly, timeZone, now, log, eventLine, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
+  const { storage, failed, admins, mailOnce, timeZone, now, log, eventLine, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
 
   /** An event and the hold on its tables are written one after the other: puts right what stopped in between. */
   async function fixHolds() {
@@ -47,7 +47,7 @@ export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof
     if (!kept.length) return;
     const groups = groupProblems(kept.map((e) => ({ ...(e.data as unknown as Problem), time: e.at })));
     const mail = problemsMailText(groups, timeZone);
-    const went = await Promise.all([...admins].map((to) => mailQuietly({ to, ...mail })));
+    const went = await Promise.all([...admins].map((to) => mailOnce({ to, ...mail })));
     // None went: with the next round again.
     if (went.some(Boolean)) await log({ kind: 'problem_mail', at: t, by: 'system', data: { count: kept.length } });
   }
