@@ -539,6 +539,8 @@ test('double elimination with other rules in the lower bracket: set in the wizar
   await admin.locator('select[name=lowerGoalsToWin]').selectOption('7');
   await expect(admin.locator('select[name=lowerWinningSets]')).toHaveValue('1');
   await admin.getByRole('button', { name: /Verseny indítása/ }).click();
+  // The wizard's summary says the rules too: its own page first.
+  await expect(admin).toHaveURL(/\/t\/[^/]+$/);
   await expect(admin.locator('main')).toContainText('5 gólig, 2 nyert szett; alsó ágon: 7 gólig');
 
   // The first round above is played; the two who lost meet below.
