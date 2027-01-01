@@ -7,6 +7,9 @@ export interface ResultCheck {
   error?: Msg;
 }
 
+/** How long a match took, in ms; null where nobody started it, or it is not over. */
+export const playedMs = (m: Pick<Match, 'startedAt' | 'endedAt'>): number | null => (m.startedAt && m.endedAt ? m.endedAt - m.startedAt : null);
+
 /** Whether a set can end like this when it has to be won by two: at the target, or exactly two ahead past it. */
 export function endsByTwo(s: SetScore, target: number): boolean {
   const high = Math.max(s.a, s.b);

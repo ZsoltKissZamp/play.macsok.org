@@ -121,6 +121,7 @@ details.round > summary { cursor: pointer; padding: var(--sp-2) 0; display: flex
 }
 .match-item .match-note { margin: 2px 0 0 var(--sp-3); }
 .match-note { margin: 2px 0 var(--sp-2) var(--sp-3); font-size: var(--fs-xs); color: var(--muted); }
+.match-clock { font-variant-numeric: tabular-nums; }
 .match-note.ok { color: var(--ok); }
 .match-note.disputed { color: var(--warn); font-weight: 600; }
 .bm .match-note { margin: 0; padding: 2px var(--sp-2); }

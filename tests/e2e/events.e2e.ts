@@ -429,6 +429,7 @@ test('the result entered on the event’s page; a break asked for there; the org
   await expect(card).toContainText('most játszol');
   // In the place of the sign-up, which is further down now.
   await expect(a.locator('main')).not.toContainText('Jelentkeztél – várunk!');
+  await card.getByRole('button', { name: 'Meccs indítása', exact: true }).click();
   await card.getByRole('button', { name: 'Eredmény beírása' }).click();
   await a.locator('.editor .score-btns').nth(1).getByRole('button', { name: '3', exact: true }).click();
   await a.locator('.editor').getByRole('button', { name: 'Mentés' }).click();
@@ -537,6 +538,7 @@ test('two players enter their result: corrected, confirmed, disputed and settled
   };
 
   // A slip is corrected before the other side answers.
+  await card(a).getByRole('button', { name: 'Meccs indítása', exact: true }).click();
   await enter(a, 3, 'Eredmény beírása');
   await expect(card(a)).toContainText('Beírtad: 7:3');
   await enter(a, 5, 'Mást írok be');
@@ -545,6 +547,7 @@ test('two players enter their result: corrected, confirmed, disputed and settled
   await expect(b.locator('main')).toContainText('1 meccs hátra');
 
   // They enter different scores: both are told so, and one of them gives way.
+  await card(a).getByRole('button', { name: 'Meccs indítása', exact: true }).click();
   await enter(a, 2, 'Eredmény beírása');
   await expect(card(b)).toContainText('7:2. Stimmel?');
   await enter(b, 4, 'Mást írok be');
@@ -577,6 +580,7 @@ test('a local admin’s doubles event, where one entry is enough', async ({ as }
   const player = await as('jatekos');
   await player.goto(`/#/e/${id}/t/${tournament.id}`);
   await expect(player.locator('main')).not.toContainText('megerősíti');
+  await player.getByRole('button', { name: 'Meccs indítása', exact: true }).click();
   await player.getByRole('button', { name: 'Eredmény beírása', exact: true }).click();
   await player.locator('.editor .score-btns').nth(1).getByRole('button', { name: '3', exact: true }).click();
   await player.locator('.editor').getByRole('button', { name: 'Mentés' }).click();

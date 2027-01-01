@@ -232,6 +232,8 @@ export const ENDPOINTS: Record<string, Endpoint> = {
   'POST /api/events/:id/tournaments/:tid/report': { who: ACTIVE, path: (w) => `${cup(w)}/report`, body: result },
   // The coin toss before a player's own match.
   'POST /api/events/:id/tournaments/:tid/toss': { who: ACTIVE, path: (w) => `${cup(w)}/toss`, body: (w: World) => ({ matchId: w.mine }) },
+  // Its start, once it has its table.
+  'POST /api/events/:id/tournaments/:tid/start': { who: ACTIVE, path: (w) => `${cup(w)}/start`, body: (w: World) => ({ matchId: w.mine }) },
   'POST /api/events/:id/tournaments/:tid/:action': { who: ORGANIZER, path: (w) => `${cup(w)}/result`, body: result },
   'DELETE /api/events/:id/tournaments/:tid': { who: ORGANIZER, path: cup, body: {} },
 

@@ -154,6 +154,9 @@ export function assignTables(t: Tournament): Tournament {
   return { ...t, matches };
 }
 
+/** Not started yet, in a tournament where its players do that, and may enter the result only after it. */
+export const waitsForStart = (t: Pick<Tournament, 'startsByButton'>, m: Match): boolean => !!t.startsByButton && m.status === 'pending' && !m.startedAt;
+
 export function canEditMatch(t: Tournament, m: Match): boolean {
   if (t.status === 'finished' || m.bye) return false;
   if (m.sides.some((s) => s.participantIds.length === 0)) return false;

@@ -1,11 +1,12 @@
 // The viewer's own match (MyMatchBox).
 import type { ReactNode } from 'react';
 import type { TournamentRes } from '../../../../shared/api';
+import { waitsForStart } from '../../../../shared/engine/tournament';
 import type { Match, SetScore, TossRule, Tournament } from '../../../../shared/engine/types';
 import { useT } from '../../../i18n';
 import { Button, Card } from '../../components';
 import { PushOffer } from '../../components/Push';
-import { sideName } from '../../tournament';
+import { MatchClock, sideName } from '../../tournament';
 import { Coin } from '../../components/Coin';
 import { Icon } from '../../components/Icon';
 
@@ -39,6 +40,7 @@ export function MyMatchCard({
   onEnter,
   onConfirm,
   onToss,
+  onStart,
   children,
 }: {
   t: Tournament;
@@ -54,12 +56,14 @@ export function MyMatchCard({
   onConfirm: (sets: SetScore[]) => void;
   /** The coin toss before the match (once; the server tosses). */
   onToss: () => void;
+  onStart: () => void;
   /** Under it: the asking for a break, the way to the tournament. */
   children?: ReactNode;
 }) {
   const t = useT();
   const mine = lastOf(reports, m.id, side);
   const theirs = lastOf(reports, m.id, side === 0 ? 1 : 0);
+  const toStart = waitsForStart(tn, m);
   return (
     <Card className="card-accent">
       <p className="muted small">{t('tn_my_match')}</p>
@@ -71,6 +75,11 @@ export function MyMatchCard({
           <b>{m.tableId ? t('tn_my_match_table', { table: tableName(m.tableId) }) : t('tn_my_match_wait')}</b>
         </p>
       )}
+      {m.startedAt && (
+        <p className="match-clock">
+          <MatchClock m={m} />
+        </p>
+      )}
       {m.status === 'pending' && !m.tableId && <PushOffer />}
       {m.status === 'pending' &&
         !mine &&
@@ -78,7 +87,8 @@ export function MyMatchCard({
         (toss ? (
           <TossResult tn={tn} m={m} toss={toss} decides={rule.decides} />
         ) : (
-          rule.mode === 'button' && (
+          rule.mode === 'button' &&
+          !m.startedAt && (
             <div className="stack">
               <Button className="self-start" disabled={busy} onClick={onToss}>
                 <Icon name="coin" /> {t('tn_toss_btn')}
@@ -126,11 +136,19 @@ export function MyMatchCard({
         </>
       ) : (
         m.status === 'pending' &&
-        m.tableId && (
+        m.tableId &&
+        (toStart ? (
+          <>
+            <Button kind="primary" size="big" disabled={busy} onClick={onStart}>
+              <Icon name="play" /> {t('tn_start')}
+            </Button>
+            <p className="muted small">{t('tn_start_hint')}</p>
+          </>
+        ) : (
           <Button kind="primary" size="big" disabled={busy} onClick={onEnter}>
             {t('tn_enter_result')}
           </Button>
-        )
+        ))
       )}
       {children}
     </Card>

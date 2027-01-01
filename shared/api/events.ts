@@ -176,7 +176,7 @@ export interface ScreenRes {
   /** Anyone may open the event: its QR code is shown. */
   open: boolean;
   /** `toss`: the side that won the coin toss; `decides`: what it won (the side, the kick-off, or the choice). */
-  now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName'> & { tournamentName?: string; toss?: 0 | 1; decides?: TossDecides }>;
+  now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName' | 'startedAt'> & { tournamentName?: string; toss?: 0 | 1; decides?: TossDecides }>;
   next: ScreenRes['now'];
   /** The running ones; when none runs, the finished ones. */
   tournaments: Tournament[];
@@ -203,6 +203,8 @@ export interface PlayQueueRow {
   sides: [string, string];
   /** On this table now. */
   tableName?: string;
+  /** It is being played since. */
+  startedAt?: number;
   /** Its players on a break. */
   away: string[];
   /** It waited as long as it may: it goes on (or stays on) a table although someone is missing. */

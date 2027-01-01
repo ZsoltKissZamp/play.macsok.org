@@ -16,6 +16,9 @@ function setSides(m: Match, a: Id[], b: Id[]) {
   m.winner = null;
   m.sets = [];
   m.tableId = null;
+  // Others play it now: started or not, it begins anew.
+  delete m.startedAt;
+  delete m.endedAt;
 }
 
 export const elimination: ModeDef = {

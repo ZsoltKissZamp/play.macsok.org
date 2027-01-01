@@ -127,15 +127,23 @@ export function schedule(ev: PlayEvent, now: number, before: Map<Id, Id> = table
     const table = before.get(r.m.id);
     const was = r.m.tableId;
     r.m.tableId = null;
-    if (!table) continue;
+    // Without its table it is not being played; one whose result was taken back has been.
+    const stop = () => void (r.m.endedAt || delete r.m.startedAt);
+    if (!table) {
+      stop();
+      continue;
+    }
     const stays =
       was === table &&
       r.t.tableIds.includes(table) &&
       !busyTables.has(table) &&
       !playersOf(r).some((id) => busyPeople.has(id)) &&
-      (reported(ev, r.m) || dueAnyway(ev, r, now) || !awayFrom(ev, r, now).length);
+      (!!r.m.startedAt || reported(ev, r.m) || dueAnyway(ev, r, now) || !awayFrom(ev, r, now).length);
     if (stays) take(r, table);
-    else back.push(r.m.id);
+    else {
+      stop();
+      back.push(r.m.id);
+    }
   }
   const waits = (id: Id) => !!open.get(id) && !open.get(id)!.m.tableId;
   const kept = [...new Set(ev.queue ?? [])].filter(waits);
@@ -257,6 +265,7 @@ export function queueView(ev: PlayEvent, loc: LocationDoc, viewerId: Id, canMana
       matchId: r.m.id,
       sides: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ')) as [string, string],
       ...(r.m.tableId ? { tableName: loc.tables.find((x) => x.id === r.m.tableId)?.name ?? '?' } : {}),
+      ...(r.m.startedAt && !r.m.endedAt ? { startedAt: r.m.startedAt } : {}),
       away: away.map(name),
       overdue: away.length > 0 && dueAnyway(ev, r, now),
       mine: playersOf(r).includes(viewerId),

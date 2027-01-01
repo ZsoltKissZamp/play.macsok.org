@@ -90,13 +90,13 @@ async function roundRobin(admin: Page, players: Page[], id: string, names: strin
   return page;
 }
 
-const enterButton = (p: Page) => p.getByRole('button', { name: 'Eredmény beírása', exact: true });
+const startButton = (p: Page) => p.getByRole('button', { name: 'Meccs indítása', exact: true });
 
-/** The two players of the match being played now (they have the button to enter its result). */
+/** The two players of the match being played now (they have the button to start it). */
 async function playingNow(players: Page[]): Promise<[Page, Page]> {
   let two: Page[] = [];
   await expect(async () => {
-    const has = await Promise.all(players.map(async (p) => (await enterButton(p).count()) > 0));
+    const has = await Promise.all(players.map(async (p) => (await startButton(p).count()) > 0));
     two = players.filter((_, i) => has[i]);
     expect(two).toHaveLength(2);
   }).toPass();
@@ -159,10 +159,18 @@ test('an event from now until it is closed: three sign up, a single-player tourn
     await expect(other.getByRole('button', { name: 'Pénzfeldobás' })).toHaveCount(0);
     await expect(admin.locator('.match-note', { hasText: `${winner} választ` })).toBeVisible();
 
+    // One of them starts it: the clock runs on both phones and at the organizer, and only now is there a result to enter.
+    await expect(scorer.getByRole('button', { name: 'Eredmény beírása', exact: true })).toHaveCount(0);
+    await startButton(scorer).click();
+    for (const p of [scorer, other]) await expect(p.locator('.match-clock')).toContainText(/Megy: 0:\d\d/);
+    await expect(admin.locator('.match-note', { hasText: /Megy: 0:\d\d/ }).getByRole('button', { name: 'Óra újraindítása' })).toBeVisible();
+
     // One of the two playing enters the result; the admin's and the others' open pages show it.
     await enter(scorer, 3, 'Eredmény beírása');
     await left([admin, ...players], 2);
     await expect(admin.locator('.match .score', { hasText: '7:3' })).toHaveCount(1);
+    await admin.getByText('Lejátszott').click();
+    await expect(admin.locator('.match-note', { hasText: /Játékidő: 0:\d\d/ })).toBeVisible();
 
     await close(admin, id);
   } finally {
@@ -193,6 +201,7 @@ test('an event from now: a result confirmed by the other side, and one disputed 
     await expect(admin.locator('.match-note', { hasText: `${winner} kezd` })).toBeVisible();
 
     // One enters it, it waits for the other, and counts once they confirm.
+    await startButton(a).click();
     await enter(a, 3, 'Eredmény beírása');
     await expect(card(a)).toContainText('Beírtad: 7:3. Az ellenfél megerősítésére vár.');
     await expect(admin.locator('main')).toContainText('a másik fél megerősítésére vár');
@@ -207,6 +216,7 @@ test('an event from now: a result confirmed by the other side, and one disputed 
 
     // The second match: the two enter different scores. Both are told so; the admin decides.
     const [c, d] = await playingNow(players);
+    await startButton(c).click();
     await enter(c, 3, 'Eredmény beírása');
     await expect(card(d)).toContainText('7:3. Stimmel?');
     await enter(d, 4, 'Mást írok be');
