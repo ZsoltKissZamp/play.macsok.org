@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import type { BarRes } from '../../../../shared/api';
 import { EVENT_CAPACITY, type EventField, isMultiDay, OPEN_END_MS } from '../../../../shared/events/eventForm';
+import { modelsToChoose } from '../../../../shared/events/tableChoice';
 import { countsInStats, rankingListOf, statsOptional } from '../../../../shared/events/statistics';
 import { EVENT_MODES, EVENT_TYPES, type EventAccess, type EventMode, type EventType, TEAM_FORMS, type TeamForm } from '../../../../shared/types';
 import { useT } from '../../../i18n';
@@ -87,6 +88,7 @@ export function WhenStep({ f, set, bad, msg, errors, loc, tables, onStart, child
   children: ReactNode;
 }) {
   const t = useT();
+  const models = modelsToChoose(tables.filter((x) => f.tableIds.includes(x.id)));
   return (
     <>
       <Card>
@@ -139,6 +141,15 @@ export function WhenStep({ f, set, bad, msg, errors, loc, tables, onStart, child
             </label>
           ))}
         </div>
+        {models.length > 0 && (
+          <>
+            <label className="check">
+              <input name="tableChoice" type="checkbox" checked={!!f.tableChoice} onChange={(e) => set('tableChoice', e.target.checked)} />
+              {t('ev_table_choice')}
+            </label>
+            <p className="muted small">{t('ev_table_choice_hint', { types: models.join(' / ') })}</p>
+          </>
+        )}
         {!errors.endsAt && isMultiDay(fromInput(f.startsAt, loc.tz), fromInput(f.endsAt, loc.tz)) && <p className="alert alert-warn">{t('ev_multi_hint')}</p>}
         {children}
         <label>

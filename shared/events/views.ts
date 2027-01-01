@@ -7,13 +7,14 @@ import { queueView } from './playQueue';
 import type { Id, LocationDoc, Participant, PlayEvent } from '../types';
 import { byAt, counts, isActive, isInvited } from './common';
 import { editedAtOf } from './editing';
+import { modelsAt } from './tableChoice';
 import { interestOpen } from './interest';
 import { checkInOpen, registrationOpen } from './players';
 import { myMatch, resultConfirmOf } from './results';
 import { countsInStats } from './statistics';
 import { podiumOf, tournamentSummary } from './tournaments';
 
-function participantViews(ev: PlayEvent, withInvited: boolean): PlayEventParticipantView[] {
+function participantViews(ev: PlayEvent, withInvited: boolean, models: string[]): PlayEventParticipantView[] {
   const active = ev.participants.filter(isActive).sort(byAt);
   const invited = withInvited ? ev.participants.filter((p) => p.status === 'invited').sort(byAt) : [];
   const byId = new Map(active.map((p) => [p.userId, p]));
@@ -27,6 +28,7 @@ function participantViews(ev: PlayEvent, withInvited: boolean): PlayEventPartici
       partnerId: partner?.userId,
       partnerName: partner?.name,
       partnerConfirmed: !!partner && partner.partnerId === p.userId,
+      ...(p.tableModel && models.includes(p.tableModel) ? { tableModel: p.tableModel } : {}),
       position: p.status === 'waitlist' ? ++pos : undefined,
       checkedIn: !!p.checkedInAt,
     };
@@ -66,7 +68,8 @@ export function eventView(
   now: number,
   withLink = false,
 ): PlayEventView {
-  const list = participantViews(ev, canManage);
+  const models = modelsAt(ev, loc);
+  const list = participantViews(ev, canManage, models);
   const mine = viewerId ? ev.participants.find((p) => p.userId === viewerId) : undefined;
   const invitedMe = isInvited(mine) || withLink;
   return {
@@ -87,6 +90,8 @@ export function eventView(
     registrationEndsAt: ev.registrationEndsAt,
     lateSignup: !!ev.lateSignup,
     inStats: countsInStats(ev),
+    tableChoice: !!ev.tableChoice,
+    tableModels: models,
     tables: ev.tableIds.map((id) => {
       const table = loc.tables.find((t) => t.id === id);
       return { id, name: table?.name ?? '?', sport: sportOf(table ?? {}) };
@@ -107,7 +112,7 @@ export function eventView(
     invited: invitedMe,
     // Who is coming is for registered players only, as with intents.
     participants: viewerId ? list : undefined,
-    me: viewerId ? participantViews(ev, true).find((p) => p.userId === viewerId) : undefined,
+    me: viewerId ? participantViews(ev, true, models).find((p) => p.userId === viewerId) : undefined,
     canManage,
     editedAt: canManage ? editedAtOf(ev) : undefined,
     inviteToken: canManage ? ev.inviteToken : undefined,

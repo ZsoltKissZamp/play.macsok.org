@@ -208,6 +208,7 @@ export const ENDPOINTS: Record<string, Endpoint> = {
   },
   'DELETE /api/events/:id/interest': { who: USER, path: '/api/events/announced/interest', body: {} },
   'POST /api/events/:id/partner': { who: USER, path: '/api/events/joined/partner', body: { partnerId: 'mate' } },
+  'POST /api/events/:id/table-type': { who: USER, path: '/api/events/joined/table-type', body: { tableModel: null } },
   'DELETE /api/events/:id/participants/:uid': { who: ORGANIZER, path: '/api/events/ahead/participants/mate', body: {} },
   'GET /api/events/:id/candidates': { who: ORGANIZER, path: '/api/events/ahead/candidates?q=riv' },
   'POST /api/events/:id/invite': { who: ORGANIZER, path: '/api/events/ahead/invite', body: { userIds: ['rival'], emails: ['nincs@x.hu'] } },

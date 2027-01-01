@@ -8,7 +8,7 @@ import * as E from '../../../../shared/events';
 import { zoneOf } from '../../../../shared/location/hours';
 import * as L from '../../../../shared/logic';
 import * as O from '../../../../shared/location/official';
-import { ARCHIVE_PAGE, type Id, type PlayEvent, RESULT_CONFIRMS, type ResultConfirm, type User } from '../../../../shared/types';
+import { ARCHIVE_PAGE, type Id, type PlayEvent, RESULT_CONFIRMS, type ResultConfirm, TABLE_INFO_LIMITS, type User } from '../../../../shared/types';
 import { newKey } from '../../../auth';
 import { body, DAY, EMAIL_RE, isStr } from '../../config';
 import type { Ctx } from '../../context';
@@ -203,16 +203,20 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     return c.json(await eventRes(ev.id, u));
   });
 
+  const modelIn = (x: unknown): string | null => (x === null || isStr(x, 1, TABLE_INFO_LIMITS.model) ? x : fail('err_bad_request'));
+
   app.post('/api/events/:id/register', async (c) => {
-    // The body is optional: only the invitation link's secret, if any.
-    const b = ((await c.req.json().catch(() => null)) ?? {}) as { invite?: string };
-    const { ev: old } = await loadEvent(c, typeof b.invite === 'string' ? b.invite : undefined);
+    // The body is optional: the invitation link's secret, and the table type chosen, if any.
+    const b = ((await c.req.json().catch(() => null)) ?? {}) as { invite?: string; tableModel?: unknown };
+    const { ev: old, doc } = await loadEvent(c, typeof b.invite === 'string' ? b.invite : undefined);
     const u = await needUser(c);
     limit(actionLimit(u.id));
     const withLink = linkOk(old, b.invite);
+    const model = modelIn(b.tableModel ?? null);
     if (L.bannedHere(await loadDoc(old.locationId, true), u.id)) fail('err_banned_here', 403);
     const { ev, result: p } = await changeEvent(old.id, (ev, logWith) => {
       const p = E.register(ev, u, now(), withLink && linkOk(ev, b.invite));
+      if (model !== null) E.setTableModel(ev, doc, u.id, model);
       logWith(eventLine('event_join', ev, u.id, { status: p.status, link: withLink || undefined }, u.id));
       return p;
     });
@@ -259,6 +263,16 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     const b = await body<{ partnerId?: string | null }>(c);
     const partnerId = b.partnerId === null ? null : isStr(b.partnerId, 1, 64) ? b.partnerId : fail('err_bad_request');
     await changeEvent(old.id, (ev) => E.setPartner(ev, u.id, partnerId));
+    return c.json(await eventRes(old.id, u));
+  });
+
+  /** The player's own table type (PLAN.md 24); null: any. */
+  app.post('/api/events/:id/table-type', async (c) => {
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needUser(c);
+    limit(actionLimit(u.id));
+    const model = modelIn((await body<{ tableModel?: unknown }>(c)).tableModel);
+    await changeEvent(old.id, (ev) => E.setTableModel(ev, doc, u.id, model));
     return c.json(await eventRes(old.id, u));
   });
 

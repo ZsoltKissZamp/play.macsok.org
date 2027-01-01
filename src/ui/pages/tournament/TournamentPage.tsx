@@ -10,7 +10,7 @@ import type { Match } from '../../../../shared/engine/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
-import { Away, queueMoves, StaffBreaks } from '../../components/PlayQueue';
+import { Away, queueMoves, StaffBreaks, WaitsForTable } from '../../components/PlayQueue';
 import { Menu } from '../../components/Menu';
 import { Tabs } from '../../components/Tabs';
 import { Button, BackLink, Card, ErrorBox, Loading, SportLabel } from '../../components';
@@ -295,8 +295,9 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
       void act.run(() => api('POST', `/events/${encodeURIComponent(event.id)}/queue`, { matchId: m.id, move: to })).then((r) => r && live.res.reload());
     return {
       position: x.position,
-      away: x.away.length > 0 && (
+      away: (x.away.length > 0 || x.tableModels) && (
         <p className="match-note">
+          <WaitsForTable x={x} />
           <Away x={x} />
         </p>
       ),

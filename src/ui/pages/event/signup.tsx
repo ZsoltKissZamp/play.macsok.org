@@ -76,6 +76,24 @@ export function Interest({ ev, loginPath, loggedIn, busy, onSend }: { ev: PlayEv
   );
 }
 
+/** The player's own table type, at an event that asks for it; `value` empty: any. */
+function TableTypeChoice({ ev, value, busy, onChange }: { ev: PlayEventView; value: string; busy: boolean; onChange: (model: string) => void }) {
+  const t = useT();
+  if (!ev.tableModels.length) return null;
+  return (
+    <label>
+      {t('ev_my_table')}
+      <select name="tableModel" disabled={busy} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t('ev_my_table_any')}</option>
+        {ev.tableModels.map((x) => (
+          <option key={x}>{x}</option>
+        ))}
+      </select>
+      <span className="muted small">{t('ev_my_table_hint')}</span>
+    </label>
+  );
+}
+
 export function Signup({
   ev,
   now,
@@ -97,7 +115,9 @@ export function Signup({
   const ask = useAsk();
   const leave = () => void onSend('DELETE', '/register');
   const mine = ev.me;
-  const join = () => onSend('POST', '/register', invite ? { invite } : {});
+  const [model, setModel] = useState('');
+  const join = () => onSend('POST', '/register', { ...(invite ? { invite } : {}), ...(model ? { tableModel: model } : {}) });
+  const choice = <TableTypeChoice ev={ev} value={model} busy={busy} onChange={setModel} />;
   if (!loggedIn)
     return (
       <Card className="card-accent">
@@ -115,6 +135,7 @@ export function Signup({
       <Card className="card-accent">
         <h2>{t('ev_invited_title')}</h2>
         {ev.registrationOpen && <PublicNames ev={ev} />}
+        {ev.registrationOpen && choice}
         {ev.registrationOpen ? (
           <div className="row">
             <Button kind="primary" size="big" disabled={busy} onClick={join}>
@@ -143,6 +164,7 @@ export function Signup({
             </Button>
           )
         )}
+        <TableTypeChoice ev={ev} value={mine.tableModel ?? ''} busy={busy} onChange={(x) => void onSend('POST', '/table-type', { tableModel: x || null })} />
         {ev.teamForm === 'doubles' && (
           <label>
             {t('ev_partner')}
@@ -184,6 +206,7 @@ export function Signup({
       {ev.invited && <h2>{t('ev_invited_title')}</h2>}
       {full && <p>{t('ev_full')}</p>}
       <PublicNames ev={ev} />
+      {choice}
       <StaysInReach again={() => button}>{button}</StaysInReach>
     </Card>
   );

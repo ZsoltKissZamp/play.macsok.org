@@ -85,7 +85,7 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
   async function pushCalled(ev: PlayEvent, called: ReturnType<typeof Q.calledSince>) {
     const doc = await storage.getLocation(ev.locationId).catch(() => null);
     for (const m of called) {
-      const table = doc?.tables.find((t) => t.id === m.tableId)?.name ?? '';
+      const table = doc ? E.tableNameOf(m, (id) => doc.tables.find((t) => t.id === id)?.name)! : '';
       inBackground(pushTo(
         m.players.filter((id) => !C.isLocalId(id)),
         (u) => ({ title: pushText(u, 'match', { table }).title, body: m.names.join(' – '), url: `/#/e/${ev.id}/t/${m.tournamentId}`, tag: `match-${ev.id}` }),

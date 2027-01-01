@@ -141,6 +141,29 @@ describe('API: events', () => {
     expect((await helga<PlayEventRes>('PATCH', url, { ...league, name: 'Első forduló' })).json.event).toMatchObject({ type: 'league', name: 'Első forduló' });
   });
 
+  it('events: who signs up chooses a table type, where the organizer asks for it', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    const loc = (await boss<{ location: { id: string; tables: Array<{ id: string }> } }>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 2 })).json.location;
+    const tableIds = loc.tables.slice(0, 2).map((x) => x.id);
+    await s.storage.updateLocation(loc.id, (d) => d.tables.forEach((x, i) => (x.model = ['Bonzini', 'Garlando'][i])));
+    const start = Date.UTC(2026, 11, 7, 18, 0);
+    const form = { locationId: loc.id, type: 'tournament', name: 'Kupa', startsAt: start, endsAt: start + 3600_000, tableIds, setupMin: 0, capacity: null, teamForm: 'single', access: 'open' };
+    const ev = (await boss<PlayEventRes>('POST', '/api/events', form)).json.event;
+    expect(ev).toMatchObject({ tableChoice: false, tableModels: [] });
+    const url = `/api/events/${ev.id}`;
+    expect((await boss<PlayEventRes>('PATCH', url, { ...form, tableChoice: true, status: 'published' })).json.event).toMatchObject({ tableChoice: true, tableModels: ['Bonzini', 'Garlando'] });
+
+    // A type that is not there: not signed up either.
+    expect((await anna('POST', `${url}/register`, { tableModel: 'Tornado' })).status).toBe(400);
+    expect((await anna<PlayEventRes>('GET', url)).json.event.me).toBeUndefined();
+    expect((await anna<PlayEventRes>('POST', `${url}/register`, { tableModel: 'Garlando' })).json.event.me).toMatchObject({ status: 'registered', tableModel: 'Garlando' });
+    expect((await anna<PlayEventRes>('POST', `${url}/table-type`, { tableModel: 'Bonzini' })).json.event.me?.tableModel).toBe('Bonzini');
+    expect((await anna('POST', `${url}/table-type`, { tableModel: 5 })).status).toBe(400);
+    expect((await anna<PlayEventRes>('POST', `${url}/table-type`, { tableModel: null })).json.event.me).not.toHaveProperty('tableModel');
+  });
+
   it('events: invitations, the invitation link, emails, the reminder', async () => {
     const s = setup();
     const boss = await s.player('boss');

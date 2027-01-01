@@ -98,6 +98,8 @@ export interface Match {
   /** One side is empty and the other advances / gets the bye. */
   bye: boolean;
   tableId: Id | null;
+  /** A final whose sets alternate between two tables (shared/events/tableChoice.ts): the second one. */
+  otherTableId?: Id;
   sets: SetScore[];
   winner: Winner | null;
   status: 'pending' | 'done';
@@ -141,6 +143,8 @@ export interface Tournament {
   formation: Formation;
   participants: Participant[];
   tableIds: Id[];
+  /** The makes of its tables, where there are several to choose from (shared/events/tableChoice.ts). */
+  tableModels?: Record<Id, string>;
   settings: MatchSettings;
   options: ModeOptions;
   /** Missing: by button, the winner chooses (as before it could be set). */

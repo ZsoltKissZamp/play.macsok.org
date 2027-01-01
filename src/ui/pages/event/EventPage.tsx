@@ -194,6 +194,7 @@ export function EventPage() {
                             {!p.partnerConfirmed && ` (${t('ev_partner_unconfirmed')})`}
                           </span>
                         )}
+                        {p.tableModel && <span className="muted small">{p.tableModel}</span>}
                         {p.status === 'waitlist' && <span className="badge badge-pending">{t('ev_waitlist_pos', { n: p.position ?? 0 })}</span>}
                         {p.status === 'invited' && <span className="badge badge-closed">{t('ev_status_invited')}</span>}
                         {p.checkedIn && !ev.canManage && <span className="badge badge-ok">{t('ev_here')}</span>}
