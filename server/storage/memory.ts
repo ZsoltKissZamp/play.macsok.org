@@ -257,6 +257,9 @@ export function memoryStorage(file?: string): Storage {
     async imageIds(ownerId) {
       return [...images.values()].filter((x) => x.ownerId === ownerId).map((x) => x.id);
     },
+    async imagesMade(from, before) {
+      return [...images.values()].filter((x) => x.createdAt >= from && x.createdAt < before).map(({ id, kind, ownerId }) => ({ id, kind, ownerId }));
+    },
 
     createFeedback: (f) =>
       serial(() => {
