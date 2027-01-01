@@ -43,6 +43,13 @@ const CHANGES: Array<[name: string, who: Who, ...kinds: EventKind[]]> = [
   ['POST /api/events/:id/tournaments/:tid/:action', 'bar', 'match_result'],
   ['POST /api/t/:qr/game/results', 'player', 'game_result'],
   ['POST /api/games/:id/confirm', 'player', 'game_confirm'],
+  ['POST /api/table-types', 'manager', 'table_type'],
+  ['POST /api/admin/table-types/:id', 'admin', 'table_type'],
+  ['PATCH /api/admin/table-types/:id', 'admin', 'table_type'],
+  ['DELETE /api/admin/table-types/:id', 'admin', 'table_type'],
+  ['POST /api/admin/sports', 'admin', 'sport'],
+  ['PATCH /api/admin/sports/:id', 'admin', 'sport'],
+  ['DELETE /api/admin/sports/:id', 'admin', 'sport'],
 ];
 
 for (const [name, who, ...kinds] of CHANGES)

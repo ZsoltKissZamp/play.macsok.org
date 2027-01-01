@@ -287,21 +287,25 @@ export function memoryStorage(file?: string): Storage {
     async listTableTypes() {
       return [...tableTypes.values()].sort((a, b) => a.createdAt - b.createdAt).map(clone);
     },
-    putTableType: (t) =>
+    putTableType: (t, log = []) =>
       serial(() => {
+        events.push(...clone(log));
         tableTypes.set(t.id, clone(t));
         save();
       }),
-    deleteTableType: (id) =>
+    deleteTableType: (id, log = []) =>
       serial(() => {
-        if (tableTypes.delete(id)) save();
+        events.push(...clone(log));
+        tableTypes.delete(id);
+        save();
       }),
 
     async listSports() {
       return [...sports.values()].sort((a, b) => a.createdAt - b.createdAt).map(clone);
     },
-    putSport: (s) =>
+    putSport: (s, log = []) =>
       serial(() => {
+        events.push(...clone(log));
         sports.set(s.id, clone(s));
         save();
       }),
