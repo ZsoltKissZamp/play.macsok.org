@@ -7,9 +7,10 @@
 .gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lightbox { position: fixed; inset: 0; z-index: 100; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(0, 0, 0, 0.92); }
 .lightbox-in { position: absolute; inset: 0; display: grid; place-items: center; }
-.lightbox button:focus-visible { outline-color: #fff; }
+.lightbox button:focus-visible { outline-color: #fff; outline-offset: -5px; }
 .lightbox img { max-width: 96vw; max-height: 86vh; object-fit: contain; border-radius: var(--radius-s); }
-.lightbox button { position: absolute; background: rgba(255, 255, 255, 0.15); color: #fff; border: 0; border-radius: var(--radius-full); cursor: pointer; }
+/* Dark by themselves, with a light edge: they are over the photo, whatever its colour. */
+.lightbox button { position: absolute; background: rgba(0, 0, 0, 0.65); color: #fff; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: var(--radius-full); cursor: pointer; }
 .lightbox-prev, .lightbox-next { top: 50%; transform: translateY(-50%); width: 48px; height: 48px; font-size: var(--fs-2xl); line-height: 1; }
 .lightbox-prev { left: 12px; }
 .lightbox-next { right: 12px; }

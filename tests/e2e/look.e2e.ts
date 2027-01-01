@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { LANGS } from '../../src/i18n';
 import type { Page } from '@playwright/test';
 import type { TableRes } from '../../shared/api';
-import { call, expect, giveBack, inHours, pick, playing, seedTable, SLUG, test, tournamentEvent } from './fixtures';
+import { call, expect, giveBack, inHours, LOCATION, pick, playing, seedTable, SLUG, test, tournamentEvent } from './fixtures';
 
 const THEMES = ['light', 'dark', 'garlando', 'leonhart', 'tornado', 'bonzini'] as const;
 type Theme = (typeof THEMES)[number];
@@ -28,6 +28,16 @@ async function open(page: Page, path: string) {
   await expect(page.locator('main').locator('h1, h2').first()).toBeVisible();
   await expect(page.locator('main .loading')).toHaveCount(0);
 }
+
+/** A white picture, as tall as a phone: base64 JPEG. */
+const whitePhoto = (page: Page) =>
+  page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 900, height: 1600 });
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+  });
 
 /** The tournament wizard's further steps: the summary, or the rules with what is folded there. */
 async function wizardOn(page: Page, path: string) {
@@ -130,7 +140,7 @@ for (const theme of THEMES)
   });
 
 test('accessible: what opens over the pages, in every look', async ({ as }) => {
-  test.slow(); // fourteen windows, six looks each
+  test.slow(); // fifteen windows, six looks each
   const [admin, bar, player, asker] = [await as('admin'), await as('pult'), await as('jatekos'), await as('user')];
   const [played, asked] = [await seedTable(admin, 'dev-t1'), await seedTable(admin, 'dev-t2')];
   await playing(player, admin, played);
@@ -191,6 +201,23 @@ test('accessible: what opens over the pages, in every look', async ({ as }) => {
   await admin.locator('input[name=q]').fill('jatekos@example.com');
   await admin.locator('.user-card', { hasText: 'jatekos@example.com' }).getByRole('button', { name: /Szerkesztés/ }).click();
   await look(admin, 'a user');
+
+  // A photo made large. White ones: what is over them has to show there too.
+  const photos = `/locations/${LOCATION}/photos`;
+  const added: string[] = [];
+  for (let i = 0; i < 2; i++) added.push((await call<{ location: { photos: string[] } }>(admin, 'POST', photos, { data: await whitePhoto(admin) })).location.photos.at(-1)!);
+  await open(player, `/l/${SLUG}`);
+  await player.locator('.gallery-item').last().click();
+  // axe does not measure what is over a picture: white signs need a button dark enough by itself (3:1 on white is #949494).
+  for (const button of await player.locator('.lightbox button').all()) {
+    const shades = await button.evaluate((x) => {
+      const [r, g, b, alpha = 1] = getComputedStyle(x).backgroundColor.match(/[\d.]+/g)!.map(Number);
+      return [r, g, b].map((c) => c * alpha + 255 * (1 - alpha));
+    });
+    expect(Math.max(...shades)).toBeLessThan(0x94);
+  }
+  await look(player, 'a large photo');
+  for (const id of added) await call(admin, 'DELETE', `${photos}/${id}`);
 
   // Said for a moment, and what is said first of all.
   await open(player, '/profile?tab=settings');
