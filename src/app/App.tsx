@@ -20,7 +20,7 @@ import { meDelay } from './status';
 import { StatusStrip } from './StatusStrip';
 import { pollDelay, useAction, useMe } from '../ui/lib/hooks';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyPage } from '../ui/pages/account/Auth';
-import { OldArchiveLink, OldMineLink, EventsPage, EventPage, EventPosterPage } from '../ui/pages/event';
+import { OldArchiveLink, OldMineLink, EventsPage } from '../ui/pages/event';
 import { HomePage } from '../ui/pages/Home';
 import { LocationPage } from '../ui/pages/location/Location';
 import { RankingPage } from '../ui/pages/location/Ranking';
@@ -29,7 +29,19 @@ import { RulesPage } from '../ui/pages/info/Rules';
 import { TablePage } from '../ui/pages/table';
 import { Icon } from '../ui/components/Icon';
 
-// What players rarely (or never) open is downloaded when it is first opened.
+const loadEventPage = () => import('../ui/pages/event/EventPage');
+
+/**
+ * For the page the app opens with: an event's (its QR code, a mail) is downloaded along with the language
+ * and who is logged in, not after them.
+ */
+export function loadAhead(hash: string) {
+  if (/^#\/e\/[^/?]+(\?|$)/.test(hash)) void loadEventPage().catch(() => undefined); // the page itself tries again
+}
+
+// What not everybody opens is downloaded when it is first opened.
+const { EventPage } = pages(loadEventPage);
+const { EventPosterPage } = pages(() => import('../ui/pages/event/EventPosterPage'));
 const { AdminPage, NewOwnLocationPage } = staffPages(() => import('../ui/pages/admin'));
 const { ConfirmLinkPage } = staffPages(() => import('../ui/pages/bar'));
 const { FeedbackPage } = pages(() => import('../ui/pages/info/Feedback'));

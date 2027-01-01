@@ -2,27 +2,22 @@
 import type { ReactNode } from 'react';
 import type { TournamentRes } from '../../../../shared/api';
 import type { Match, SetScore, TossRule, Tournament } from '../../../../shared/engine/types';
-import { serverNow } from '../../../api';
 import { useT } from '../../../i18n';
 import { Button, Card } from '../../components';
 import { PushOffer } from '../../components/Push';
 import { sideName } from '../../tournament';
+import { Coin } from '../../components/Coin';
 import { Icon } from '../../components/Icon';
 
 type Reports = TournamentRes['reports'];
 type Toss = TournamentRes['tosses'][number];
-
-/** A toss this recent is shown with the coin turning: the moment it fell, on every phone. */
-export const FRESH_TOSS_MS = 15_000;
 
 /** Who won the coin toss before the match, and what that won: the side, the kick-off, or the choice. */
 export function TossResult({ tn, m, toss, decides }: { tn: Tournament; m: Match; toss: Toss; decides: TossRule['decides'] }) {
   const t = useT();
   return (
     <p className="toss" role="status">
-      <span className={serverNow() - toss.at < FRESH_TOSS_MS ? 'coin coin-flip' : 'coin'} aria-hidden="true">
-        <Icon name="coin" />
-      </span>{' '}
+      <Coin at={toss.at} />{' '}
       <b>{t(`tn_toss_won_${decides}`, { name: sideName(tn, m.sides[toss.winner]) })}</b>
     </p>
   );

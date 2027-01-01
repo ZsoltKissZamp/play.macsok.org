@@ -88,3 +88,21 @@ it('the shared rules need no package, neither Node nor a browser', () => {
 it('files do not load each other in a circle', () => {
   expect(cycles()).toEqual([]);
 });
+
+/** What comes with a file as it loads: itself, and all it imports, directly or through others. */
+function loadedWith(file: string, seen = new Set<string>()): Set<string> {
+  seen.add(file);
+  for (const { from, typeOnly } of imports.get(file)!) {
+    const next = typeOnly ? null : resolve(file, from);
+    if (next && !seen.has(next)) loadedWith(next, seen);
+  }
+  return seen;
+}
+
+// One constant imported from the wrong file brought the whole tournament engine to everybody.
+it('who only books a table does not download the tournaments, nor an event’s own page', () => {
+  const start = [...loadedWith('src/main.tsx')];
+  expect(start).toContain('src/ui/pages/table/TablePage.tsx');
+  const later = /^(shared\/(engine\/(modes|tournament|standings)|events\/)|src\/ui\/(tournament\/|pages\/(tournament\/|event\/(EventPage|EventFormPage|tournaments))))/;
+  expect(start.filter((f) => later.test(f))).toEqual([]);
+});

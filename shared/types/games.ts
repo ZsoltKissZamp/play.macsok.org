@@ -68,3 +68,7 @@ export interface Game {
   /** The registered players: for finding a player's games. */
   userIds: Id[];
 }
+
+/** A location's ranking: this calendar month there, or all time. */
+export const RANKING_PERIODS = ['month', 'all'] as const;
+export type RankingPeriod = (typeof RANKING_PERIODS)[number];

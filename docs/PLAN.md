@@ -681,6 +681,8 @@ Minden kör előtt és után ugyanaz a mérés, a számok ide kerülnek. A CI-be
 
 **Módosítva (2026-12-31):** a versenyindító varázsló külön töltődik, mert csak a szervezőnek kell. Aki egy versenyt megnéz, 11,4 kB helyett 6,3 kB-ot tölt le. A két fájl korlátja: 6,7 kB és 7,3 kB (varázsló).
 
+**Módosítva (2027-01-01):** az induló csomag 149 kB-ról 126 kB lett, a korlátja 132 kB. Az esemény oldala, plakátja és űrlapja külön töltődik; a versenymotor és a versenyek nézetei két állandó miatt kerültek bele, ezek máshol vannak, és teszt figyeli, hogy ne jöjjenek vissza (`tests/ui/imports.test.ts`). A 22.3 9. pontjában leírt hátrány, a letöltés a QR-kód beolvasása után, az esemény linkjénél elmarad: az oldala már induláskor, a nyelvvel együtt töltődik (`loadAhead`). A `tournament` nevű fájlok korlátja 7,3 kB, mert a nézetek az induló csomagból ide kerültek. Lassú hálózaton (200 kB/s, tömörítés nélkül) az asztal oldala 4,0 helyett 3,5 másodperc alatt jelent meg, az eseményé változatlanul 4,0.
+
 ## 23. Teljes tesztlefedettség (terv, 2026-12-14)
 
 **Kiindulás (mérve, 2026-12-14):** 227 egység- és API-teszt, 34 böngészős teszt, mind sikeres.

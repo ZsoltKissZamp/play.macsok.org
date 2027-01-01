@@ -8,9 +8,9 @@ import * as G from '../../../../shared/games/games';
 import * as L from '../../../../shared/logic';
 import { featureOn } from '../../../../shared/location/features';
 import { monthStart } from '../../../../shared/location/hours';
-import { addedUp, RANKING_PERIODS, RANKING_ROWS, type RankingEntry, rankingOf, type RankingPeriod } from '../../../../shared/location/ranking';
+import { addedUp, RANKING_ROWS, type RankingEntry, rankingOf } from '../../../../shared/location/ranking';
 import { findLocation } from '../../../../shared/location/slug';
-import { INTENT_MINUTES, type IntentMinutes, type LocationDoc, type User } from '../../../../shared/types';
+import { INTENT_MINUTES, type IntentMinutes, type LocationDoc, RANKING_PERIODS, type RankingPeriod, type User } from '../../../../shared/types';
 import { body, MIN } from '../../config';
 import type { Ctx } from '../../context';
 
