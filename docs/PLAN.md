@@ -754,7 +754,7 @@ A talált és javított hibák:
 
 **Kész (2026-12-14):** `shared/`: 100% sor, 97,2% elágazás. Összesen 707 vitest-teszt. A maradék ágak védőágak (például törölt asztal neve helyett „?”).
 
-- `tests/engine/random.test.ts`: mind a nyolc rendszer, minden párosítási móddal, 2–64 résztvevővel, közben javított eredményekkel és asztalcserével.
+- `tests/engine/random.test.ts`: mind a kilenc rendszer, minden párosítási móddal, 2–64 résztvevővel, közben javított eredményekkel és asztalcserével.
 - `tests/logic/random.test.ts`: véletlen esték két helyszínen (foglalás, pult, várólista, zárolás, zárás, esemény).
 - `tests/events/random.test.ts`: véletlen versenynapok: három verseny közös asztalokon, szünettel, előre hívott és elhalasztott meccsel.
 - `tests/location/clockChange.test.ts`: nyitvatartás nyolc időzónában az óraátállítások körül, emlékeztető, 23 és 25 órás nap.
@@ -851,5 +851,10 @@ A 69 böngészős teszt egymás után kb. 7 perc, ezért a CI-ben párhuzamosan 
   - A szervező a „Most ez jön” gombbal más típusú asztalra is hívhatja, ha a választottak közül egy sem szabad.
   - Az egyenes és a dupla kiesés döntőjében, ha több nyert szettig megy és a két fél mást választott, a szettek felváltva mennek a két fél asztalán. A meccs mindkét asztalt lefoglalja (`otherTableId`), az első szett az ágrajzon elöl álló fél asztalán megy.
   - Az asztalok típusát a verseny indításkor eltárolja (`tableModels`), ezért a korábban indított versenyekre ez nem vonatkozik.
+- **Új versenyrendszer, a Fix pozíciók (2027-01-01):** páros játék, amelyben a verseny mondja meg, ki melyik helyen játszik: az asztal bal vagy jobb oldalán, elöl vagy hátul (`shared/engine/modes/fixedPositions.ts`). Mindenki pontosan egyszer játszik mind a négy helyen, tehát 4 meccset, és összesen annyi meccs van, ahány játékos.
+  - Legalább 4 játékos kell, a számuk nem muszáj, hogy néggyel osztható legyen. Csak csocsóasztalon megy.
+  - A társ lehet minden meccsen új (alapból ez), sorsolt vagy kézzel választott állandó pár; az állandó pár két tagja helyet cserél. Új társnál a motor a lehető legkevesebbszer hozza össze ugyanazokat. Négy játékosnál egy körben mindenkinek csak kétféle társa lehet, ha mindenki minden helyen egyszer játszik.
+  - Minden meccs az indításkor elkészül. A varázslóban kérhető, hogy mindenki 2–4-szer játsszon minden helyen; futó versenyhez újabb kör nem adható.
+  - Az elsőnek írt pár áll a bal oldalon, a páron belül az elsőnek írt játékos van elöl (`Side.front`). A játékos a saját meccsénél szöveggel is látja a helyét. Mivel az oldal adott, a pénzfeldobás itt mindig a kezdésről szól.
 
 A teendők leírása: [app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md](app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md).

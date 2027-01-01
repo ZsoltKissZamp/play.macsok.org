@@ -72,6 +72,41 @@ describe('API: eventDay', () => {
     expect((await boss<TournamentRes>('GET', `/api/events/${ev.id}/tournaments/${off.tournament.id}`)).json.tosses).toEqual([]);
   });
 
+  it('fixed positions: the whole schedule at the start, and each player told where to play', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const names = ['anna', 'bea', 'cili', 'dora', 'edit'];
+    const players = await Promise.all(names.map((x) => s.player(x)));
+    const loc = (await boss<{ location: { id: string; tables: Array<{ id: string }> } }>('POST', '/api/admin/locations', { name: 'Klub', public: true, tables: 2 })).json.location;
+    await s.storage.updateLocation(loc.id, (d) => void (d.tables[1].sport = 'darts'));
+    const start = Date.UTC(2026, 11, 7, 18, 0);
+    const form = { locationId: loc.id, type: 'club_night', name: 'Klubest', startsAt: start, endsAt: start + 3600_000, tableIds: [loc.tables[0].id], setupMin: 0, capacity: null, teamForm: 'single', access: 'open' };
+    const id = (await boss<PlayEventRes>('POST', '/api/events', form)).json.event.id;
+    await boss('PATCH', `/api/events/${id}`, { ...form, status: 'published' });
+    for (const p of players) await p('POST', `/api/events/${id}/register`, {});
+    const playerIds = (await boss<PlayEventRes>('GET', `/api/events/${id}`)).json.event.participants!.map((p) => p.userId);
+    const make = (more: object) =>
+      boss<TournamentRes & { error?: string }>('POST', `/api/events/${id}/tournaments`, { mode: 'fixed_positions', formation: 'rotating', playerIds, tableIds: [loc.tables[0].id], toss: { mode: 'button', decides: 'side' }, ...more });
+
+    expect((await make({ tableIds: [loc.tables[1].id] })).json.error).toBe('err_foosball_only');
+    expect((await make({ playerIds: playerIds.slice(0, 3) })).json.error).toBe('err_min_players');
+    const made = (await make({ options: { positionTimes: 2 } })).json;
+    expect(made.tournament.matches).toHaveLength(10);
+    // The sides are given: a toss is for the kick-off only.
+    expect(made.toss).toEqual({ mode: 'button', decides: 'kickoff' });
+
+    // On the table now: the first side is on the left, and the one in front comes first.
+    const row = made.queue!.now[0];
+    const at = ['left_front', 'left_back', 'right_front', 'right_back'];
+    const seated = row.sides.flatMap((x) => x.split(' & '));
+    for (const [i, name] of seated.entries()) {
+      const who = players[names.findIndex((x) => name.toLowerCase().startsWith(x))];
+      expect((await who<PlayEventRes>('GET', `/api/events/${id}`)).json.event.myMatch).toMatchObject({ matchId: row.matchId, position: at[i] });
+    }
+    // A number that makes no sense is once.
+    expect((await make({ options: { positionTimes: 99 } })).json.tournament.matches).toHaveLength(5);
+  });
+
   it('the day: check-in, walk-in, a tournament run by the organizer', async () => {
     const s = setup();
     const boss = await s.player('boss');

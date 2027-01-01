@@ -24,7 +24,7 @@ export const { MyMatchHere } = pages(() => import('../tournament'));
 export function MyMatch({ ev, onChange }: { ev: PlayEventView; onChange: (r: PlayEventRes) => void }) {
   const t = useT();
   if (!ev.myMatch) return null;
-  const { tournamentId, tournamentName, tableName, opponent, firstTable, toStart, startedAt } = ev.myMatch;
+  const { tournamentId, tournamentName, tableName, opponent, position, firstTable, toStart, startedAt } = ev.myMatch;
   const path = `/e/${ev.id}/t/${tournamentId}`;
   return (
     <Card className="card-accent">
@@ -33,6 +33,7 @@ export function MyMatch({ ev, onChange }: { ev: PlayEventView; onChange: (r: Pla
       <p>
         <b>{tableName ? t('tn_my_match_table', { table: tableName }) : t('tn_my_match_wait')}</b>
       </p>
+      {position && <p>{t(`tn_position_${position}`)}</p>}
       {firstTable && <p className="muted small">{t('tn_alternate', { table: firstTable })}</p>}
       {startedAt && (
         <p className="match-clock">

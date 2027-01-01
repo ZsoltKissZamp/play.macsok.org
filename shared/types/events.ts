@@ -24,6 +24,7 @@ export const EVENT_MODES = [
   'monster_dyp',
   'last_one_standing',
   'whist',
+  'fixed_positions',
 ] as const;
 
 export type EventMode = (typeof EVENT_MODES)[number];

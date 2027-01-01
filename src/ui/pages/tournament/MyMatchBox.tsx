@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { TournamentRes } from '../../../../shared/api';
+import { positionOf } from '../../../../shared/engine/positions';
 import { useT } from '../../../i18n';
 import { Card, ErrorBox } from '../../components';
 import { MyBreak } from '../../components/PlayQueue';
@@ -40,6 +41,7 @@ export function MyMatchBox({ live, data, userId, children }: { live: LiveTournam
         t={tn}
         m={m}
         side={sideOf(m)!}
+        position={userId ? positionOf(tn, m, userId) : undefined}
         reports={reports}
         toss={tosses?.find((x) => x.matchId === m.id)}
         rule={toss ?? { mode: 'button', decides: 'choice' }}

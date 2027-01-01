@@ -1,4 +1,5 @@
 // Events, their tournaments, and the match queue. `tz`: the location's time zone (see LocationView).
+import type { TablePosition } from '../engine/positions';
 import type { Formation, ModeId, TossDecides, TossRule, Tournament } from '../engine/types';
 import type { EventAccess, EventMode, EventStatus, EventType, Id, MatchReport, ParticipantStatus, ResultConfirm, Sport, TeamForm } from '../types';
 
@@ -110,7 +111,7 @@ export interface PlayEventView {
   /** How many on the list are here. */
   checkedIn: number;
   /** The viewer's next (or current) match in a running tournament. `toStart`: its players start it with a button. */
-  myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string; /** Its sets alternate between two tables: the first one's. */ firstTable?: string; toStart?: true; startedAt?: number };
+  myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string; /** Where they play, if the tournament says so. */ position?: TablePosition; /** Its sets alternate between two tables: the first one's. */ firstTable?: string; toStart?: true; startedAt?: number };
   tournaments: TournamentSummary[];
   cup?: CupView;
   /** Logged-in viewers, while a tournament runs: the matches of all of them. */

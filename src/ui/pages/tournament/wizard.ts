@@ -1,6 +1,6 @@
 // What the tournament wizard works out from the event and from what the organizer has chosen so far.
 import type { PlayEventView } from '../../../../shared/api';
-import { MODES, modeById } from '../../../../shared/engine/modes';
+import { fewestIn, MODES, modeById } from '../../../../shared/engine/modes';
 import { settingsFor } from '../../../../shared/engine/sports';
 import { type NewTournamentInput, validateInput } from '../../../../shared/engine/tournament';
 import { DEFAULT_OPTIONS, type Formation, type Player } from '../../../../shared/engine/types';
@@ -143,10 +143,14 @@ export const FEWEST_PLAYERS = Math.min(...MODES.map((m) => m.minParticipants));
 export function fitOf(mode: (typeof MODES)[number], players: number, wanted: Formation) {
   const formation = formationIn(mode, wanted);
   const units = unitsFor(players, formation);
-  const tooFew = units < mode.minParticipants;
+  const fewest = fewestIn(mode, formation);
+  const tooFew = units < fewest;
   const badSize = !tooFew && !!mode.sizeProblem?.(units);
-  return { formation, units, tooFew, badSize };
+  return { formation, units, fewest, tooFew, badSize };
 }
+
+/** The systems that can be played in a sport. */
+export const modesFor = (sport: Sport) => MODES.filter((m) => !m.foosballOnly || sport === 'foosball');
 
 /** The list with one of it moved up or down; at the ends it stays. */
 export function moved(list: string[], i: number, by: -1 | 1): string[] {

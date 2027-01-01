@@ -1,5 +1,6 @@
 // The day: results entered by the players and the organizers, and who plays where.
 import type { NowView, PlayEventView } from '../api';
+import { positionOf, sideLabel } from '../engine/positions';
 import { evaluateSets, rulesAt } from '../engine/result';
 import { canEditMatch, clearResult, recordResult, waitsForStart } from '../engine/tournament';
 import type { SetScore, Tournament } from '../engine/types';
@@ -156,13 +157,15 @@ function myMatchIn(t: Tournament, loc: LocationDoc, userId: Id, queue: Id[] = []
     .filter((x) => x.status === 'pending' && !x.bye && x.sides.every((s) => s.participantIds.length) && sideOf(t, x.id, userId) !== null)
     .sort((a, b) => Number(!!b.tableId) - Number(!!a.tableId) || place(a.id) - place(b.id) || a.round - b.round)[0];
   if (!m) return undefined;
-  const opponent = m.sides[1 - sideOf(t, m.id, userId)!].participantIds.map((id) => t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ');
+  const opponent = sideLabel(t, m.sides[1 - sideOf(t, m.id, userId)!]);
+  const position = positionOf(t, m, userId);
   return {
     tournamentId: t.id,
     tournamentName: t.name,
     matchId: m.id,
     tableName: tableNameOf(m, (id) => loc.tables.find((x) => x.id === id)?.name),
     opponent,
+    ...(position ? { position } : {}),
     ...(m.otherTableId ? { firstTable: loc.tables.find((x) => x.id === m.tableId)?.name ?? '?' } : {}),
     ...(m.tableId && waitsForStart(t, m) ? { toStart: true as const } : {}),
     ...(m.startedAt ? { startedAt: m.startedAt } : {}),

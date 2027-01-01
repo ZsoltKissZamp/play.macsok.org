@@ -6,6 +6,7 @@
 // The engine also puts matches on tables, but each tournament for itself (it does not know of
 // the others): schedule() takes those off and decides on its own.
 import type { PlayQueueRow, PlayQueueView } from '../api';
+import { sideLabel } from '../engine/positions';
 import type { Match, Tournament } from '../engine/types';
 import { fail } from '../errors';
 import type { EventBreak, Id, LocationDoc, PlayEvent } from '../types';
@@ -58,7 +59,7 @@ export function calledSince(ev: PlayEvent, before: Map<Id, Id>): Array<{ matchId
       tableId: r.m.tableId!,
       otherTableId: r.m.otherTableId,
       players: playersOf(r),
-      names: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ')),
+      names: r.m.sides.map((s) => sideLabel(r.t, s)),
     }));
 }
 
@@ -279,7 +280,7 @@ export function queueView(ev: PlayEvent, loc: LocationDoc, viewerId: Id, canMana
       tournamentId: r.t.id,
       tournamentName: r.t.name,
       matchId: r.m.id,
-      sides: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ')) as [string, string],
+      sides: r.m.sides.map((s) => sideLabel(r.t, s)) as [string, string],
       ...(tableName ? { tableName } : {}),
       ...(models.length ? { tableModels: models } : {}),
       ...(r.m.startedAt && !r.m.endedAt ? { startedAt: r.m.startedAt } : {}),
