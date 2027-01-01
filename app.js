@@ -27792,7 +27792,7 @@ function autoToss(ev, coin, now) {
 // shared/location/hours.ts
 var MAX_HOURS_EXCEPTIONS = 40;
 var MAX_HOURS_NOTE = 80;
-var zoneOf = (doc) => doc.hours?.tz ?? null;
+var zoneOf = (doc) => doc.hours?.tz ?? doc.tz ?? null;
 var MIN3 = 6e4;
 var DAY_MIN = 24 * 60;
 var formats = /* @__PURE__ */ new Map();
@@ -27871,15 +27871,19 @@ function parseExceptions(x, today) {
   }
   return out.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
 }
+function isZone(x) {
+  if (typeof x !== "string" || !x || x.length > 64) return false;
+  try {
+    formatOf(x);
+    return true;
+  } catch {
+    return false;
+  }
+}
 function parseHours(x) {
   const h = x;
   if (!h || typeof h !== "object" || !Array.isArray(h.days) || h.days.length !== 7 || typeof h.auto !== "boolean") return null;
-  if (typeof h.tz !== "string" || h.tz.length > 64) return null;
-  try {
-    formatOf(h.tz);
-  } catch {
-    return null;
-  }
+  if (!isZone(h.tz)) return null;
   const days = [];
   for (const d of h.days) {
     if (d === null) days.push(null);
@@ -46004,6 +46008,8 @@ function adminLocationsRoutes(app, ctx) {
       name: b.name.trim(),
       slug: freeSlug(b.name, await storage.listLocations()),
       address: isStr(b.address, 1, 200) ? b.address.trim() : "",
+      // The browser's; one it knows and the server does not is no reason to refuse the location.
+      ...isZone(b.tz) ? { tz: b.tz } : {},
       createdAt: t,
       settings: { ...DEFAULT_SETTINGS },
       barOpen: false,
@@ -46180,6 +46186,7 @@ function adminLocationsRoutes(app, ctx) {
     const b = await body(c);
     if (b.name !== void 0 && !isStr(b.name, 2, 100)) fail("err_bad_name");
     if (b.public !== void 0 && typeof b.public !== "boolean") fail("err_bad_request");
+    const tz = b.tz === void 0 ? void 0 : isZone(b.tz) ? b.tz : fail("err_bad_request");
     const settings = {};
     for (const [k, v] of Object.entries(b.settings ?? {})) {
       const range = SETTING_RANGES[k];
@@ -46202,7 +46209,10 @@ ${d.address}`;
       }
       d.settings = { ...d.settings, ...settings };
       if (hours) d.hours = { ...hours, since: now() };
-      else if (b.hours === null) delete d.hours;
+      else if (tz && d.hours) d.hours = { ...d.hours, tz, since: now() };
+      const zone = d.hours?.tz ?? tz;
+      if (zone) d.tz = zone;
+      if (b.hours === null) delete d.hours;
       if (b.exceptions !== void 0) {
         const list = d.hours ? parseExceptions(b.exceptions, dateAt(now(), d.hours.tz)) : null;
         if (!list) return fail("err_bad_request");
@@ -46211,7 +46221,7 @@ ${d.address}`;
       }
       if (features) d.features = { ...d.features, ...features };
       if (d.hours && (b.exceptions !== void 0 || features?.hoursExceptions !== void 0)) d.hours.since = now();
-      if (b.hours !== void 0 || b.exceptions !== void 0 || features) recheckHours();
+      if (b.hours !== void 0 || tz || b.exceptions !== void 0 || features) recheckHours();
       if (!isAdmin(by) && before !== `${d.name}
 ${d.address}`) noteOfficialChange(d, now());
     });
