@@ -162,6 +162,8 @@ function myMatchIn(t: Tournament, loc: LocationDoc, userId: Id, queue: Id[] = []
     matchId: m.id,
     tableName: m.tableId ? (loc.tables.find((x) => x.id === m.tableId)?.name ?? '?') : null,
     opponent,
+    ...(m.tableId && waitsForStart(t, m) ? { toStart: true as const } : {}),
+    ...(m.startedAt ? { startedAt: m.startedAt } : {}),
   };
 }
 

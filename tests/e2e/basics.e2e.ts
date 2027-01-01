@@ -155,10 +155,15 @@ test('a result entered from the keyboard alone, in the list and on the bracket; 
 test('while the app is on its way its header is there, in the look last used; what comes later pushes nothing away', async ({ as }) => {
   const admin = await as('admin');
   const id = await tournamentEvent(admin, 'Lassú kupa', inHours(98));
-  const cup = await call<{ tournament: { id: string } }>(admin, 'POST', `/events/${id}/tournaments`, {
-    name: 'Kör', mode: 'round_robin', formation: 'single', playerIds: ['dev-admin', 'dev-bar', 'dev-player', 'dev-user'], tableIds: ['dev-t1'],
-    toss: { mode: 'off', decides: 'choice' },
-  });
+  const cup = async (...playerIds: string[]) =>
+    (
+      await call<{ tournament: { id: string; matches: Array<{ id: string }> } }>(admin, 'POST', `/events/${id}/tournaments`, {
+        name: 'Kör', mode: 'round_robin', formation: 'single', playerIds, tableIds: ['dev-t1'], toss: { mode: 'off', decides: 'choice' },
+      })
+    ).tournament;
+  // The first one has the table, so the viewer's match waits.
+  const first = await cup('dev-bar', 'dev-player');
+  const own = await cup('dev-admin', 'dev-user');
   const page = await as('user');
   await page.goto('/#/rules');
   await page.evaluate(() => localStorage.setItem('play_theme', 'dark'));
@@ -176,18 +181,31 @@ test('while the app is on its way its header is there, in the look last used; wh
   await expect(page.locator('main .loading')).toHaveCount(0);
 
   // On the event's page the match, with all there is to do about it, comes after the rest.
-  let more = () => {};
-  const later = new Promise<void>((r) => (more = r));
-  await page.route(`**/api/events/${id}/tournaments/${cup.tournament.id}*`, async (r) => (await later, r.continue()));
-  await page.goto(`/#/e/${id}`);
   const match = page.locator('main .card-accent');
-  await expect(match).toContainText('Ellenfél:');
   const tabs = page.getByRole('tablist');
-  const before = (await tabs.boundingBox())!.y;
-  more();
-  await expect(match).not.toContainText('Ellenfél:');
-  expect(Math.abs((await tabs.boundingBox())!.y - before)).toBeLessThanOrEqual(4);
-  await call(admin, 'DELETE', `/events/${id}/tournaments/${cup.tournament.id}`);
+  const staysInPlace = async (says: string) => {
+    let more = () => {};
+    const later = new Promise<void>((r) => (more = r));
+    const url = `**/api/events/${id}/tournaments/${own.id}*`;
+    await page.route(url, async (r) => (await later, r.continue()));
+    await page.goto('/#/rules');
+    await page.goto(`/#/e/${id}`);
+    await page.reload();
+    await expect(match).toContainText('Ellenfél:');
+    await expect(match).toContainText(says);
+    const before = (await tabs.boundingBox())!.y;
+    more();
+    await expect(match).not.toContainText('Ellenfél:');
+    await expect(match).toContainText(says);
+    expect(Math.abs((await tabs.boundingBox())!.y - before)).toBeLessThanOrEqual(4);
+    await page.unroute(url);
+  };
+  await staysInPlace('Várj');
+  await call(admin, 'DELETE', `/events/${id}/tournaments/${first.id}`);
+  await staysInPlace('Meccs indítása');
+  await call(admin, 'POST', `/events/${id}/tournaments/${own.id}/start`, { matchId: own.matches[0].id });
+  await staysInPlace('Eredmény beírása');
+  await call(admin, 'DELETE', `/events/${id}/tournaments/${own.id}`);
 });
 
 test('a page that fails says so, and the server is told, without the address', async ({ browser }) => {

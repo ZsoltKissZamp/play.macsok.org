@@ -101,8 +101,8 @@ export interface PlayEventView {
   checkInOpen: boolean;
   /** How many on the list are here. */
   checkedIn: number;
-  /** The viewer's next (or current) match in a running tournament. */
-  myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string };
+  /** The viewer's next (or current) match in a running tournament. `toStart`: its players start it with a button. */
+  myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string; toStart?: true; startedAt?: number };
   tournaments: TournamentSummary[];
   cup?: CupView;
   /** Logged-in viewers, while a tournament runs: the matches of all of them. */
