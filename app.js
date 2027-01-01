@@ -26267,6 +26267,7 @@ function parseEventInput(raw2, loc) {
     // Not sent by a form opened before this field existed: what is set stays.
     ...typeof b.lateSignup === "boolean" ? { lateSignup: b.lateSignup } : {},
     ...typeof b.inStats === "boolean" ? { inStats: b.inStats } : {},
+    ...typeof b.tableChoice === "boolean" ? { tableChoice: b.tableChoice } : {},
     tableIds: [...new Set(b.tableIds)],
     setupMin,
     capacity,
@@ -27522,6 +27523,67 @@ function sportCounts(tables) {
   return [...m].map(([sport, count]) => ({ sport, count })).sort((a, b) => b.count - a.count);
 }
 
+// shared/events/tableChoice.ts
+function modelsToChoose(tables) {
+  const bySport = /* @__PURE__ */ new Map();
+  for (const x of tables) if (x.model) bySport.set(sportOf(x), (bySport.get(sportOf(x)) ?? /* @__PURE__ */ new Set()).add(x.model));
+  return [...new Set([...bySport.values()].filter((models) => models.size > 1).flatMap((models) => [...models]))].sort((a, b) => a.localeCompare(b));
+}
+var modelsAt = (ev, loc) => ev.tableChoice ? modelsToChoose(loc.tables.filter((x) => ev.tableIds.includes(x.id))) : [];
+function setTableModel(ev, loc, userId, model) {
+  if (ev.status !== "published") fail("err_event_closed");
+  const me = ev.participants.find((p) => p.userId === userId && isActive(p)) ?? fail("err_not_found", 404);
+  if (model === null) {
+    delete me.tableModel;
+    return;
+  }
+  if (!modelsAt(ev, loc).includes(model)) fail("err_bad_request");
+  me.tableModel = model;
+}
+function withTableModels(t, loc) {
+  const tables = loc.tables.filter((x) => t.tableIds.includes(x.id));
+  const { tableModels: _, ...rest } = t;
+  return modelsToChoose(tables).length ? { ...rest, tableModels: Object.fromEntries(tables.flatMap((x) => x.model ? [[x.id, x.model]] : [])) } : rest;
+}
+function chosenBySides(ev, t, m) {
+  if (!ev.tableChoice || !t.tableModels) return [[], []];
+  const there = new Set(t.tableIds.map((id) => t.tableModels[id]));
+  const chose = new Map(ev.participants.map((p) => [p.userId, p.tableModel]));
+  return m.sides.map((side) => {
+    const users = t.participants.filter((p) => side.participantIds.includes(p.id)).flatMap((p) => p.playerIds);
+    return [...new Set(users.flatMap((id) => chose.get(id) ?? []))].filter((model) => there.has(model));
+  });
+}
+var modelsOfMatch = (ev, t, m) => [...new Set(chosenBySides(ev, t, m).flat())];
+function isFinal(t, m) {
+  const stage = m.bracket?.stage;
+  if (stage === "main") return t.matches.filter((x) => x.bracket?.stage === "main" && x.round === m.round).length === 1;
+  return stage === "final" || stage === "reset";
+}
+function alternating(ev, t, m) {
+  if (!isFinal(t, m) || rulesAt(t, m).winningSets < 2) return null;
+  const [[a], [b]] = chosenBySides(ev, t, m);
+  return a && b && a !== b ? [a, b] : null;
+}
+function placeFor(ev, t, m, table, isFree, called) {
+  const wanted = modelsOfMatch(ev, t, m);
+  if (!wanted.length) return { tableId: table };
+  const modelOf = (id) => t.tableModels?.[id] ?? "";
+  const free = t.tableIds.filter(isFree);
+  const both = alternating(ev, t, m);
+  if (both) {
+    const [first, second] = both.map((model) => modelOf(table) === model ? table : free.find((id) => modelOf(id) === model));
+    if (first && second) return table === first || table === second ? { tableId: first, otherTableId: second } : null;
+    if (!called) return null;
+  }
+  if (wanted.includes(modelOf(table))) return { tableId: table };
+  return called && !free.some((id) => wanted.includes(modelOf(id))) ? { tableId: table } : null;
+}
+function tableNameOf(m, name2) {
+  if (!m.tableId) return null;
+  return [m.tableId, m.otherTableId].flatMap((id) => id ? [name2(id) ?? "?"] : []).join(" + ");
+}
+
 // shared/events/tournaments.ts
 var FORMATIONS = ["single", "fixed_pairs", "draw_pairs", "rotating"];
 var between = (x, lo, hi, def) => typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi ? x : def;
@@ -27592,9 +27654,10 @@ function parseTournamentInput(raw2, ev, loc) {
   };
 }
 var openForPlay = (ev) => ev.status === "published" || ev.status === "finished" || fail("err_event_closed");
-function addTournament(ev, input, now, rng = Math.random, rules = {}) {
+function addTournament(ev, input, now, rng = Math.random, rules = {}, loc) {
   openForPlay(ev);
-  const t = { ...createTournament(input, rng, now), ...rules };
+  const made = { ...createTournament(input, rng, now), ...rules };
+  const t = loc ? withTableModels(made, loc) : made;
   ev.tournaments = [...ev.tournaments ?? [], t];
   ev.updatedAt = now;
   return t;
@@ -27745,8 +27808,9 @@ function myMatchIn(t, loc, userId, queue = []) {
     tournamentId: t.id,
     tournamentName: t.name,
     matchId: m.id,
-    tableName: m.tableId ? loc.tables.find((x) => x.id === m.tableId)?.name ?? "?" : null,
+    tableName: tableNameOf(m, (id) => loc.tables.find((x) => x.id === id)?.name),
     opponent,
+    ...m.otherTableId ? { firstTable: loc.tables.find((x) => x.id === m.tableId)?.name ?? "?" } : {},
     ...m.tableId && waitsForStart(t, m) ? { toStart: true } : {},
     ...m.startedAt ? { startedAt: m.startedAt } : {}
   };
@@ -28021,6 +28085,7 @@ function calledSince(ev, before) {
     matchId: r.m.id,
     tournamentId: r.t.id,
     tableId: r.m.tableId,
+    otherTableId: r.m.otherTableId,
     players: playersOf(r),
     names: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? "?").join(" & "))
   }));
@@ -28062,23 +28127,30 @@ function schedule(ev, now, before = tablesNow(ev)) {
   const open = openMatches(ev);
   const busyTables = /* @__PURE__ */ new Set();
   const busyPeople = /* @__PURE__ */ new Set();
-  const take = (r, table) => {
-    r.m.tableId = table;
-    busyTables.add(table);
+  const isFree = (table) => !busyTables.has(table);
+  const take = (r, { tableId, otherTableId }) => {
+    r.m.tableId = tableId;
+    busyTables.add(tableId);
+    if (otherTableId) {
+      r.m.otherTableId = otherTableId;
+      busyTables.add(otherTableId);
+    }
     playersOf(r).forEach((id) => busyPeople.add(id));
   };
   const back = [];
   for (const r of open.values()) {
     const table = before.get(r.m.id);
     const was = r.m.tableId;
+    const other = r.m.otherTableId;
     r.m.tableId = null;
+    delete r.m.otherTableId;
     const stop = () => void (r.m.endedAt || delete r.m.startedAt);
     if (!table) {
       stop();
       continue;
     }
-    const stays = was === table && r.t.tableIds.includes(table) && !busyTables.has(table) && !playersOf(r).some((id) => busyPeople.has(id)) && (!!r.m.startedAt || reported(ev, r.m) || dueAnyway(ev, r, now) || !awayFrom(ev, r, now).length);
-    if (stays) take(r, table);
+    const stays = was === table && r.t.tableIds.includes(table) && isFree(table) && !playersOf(r).some((id) => busyPeople.has(id)) && (!!r.m.startedAt || reported(ev, r.m) || dueAnyway(ev, r, now) || !awayFrom(ev, r, now).length);
+    if (stays) take(r, { tableId: table, otherTableId: other && r.t.tableIds.includes(other) && isFree(other) ? other : void 0 });
     else {
       stop();
       back.push(r.m.id);
@@ -28093,16 +28165,18 @@ function schedule(ev, now, before = tablesNow(ev)) {
   const skips = Object.fromEntries(Object.entries(ev.skips ?? {}).filter(([id]) => open.has(id)));
   ev.skips = skips;
   for (const table of new Set(ts.flatMap((t) => t.tableIds))) {
-    if (busyTables.has(table)) continue;
+    if (!isFree(table)) continue;
     const passed = [];
     for (const id of queue) {
       const r = open.get(id);
       if (!r.t.tableIds.includes(table) || playersOf(r).some((p) => busyPeople.has(p))) continue;
+      const place2 = placeFor(ev, r.t, r.m, table, isFree, !!skips[id]?.called);
+      if (!place2) continue;
       if (awayFrom(ev, r, now).length && !dueAnyway(ev, r, now)) {
         passed.push(id);
         continue;
       }
-      take(r, table);
+      take(r, place2);
       if (skips[id]?.called && !awayFrom(ev, r, now).length) delete skips[id].called;
       queue.splice(queue.indexOf(id), 1);
       for (const p of passed) skips[p] = { ...skips[p] ?? { at: now }, n: (skips[p]?.n ?? 0) + 1 };
@@ -28147,9 +28221,10 @@ function postponeMatch(ev, matchId, now) {
     const busy = new Set([...open.values()].filter((x) => x.m.tableId && x.m.id !== matchId).flatMap(playersOf));
     const next = queue.find((id) => {
       const x = open.get(id);
-      return !!x && x.t.tableIds.includes(table) && !playersOf(x).some((p) => busy.has(p)) && (dueAnyway(ev, x, now) || !awayFrom(ev, x, now).length);
+      return !!x && x.t.tableIds.includes(table) && !playersOf(x).some((p) => busy.has(p)) && !!placeFor(ev, x.t, x.m, table, () => true, !!ev.skips?.[id]?.called) && (dueAnyway(ev, x, now) || !awayFrom(ev, x, now).length);
     }) ?? fail("err_queue_no_other");
     r.m.tableId = null;
+    delete r.m.otherTableId;
     ev.queue = [next, matchId, ...queue.filter((x) => x !== next)];
   } else {
     const i = queue.indexOf(matchId);
@@ -28167,12 +28242,15 @@ function queueView(ev, loc, viewerId, canManage, now) {
   const name2 = (id) => names.get(id) ?? "?";
   const row = (r) => {
     const away = awayFrom(ev, r, now);
+    const tableName2 = tableNameOf(r.m, (id) => loc.tables.find((x) => x.id === id)?.name);
+    const models = tableName2 || ev.skips?.[r.m.id]?.called ? [] : modelsOfMatch(ev, r.t, r.m);
     return {
       tournamentId: r.t.id,
       tournamentName: r.t.name,
       matchId: r.m.id,
       sides: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? "?").join(" & ")),
-      ...r.m.tableId ? { tableName: loc.tables.find((x) => x.id === r.m.tableId)?.name ?? "?" } : {},
+      ...tableName2 ? { tableName: tableName2 } : {},
+      ...models.length ? { tableModels: models } : {},
       ...r.m.startedAt && !r.m.endedAt ? { startedAt: r.m.startedAt } : {},
       away: away.map(name2),
       overdue: away.length > 0 && dueAnyway(ev, r, now),
@@ -28197,7 +28275,7 @@ function queueView(ev, loc, viewerId, canManage, now) {
 }
 
 // shared/events/views.ts
-function participantViews(ev, withInvited) {
+function participantViews(ev, withInvited, models) {
   const active = ev.participants.filter(isActive).sort(byAt);
   const invited = withInvited ? ev.participants.filter((p) => p.status === "invited").sort(byAt) : [];
   const byId = new Map(active.map((p) => [p.userId, p]));
@@ -28211,6 +28289,7 @@ function participantViews(ev, withInvited) {
       partnerId: partner?.userId,
       partnerName: partner?.name,
       partnerConfirmed: !!partner && partner.partnerId === p.userId,
+      ...p.tableModel && models.includes(p.tableModel) ? { tableModel: p.tableModel } : {},
       position: p.status === "waitlist" ? ++pos : void 0,
       checkedIn: !!p.checkedInAt
     };
@@ -28240,7 +28319,8 @@ function eventSummary(ev, loc, viewerId) {
   };
 }
 function eventView(ev, loc, viewerId, canManage, now, withLink = false) {
-  const list = participantViews(ev, canManage);
+  const models = modelsAt(ev, loc);
+  const list = participantViews(ev, canManage, models);
   const mine = viewerId ? ev.participants.find((p) => p.userId === viewerId) : void 0;
   const invitedMe = isInvited(mine) || withLink;
   return {
@@ -28261,6 +28341,8 @@ function eventView(ev, loc, viewerId, canManage, now, withLink = false) {
     registrationEndsAt: ev.registrationEndsAt,
     lateSignup: !!ev.lateSignup,
     inStats: countsInStats(ev),
+    tableChoice: !!ev.tableChoice,
+    tableModels: models,
     tables: ev.tableIds.map((id) => {
       const table = loc.tables.find((t) => t.id === id);
       return { id, name: table?.name ?? "?", sport: sportOf(table ?? {}) };
@@ -28281,7 +28363,7 @@ function eventView(ev, loc, viewerId, canManage, now, withLink = false) {
     invited: invitedMe,
     // Who is coming is for registered players only, as with intents.
     participants: viewerId ? list : void 0,
-    me: viewerId ? participantViews(ev, true).find((p) => p.userId === viewerId) : void 0,
+    me: viewerId ? participantViews(ev, true, models).find((p) => p.userId === viewerId) : void 0,
     canManage,
     editedAt: canManage ? editedAtOf(ev) : void 0,
     inviteToken: canManage ? ev.inviteToken : void 0,
@@ -44305,7 +44387,7 @@ function events(ctx) {
   async function pushCalled(ev, called) {
     const doc = await storage.getLocation(ev.locationId).catch(() => null);
     for (const m of called) {
-      const table = doc?.tables.find((t) => t.id === m.tableId)?.name ?? "";
+      const table = doc ? tableNameOf(m, (id) => doc.tables.find((t) => t.id === id)?.name) : "";
       inBackground(pushTo(
         m.players.filter((id) => !isLocalId(id)),
         (u) => ({ title: pushText(u, "match", { table }).title, body: m.names.join(" \u2013 "), url: `/#/e/${ev.id}/t/${m.tournamentId}`, tag: `match-${ev.id}` }),
@@ -46894,7 +46976,7 @@ function eventDayRoutes(app, ctx) {
     limit(actionLimit(u.id));
     const { ev, result: t } = await changeEvent(old.id, (ev2, logWith) => {
       if (ev2.booking && !cupView(ev2, doc, now()).active) fail("err_no_game");
-      const t2 = addTournament(ev2, parseTournamentInput(ev2.booking ? { ...b, tableIds: [ev2.booking.tableId] } : b, ev2, doc), now(), Math.random, { toss: parseTossRule(b.toss), startsByButton: true });
+      const t2 = addTournament(ev2, parseTournamentInput(ev2.booking ? { ...b, tableIds: [ev2.booking.tableId] } : b, ev2, doc), now(), Math.random, { toss: parseTossRule(b.toss), startsByButton: true }, doc);
       logWith(eventLine("event_change", ev2, u.id, { change: "tournament", tournament: t2.name }));
       return t2;
     });
@@ -46939,7 +47021,7 @@ function eventDayRoutes(app, ctx) {
           const ids2 = Array.isArray(b.tableIds) && b.tableIds.every((y) => typeof y === "string" && active.has(y)) ? b.tableIds : [];
           if (!ids2.length) fail("err_no_table");
           if (doc.tables.some((d) => ids2.includes(d.id) && sportOf(d) !== tournamentSport(x) && !x.tableIds.includes(d.id))) fail("err_table_sports");
-          return setTables(x, ids2);
+          return withTableModels(setTables(x, ids2), doc);
         }
         default:
           return fail("err_not_found", 404);
@@ -47140,15 +47222,18 @@ function eventsRoutes(app, ctx) {
     });
     return c.json(await eventRes(ev.id, u));
   });
+  const modelIn = (x) => x === null || isStr(x, 1, TABLE_INFO_LIMITS.model) ? x : fail("err_bad_request");
   app.post("/api/events/:id/register", async (c) => {
     const b = await c.req.json().catch(() => null) ?? {};
-    const { ev: old } = await loadEvent(c, typeof b.invite === "string" ? b.invite : void 0);
+    const { ev: old, doc } = await loadEvent(c, typeof b.invite === "string" ? b.invite : void 0);
     const u = await needUser(c);
     limit(actionLimit(u.id));
     const withLink = linkOk(old, b.invite);
+    const model = modelIn(b.tableModel ?? null);
     if (bannedHere(await loadDoc(old.locationId, true), u.id)) fail("err_banned_here", 403);
     const { ev, result: p } = await changeEvent(old.id, (ev2, logWith) => {
       const p2 = register(ev2, u, now(), withLink && linkOk(ev2, b.invite));
+      if (model !== null) setTableModel(ev2, doc, u.id, model);
       logWith(eventLine("event_join", ev2, u.id, { status: p2.status, link: withLink || void 0 }, u.id));
       return p2;
     });
@@ -47190,6 +47275,14 @@ function eventsRoutes(app, ctx) {
     const b = await body(c);
     const partnerId = b.partnerId === null ? null : isStr(b.partnerId, 1, 64) ? b.partnerId : fail("err_bad_request");
     await changeEvent(old.id, (ev) => setPartner(ev, u.id, partnerId));
+    return c.json(await eventRes(old.id, u));
+  });
+  app.post("/api/events/:id/table-type", async (c) => {
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needUser(c);
+    limit(actionLimit(u.id));
+    const model = modelIn((await body(c)).tableModel);
+    await changeEvent(old.id, (ev) => setTableModel(ev, doc, u.id, model));
     return c.json(await eventRes(old.id, u));
   });
   app.delete("/api/events/:id/participants/:uid", async (c) => {

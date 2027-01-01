@@ -1,0 +1,1 @@
+import{ft as e}from"./index-C1Kjbl-G.js";function t(t){let n=new Map;for(let r of t)r.model&&n.set(e(r),(n.get(e(r))??new Set).add(r.model));return[...new Set([...n.values()].filter(e=>e.size>1).flatMap(e=>[...e]))].sort((e,t)=>e.localeCompare(t))}function n(e,t){return e.tableId?[e.tableId,e.otherTableId].flatMap(e=>e?[t(e)??`?`]:[]).join(` + `):null}export{n,t};
