@@ -9,6 +9,7 @@ import { groupProblems, type Problem } from '../../../shared/problems';
 import { problemsMailText } from '../../mail';
 import { DAY, MIN } from '../config';
 import type { base } from './base';
+import { leftPictures } from './leftPictures';
 import type { deletion } from './deletion';
 import type { events } from './events';
 import type { locations } from './locations';
@@ -17,6 +18,8 @@ type Base = ReturnType<typeof base>;
 
 export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof locations> & ReturnType<typeof deletion>) {
   const { storage, failed, admins, mailQuietly, timeZone, now, log, eventLine, mailEvent, ids, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
+
+  const { dropLeftPictures } = leftPictures(ctx);
 
   /** An event and the hold on its tables are written one after the other: puts right what stopped in between. */
   async function fixHolds() {
@@ -87,6 +90,7 @@ export function chores(ctx: Base & ReturnType<typeof events> & ReturnType<typeof
       }
     // Feedback goes after the same time.
     for (const f of await storage.listFeedback({ limit: 100_000 })) if (f.createdAt < t - LOG_RETENTION_DAYS * DAY) await dropFeedback(f);
+    await dropLeftPictures();
     await fixHolds();
     return { reminded, purged, locals };
   }

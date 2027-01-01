@@ -288,6 +288,10 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect(Buffer.compare(back.data, data)).toBe(0);
       expect(await s.imageIds('u1')).toEqual(['i1']);
       expect(await s.imageIds('u2')).toEqual([]);
+      const made = async (from: number, before: number) => (await s.imagesMade(from, before)).sort((a, b) => a.id.localeCompare(b.id));
+      expect(await made(5, 7)).toEqual([{ id: 'i1', kind: 'avatar', ownerId: 'u1' }, { id: 'i2', kind: 'location', ownerId: 'l1' }]);
+      expect(await made(6, 7)).toEqual([{ id: 'i2', kind: 'location', ownerId: 'l1' }]);
+      expect(await made(5, 6)).toEqual([{ id: 'i1', kind: 'avatar', ownerId: 'u1' }]);
       await s.deleteImage('i1');
       await s.deleteImage('i1');
       expect(await s.getImage('i1')).toBeNull();

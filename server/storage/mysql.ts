@@ -286,6 +286,10 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       const [rows] = await pool.query<Rows>('SELECT id FROM play_images WHERE owner_id = ?', [ownerId]);
       return rows.map((r) => r.id as string);
     },
+    async imagesMade(from, before) {
+      const [rows] = await pool.query<Rows>('SELECT id, kind, owner_id FROM play_images WHERE created_at >= ? AND created_at < ?', [from, before]);
+      return rows.map((r) => ({ id: r.id as string, kind: r.kind as StoredImage['kind'], ownerId: r.owner_id as string }));
+    },
 
     async createFeedback(f) {
       await pool.query('INSERT INTO play_feedback (id, user_id, created_at, data) VALUES (?, ?, ?, ?)', [f.id, f.userId, f.createdAt, JSON.stringify(f)]);

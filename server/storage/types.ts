@@ -86,6 +86,8 @@ export interface Storage {
   deleteImage(id: Id): Promise<void>;
   /** The ids of an owner's pictures, without reading the pictures themselves. */
   imageIds(ownerId: Id): Promise<Id[]>;
+  /** The pictures stored from this time until that, without the pictures themselves. */
+  imagesMade(from: number, before: number): Promise<Array<Pick<StoredImage, 'id' | 'kind' | 'ownerId'>>>;
 
   /** Users' feedback, for the admins. */
   createFeedback(f: Feedback): Promise<void>;
