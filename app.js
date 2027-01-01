@@ -46015,13 +46015,16 @@ function adminLocationsRoutes(app, ctx) {
       ...more
     };
   }
-  async function addLocation(doc, log = []) {
-    await storage.createLocation(doc, log);
+  async function settleSlugs() {
     for (let clashes = slugClashes(await storage.listLocations()); clashes.length; clashes = slugClashes(await storage.listLocations()))
       for (const { id, from, to } of clashes)
         await storage.updateLocation(id, (d) => {
           if (d.slug === from) d.slug = to;
         });
+  }
+  async function addLocation(doc, log = []) {
+    await storage.createLocation(doc, log);
+    await settleSlugs();
     return await storage.getLocation(doc.id) ?? doc;
   }
   async function addOwnLocation(u, make) {
@@ -46187,7 +46190,7 @@ function adminLocationsRoutes(app, ctx) {
     if (b.hours && !hours) fail("err_bad_request");
     const features = b.features === void 0 ? void 0 : parseFeatures(b.features) ?? fail("err_bad_request");
     const all = b.name !== void 0 ? await storage.listLocations() : [];
-    return adminChange(c, (d, by) => {
+    const res = await adminChange(c, (d, by) => {
       if (b.name !== void 0 && b.name.trim() !== d.name) setSlug(d, freeSlug(b.name, all, d.id));
       const before = `${d.name}
 ${d.address}`;
@@ -46212,6 +46215,8 @@ ${d.address}`;
       if (!isAdmin(by) && before !== `${d.name}
 ${d.address}`) noteOfficialChange(d, now());
     });
+    if (b.name !== void 0) await settleSlugs();
+    return res;
   });
 }
 
