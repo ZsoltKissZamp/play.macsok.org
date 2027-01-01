@@ -349,6 +349,7 @@ export const uk: Record<BaseKey, string> = {
   ev_reg_until: 'Запис до',
   ev_reg_until_hint: 'Порожньо: до початку.',
   ev_reg_until_hint_open: 'Порожньо: до закриття.',
+  ev_reg_late: 'Записатися можна й після терміну, до кінця події.',
   ev_participants: 'Учасники',
   ev_names_login: 'Увійди, щоб бачити, хто прийде.',
   ev_partner: 'Мій партнер',

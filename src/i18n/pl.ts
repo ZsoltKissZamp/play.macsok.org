@@ -349,6 +349,7 @@ export const pl: Record<BaseKey, string> = {
   ev_reg_until: 'Zapisy do',
   ev_reg_until_hint: 'Puste: do startu.',
   ev_reg_until_hint_open: 'Puste: do zamknięcia.',
+  ev_reg_late: 'Zapisać się można także po terminie, do końca wydarzenia.',
   ev_participants: 'Uczestnicy',
   ev_names_login: 'Zaloguj się, aby zobaczyć, kto przyjdzie.',
   ev_partner: 'Mój partner',

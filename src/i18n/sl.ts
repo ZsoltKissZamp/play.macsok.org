@@ -349,6 +349,7 @@ export const sl: Record<BaseKey, string> = {
   ev_reg_until: 'Prijava do',
   ev_reg_until_hint: 'Prazno: do začetka.',
   ev_reg_until_hint_open: 'Prazno: do zaključka.',
+  ev_reg_late: 'Prijava je mogoča tudi po roku, do konca dogodka.',
   ev_participants: 'Udeleženci',
   ev_names_login: 'Prijavi se, da vidiš, kdo pride.',
   ev_partner: 'Moj partner',

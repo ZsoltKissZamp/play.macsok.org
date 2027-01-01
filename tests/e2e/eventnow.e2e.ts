@@ -225,3 +225,39 @@ test('an event from now: a result confirmed by the other side, and one disputed 
     await tidy(admin, id);
   }
 });
+
+test('after the sign-up deadline: closed, until the organizer lets late players in', async ({ as }) => {
+  const admin = await as('admin');
+  const main = admin.locator('main');
+  await admin.goto(`/#/bar/${SLUG}?tab=events`);
+  await admin.locator('.chips').getByRole('button', { name: 'Új esemény' }).click();
+  await admin.locator('input[name=name]').fill('Késői kupa');
+  const next = admin.getByRole('button', { name: /Tovább/ });
+  await next.click();
+  // With no time given, signing up is open until it is closed: there is no "after".
+  await expect(admin.locator('input[name=lateSignup]')).toHaveCount(0);
+  await admin.locator('input[name=startsAt]').fill(await fieldTime(admin, Date.now() + 60 * 60_000));
+  await admin.locator('input[name=registrationEndsAt]').fill(await fieldTime(admin, Date.now() - 60 * 60_000));
+  await expect(admin.locator('input[name=lateSignup]')).not.toBeChecked();
+  await next.click();
+  await admin.getByRole('button', { name: /Létrehozás/ }).click();
+  await expect(main.locator('h1')).toContainText('Késői kupa');
+  const id = admin.url().match(/#\/e\/([^/?]+)/)![1];
+  await admin.getByRole('button', { name: 'Közzététel' }).click();
+  await expect(admin.getByRole('button', { name: 'Közzététel' })).toHaveCount(0);
+
+  const player = await as('jatekos');
+  await player.goto(`/#/e/${id}`);
+  await expect(player.locator('main')).toContainText('A jelentkezés lezárult.');
+
+  await admin.goto(`/#/e/${id}?tab=edit`);
+  await next.click();
+  await admin.locator('input[name=lateSignup]').check();
+  await admin.locator('.ev-form').getByRole('button', { name: 'Mentés' }).click();
+  await expect(admin.locator('.ev-form')).toBeHidden();
+
+  await player.reload();
+  await expect(player.locator('main')).toContainText('A határidő után is lehet jelentkezni');
+  await player.getByRole('button', { name: 'Jelentkezem' }).click();
+  await expect(player.locator('main')).toContainText('Jelentkeztél – várunk!');
+});

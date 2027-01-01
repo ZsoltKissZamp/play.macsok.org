@@ -349,6 +349,7 @@ export const pt: Record<BaseKey, string> = {
   ev_reg_until: 'Inscrições até',
   ev_reg_until_hint: 'Vazio: até ao início.',
   ev_reg_until_hint_open: 'Vazio: até ao encerramento.',
+  ev_reg_late: 'Também é possível inscrever-se depois do prazo, até ao fim do evento.',
   ev_participants: 'Participantes',
   ev_names_login: 'Entra para ver quem vem.',
   ev_partner: 'O meu parceiro',

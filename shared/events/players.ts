@@ -16,8 +16,9 @@ export function promote(ev: PlayEvent): Participant[] {
   return up;
 }
 
-/** Signing up is possible: published, before the deadline. (Who may: see register.) */
-export const registrationOpen = (ev: PlayEvent, now: number) => ev.status === 'published' && now < ev.registrationEndsAt;
+/** Signing up is possible: published, before the deadline, or the end if late players are welcome. (Who may: see register.) */
+export const registrationOpen = (ev: PlayEvent, now: number) =>
+  ev.status === 'published' && now < (ev.lateSignup ? ev.endsAt : ev.registrationEndsAt);
 
 /**
  * A player signs up: in, or on the waiting list when the event is full. An invitation-only

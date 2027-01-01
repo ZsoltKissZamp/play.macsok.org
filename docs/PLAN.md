@@ -333,6 +333,9 @@ Mobil-first, nagy gombok, színkód: zöld szabad, piros foglalt, sárga „sorb
 **Szabályok.**
 - Szervezhet: admin bárhol, pultos a saját helyszínén.
 - Nyílt jelentkezés azonnali, létszám felett várólista; lemondáskor a várólista első tagja automatikusan bekerül. Pár opcionálisan jelölhető, kölcsönös megerősítéssel; pár nélkül a verseny sorsol.
+  2027-01-01: a szervező eseményenként állítja, hogy a határidő után jelentkezhet-e még új játékos,
+  az esemény végéig. Alapból nem, és a korábbi eseményeknél sem. A létszám, a várólista és a meghívás
+  szabályai ilyenkor is érvényesek; a helyszínen megjelentet a szervező kikapcsolva is felveheti (`lateSignup`).
 - Meghívás csak regisztrált felhasználóknak (kereső, e-mail, meghívólink és meghívó-QR).
   2026-12-29: a kereső névrészletre vagy a teljes e-mail-címre ad találatot. A cím egy részletére
   nem, mert abból betűnként ki lehetne olvasni mások címét. Piszkozatnál nem keres, és

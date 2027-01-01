@@ -32,6 +32,8 @@ interface Form {
   startsAt: string;
   endsAt: string;
   registrationEndsAt: string;
+  /** Missing from a draft kept before this field existed. */
+  lateSignup?: boolean;
   tableIds: string[];
   setupMin: number;
   capacity: string;
@@ -74,6 +76,7 @@ function formOf(ev: PlayEventView): Form {
     endsAt: ev.endOpen ? '' : toInput(ev.endsAt, ev.tz),
     // The default (the start; with no end, until it is closed) is an empty field.
     registrationEndsAt: ev.registrationEndsAt === (ev.endOpen ? ev.endsAt : ev.startsAt) ? '' : toInput(ev.registrationEndsAt, ev.tz),
+    lateSignup: ev.lateSignup,
     tableIds: ev.tables.map((x) => x.id),
     setupMin: ev.setupMin,
     capacity: ev.capacity === null ? '' : String(ev.capacity),
@@ -178,6 +181,7 @@ function EventForm({
       startsAt: fromInput(f.startsAt, loc.tz),
       endsAt: f.endsAt ? fromInput(f.endsAt, loc.tz) : null,
       registrationEndsAt: f.registrationEndsAt ? fromInput(f.registrationEndsAt, loc.tz) : null,
+      lateSignup: !!f.lateSignup,
       tableIds: f.tableIds.filter((x) => tables.some((y) => y.id === x)), // not one switched off since
       setupMin: f.setupMin,
       capacity: f.capacity ? Number(f.capacity) : null,
@@ -346,6 +350,13 @@ function EventForm({
               {msg('registrationEndsAt')}
               <span className="muted small">{t(f.endsAt ? 'ev_reg_until_hint' : 'ev_reg_until_hint_open')}</span>
             </label>
+            {/* With neither time given, signing up is open to the end anyway. */}
+            {(f.registrationEndsAt || f.endsAt) && (
+              <label className="check">
+                <input name="lateSignup" type="checkbox" checked={!!f.lateSignup} onChange={(e) => set('lateSignup', e.target.checked)} />
+                {t('ev_reg_late')}
+              </label>
+            )}
           </Card>
           <Card>
             <h3>{t('ev_tables')}</h3>

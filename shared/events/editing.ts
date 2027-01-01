@@ -30,6 +30,7 @@ export interface EventInput {
   /** No end given: endsAt is the latest one (shared/events/eventForm OPEN_END_MS). */
   endOpen?: true;
   registrationEndsAt: number;
+  lateSignup?: boolean;
   tableIds: Id[];
   setupMin: number;
   capacity: number | null;
@@ -73,6 +74,8 @@ export function parseEventInput(raw: unknown, loc: LocationDoc): EventInput {
     endsAt: endsAt ?? openEnd(startsAt),
     ...(endsAt === null ? { endOpen: true as const } : {}),
     registrationEndsAt,
+    // Not sent by a form opened before this field existed: what is set stays.
+    ...(typeof b.lateSignup === 'boolean' ? { lateSignup: b.lateSignup } : {}),
     tableIds: [...new Set(b.tableIds as Id[])],
     setupMin,
     capacity,

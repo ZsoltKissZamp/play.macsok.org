@@ -126,6 +126,24 @@ describe('events', () => {
     expect(ev.endOpen).toBeUndefined();
   });
 
+  it('after the deadline new players sign up only if the organizer lets them, until the end', () => {
+    const d = doc();
+    const at = E.parseEventInput(input(), d).startsAt;
+    const deadline = at - 30 * MIN;
+    const strict = published(d, { registrationEndsAt: deadline });
+    expect(errKey(() => E.register(strict, user('a'), deadline))).toBe('err_event_closed');
+
+    const ev = published(d, { registrationEndsAt: deadline, lateSignup: true, capacity: 2 });
+    for (const [i, id] of ['a', 'b'].entries()) expect(E.register(ev, user(id), deadline + i).status).toBe('registered');
+    expect(E.register(ev, user('c'), at + 1).status).toBe('waitlist');
+    expect(errKey(() => E.register(ev, user('d'), ev.endsAt))).toBe('err_event_closed');
+    // A form opened before this setting existed does not send it: it stays. Switched off: the deadline holds.
+    E.updateEvent(ev, E.parseEventInput(input({ registrationEndsAt: deadline }), d), T0);
+    expect(ev.lateSignup).toBe(true);
+    E.updateEvent(ev, E.parseEventInput(input({ registrationEndsAt: deadline, lateSignup: false }), d), T0);
+    expect(errKey(() => E.register(ev, user('d'), deadline))).toBe('err_event_closed');
+  });
+
   it('signs up, fills up, and moves the waiting list up', () => {
     const ev = published();
     expect(E.register(ev, user('a'), T0).status).toBe('registered');

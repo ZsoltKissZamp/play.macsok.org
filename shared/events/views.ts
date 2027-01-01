@@ -84,6 +84,7 @@ export function eventView(
     endsAt: ev.endsAt,
     ...(ev.endOpen ? { endOpen: true as const } : {}),
     registrationEndsAt: ev.registrationEndsAt,
+    lateSignup: !!ev.lateSignup,
     tables: ev.tableIds.map((id) => {
       const table = loc.tables.find((t) => t.id === id);
       return { id, name: table?.name ?? '?', sport: sportOf(table ?? {}) };

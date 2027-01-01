@@ -349,6 +349,7 @@ export const cs: Record<BaseKey, string> = {
   ev_reg_until: 'Přihlášky do',
   ev_reg_until_hint: 'Prázdné: do začátku.',
   ev_reg_until_hint_open: 'Prázdné: do uzavření.',
+  ev_reg_late: 'Přihlásit se lze i po termínu, až do konce akce.',
   ev_participants: 'Účastníci',
   ev_names_login: 'Přihlas se a uvidíš, kdo přijde.',
   ev_partner: 'Můj spoluhráč',

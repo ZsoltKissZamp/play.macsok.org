@@ -84,6 +84,8 @@ export interface PlayEvent {
   endOpen?: true;
   /** Signing up (and leaving) closes at this time; not given, the start (with endOpen: the latest end, so until it is closed). */
   registrationEndsAt: number;
+  /** New players may sign up after registrationEndsAt too, until the end. */
+  lateSignup?: boolean;
   tableIds: Id[];
   /** The tables are held from this many minutes before the start. */
   setupMin: number;
