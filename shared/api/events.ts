@@ -54,6 +54,8 @@ export interface PlayEventParticipantView {
   partnerName?: string;
   /** Both named each other. */
   partnerConfirmed: boolean;
+  /** The make of table they chose. */
+  tableModel?: string;
   /** On the waiting list: their place (1 = next). */
   position?: number;
   checkedIn: boolean;
@@ -81,6 +83,10 @@ export interface PlayEventView {
   lateSignup: boolean;
   /** Its matches count in the players' statistics. */
   inStats: boolean;
+  /** Who signs up may choose a make of table… */
+  tableChoice: boolean;
+  /** …of these (none: there is nothing to choose). */
+  tableModels: string[];
   tables: Array<{ id: Id; name: string; sport: Sport }>;
   setupMin: number;
   capacity: number | null;
@@ -104,7 +110,7 @@ export interface PlayEventView {
   /** How many on the list are here. */
   checkedIn: number;
   /** The viewer's next (or current) match in a running tournament. `toStart`: its players start it with a button. */
-  myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string; toStart?: true; startedAt?: number };
+  myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string; /** Its sets alternate between two tables: the first one's. */ firstTable?: string; toStart?: true; startedAt?: number };
   tournaments: TournamentSummary[];
   cup?: CupView;
   /** Logged-in viewers, while a tournament runs: the matches of all of them. */
@@ -213,6 +219,8 @@ export interface PlayQueueRow {
   overdue: boolean;
   mine: boolean;
   position?: number;
+  /** It waits for a table of these makes, chosen by its players. */
+  tableModels?: string[];
 }
 
 /** The event's common queue of matches (PLAN.md 19). */

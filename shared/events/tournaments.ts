@@ -18,6 +18,7 @@ import { sportOf } from '../location/tableInfo';
 import type { Id, LocationDoc, PlayEvent, Sport } from '../types';
 import { isActive } from './common';
 import { text } from './editing';
+import { withTableModels } from './tableChoice';
 
 const FORMATIONS: Formation[] = ['single', 'fixed_pairs', 'draw_pairs', 'rotating'];
 
@@ -106,9 +107,10 @@ export function parseTournamentInput(raw: unknown, ev: PlayEvent, loc: LocationD
 export const openForPlay = (ev: PlayEvent) => ev.status === 'published' || ev.status === 'finished' || fail('err_event_closed');
 
 /** `rules`: the coin toss before its matches (shared/events/toss.ts), and whether its players start them (./start.ts). */
-export function addTournament(ev: PlayEvent, input: NewTournamentInput, now: number, rng: Rng = Math.random, rules: Pick<Tournament, 'toss' | 'startsByButton'> = {}): Tournament {
+export function addTournament(ev: PlayEvent, input: NewTournamentInput, now: number, rng: Rng = Math.random, rules: Pick<Tournament, 'toss' | 'startsByButton'> = {}, loc?: LocationDoc): Tournament {
   openForPlay(ev);
-  const t = { ...createTournament(input, rng, now), ...rules };
+  const made = { ...createTournament(input, rng, now), ...rules };
+  const t = loc ? withTableModels(made, loc) : made;
   ev.tournaments = [...(ev.tournaments ?? []), t];
   ev.updatedAt = now;
   return t;

@@ -1,6 +1,7 @@
 // The viewer's own match (MyMatchBox).
 import type { ReactNode } from 'react';
 import type { TournamentRes } from '../../../../shared/api';
+import { tableNameOf } from '../../../../shared/events/tableChoice';
 import { waitsForStart } from '../../../../shared/engine/tournament';
 import type { Match, SetScore, TossRule, Tournament } from '../../../../shared/engine/types';
 import { useT } from '../../../i18n';
@@ -72,9 +73,10 @@ export function MyMatchCard({
       </h2>
       {m.status === 'pending' && (
         <p>
-          <b>{m.tableId ? t('tn_my_match_table', { table: tableName(m.tableId) }) : t('tn_my_match_wait')}</b>
+          <b>{m.tableId ? t('tn_my_match_table', { table: tableNameOf(m, tableName)! }) : t('tn_my_match_wait')}</b>
         </p>
       )}
+      {m.status === 'pending' && m.otherTableId && <p className="muted small">{t('tn_alternate', { table: tableName(m.tableId) })}</p>}
       {m.startedAt && (
         <p className="match-clock">
           <MatchClock m={m} />

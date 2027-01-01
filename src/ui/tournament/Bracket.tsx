@@ -1,4 +1,5 @@
 // The bracket of the knockout modes.
+import { tableNameOf } from '../../../shared/events/tableChoice';
 import { canEditMatch } from '../../../shared/engine/tournament';
 import type { Match, Tournament } from '../../../shared/engine/types';
 import { type T, useT } from '../../i18n';
@@ -116,7 +117,7 @@ export function Bracket(props: MatchProps & { sections?: Section[]; brief?: bool
         </span>
       );
     };
-    const place = m.status === 'done' ? t('tn_m_done') : m.tableId ? tableName(m.tableId) : canEditMatch(tn, m) ? t('tn_m_waiting') : t('tn_m_not_ready');
+    const place = m.status === 'done' ? t('tn_m_done') : tableNameOf(m, tableName) ?? t(canEditMatch(tn, m) ? 'tn_m_waiting' : 'tn_m_not_ready');
     const lines = (
       <>
         {line(0)}

@@ -5,6 +5,7 @@ import { canEditMatch, clearResult, recordResult, waitsForStart } from '../engin
 import type { SetScore, Tournament } from '../engine/types';
 import { Fail, fail } from '../errors';
 import type { Id, LocationDoc, MatchReport, PlayEvent, ResultConfirm } from '../types';
+import { tableNameOf } from './tableChoice';
 import { changeTournament, openForPlay, tournamentOf } from './tournaments';
 
 const sameSets = (x: SetScore[], y: SetScore[]) => x.length === y.length && x.every((s, i) => s.a === y[i].a && s.b === y[i].b);
@@ -160,8 +161,9 @@ function myMatchIn(t: Tournament, loc: LocationDoc, userId: Id, queue: Id[] = []
     tournamentId: t.id,
     tournamentName: t.name,
     matchId: m.id,
-    tableName: m.tableId ? (loc.tables.find((x) => x.id === m.tableId)?.name ?? '?') : null,
+    tableName: tableNameOf(m, (id) => loc.tables.find((x) => x.id === id)?.name),
     opponent,
+    ...(m.otherTableId ? { firstTable: loc.tables.find((x) => x.id === m.tableId)?.name ?? '?' } : {}),
     ...(m.tableId && waitsForStart(t, m) ? { toStart: true as const } : {}),
     ...(m.startedAt ? { startedAt: m.startedAt } : {}),
   };

@@ -30,9 +30,15 @@ function useQueue(eventId: string, onChange: QueueProps['onChange']) {
 /** What an organizer can do about a match's turn: called to a table next, or moved back. */
 export function queueMoves(q: PlayQueueView, x: PlayQueueRow) {
   return {
-    call: !x.tableName && (x.position !== 1 || (x.away.length > 0 && !x.overdue)),
+    call: !x.tableName && (x.position !== 1 || (x.away.length > 0 && !x.overdue) || !!x.tableModels),
     later: x.tableName ? q.waiting > 0 : x.position !== q.waiting,
   };
+}
+
+/** The makes of table a match waits for. */
+export function WaitsForTable({ x }: { x: PlayQueueRow }) {
+  const t = useT();
+  return x.tableModels ? <span className="small muted">{t('pq_table', { types: x.tableModels.join(' / ') })}</span> : null;
 }
 
 /** Who of a match is on a break. */
@@ -62,6 +68,7 @@ export function PlayQueue({ eventId, tz, q, canManage, ownBreak = true, onChange
               {x.tournamentName}
             </Link>
           )}
+          <WaitsForTable x={x} />
           <Away x={x} />
         </span>
         {canManage && (

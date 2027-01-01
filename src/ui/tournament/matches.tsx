@@ -1,6 +1,7 @@
 // Matches: now, to come, played.
 import { Fragment, type ReactNode, useState } from 'react';
 import { formatScore } from '../../../shared/engine/result';
+import { tableNameOf } from '../../../shared/events/tableChoice';
 import { canEditMatch } from '../../../shared/engine/tournament';
 import type { Match, SetScore, Tournament } from '../../../shared/engine/types';
 import { useT } from '../../i18n';
@@ -61,7 +62,7 @@ export function MatchRow({
   const editable = canEditThis(m) && canEditMatch(tn, m);
   const cls = (i: 0 | 1) => (m.status === 'done' && m.winner !== 'draw' ? (m.winner === i ? 'winner' : 'loser') : '');
   const playing = m.status === 'pending' && !!m.tableId;
-  const place = m.status === 'done' ? t('tn_m_done') : m.tableId ? tableName(m.tableId) : at?.position ? `${at.position}.` : t('tn_m_waiting');
+  const place = m.status === 'done' ? t('tn_m_done') : tableNameOf(m, tableName) ?? (at?.position ? `${at.position}.` : t('tn_m_waiting'));
   const score = m.status === 'done' ? formatScore(m, tn.settings, { bye: t('tn_bye'), draw: t('tn_draw') }) : undefined;
   const cells = (
     <>

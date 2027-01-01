@@ -1,6 +1,6 @@
 // Events and tournaments: made by the bar, published, edited; the wizard, and a result entered.
 import type { Page } from '@playwright/test';
-import type { TournamentRes } from '../../shared/api';
+import type { PlayEventRes, TournamentRes } from '../../shared/api';
 import { agree, call, expect, giveBack, inHours, LOCATION, pick, playing, type SeedTable, SLUG, test, tournamentEvent, type Who } from './fixtures';
 
 test('the bar makes an event, publishes it and changes its name', async ({ as }) => {
@@ -264,6 +264,57 @@ test('two ahead in the deciding set only: 5:4, 4:5, then 6:4', async ({ as }) =>
   await save.click();
   await expect(page.locator('.editor')).toHaveCount(0);
   await expect(page.locator('main')).toContainText(/5\s*:\s*4.*4\s*:\s*5.*6\s*:\s*4/s);
+});
+
+test('the own table type: asked for by the organizer, chosen at sign-up; the match waits for such a table, a final goes on both', async ({ as }) => {
+  const admin = await as('admin');
+  const model = (id: string, x: string | null) => call(admin, 'PATCH', `/admin/locations/${LOCATION}/tables/${id}`, { model: x });
+  await model('dev-t1', 'Bonzini');
+  await model('dev-t2', 'Garlando');
+  const startsAt = inHours(72);
+  const { event } = await call<PlayEventRes>(admin, 'POST', '/events', {
+    locationId: LOCATION, type: 'tournament', name: 'Saját asztal kupa', startsAt, endsAt: startsAt + 3_600_000, tableIds: ['dev-t1', 'dev-t2'], setupMin: 0, teamForm: 'single', access: 'open',
+  });
+  const page = `/#/e/${event.id}`;
+  await admin.goto(`${page}?tab=edit`);
+  const next = admin.getByRole('button', { name: /Tovább/ });
+  await next.click();
+  await admin.locator('input[name=tableChoice]').check();
+  await expect(admin.getByText('Ezekből választhatnak: Bonzini / Garlando.')).toBeVisible();
+  await next.click();
+  await admin.getByRole('button', { name: 'Mentés' }).click();
+  await expect(admin.getByRole('tab', { name: 'Adatok' })).toHaveAttribute('aria-selected', 'true');
+  await call(admin, 'PATCH', `/events/${event.id}`, { status: 'published' });
+
+  // Chosen with the sign-up, and changed after it.
+  const a = await as('jatekos');
+  const b = await as('user');
+  for (const p of [a, b]) {
+    await p.goto(page);
+    await p.locator('select[name=tableModel]').selectOption('Garlando');
+    await p.getByRole('button', { name: 'Jelentkezem', exact: true }).first().click();
+    await expect(p.getByText('Jelentkeztél')).toBeVisible();
+    await expect(p.locator('select[name=tableModel]')).toHaveValue('Garlando');
+  }
+
+  // The first match has the only table of theirs, the second one waits for it.
+  const cup = (name: string, mode: string, settings = {}) =>
+    call<TournamentRes>(admin, 'POST', `/events/${event.id}/tournaments`, { name, mode, formation: 'single', playerIds: ['dev-player', 'dev-user'], tableIds: ['dev-t1', 'dev-t2'], settings, toss: { mode: 'off', decides: 'choice' }, options: { seeding: 'order' } });
+  const { tournament } = await cup('Kör', 'round_robin');
+  await admin.goto(`${page}?tab=play`);
+  await admin.reload();
+  await expect(admin.locator('.pq-row').first()).toContainText('Asztal 2');
+  await call(admin, 'DELETE', `/events/${event.id}/tournaments/${tournament.id}`);
+
+  // Two choices, a final of several sets: on both tables.
+  await b.locator('select[name=tableModel]').selectOption('Bonzini');
+  await expect(b.locator('select[name=tableModel]')).toBeEnabled();
+  await cup('Döntő', 'elimination', { winningSets: 2 });
+  await a.reload();
+  await expect(a.locator('.card-accent', { hasText: 'A meccsed' })).toContainText('Asztal 2 + Asztal 1');
+  await expect(a.getByText('A szettek felváltva mennek a két asztalon. Az első itt: Asztal 2.')).toBeVisible();
+  await call(admin, 'PATCH', `/events/${event.id}`, { status: 'cancelled' });
+  for (const id of ['dev-t1', 'dev-t2']) await model(id, null);
 });
 
 test('the tournament’s tables: the event’s own first, the others apart, in the wizard and while it runs', async ({ as }) => {

@@ -55,6 +55,8 @@ export interface Participant {
   /** The partner they named (doubles); confirmed when the partner names them too. */
   partnerId?: Id;
   checkedInAt?: number;
+  /** The make of table they chose (Table.model); missing: any. */
+  tableModel?: string;
   /** Invited by the organizer (then they may sign up to an invitation-only event). */
   invitedAt?: number;
   invitedBy?: Id;
@@ -88,6 +90,8 @@ export interface PlayEvent {
   lateSignup?: boolean;
   /** False: its matches count in no statistics, where the type leaves that to the organizer (shared/events/statistics.ts). */
   inStats?: boolean;
+  /** Who signs up may choose a make of table, where the event has several (shared/events/tableChoice.ts). */
+  tableChoice?: boolean;
   tableIds: Id[];
   /** The tables are held from this many minutes before the start. */
   setupMin: number;

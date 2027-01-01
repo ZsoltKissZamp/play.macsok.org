@@ -846,5 +846,10 @@ A 69 böngészős teszt egymás után kb. 7 perc, ezért a CI-ben párhuzamosan 
   - A zártkörű esemény egyik ranglistában sincs benne, csak a játékosok saját statisztikájában. A liga-forduló ugyanígy, amíg a ligának nincs saját táblázata.
   - Liga-fordulót addig csak admin hozhat létre; a meglévőt a szervezője szerkesztheti.
   - Ha az esemény nem ad meg lebonyolítást, a varázsló ezt ajánlja: klubestnél és gyakorlásnál Monster DYP, liga-fordulónál körmérkőzés, másnál svájci rendszer.
+- **Saját asztaltípus jelentkezéskor (2027-01-01):** ha az esemény asztalai között egy sportágból többféle típus van, a szervező bekapcsolhatja, hogy a jelentkezők válasszanak (`tableChoice`). Alapból ki. A „Mindegy” is választás, és a játékos később is módosíthatja.
+  - A meccs olyan asztalra kerül, amelyet legalább az egyik fél választott; ha egyik sem választott, bármelyikre. Párosban a pár bármelyik tagjának választása számít. Ha ilyen asztal nem szabad, a meccs vár rá, akkor is, ha más asztal üres.
+  - A szervező a „Most ez jön” gombbal más típusú asztalra is hívhatja, ha a választottak közül egy sem szabad.
+  - Az egyenes és a dupla kiesés döntőjében, ha több nyert szettig megy és a két fél mást választott, a szettek felváltva mennek a két fél asztalán. A meccs mindkét asztalt lefoglalja (`otherTableId`), az első szett az ágrajzon elöl álló fél asztalán megy.
+  - Az asztalok típusát a verseny indításkor eltárolja (`tableModels`), ezért a korábban indított versenyekre ez nem vonatkozik.
 
 A teendők leírása: [app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md](app-excellence-audit/15_PRIORITIZED_MASTER_BACKLOG.md).

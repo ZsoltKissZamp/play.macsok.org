@@ -9,6 +9,7 @@ import type { PlayQueueRow, PlayQueueView } from '../api';
 import type { Match, Tournament } from '../engine/types';
 import { fail } from '../errors';
 import type { EventBreak, Id, LocationDoc, PlayEvent } from '../types';
+import { modelsOfMatch, type Place, placeFor, tableNameOf } from './tableChoice';
 
 export const BREAK_MINUTES = [5, 10, 15] as const;
 /** Breaks a player may ask for, per tournament (the organizer may give more). */
@@ -48,13 +49,14 @@ export function tablesNow(ev: PlayEvent): Map<Id, Id> {
 }
 
 /** The matches that got a table since `before` (they had none), with their players. */
-export function calledSince(ev: PlayEvent, before: Map<Id, Id>): Array<{ matchId: Id; tournamentId: Id; tableId: Id; players: Id[]; names: string[] }> {
+export function calledSince(ev: PlayEvent, before: Map<Id, Id>): Array<{ matchId: Id; tournamentId: Id; tableId: Id; otherTableId?: Id; players: Id[]; names: string[] }> {
   return [...openMatches(ev).values()]
     .filter(({ m }) => m.tableId && !before.has(m.id))
     .map((r) => ({
       matchId: r.m.id,
       tournamentId: r.t.id,
       tableId: r.m.tableId!,
+      otherTableId: r.m.otherTableId,
       players: playersOf(r),
       names: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ')),
     }));
@@ -115,9 +117,14 @@ export function schedule(ev: PlayEvent, now: number, before: Map<Id, Id> = table
   const open = openMatches(ev);
   const busyTables = new Set<Id>();
   const busyPeople = new Set<Id>();
-  const take = (r: Ref, table: Id) => {
-    r.m.tableId = table;
-    busyTables.add(table);
+  const isFree = (table: Id) => !busyTables.has(table);
+  const take = (r: Ref, { tableId, otherTableId }: Place) => {
+    r.m.tableId = tableId;
+    busyTables.add(tableId);
+    if (otherTableId) {
+      r.m.otherTableId = otherTableId;
+      busyTables.add(otherTableId);
+    }
     playersOf(r).forEach((id) => busyPeople.add(id));
   };
 
@@ -126,7 +133,9 @@ export function schedule(ev: PlayEvent, now: number, before: Map<Id, Id> = table
   for (const r of open.values()) {
     const table = before.get(r.m.id);
     const was = r.m.tableId;
+    const other = r.m.otherTableId;
     r.m.tableId = null;
+    delete r.m.otherTableId;
     // Without its table it is not being played; one whose result was taken back has been.
     const stop = () => void (r.m.endedAt || delete r.m.startedAt);
     if (!table) {
@@ -136,10 +145,11 @@ export function schedule(ev: PlayEvent, now: number, before: Map<Id, Id> = table
     const stays =
       was === table &&
       r.t.tableIds.includes(table) &&
-      !busyTables.has(table) &&
+      isFree(table) &&
       !playersOf(r).some((id) => busyPeople.has(id)) &&
       (!!r.m.startedAt || reported(ev, r.m) || dueAnyway(ev, r, now) || !awayFrom(ev, r, now).length);
-    if (stays) take(r, table);
+    // Its second table was taken out of the tournament: it goes on at the first.
+    if (stays) take(r, { tableId: table, otherTableId: other && r.t.tableIds.includes(other) && isFree(other) ? other : undefined });
     else {
       stop();
       back.push(r.m.id);
@@ -156,16 +166,18 @@ export function schedule(ev: PlayEvent, now: number, before: Map<Id, Id> = table
   const skips = Object.fromEntries(Object.entries(ev.skips ?? {}).filter(([id]) => open.has(id)));
   ev.skips = skips;
   for (const table of new Set(ts.flatMap((t) => t.tableIds))) {
-    if (busyTables.has(table)) continue;
+    if (!isFree(table)) continue;
     const passed: Id[] = [];
     for (const id of queue) {
       const r = open.get(id)!;
       if (!r.t.tableIds.includes(table) || playersOf(r).some((p) => busyPeople.has(p))) continue;
+      const place = placeFor(ev, r.t, r.m, table, isFree, !!skips[id]?.called);
+      if (!place) continue;
       if (awayFrom(ev, r, now).length && !dueAnyway(ev, r, now)) {
         passed.push(id);
         continue;
       }
-      take(r, table);
+      take(r, place);
       // Called by the organizer and all here: from now on a break counts as ever.
       if (skips[id]?.called && !awayFrom(ev, r, now).length) delete skips[id].called;
       queue.splice(queue.indexOf(id), 1);
@@ -234,10 +246,12 @@ export function postponeMatch(ev: PlayEvent, matchId: Id, now: number) {
           !!x &&
           x.t.tableIds.includes(table) &&
           !playersOf(x).some((p) => busy.has(p)) &&
+          !!placeFor(ev, x.t, x.m, table, () => true, !!ev.skips?.[id]?.called) &&
           (dueAnyway(ev, x, now) || !awayFrom(ev, x, now).length)
         );
       }) ?? fail('err_queue_no_other');
     r.m.tableId = null;
+    delete r.m.otherTableId;
     ev.queue = [next, matchId, ...queue.filter((x) => x !== next)];
   } else {
     const i = queue.indexOf(matchId);
@@ -259,12 +273,15 @@ export function queueView(ev: PlayEvent, loc: LocationDoc, viewerId: Id, canMana
   const name = (id: Id) => names.get(id) ?? '?';
   const row = (r: Ref): PlayQueueRow => {
     const away = awayFrom(ev, r, now);
+    const tableName = tableNameOf(r.m, (id) => loc.tables.find((x) => x.id === id)?.name);
+    const models = tableName || ev.skips?.[r.m.id]?.called ? [] : modelsOfMatch(ev, r.t, r.m);
     return {
       tournamentId: r.t.id,
       tournamentName: r.t.name,
       matchId: r.m.id,
       sides: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? '?').join(' & ')) as [string, string],
-      ...(r.m.tableId ? { tableName: loc.tables.find((x) => x.id === r.m.tableId)?.name ?? '?' } : {}),
+      ...(tableName ? { tableName } : {}),
+      ...(models.length ? { tableModels: models } : {}),
       ...(r.m.startedAt && !r.m.endedAt ? { startedAt: r.m.startedAt } : {}),
       away: away.map(name),
       overdue: away.length > 0 && dueAnyway(ev, r, now),

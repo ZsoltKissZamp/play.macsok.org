@@ -213,7 +213,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     limit(actionLimit(u.id));
     const { ev, result: t } = await changeEvent(old.id, (ev, logWith) => {
       if (ev.booking && !C.cupView(ev, doc, now())!.active) fail('err_no_game');
-      const t = E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now(), Math.random, { toss: E.parseTossRule(b.toss), startsByButton: true });
+      const t = E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now(), Math.random, { toss: E.parseTossRule(b.toss), startsByButton: true }, doc);
       logWith(eventLine('event_change', ev, u.id, { change: 'tournament', tournament: t.name }));
       return t;
     });
@@ -265,7 +265,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
           const ids = Array.isArray(b.tableIds) && b.tableIds.every((y) => typeof y === 'string' && active.has(y)) ? (b.tableIds as string[]) : [];
           if (!ids.length) fail('err_no_table');
           if (doc.tables.some((d) => ids.includes(d.id) && sportOf(d) !== tournamentSport(x) && !x.tableIds.includes(d.id))) fail('err_table_sports');
-          return T.setTables(x, ids);
+          return E.withTableModels(T.setTables(x, ids), doc);
         }
         default:
           return fail('err_not_found', 404);

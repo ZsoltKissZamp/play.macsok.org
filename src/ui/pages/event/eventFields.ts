@@ -20,6 +20,7 @@ export interface Form {
   lateSignup?: boolean;
   /** Missing from such a draft too: it counts. */
   inStats?: boolean;
+  tableChoice?: boolean;
   tableIds: string[];
   setupMin: number;
   capacity: string;
@@ -61,6 +62,7 @@ export function formOf(ev: PlayEventView): Form {
     registrationEndsAt: ev.registrationEndsAt === (ev.endOpen ? ev.endsAt : ev.startsAt) ? '' : toInput(ev.registrationEndsAt, ev.tz),
     lateSignup: ev.lateSignup,
     inStats: ev.inStats,
+    tableChoice: ev.tableChoice,
     tableIds: ev.tables.map((x) => x.id),
     setupMin: ev.setupMin,
     capacity: ev.capacity === null ? '' : String(ev.capacity),
@@ -99,6 +101,7 @@ export function fieldsToSend(f: Form, tz: Zone, tableIds: string[]) {
     fee: f.fee,
     lateSignup: !!f.lateSignup,
     inStats: f.inStats !== false,
+    tableChoice: !!f.tableChoice,
     tableIds: f.tableIds.filter((x) => tableIds.includes(x)), // not one switched off since
     setupMin: f.setupMin,
     teamForm: f.teamForm,
