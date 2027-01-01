@@ -70,6 +70,8 @@ export const ERR_KEYS = [
   'err_result_confirmed',
   'err_result_changed',
   'err_disputed',
+  'err_match_not_started',
+  'err_match_no_table',
   'err_toss_done',
   'err_toss_off',
   'err_toss_late',

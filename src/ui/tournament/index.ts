@@ -3,6 +3,7 @@
 export { settingsSummary, tournamentSummary, sideName } from './words';
 export { ResultEditor } from './ResultEditor';
 export { type MatchProps, type MatchPlace, MatchGroups } from './matches';
+export { MatchClock, Ticking } from './MatchClock';
 export { Bracket, bracketPages, type Section } from './Bracket';
 export { StandingsTable, standingsParts } from './standings';
 export { SettingsForm } from './SettingsForm';

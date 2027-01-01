@@ -101,8 +101,8 @@ export interface PlayEventView {
   checkInOpen: boolean;
   /** How many on the list are here. */
   checkedIn: number;
-  /** The viewer's next (or current) match in a running tournament. */
-  myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string };
+  /** The viewer's next (or current) match in a running tournament. `toStart`: its players start it with a button. */
+  myMatch?: { tournamentId: Id; tournamentName: string; matchId: Id; tableName: string | null; opponent: string; toStart?: true; startedAt?: number };
   tournaments: TournamentSummary[];
   cup?: CupView;
   /** Logged-in viewers, while a tournament runs: the matches of all of them. */
@@ -176,7 +176,7 @@ export interface ScreenRes {
   /** Anyone may open the event: its QR code is shown. */
   open: boolean;
   /** `toss`: the side that won the coin toss; `decides`: what it won (the side, the kick-off, or the choice). */
-  now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName'> & { tournamentName?: string; toss?: 0 | 1; decides?: TossDecides }>;
+  now: Array<Pick<PlayQueueRow, 'matchId' | 'sides' | 'tableName' | 'startedAt'> & { tournamentName?: string; toss?: 0 | 1; decides?: TossDecides }>;
   next: ScreenRes['now'];
   /** The running ones; when none runs, the finished ones. */
   tournaments: Tournament[];
@@ -203,6 +203,8 @@ export interface PlayQueueRow {
   sides: [string, string];
   /** On this table now. */
   tableName?: string;
+  /** It is being played since. */
+  startedAt?: number;
   /** Its players on a break. */
   away: string[];
   /** It waited as long as it may: it goes on (or stays on) a table although someone is missing. */

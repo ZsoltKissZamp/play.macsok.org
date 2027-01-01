@@ -128,6 +128,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
         matchId: x.matchId,
         sides: x.sides,
         ...(x.tableName ? { tableName: x.tableName } : {}),
+        ...(x.startedAt ? { startedAt: x.startedAt } : {}),
         ...(q!.several ? { tournamentName: x.tournamentName } : {}),
         ...(toss ? { toss: toss.winner, decides: E.tossRuleOf(E.tournamentOf(ev, x.tournamentId)).decides } : {}),
       };
@@ -192,6 +193,19 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     return c.json(await tournamentRes(old.id, tid, u));
   });
 
+  /** A match at its table begins: one of its players, or the organizers ({ again }: they start its clock anew). */
+  app.post('/api/events/:id/tournaments/:tid/start', async (c) => {
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needUser(c);
+    if (u.status === 'banned') fail('err_banned', 403);
+    limit(actionLimit(u.id));
+    const tid = c.req.param('tid');
+    const b = await body<{ matchId?: unknown; again?: unknown }>(c);
+    const matchId = isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request');
+    await changeEvent(old.id, (ev) => E.startMatch(ev, tid, matchId, u.id, runsEvent(u, old, doc), b.again === true, now()));
+    return c.json(await tournamentRes(old.id, tid, u));
+  });
+
   /** The wizard: a new tournament from the players here. */
   app.post('/api/events/:id/tournaments', async (c) => {
     const { ev: old, doc, u } = await needManager(c);
@@ -199,7 +213,7 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     limit(actionLimit(u.id));
     const { ev, result: t } = await changeEvent(old.id, (ev, logWith) => {
       if (ev.booking && !C.cupView(ev, doc, now())!.active) fail('err_no_game');
-      const t = E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now(), Math.random, E.parseTossRule(b.toss));
+      const t = E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now(), Math.random, { toss: E.parseTossRule(b.toss), startsByButton: true });
       logWith(eventLine('event_change', ev, u.id, { change: 'tournament', tournament: t.name }));
       return t;
     });

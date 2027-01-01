@@ -48,6 +48,7 @@ export function MyMatchBox({ live, data, userId, children }: { live: LiveTournam
         onEnter={() => setEntering(m.id)}
         onConfirm={(sets) => live.save(m.id, sets, m.sets)}
         onToss={() => void live.step('toss', { matchId: m.id })}
+        onStart={() => void live.step('start', { matchId: m.id })}
       >
         {brk}
         {children}

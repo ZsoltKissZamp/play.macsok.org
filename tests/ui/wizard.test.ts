@@ -95,3 +95,12 @@ it('the rest is drawn into pairs: everybody once, of an odd number one is left o
   expect(new Set(pairs.flat()).size).toBe(4);
   expect(drawnPairs(['a'])).toEqual([]);
 });
+
+it('the lower bracket’s rules go along only with a system that has one, and are kept meanwhile', () => {
+  const lower = { goalsToWin: 7, winningSets: 1 };
+  const first = open(event());
+  const choices = { ...first, settings: { ...first.settings, scoring: 'goals' as const, lower } };
+  expect(planOf({ ...choices, mode: 'double_elimination' }, event(), 'x').input.settings.lower).toEqual(lower);
+  expect(planOf({ ...choices, mode: 'elimination' }, event(), 'x').input.settings.lower).toBeUndefined();
+  expect(planOf({ ...choices, mode: 'double_elimination', settings: { ...choices.settings, scoring: 'quick' } }, event(), 'x').input.settings.lower).toBeUndefined();
+});

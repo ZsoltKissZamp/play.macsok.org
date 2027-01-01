@@ -45,7 +45,7 @@ function useLength(ev: PlayEventView, choices: Choices, { input, players, format
   const t = useT();
   const { mode, sport, selected, pairs, tableIds, settings, options } = choices;
   const rounds = choices.rounds ?? usualRounds(mode, unitsFor(players.length, formation));
-  const perMatch = choices.perMatch ?? matchMinutes(settings, sport);
+  const perMatch = choices.perMatch ?? matchMinutes(input.settings, sport);
   // Only on the step that shows it, and not on every poll or key press in the name.
   const est = useMemo(
     () => (shown ? estimate(input, rounds) : null),

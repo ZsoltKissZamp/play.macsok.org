@@ -14,21 +14,24 @@ export function SettingsForm({
   onChange,
   usesPoints = true,
   allowsDraw = true,
+  lowerBracket = false,
 }: {
   value: MatchSettings;
   sport: Sport;
   onChange(v: MatchSettings): void;
   usesPoints?: boolean;
   allowsDraw?: boolean;
+  /** Double elimination: its lower bracket may be played to something else. */
+  lowerBracket?: boolean;
 }) {
   const t = useT();
   const unit = unitOf(sport);
   const set = <K extends keyof MatchSettings>(k: K, v: MatchSettings[K]) => onChange({ ...value, [k]: v });
   /** A number with what it is before it, which is its name for a screen reader too. */
-  const number = (k: 'goalsToWin' | 'winningSets' | 'pointsWin' | 'pointsDraw', label: string, from: number, to: number) => (
+  const select = (name: string, label: string, now: number, from: number, to: number, onPick: (n: number) => void) => (
     <div className="row between">
       <span aria-hidden="true">{label}</span>
-      <select name={k} aria-label={label} value={value[k]} onChange={(e) => set(k, Number(e.target.value))}>
+      <select name={name} aria-label={label} value={now} onChange={(e) => onPick(Number(e.target.value))}>
         {nums(from, to).map((n) => (
           <option key={n} value={n}>
             {n}
@@ -37,6 +40,9 @@ export function SettingsForm({
       </select>
     </div>
   );
+  const number = (k: 'goalsToWin' | 'winningSets' | 'pointsWin' | 'pointsDraw', label: string, from: number, to: number) =>
+    select(k, label, value[k], from, to, (n) => set(k, n));
+  const { lower } = value;
   const canByTwo = value.scoring === 'goals' && unit !== 'games' && unit !== 'legs';
   const byTwo = value.winBy !== 2 ? 'no' : value.winByIn === 'last' && value.winningSets > 1 ? 'last' : 'all';
   // Rarely changed: folded, unless one of them is not as usual already.
@@ -84,6 +90,21 @@ export function SettingsForm({
             {value.winningSets > 1 && <option value="last">{t('tn_by_two_last')}</option>}
           </select>
         </div>
+      )}
+      {lowerBracket && value.scoring === 'goals' && (
+        <fieldset className="stack plain" aria-label={t('tn_set_lower')}>
+          <label className="check">
+            <input
+              name="lower"
+              type="checkbox"
+              checked={!!lower}
+              onChange={(e) => set('lower', e.target.checked ? { goalsToWin: value.goalsToWin, winningSets: 1 } : undefined)}
+            />
+            {t('tn_set_lower')}
+          </label>
+          {lower && select('lowerGoalsToWin', t(`tn_set_${unit}_to_win`), lower.goalsToWin, 1, 21, (n) => set('lower', { ...lower, goalsToWin: n }))}
+          {lower && select('lowerWinningSets', t('tn_set_win_sets'), lower.winningSets, 1, 5, (n) => set('lower', { ...lower, winningSets: n }))}
+        </fieldset>
       )}
       {usesPoints && (
         <details className="more-rules" open={open}>

@@ -1,7 +1,7 @@
 // The day: results entered by the players and the organizers, and who plays where.
 import type { NowView, PlayEventView } from '../api';
-import { evaluateSets } from '../engine/result';
-import { canEditMatch, clearResult, recordResult } from '../engine/tournament';
+import { evaluateSets, rulesAt } from '../engine/result';
+import { canEditMatch, clearResult, recordResult, waitsForStart } from '../engine/tournament';
 import type { SetScore, Tournament } from '../engine/types';
 import { Fail, fail } from '../errors';
 import type { Id, LocationDoc, MatchReport, PlayEvent, ResultConfirm } from '../types';
@@ -42,7 +42,7 @@ export const resultConfirmOf = (ev: PlayEvent): ResultConfirm => ev.resultConfir
 
 /**
  * Someone enters a match result. Staff: it counts, and settles any dispute. A player (only
- * their own match, while it can be changed), by the event's rule:
+ * their own match, once it was started, while it can be changed), by the event's rule:
  *  both:   the entry waits until the other side enters the same score (then it counts); another
  *          score makes it disputed, for staff. A side may correct its entry until the other answers.
  *  single: the first entry counts, and players cannot change it afterwards.
@@ -62,11 +62,14 @@ export function reportResult(
   const side = staff ? null : sideOf(t, matchId, user.id);
   if (!staff && side === null) fail('err_not_your_match', 403);
   if (t.status !== 'running' || !canEditMatch(t, m)) fail('err_locked');
-  const check = evaluateSets(sets, t.settings);
+  if (!staff && waitsForStart(t, m)) fail('err_match_not_started');
+  const check = evaluateSets(sets, rulesAt(t, m));
   if (!check.ok) throw new Fail(check.error!.key, 400, check.error!.params);
   const others = (ev.matchReports ?? []).filter((r) => !(r.tournamentId === tid && r.matchId === matchId));
   const old = reportsOf(ev, tid, matchId);
   const report: MatchReport = { tournamentId: tid, matchId, userId: user.id, name: user.name, side, sets, at: now };
+  // The first entry stops the clock, whether it has to be confirmed or not; a correction does not.
+  if (m.startedAt) m.endedAt ??= now;
   const record = () => changeTournament(ev, tid, (x) => recordResult(x, matchId, sets), now);
 
   if (staff) {
@@ -116,7 +119,7 @@ export function setResultConfirm(ev: PlayEvent, mode: ResultConfirm, now: number
       const t = tournamentOf(ev, t0.id);
       const m = t.matches.find((x) => x.id === m0.id);
       const last = rs.at(-1)!;
-      if (!m || m.status === 'done' || !canEditMatch(t, m) || !evaluateSets(last.sets, t.settings).ok) continue;
+      if (!m || m.status === 'done' || !canEditMatch(t, m) || !evaluateSets(last.sets, rulesAt(t, m)).ok) continue;
       changeTournament(ev, t.id, (x) => recordResult(x, m.id, last.sets), now);
       applied++;
     }
@@ -159,6 +162,8 @@ function myMatchIn(t: Tournament, loc: LocationDoc, userId: Id, queue: Id[] = []
     matchId: m.id,
     tableName: m.tableId ? (loc.tables.find((x) => x.id === m.tableId)?.name ?? '?') : null,
     opponent,
+    ...(m.tableId && waitsForStart(t, m) ? { toStart: true as const } : {}),
+    ...(m.startedAt ? { startedAt: m.startedAt } : {}),
   };
 }
 

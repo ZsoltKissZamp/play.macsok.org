@@ -8,7 +8,7 @@ import { SettingsForm, settingsSummary, TablePicker } from '../../tournament';
 import { formationLabel, modeLabel } from '../../tournament/labels';
 import type { Choices } from './draft';
 import { NumberSelect } from './NumberSelect';
-import { type Change, type Length, matchesPerRound, type Plan, type WizardTable } from './wizard';
+import { type Change, hasLowerBracket, type Length, matchesPerRound, type Plan, type WizardTable } from './wizard';
 
 export function WizardRules({ ev, plan, choices, tablesAll, length, change }: {
   ev: Pick<PlayEventView, 'cup' | 'tables'>;
@@ -43,7 +43,7 @@ export function WizardRules({ ev, plan, choices, tablesAll, length, change }: {
         )}
         <Card>
           <h2>{t('tn_wiz_rules')}</h2>
-          <SettingsForm sport={sport} value={settings} onChange={(x) => change({ settings: x })} usesPoints={def.usesPoints} allowsDraw={def.allowsDraw} />
+          <SettingsForm sport={sport} value={settings} onChange={(x) => change({ settings: x })} usesPoints={def.usesPoints} allowsDraw={def.allowsDraw} lowerBracket={hasLowerBracket(mode)} />
         </Card>
         <Toss toss={toss} onChange={(x) => change({ toss: x })} />
       </div>
@@ -56,7 +56,7 @@ export function WizardRules({ ev, plan, choices, tablesAll, length, change }: {
           <input autoComplete="off" name="name" placeholder={plan.input.name} value={name} maxLength={100} onChange={(e) => change({ name: e.target.value })} />
         </label>
         <p className="muted small">
-          {modeLabel(t, mode)} · {formationLabel(t, formation)} · {settingsSummary(t, settings, sport)} · {players.length}
+          {modeLabel(t, mode)} · {formationLabel(t, formation)} · {settingsSummary(t, plan.input.settings, sport)} · {players.length}
         </p>
       </Card>
     </>

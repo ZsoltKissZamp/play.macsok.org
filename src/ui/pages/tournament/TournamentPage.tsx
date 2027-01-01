@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { TournamentRes } from '../../../../shared/api';
 import { modeById } from '../../../../shared/engine/modes';
-import { canStartNextRound, isComplete, roundComplete } from '../../../../shared/engine/tournament';
+import { canStartNextRound, isComplete, roundComplete, waitsForStart } from '../../../../shared/engine/tournament';
 import type { Match } from '../../../../shared/engine/types';
 import { api, refreshMe } from '../../../api';
 import { useT } from '../../../i18n';
@@ -17,7 +17,7 @@ import { Button, BackLink, Card, ErrorBox, Loading, SportLabel } from '../../com
 import { PageError } from '../../components/NotFound';
 import { Stale } from '../../components/Stale';
 import { useMe, useMedia, usePageTitle } from '../../lib/hooks';
-import { Bracket, MatchGroups, type MatchPlace, type MatchProps, ResultEditor, sideName, StandingsTable, TablePicker, tournamentSummary } from '../../tournament';
+import { Bracket, MatchClock, MatchGroups, type MatchPlace, type MatchProps, ResultEditor, sideName, StandingsTable, TablePicker, tournamentSummary } from '../../tournament';
 import { PastLogin } from '../event';
 import { CupOver } from '../event/tournaments';
 import { MyMatchBox } from './MyMatchBox';
@@ -246,7 +246,22 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
       </p>
     );
   };
-  const note = (m: Match) => {
+  /** The clock of a match, and for the organizers its start (or a new one). */
+  const clockNote = (m: Match) => {
+    const canStart = canManage && running && m.status === 'pending' && !!m.tableId && !!tn.startsByButton && !reports.some((r) => r.matchId === m.id);
+    if (!m.startedAt && !canStart) return null;
+    return (
+      <p className="match-note">
+        <MatchClock m={m} />{' '}
+        {canStart && (
+          <Button type="button" kind="link" disabled={act.busy} onClick={() => void step('start', { matchId: m.id, again: !!m.startedAt })}>
+            {!m.startedAt && <Icon name="play" />} {m.startedAt ? t('tn_start_again') : t('tn_start')}
+          </Button>
+        )}
+      </p>
+    );
+  };
+  const resultNote = (m: Match) => {
     const rs = reports.filter((r) => r.matchId === m.id);
     if (m.bye) return null;
     if (!rs.length) return running && m.status === 'pending' && m.sides.every((s) => s.participantIds.length) ? tossNote(m) : null;
@@ -266,6 +281,12 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
     if (settled(m)) return <p className="match-note ok"><Icon name="check" /> {t('tn_confirmed')}</p>;
     return <p className="match-note">{t('tn_awaiting', { name: only.name })}</p>;
   };
+  const note = (m: Match) => (
+    <>
+      {clockNote(m)}
+      {resultNote(m)}
+    </>
+  );
   const placeOf = (m: Match): MatchPlace | undefined => {
     const x = running && queue ? [...queue.now, ...queue.next].find((y) => y.matchId === m.id) : undefined;
     if (!queue || !x) return undefined;
@@ -293,7 +314,7 @@ function Views({ live, data, userId }: { live: LiveTournament; data: TournamentR
   const props = (id: string): MatchProps => ({
     t: tn,
     tableName: (x) => tables.find((y) => y.id === x)?.name ?? '?',
-    editable: (m) => running && (canManage || (sideOf(m) !== null && !settled(m))),
+    editable: (m) => running && (canManage || (sideOf(m) !== null && !settled(m) && !waitsForStart(tn, m))),
     note,
     mineId: userId,
     // One editor: a tab opened before stays in the page, out of sight.

@@ -11,7 +11,7 @@ import { Button, Loading, Qr } from '../../components';
 import { PageError } from '../../components/NotFound';
 import { fmtTime } from '../../lib/format';
 import { useNow, usePageTitle, usePoll } from '../../lib/hooks';
-import { Bracket, bracketPages, type Section, StandingsTable, standingsParts } from '../../tournament';
+import { Bracket, bracketPages, type Section, StandingsTable, standingsParts, Ticking } from '../../tournament';
 import { eventLink, fmtSpan, PastLogin, Podium } from '../event';
 import { Icon } from '../../components/Icon';
 
@@ -58,6 +58,11 @@ export function ScreenPage() {
           {x.sides[1]}
           {x.toss === 1 && <Coin name={x.sides[1]} decides={x.decides} />}
         </b>
+        {x.startedAt && (
+          <span className="tv-time">
+            <Ticking since={x.startedAt} />
+          </span>
+        )}
         {x.tournamentName && <small>{x.tournamentName}</small>}
       </span>
     </li>

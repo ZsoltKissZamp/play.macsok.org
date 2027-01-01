@@ -13,7 +13,7 @@ import type {
 } from './types';
 import { fail, msg, type Msg } from './msg';
 import { modeById } from './modes';
-import { evaluateSets } from './result';
+import { evaluateSets, rulesAt } from './result';
 import type { Sport } from '../types';
 import { newId, type Rng, shuffle } from './util';
 
@@ -154,6 +154,9 @@ export function assignTables(t: Tournament): Tournament {
   return { ...t, matches };
 }
 
+/** Not started yet, in a tournament where its players do that, and may enter the result only after it. */
+export const waitsForStart = (t: Pick<Tournament, 'startsByButton'>, m: Match): boolean => !!t.startsByButton && m.status === 'pending' && !m.startedAt;
+
 export function canEditMatch(t: Tournament, m: Match): boolean {
   if (t.status === 'finished' || m.bye) return false;
   if (m.sides.some((s) => s.participantIds.length === 0)) return false;
@@ -172,7 +175,7 @@ export function recordResult(t: Tournament, matchId: Id, sets: SetScore[]): Tour
   const m = t.matches.find((x) => x.id === matchId);
   if (!m) return fail('err_no_match');
   if (!canEditMatch(t, m)) fail('err_locked');
-  const check = evaluateSets(sets, t.settings);
+  const check = evaluateSets(sets, rulesAt(t, m));
   if (!check.ok) fail(check.error!.key, check.error!.params);
   let matches = t.matches.map((x) =>
     x.id === matchId ? { ...x, sets, winner: check.winner, status: 'done' as const } : x,

@@ -75,6 +75,9 @@ export function firstChoices(ev: WizardEvent, tablesAll: WizardTable[], sportLis
   };
 }
 
+/** Only there can a part of the matches have rules of its own. */
+export const hasLowerBracket = (mode: Choices['mode']) => mode === 'double_elimination';
+
 /** The name it gets if none is typed in. */
 function usualName(ev: WizardEvent, modeName: string): string {
   const nth = ev.tournaments.length ? ` #${ev.tournaments.length + 1}` : '';
@@ -102,7 +105,7 @@ export function planOf(choices: Choices, ev: WizardEvent, modeName: string) {
     players,
     pairs: formation === 'fixed_pairs' ? pairs : undefined,
     tableIds,
-    settings,
+    settings: hasLowerBracket(mode) && settings.scoring === 'goals' ? settings : { ...settings, lower: undefined },
     options,
   };
   const pairName = ([a, b]: Pair) => `${byId.get(a)?.name} / ${byId.get(b)?.name}`;

@@ -1,4 +1,4 @@
-import type { Match, MatchSettings, SetScore, Winner } from './types';
+import type { Match, MatchSettings, SetScore, Tournament, Winner } from './types';
 import { msg, type Msg } from './msg';
 
 export interface ResultCheck {
@@ -6,6 +6,13 @@ export interface ResultCheck {
   winner: Winner | null;
   error?: Msg;
 }
+
+/** What a match is played to: in the lower bracket it may be something else. */
+export const rulesAt = (t: Pick<Tournament, 'settings'>, m: Pick<Match, 'bracket'>): MatchSettings =>
+  m.bracket?.stage === 'losers' && t.settings.lower ? { ...t.settings, ...t.settings.lower } : t.settings;
+
+/** How long a match took, in ms; null where nobody started it, or it is not over. */
+export const playedMs = (m: Pick<Match, 'startedAt' | 'endedAt'>): number | null => (m.startedAt && m.endedAt ? m.endedAt - m.startedAt : null);
 
 /** Whether a set can end like this when it has to be won by two: at the target, or exactly two ahead past it. */
 export function endsByTwo(s: SetScore, target: number): boolean {

@@ -9,7 +9,6 @@ import {
   type MatchSettings,
   type ModeId,
   type ModeOptions,
-  type TossRule,
   type Tournament,
 } from '../engine/types';
 import { settingsFor, tournamentSport } from '../engine/sports';
@@ -25,12 +24,20 @@ const FORMATIONS: Formation[] = ['single', 'fixed_pairs', 'draw_pairs', 'rotatin
 const between = (x: unknown, lo: number, hi: number, def: number) =>
   typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi ? x : def;
 
-function parseSettings(raw: unknown, sport: Sport): MatchSettings {
+/** The lower bracket's own goals and sets; none where there is no such bracket, or where they are the same. */
+function parseLower(raw: unknown, main: MatchSettings, mode: ModeId): MatchSettings['lower'] {
+  if (!raw || typeof raw !== 'object' || mode !== 'double_elimination' || main.scoring === 'quick') return undefined;
+  const b = raw as Record<string, unknown>;
+  const lower = { goalsToWin: between(b.goalsToWin, 1, 21, main.goalsToWin), winningSets: between(b.winningSets, 1, 5, main.winningSets) };
+  return lower.goalsToWin === main.goalsToWin && lower.winningSets === main.winningSets ? undefined : lower;
+}
+
+function parseSettings(raw: unknown, sport: Sport, mode: ModeId): MatchSettings {
   const b = (raw ?? {}) as Partial<Record<keyof MatchSettings, unknown>>;
   const d = settingsFor(sport);
   const winBy = b.winBy === undefined ? d.winBy : b.winBy;
   const winningSets = between(b.winningSets, 1, 5, d.winningSets);
-  return {
+  const main: MatchSettings = {
     scoring: b.scoring === 'quick' ? 'quick' : 'goals',
     goalsToWin: between(b.goalsToWin, 1, 21, d.goalsToWin),
     winningSets,
@@ -41,6 +48,8 @@ function parseSettings(raw: unknown, sport: Sport): MatchSettings {
     pointsDraw: between(b.pointsDraw, 0, 3, d.pointsDraw),
     rateByes: b.rateByes === true,
   };
+  const lower = parseLower(b.lower, main, mode);
+  return lower ? { ...main, lower } : main;
 }
 
 function parseOptions(raw: unknown): ModeOptions {
@@ -89,17 +98,17 @@ export function parseTournamentInput(raw: unknown, ev: PlayEvent, loc: LocationD
     players: playerIds.map((id) => ({ id, name: people.get(id)!.name, level: null, position: 'any', archived: false, createdAt: 0 })),
     pairs: pairs as Array<[Id, Id]> | undefined,
     tableIds: [...new Set(b.tableIds as string[])],
-    settings: parseSettings(b.settings, sport),
+    settings: parseSettings(b.settings, sport, b.mode as ModeId),
     options: parseOptions(b.options),
   };
 }
 
 export const openForPlay = (ev: PlayEvent) => ev.status === 'published' || ev.status === 'finished' || fail('err_event_closed');
 
-/** `toss`: the coin toss before its matches (shared/events/toss.ts). */
-export function addTournament(ev: PlayEvent, input: NewTournamentInput, now: number, rng: Rng = Math.random, toss?: TossRule): Tournament {
+/** `rules`: the coin toss before its matches (shared/events/toss.ts), and whether its players start them (./start.ts). */
+export function addTournament(ev: PlayEvent, input: NewTournamentInput, now: number, rng: Rng = Math.random, rules: Pick<Tournament, 'toss' | 'startsByButton'> = {}): Tournament {
   openForPlay(ev);
-  const t = { ...createTournament(input, rng, now), ...(toss ? { toss } : {}) };
+  const t = { ...createTournament(input, rng, now), ...rules };
   ev.tournaments = [...(ev.tournaments ?? []), t];
   ev.updatedAt = now;
   return t;

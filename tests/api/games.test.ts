@@ -159,8 +159,17 @@ describe('API: games', () => {
     // Béla's result against Feri counts at once (nobody could confirm it), against Anna it waits.
     const side = (x: { participantIds: string[] }) => made.tournament.participants.find((p) => x.participantIds.includes(p.id))!.playerIds[0];
     const of = (p: string, q: string) => made.tournament.matches.find((m) => m.sides.map(side).sort().join() === [p, q].sort().join())!;
-    const report = async (id: string) =>
-      (await bela<TournamentRes>('POST', `${url}/tournaments/${made.tournament.id}/report`, { matchId: id, sets: [{ a: 5, b: 2 }] })).json.tournament.matches.find((m) => m.id === id)!.status;
+    const tournament = `${url}/tournaments/${made.tournament.id}`;
+    const report = async (id: string) => {
+      // One table: the booker gives it to this match, and Béla starts it there.
+      const at = (await anna<TournamentRes>('GET', tournament)).json.tournament.matches.find((m) => m.status === 'pending' && m.tableId)!;
+      if (at.id !== id) {
+        await anna('POST', `${url}/queue`, { matchId: id, move: 'next' });
+        await anna('POST', `${url}/queue`, { matchId: at.id, move: 'later' });
+      }
+      await bela('POST', `${tournament}/start`, { matchId: id });
+      return (await bela<TournamentRes>('POST', `${tournament}/report`, { matchId: id, sets: [{ a: 5, b: 2 }] })).json.tournament.matches.find((m) => m.id === id)!.status;
+    };
     expect(await report(of(ids[1], ids[2]).id)).toBe('done');
     expect(await report(of(ids[0], ids[1]).id)).toBe('pending');
     expect((await bela<UserStatsRes>('GET', '/api/me/stats')).json.stats).toMatchObject({ matches: { played: 0 }, tournaments: { played: 1 }, events: { joined: 0 } });

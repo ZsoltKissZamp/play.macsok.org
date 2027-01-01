@@ -147,6 +147,13 @@ describe('API: eventDay', () => {
         'err_not_your_match',
       );
     if (own) {
+      // Once it was started; the TV shows its clock.
+      const early = await players[0]<{ error: string }>('POST', `${base}/report`, { matchId: own.id, sets: [{ a: 5, b: 1 }] });
+      expect([early.status, early.json.error]).toEqual([400, 'err_match_not_started']);
+      const begun = (await players[0]<TournamentRes>('POST', `${base}/start`, { matchId: own.id })).json;
+      const { startedAt } = begun.tournament.matches.find((x) => x.id === own.id)!;
+      expect(startedAt).toBeGreaterThan(0);
+      expect((await players[0]<ScreenRes>('GET', `/api/events/${ev.id}/screen`)).json.now.find((x) => x.matchId === own.id)).toMatchObject({ startedAt });
       const rep = await players[0]<TournamentRes & { outcome: string }>('POST', `${base}/report`, { matchId: own.id, sets: [{ a: 5, b: 1 }] });
       expect(rep.json.outcome).toBe('recorded');
       expect(rep.json.reports).toMatchObject([{ matchId: own.id, name: 'anna', staff: false }]);

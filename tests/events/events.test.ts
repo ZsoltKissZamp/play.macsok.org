@@ -332,12 +332,12 @@ describe('events', () => {
     expect(E.tossRuleOf({})).toEqual({ mode: 'button', decides: 'choice' });
     const input = () => E.parseTournamentInput({ mode: 'swiss', formation: 'single', playerIds: ['a', 'b', 'c', 'd'], tableIds: ['t1'], options: { seeding: 'order' } }, ev, d);
     const heads = () => 0 as const;
-    const off = E.addTournament(ev, input(), T0, Math.random, E.parseTossRule(undefined));
+    const off = E.addTournament(ev, input(), T0, Math.random, { toss: E.parseTossRule(undefined) });
     const om = off.matches.find((x) => E.sideOf(off, x.id, 'a') !== null)!;
     expect(errKey(() => E.tossCoin(ev, off.id, om.id, 'org', true, heads, T0))).toBe('err_toss_off');
     expect(E.autoToss(ev, heads, T0)).toBe(0);
     // By the server: only the match with a table (one table, two matches), once; the players do not toss.
-    const auto = E.addTournament(ev, input(), T0, Math.random, { mode: 'auto', decides: 'side' });
+    const auto = E.addTournament(ev, input(), T0, Math.random, { toss: { mode: 'auto', decides: 'side' } });
     expect(E.autoToss(ev, heads, T0)).toBe(1);
     expect(E.autoToss(ev, heads, T0)).toBe(0);
     const [withTable] = auto.matches.filter((x) => x.tableId);

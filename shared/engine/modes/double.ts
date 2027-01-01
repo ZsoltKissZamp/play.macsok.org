@@ -141,6 +141,11 @@ function place(m: Match, a: Out, b: Out): { win: Out; lose: Out } {
   const ids = (o: Out) => (o.kind === 'known' ? o.ids : []);
   const changed = m.sides[0].participantIds.join() !== ids(a).join() || m.sides[1].participantIds.join() !== ids(b).join();
   m.sides = [{ participantIds: ids(a) }, { participantIds: ids(b) }];
+  if (changed) {
+    // Others play it now: started or not, it begins anew.
+    delete m.startedAt;
+    delete m.endedAt;
+  }
 
   if (a.kind === 'dead' && b.kind === 'dead') {
     Object.assign(m, { bye: true, status: 'done', winner: null, sets: [], tableId: null });

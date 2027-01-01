@@ -35,6 +35,8 @@ export interface MatchSettings {
   pointsDraw: number;
   /** A bye counts as a won match (points and win). */
   rateByes: boolean;
+  /** Double elimination: the lower bracket is played to this instead. Missing: the same everywhere. */
+  lower?: Pick<MatchSettings, 'goalsToWin' | 'winningSets'>;
 }
 
 export type ModeId =
@@ -99,6 +101,9 @@ export interface Match {
   sets: SetScore[];
   winner: Winner | null;
   status: 'pending' | 'done';
+  /** Its players (or staff) started it: its clock runs until the first result entered (endedAt). Missing: nobody did. */
+  startedAt?: number;
+  endedAt?: number;
 }
 
 export interface ModeOptions {
@@ -140,6 +145,8 @@ export interface Tournament {
   options: ModeOptions;
   /** Missing: by button, the winner chooses (as before it could be set). */
   toss?: TossRule;
+  /** Its players start each match, and enter a result only after that. Missing: made before this was so. */
+  startsByButton?: true;
   matches: Match[];
   /** Highest round generated so far. */
   round: number;
