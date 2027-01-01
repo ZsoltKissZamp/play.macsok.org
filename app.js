@@ -44059,9 +44059,44 @@ function anonymizeEvent(ev, userId, oldName) {
   return changed;
 }
 
+// server/app/context/leftPictures.ts
+var SETTLED_AFTER = 60 * MIN5;
+var LOOKED_AT_FOR = 7 * DAY4;
+function leftPictures({ storage, now }) {
+  async function ofUsers(ids2) {
+    return (await storage.getUsers(ids2)).flatMap((u) => u.avatarId ?? []);
+  }
+  async function ofLocations(ids2, since) {
+    const used = [];
+    for (const id of ids2) {
+      const doc = await storage.getLocation(id);
+      if (!doc) continue;
+      const photos = [...doc.photos ?? [], ...doc.tables.flatMap((t) => t.photos ?? [])];
+      used.push(...photos, ...photos.map(smallId), ...doc.bookings.flatMap((b) => b.conditionImageId ?? []));
+      const reports = await storage.events({ locationId: id, kinds: ["report"], from: since, limit: 1e5 });
+      for (const e of reports) if (typeof e.data?.imageId === "string") used.push(e.data.imageId);
+    }
+    return used;
+  }
+  async function dropLeftPictures() {
+    const since = now() - LOOKED_AT_FOR;
+    const pictures = await storage.imagesMade(since, now() - SETTLED_AFTER);
+    if (!pictures.length) return;
+    const owners = (...kinds) => [...new Set(pictures.filter((p) => kinds.includes(p.kind)).map((p) => p.ownerId))];
+    const used = /* @__PURE__ */ new Set([
+      ...await ofUsers(owners("avatar")),
+      ...await ofLocations(owners("location", "table", "report"), since),
+      ...(await storage.listFeedback({ limit: 1e5 })).flatMap((f) => f.imageIds)
+    ]);
+    for (const p of pictures) if (!used.has(p.id)) await storage.deleteImage(p.id);
+  }
+  return { dropLeftPictures };
+}
+
 // server/app/context/chores.ts
 function chores(ctx) {
   const { storage, failed, admins, mailOnce, timeZone, now, log, eventLine, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
+  const { dropLeftPictures } = leftPictures(ctx);
   async function fixHolds() {
     const docs = await liveLocations();
     const events2 = await storage.listPlayEvents();
@@ -44117,6 +44152,7 @@ function chores(ctx) {
         locals++;
       }
     for (const f of await storage.listFeedback({ limit: 1e5 })) if (f.createdAt < t - LOG_RETENTION_DAYS * DAY4) await dropFeedback(f);
+    await dropLeftPictures();
     await fixHolds();
     return { reminded, purged, locals };
   }
@@ -48561,6 +48597,9 @@ function memoryStorage(file) {
     async imageIds(ownerId) {
       return [...images.values()].filter((x) => x.ownerId === ownerId).map((x) => x.id);
     },
+    async imagesMade(from, before) {
+      return [...images.values()].filter((x) => x.createdAt >= from && x.createdAt < before).map(({ id, kind, ownerId }) => ({ id, kind, ownerId }));
+    },
     createFeedback: (f) => serial(() => {
       feedback.set(f.id, clone(f));
       save();
@@ -49016,6 +49055,10 @@ async function mysqlStorage(config) {
     async imageIds(ownerId) {
       const [rows] = await pool.query("SELECT id FROM play_images WHERE owner_id = ?", [ownerId]);
       return rows.map((r) => r.id);
+    },
+    async imagesMade(from, before) {
+      const [rows] = await pool.query("SELECT id, kind, owner_id FROM play_images WHERE created_at >= ? AND created_at < ?", [from, before]);
+      return rows.map((r) => ({ id: r.id, kind: r.kind, ownerId: r.owner_id }));
     },
     async createFeedback(f) {
       await pool.query("INSERT INTO play_feedback (id, user_id, created_at, data) VALUES (?, ?, ?, ?)", [f.id, f.userId, f.createdAt, JSON.stringify(f)]);
