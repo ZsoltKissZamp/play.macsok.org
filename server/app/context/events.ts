@@ -100,7 +100,7 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
    */
   async function syncHold(ev: PlayEvent) {
     const { doc, result: cut } = await update(ev.locationId, (doc, logWith) => {
-      E.applyHold(doc, ev);
+      E.applyHold(doc, ev, now());
       const cut = E.cutForEvent(doc, ev, now());
       for (const b of cut)
         logWith({ kind: 'shorten', tableId: b.tableId, userId: b.userId, by: 'system', bookingId: b.id, data: { until: b.endsAt, eventId: ev.id, name: ev.name } });
@@ -118,7 +118,7 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
       const hold = E.holdOf(ev);
       if (hold) E.checkHoldFree(doc, hold);
       if (hold && askCuts) E.checkNoCuts(doc, hold, now());
-      E.applyHold(doc, ev);
+      E.applyHold(doc, ev, now());
     });
 
   /**

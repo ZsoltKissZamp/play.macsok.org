@@ -36,6 +36,8 @@ export function adminTablesRoutes(app: Hono, ctx: Ctx) {
       const t = L.tableOf(d, c.req.param('tid'));
       checkModel(info, own, info.sport ?? sportOf(t), t.model);
       if (b.name !== undefined) t.name = b.name.trim();
+      // Back again after a while: whoever still waits for it gets their whole turn.
+      if (b.active === true && !t.active) t.unlockedAt = now();
       if (typeof b.active === 'boolean') t.active = b.active;
       applyTableInfo(t, info);
     });

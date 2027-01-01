@@ -104,6 +104,24 @@ describe('a table switched off while somebody has it', () => {
     await boss('PATCH', table, { active: true });
     for (const c of [anna, bea]) expect((await c<TableRes>('GET', url)).json.table.off).toBeUndefined();
   });
+
+  it('switched on again, whoever waits gets their whole turn', async () => {
+    const { s, boss, anna, bea, url, table, approve, ballBack, switchOff } = await asked();
+    await approve();
+    await bea('POST', `${url}/queue`);
+    await switchOff();
+    await anna('POST', `${url}/end`);
+    await ballBack();
+    s.tick(20 * MIN);
+    await boss('PATCH', table, { active: true });
+    const turn = async () => (await bea<TableRes>('GET', url)).json.table.myQueue;
+    expect(await turn()).toMatchObject({ offered: true });
+    // Saved again as it is: the turn goes on, it does not begin again.
+    s.tick(2 * MIN);
+    await boss('PATCH', table, { active: true });
+    s.tick(2 * MIN);
+    expect((await turn())?.offered).not.toBe(true);
+  });
 });
 
 describe('a location hidden while somebody plays there', () => {
