@@ -77,6 +77,8 @@ export interface PlayEventView {
   /** No end was given: it lasts until it is closed (endsAt is the latest end). */
   endOpen?: true;
   registrationEndsAt: number;
+  /** Signing up goes on after that too, until the end. */
+  lateSignup: boolean;
   tables: Array<{ id: Id; name: string; sport: Sport }>;
   setupMin: number;
   capacity: number | null;
@@ -86,7 +88,7 @@ export interface PlayEventView {
   status: EventStatus;
   registered: number;
   waitlist: number;
-  /** Signing up is possible now (published, before the deadline, open to the viewer). */
+  /** Signing up is possible now (published, not closed yet, open to the viewer). */
   registrationOpen: boolean;
   /** Names are shown to logged-in viewers only. */
   participants?: PlayEventParticipantView[];

@@ -363,6 +363,7 @@ export const hu = {
   ev_reg_until: 'Jelentkezési határidő',
   ev_reg_until_hint: 'Üresen hagyva: a kezdésig.',
   ev_reg_until_hint_open: 'Üresen hagyva: a lezárásig.',
+  ev_reg_late: 'A határidő után is lehet jelentkezni, az esemény végéig.',
   ev_participants: 'Résztvevők',
   ev_names_login: 'A résztvevők nevét belépés után látod.',
   ev_partner: 'Párom',

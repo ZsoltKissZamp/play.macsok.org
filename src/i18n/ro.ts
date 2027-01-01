@@ -349,6 +349,7 @@ export const ro: Record<BaseKey, string> = {
   ev_reg_until: 'Termen de înscriere',
   ev_reg_until_hint: 'Gol: până la început.',
   ev_reg_until_hint_open: 'Gol: până la închidere.',
+  ev_reg_late: 'Înscrierea e posibilă și după termen, până la sfârșitul evenimentului.',
   ev_participants: 'Participanți',
   ev_names_login: 'Numele participanților sunt vizibile după autentificare.',
   ev_partner: 'Partenerul meu',

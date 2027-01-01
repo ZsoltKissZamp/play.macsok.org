@@ -92,6 +92,28 @@ describe('API: events', () => {
     expect((await anna<TableRes>('GET', `/api/t/${tables[0].qrToken}`)).json.table.state).toBe('free');
   });
 
+  it('events: late players sign up after the deadline if the organizer lets them', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const anna = await s.player('anna');
+    const id = (await boss<{ location: { id: string } }>('POST', '/api/admin/locations', { name: 'Klub', public: true })).json.location.id;
+    const start = Date.UTC(2026, 11, 7, 18, 0);
+    const form = {
+      locationId: id, type: 'tournament', name: 'Kupa', startsAt: start, endsAt: start + 240 * 60_000,
+      registrationEndsAt: start - 30 * 60_000, tableIds: [], setupMin: 0, capacity: null, teamForm: 'single', access: 'open',
+    };
+    const ev = (await boss<PlayEventRes>('POST', '/api/events', form)).json.event;
+    expect(ev.lateSignup).toBe(false);
+    await boss('PATCH', `/api/events/${ev.id}`, { status: 'published' });
+    s.tick(45 * 60_000);
+    expect((await anna<PlayEventRes>('GET', `/api/events/${ev.id}`)).json.event.registrationOpen).toBe(false);
+    expect((await anna('POST', `/api/events/${ev.id}/register`)).json).toMatchObject({ error: 'err_event_closed' });
+
+    await boss('PATCH', `/api/events/${ev.id}`, { ...form, lateSignup: true });
+    expect((await anna<PlayEventRes>('GET', `/api/events/${ev.id}`)).json.event).toMatchObject({ registrationOpen: true, lateSignup: true });
+    expect((await anna<PlayEventRes>('POST', `/api/events/${ev.id}/register`)).json.event.me?.status).toBe('registered');
+  });
+
   it('events: invitations, the invitation link, emails, the reminder', async () => {
     const s = setup();
     const boss = await s.player('boss');
