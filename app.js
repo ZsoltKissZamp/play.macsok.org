@@ -26128,7 +26128,8 @@ var EVENT_MODES = [
   "double_elimination",
   "monster_dyp",
   "last_one_standing",
-  "whist"
+  "whist",
+  "fixed_positions"
 ];
 var RESULT_CONFIRMS = ["both", "single"];
 var CHECKIN_MIN = 60;
@@ -26790,6 +26791,7 @@ var doubleElimination = {
 };
 
 // shared/engine/modes/common.ts
+var fewestIn = (mode, formation) => formation === "fixed_pairs" || formation === "draw_pairs" ? mode.minTeams ?? mode.minParticipants : mode.minParticipants;
 var ids = (t) => [...t.participants].sort((a, b) => a.seed - b.seed).map((p) => p.id);
 var allDone = (t) => t.matches.every((m) => m.status === "done");
 
@@ -26878,6 +26880,112 @@ function eliminationPlaces(t) {
   }
   return places;
 }
+
+// shared/engine/modes/fixedPositions.ts
+var PARTNERS = 3;
+var OPPONENTS = 1;
+var MEETINGS_OF_PLAYERS = [
+  { seats: [0, 1], weight: PARTNERS },
+  { seats: [2, 3], weight: PARTNERS },
+  ...[[0, 2], [0, 3], [1, 2], [1, 3]].map(([a, b]) => ({ seats: [a, b], weight: OPPONENTS }))
+];
+var MEETINGS_OF_TEAMS = [{ seats: [0, 1], weight: OPPONENTS }];
+var TEAM_STEPS = [0, 1];
+var PLAYER_STEPS = [0, 3, 1, 2];
+var SIX_PLAYER_STEPS = [0, 1, 2, 4];
+var TRIES = 12;
+var SWAPS_PER_MATCH = 20;
+function seatEverybody(units, steps) {
+  const n = units.length;
+  const size = steps.length;
+  const perRound = Math.floor(n / size);
+  const firsts = [];
+  for (let at = 0; firsts.length < n; at = (at + size) % n) {
+    while (firsts.includes(at)) at++;
+    firsts.push(at);
+  }
+  const matches = firsts.map((first) => steps.map((step) => units[(first + step) % n]));
+  return Array.from({ length: Math.ceil(n / perRound) }, (_, r) => matches.slice(r * perRound, (r + 1) * perRound));
+}
+function countMeetings(meetings, played) {
+  const times = /* @__PURE__ */ new Map();
+  let cost = 0;
+  const add = (match2, by) => {
+    for (const { seats, weight } of meetings) {
+      const key2 = `${weight}|${pairKey(match2[seats[0]], match2[seats[1]])}`;
+      const before = times.get(key2) ?? 0;
+      const after = before + by;
+      times.set(key2, after);
+      cost += weight * (after * after - before * before);
+    }
+  };
+  for (const match2 of played) add(match2, 1);
+  return { add, cost: () => cost };
+}
+function mixed(rounds2, count, rng) {
+  const out = rounds2.map((round) => round.map((seats) => seats.slice()));
+  const pick = (n) => Math.floor(rng() * n);
+  const wide = out.filter((round) => round.length > 1);
+  if (!wide.length) return out;
+  for (let k = 0; k < SWAPS_PER_MATCH * out.flat().length; k++) {
+    const round = wide[pick(wide.length)];
+    const [a, b] = shuffle(round, rng);
+    const seat = pick(a.length);
+    const swap = () => {
+      for (const x of [a, b]) count.add(x, -1);
+      [a[seat], b[seat]] = [b[seat], a[seat]];
+      for (const x of [a, b]) count.add(x, 1);
+    };
+    const before = count.cost();
+    swap();
+    if (count.cost() > before) swap();
+  }
+  return out;
+}
+function drawOnce(units, steps, meetings, played, rng) {
+  let best = null;
+  for (let k = 0; k < TRIES; k++) {
+    const start = seatEverybody(shuffle(units, rng), steps);
+    const count = countMeetings(meetings, [...played, ...start.flat()]);
+    const rounds2 = mixed(start, count, rng);
+    if (!best || count.cost() < best.cost) best = { rounds: rounds2, cost: count.cost() };
+  }
+  return best.rounds;
+}
+var withFronts = (m, left, right) => ({ ...m, sides: [{ ...m.sides[0], front: left }, { ...m.sides[1], front: right }] });
+function playersStart(t, rng) {
+  const units = ids(t);
+  const steps = units.length === 6 ? SIX_PLAYER_STEPS : PLAYER_STEPS;
+  const rounds2 = [];
+  for (let k = 0; k < timesOf(t); k++) rounds2.push(...drawOnce(units, steps, MEETINGS_OF_PLAYERS, rounds2.flat(), rng));
+  return rounds2.flatMap((round, r) => round.map(([a, b, c, d]) => withFronts(makeMatch(r + 1, [a, b], [c, d]), 0, 0)));
+}
+function teamsStart(t, rng) {
+  const rounds2 = [];
+  for (let k = 0; k < timesOf(t); k++) {
+    const rightFirst = rng() < 0.5 ? 0 : 1;
+    for (const left of [0, 1]) {
+      const right = left === 0 ? rightFirst : rightFirst === 0 ? 1 : 0;
+      const drawn = drawOnce(ids(t), TEAM_STEPS, MEETINGS_OF_TEAMS, rounds2.flatMap((x) => x.round), rng);
+      rounds2.push(...drawn.map((round) => ({ round, left, right })));
+    }
+  }
+  return rounds2.flatMap(({ round, left, right }, r) => round.map(([a, b]) => withFronts(makeMatch(r + 1, [a], [b]), left, right)));
+}
+var timesOf = (t) => t.options.positionTimes ?? 1;
+var fixedPositions = {
+  id: "fixed_positions",
+  formations: ["rotating", "draw_pairs", "fixed_pairs"],
+  minParticipants: 4,
+  minTeams: 2,
+  foosballOnly: true,
+  roundByRound: false,
+  naturalEnd: true,
+  allowsDraw: true,
+  usesPoints: true,
+  start: (t, rng) => t.formation === "rotating" ? playersStart(t, rng) : teamsStart(t, rng),
+  isFinished: allDone
+};
 
 // shared/engine/msg.ts
 var msg = (key2, params) => ({ key: key2, params });
@@ -27295,7 +27403,7 @@ var whist = {
 
 // shared/engine/modes/index.ts
 var bracketPlaces = (t) => t.mode === "double_elimination" ? doublePlaces(t) : eliminationPlaces(t);
-var MODES = [swiss, roundRobin, rounds, elimination, doubleElimination, monsterDyp, lastOneStanding, whist];
+var MODES = [swiss, roundRobin, rounds, elimination, doubleElimination, monsterDyp, lastOneStanding, whist, fixedPositions];
 var modeById = (id) => MODES.find((m) => m.id === id);
 
 // shared/engine/tournament.ts
@@ -27313,6 +27421,7 @@ function drawPairs(players, rng) {
 function validateInput(input) {
   const mode = modeById(input.mode);
   if (!mode.formations.includes(input.formation)) return msg("err_formation");
+  if (mode.foosballOnly && (input.sport ?? "foosball") !== "foosball") return msg("err_foosball_only");
   const n = input.players.length;
   if ((input.formation === "draw_pairs" || input.formation === "fixed_pairs") && n % 2) {
     return msg("err_even_pairs");
@@ -27323,8 +27432,9 @@ function validateInput(input) {
     if (paired.length !== n || new Set(paired).size !== n || !paired.every((id) => all.has(id))) return msg("err_all_paired");
   }
   const units = input.formation === "draw_pairs" || input.formation === "fixed_pairs" ? n / 2 : n;
-  if (units < mode.minParticipants) {
-    return msg(input.formation === "rotating" || input.formation === "single" ? "err_min_players" : "err_min_pairs", { n: mode.minParticipants });
+  const fewest = fewestIn(mode, input.formation);
+  if (units < fewest) {
+    return msg(input.formation === "rotating" || input.formation === "single" ? "err_min_players" : "err_min_pairs", { n: fewest });
   }
   const sizeProblem = mode.sizeProblem?.(units);
   if (sizeProblem) return sizeProblem;
@@ -27612,7 +27722,7 @@ function parseSettings(raw2, sport, mode) {
   const lower = parseLower(b.lower, main2, mode);
   return lower ? { ...main2, lower } : main2;
 }
-function parseOptions(raw2) {
+function parseOptions(raw2, mode) {
   const b = raw2 ?? {};
   const d = DEFAULT_OPTIONS;
   return {
@@ -27620,7 +27730,8 @@ function parseOptions(raw2) {
     groups: between(b.groups, 1, 4, d.groups),
     doubleRound: b.doubleRound === true,
     thirdPlace: b.thirdPlace !== false,
-    lives: between(b.lives, 1, 10, d.lives)
+    lives: between(b.lives, 1, 10, d.lives),
+    ...mode === "fixed_positions" ? { positionTimes: between(b.positionTimes, 1, 4, 1) } : {}
   };
 }
 function parseTournamentInput(raw2, ev, loc) {
@@ -27650,13 +27761,14 @@ function parseTournamentInput(raw2, ev, loc) {
     pairs,
     tableIds: [...new Set(b.tableIds)],
     settings: parseSettings(b.settings, sport, b.mode),
-    options: parseOptions(b.options)
+    options: parseOptions(b.options, b.mode)
   };
 }
 var openForPlay = (ev) => ev.status === "published" || ev.status === "finished" || fail("err_event_closed");
 function addTournament(ev, input, now, rng = Math.random, rules = {}, loc) {
   openForPlay(ev);
   const made = { ...createTournament(input, rng, now), ...rules };
+  if (made.toss && made.mode === "fixed_positions") made.toss = { ...made.toss, decides: "kickoff" };
   const t = loc ? withTableModels(made, loc) : made;
   ev.tournaments = [...ev.tournaments ?? [], t];
   ev.updatedAt = now;
@@ -27701,6 +27813,24 @@ var tournamentSummary = (t) => ({
   participants: t.participants.length,
   podium: podiumOf(t)
 });
+
+// shared/engine/positions.ts
+var participantsOf = (t, side) => side.participantIds.map((id) => t.participants.find((p) => p.id === id));
+function sideLabel(t, side) {
+  const names = participantsOf(t, side).map((p) => p?.name ?? "?");
+  if (side.front === void 0) return names.join(" & ");
+  const people = names.length === 1 ? names[0].split(" / ") : names;
+  if (people.length !== 2) return names.join(" & ");
+  return `${people[side.front]} & ${people[1 - side.front]}`;
+}
+function positionOf(t, m, userId) {
+  for (const [i, side] of m.sides.entries()) {
+    const person = participantsOf(t, side).flatMap((p) => p?.playerIds ?? []).indexOf(userId);
+    if (person < 0 || side.front === void 0) continue;
+    return `${i === 0 ? "left" : "right"}_${person === side.front ? "front" : "back"}`;
+  }
+  return void 0;
+}
 
 // shared/events/results.ts
 var sameSets = (x, y) => x.length === y.length && x.every((s, i) => s.a === y[i].a && s.b === y[i].b);
@@ -27803,13 +27933,15 @@ function myMatchIn(t, loc, userId, queue = []) {
   const place2 = (id) => queue.includes(id) ? queue.indexOf(id) : queue.length;
   const m = t.matches.filter((x) => x.status === "pending" && !x.bye && x.sides.every((s) => s.participantIds.length) && sideOf(t, x.id, userId) !== null).sort((a, b) => Number(!!b.tableId) - Number(!!a.tableId) || place2(a.id) - place2(b.id) || a.round - b.round)[0];
   if (!m) return void 0;
-  const opponent = m.sides[1 - sideOf(t, m.id, userId)].participantIds.map((id) => t.participants.find((p) => p.id === id)?.name ?? "?").join(" & ");
+  const opponent = sideLabel(t, m.sides[1 - sideOf(t, m.id, userId)]);
+  const position = positionOf(t, m, userId);
   return {
     tournamentId: t.id,
     tournamentName: t.name,
     matchId: m.id,
     tableName: tableNameOf(m, (id) => loc.tables.find((x) => x.id === id)?.name),
     opponent,
+    ...position ? { position } : {},
     ...m.otherTableId ? { firstTable: loc.tables.find((x) => x.id === m.tableId)?.name ?? "?" } : {},
     ...m.tableId && waitsForStart(t, m) ? { toStart: true } : {},
     ...m.startedAt ? { startedAt: m.startedAt } : {}
@@ -28087,7 +28219,7 @@ function calledSince(ev, before) {
     tableId: r.m.tableId,
     otherTableId: r.m.otherTableId,
     players: playersOf(r),
-    names: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? "?").join(" & "))
+    names: r.m.sides.map((s) => sideLabel(r.t, s))
   }));
 }
 var activeBreak = (ev, userId, now) => ev.breaks?.find((b) => b.userId === userId && !b.endedAt && b.until > now);
@@ -28248,7 +28380,7 @@ function queueView(ev, loc, viewerId, canManage, now) {
       tournamentId: r.t.id,
       tournamentName: r.t.name,
       matchId: r.m.id,
-      sides: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? "?").join(" & ")),
+      sides: r.m.sides.map((s) => sideLabel(r.t, s)),
       ...tableName2 ? { tableName: tableName2 } : {},
       ...models.length ? { tableModels: models } : {},
       ...r.m.startedAt && !r.m.endedAt ? { startedAt: r.m.startedAt } : {},
