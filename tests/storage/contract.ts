@@ -322,6 +322,24 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect(await s.listSports()).toEqual([{ ...sport, id: 'x_0', createdAt: 1 }, { ...sport, deletedAt: 5 }]);
     });
 
+    it('table types and sports are stored with their lines in the log, or neither is', async () => {
+      const s = await make();
+      const line = (at: number): LogEvent => ({ at, kind: 'sport', by: 'a', data: { at } });
+      const unwritable: LogEvent = { at: 9, kind: 'sport', data: { toJSON: () => { throw new Error('unwritable'); } } };
+      const type: TableType = { id: 't', brand: 'Garlando', model: 'X', status: 'approved', createdAt: 1 };
+      const sport = { id: 'x_1', name: 'Bowling', icon: '🎳', createdAt: 1, createdBy: 'a' } as const;
+      const stored = async () => [await s.listTableTypes(), await s.listSports(), await s.events({})];
+
+      for (const put of [() => s.putTableType(type, [line(1), unwritable]), () => s.putSport(sport, [line(1), unwritable])]) await expect(put()).rejects.toThrow();
+      expect(await stored()).toEqual([[], [], []]);
+      await s.putTableType(type, [line(1)]);
+      await s.putSport(sport, [line(2)]);
+      await expect(s.deleteTableType('t', [unwritable])).rejects.toThrow();
+      expect(await stored()).toEqual([[type], [sport], [line(2), line(1)]]);
+      await s.deleteTableType('t', [line(3)]);
+      expect(await stored()).toEqual([[], [sport], [line(3), line(2), line(1)]]);
+    });
+
     it('games: newest first, by player, booking, place and time; nicknames cleared after their time', async () => {
       const s = await make();
       const g1 = aGame('g1', ['u1'], 10);

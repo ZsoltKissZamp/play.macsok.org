@@ -49,13 +49,16 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     const rows = entries.map(({ at, kind, locationId, tableId, userId, ...rest }) => [at, kind, locationId ?? null, tableId ?? null, userId ?? null, JSON.stringify(rest)]);
     if (rows.length) await conn.query('INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES ?', [rows]);
   };
+  /** One statement, with its lines in the log. */
+  const write = (sql: string, values: unknown[], log: LogEvent[]): Promise<void> =>
+    inTransaction(async (conn) => {
+      await conn.query(sql, values);
+      await writeLog(conn, log);
+    });
   /** Adds a row, with its lines in the log; false if there is one with its id. */
   const inserted = async (sql: string, values: unknown[], log: LogEvent[]): Promise<boolean> => {
     try {
-      await inTransaction(async (conn) => {
-        await conn.query(sql, values);
-        await writeLog(conn, log);
-      });
+      await write(sql, values, log);
       return true;
     } catch (e) {
       if (isTaken(e)) return false;
@@ -354,26 +357,26 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       const [rows] = await pool.query<Rows>('SELECT data FROM play_table_types ORDER BY created_at');
       return rows.map((r) => JSON.parse(r.data as string) as TableType);
     },
-    async putTableType(t) {
-      await pool.query('INSERT INTO play_table_types (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)', [
+    async putTableType(t, log = []) {
+      await write('INSERT INTO play_table_types (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)', [
         t.id,
         t.createdAt,
         JSON.stringify(t),
-      ]);
+      ], log);
     },
     async listSports() {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_sports ORDER BY created_at');
       return rows.map((r) => JSON.parse(r.data as string) as CustomSport);
     },
-    async putSport(s) {
-      await pool.query('INSERT INTO play_sports (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)', [
+    async putSport(s, log = []) {
+      await write('INSERT INTO play_sports (id, created_at, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)', [
         s.id,
         s.createdAt,
         JSON.stringify(s),
-      ]);
+      ], log);
     },
-    async deleteTableType(id) {
-      await pool.query('DELETE FROM play_table_types WHERE id = ?', [id]);
+    async deleteTableType(id, log = []) {
+      await write('DELETE FROM play_table_types WHERE id = ?', [id], log);
     },
     async deleteFeedback(id) {
       await pool.query('DELETE FROM play_feedback WHERE id = ?', [id]);

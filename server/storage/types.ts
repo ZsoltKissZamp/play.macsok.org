@@ -96,12 +96,12 @@ export interface Storage {
 
   /** The table type catalog's own entries (the built-in ones are in shared/location/tableTypes.ts) and the requests. */
   listTableTypes(): Promise<TableType[]>;
-  putTableType(t: TableType): Promise<void>;
-  deleteTableType(id: Id): Promise<void>;
+  putTableType(t: TableType, log?: LogEvent[]): Promise<void>;
+  deleteTableType(id: Id, log?: LogEvent[]): Promise<void>;
 
   /** The sports the admins added, the oldest first; the deleted ones too (deletedAt). */
   listSports(): Promise<CustomSport[]>;
-  putSport(s: CustomSport): Promise<void>;
+  putSport(s: CustomSport, log?: LogEvent[]): Promise<void>;
 
   /** Games played at bookings (PLAN.md 16.), newest first. False if there is one with this id: that one stays as it is, and `log` is not written. */
   createGame(g: Game, log?: LogEvent[]): Promise<boolean>;

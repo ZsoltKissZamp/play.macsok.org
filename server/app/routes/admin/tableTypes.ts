@@ -14,7 +14,7 @@ import type { Ctx } from '../../context';
 
 export function tableTypesRoutes(app: Hono, ctx: Ctx) {
   const {
-    cfg, storage, mailAdmins, now, isAdmin, log, needActive, managedLocations, liveLocations, loadDoc, needAdmin,
+    cfg, storage, mailAdmins, now, isAdmin, logLine, needActive, managedLocations, liveLocations, loadDoc, needAdmin,
     needLocalAdmin, update,
   } = ctx;
 
@@ -76,8 +76,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
       ...(admin ? { decidedAt: t, decidedBy: u.id } : {}),
     };
     if (!entry.note) delete entry.note;
-    await storage.putTableType(entry);
-    await log({ kind: 'table_type', locationId: doc?.id, by: u.id, data: { action: admin ? 'add' : 'request', label: TT.typeLabel(entry) } });
+    await storage.putTableType(entry, [logLine({ kind: 'table_type', locationId: doc?.id, by: u.id, data: { action: admin ? 'add' : 'request', label: TT.typeLabel(entry) } })]);
     if (!admin) {
       const m = tableTypeRequestMailText({ label: TT.typeLabel(entry), location: doc!.name, note: entry.note }, u, `${cfg.publicUrl}/#/admin?tab=types`);
       mailAdmins({ replyTo: u.email, ...m });
@@ -95,8 +94,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     if (x.status !== 'pending') fail('err_official_state');
     if (b.decision === 'reject' && !reason) fail('err_reason_required');
     const next: TableType = { ...x, status: b.decision === 'approve' ? 'approved' : 'rejected', decidedAt: now(), decidedBy: admin.id, ...(reason ? { reason } : {}) };
-    await storage.putTableType(next);
-    await log({ kind: 'table_type', locationId: x.locationId, by: admin.id, data: { action: b.decision, label: TT.typeLabel(x), ...(reason ? { reason } : {}) } });
+    await storage.putTableType(next, [logLine({ kind: 'table_type', locationId: x.locationId, by: admin.id, data: { action: b.decision, label: TT.typeLabel(x), ...(reason ? { reason } : {}) } })]);
     return c.json(await tableTypesRes(admin));
   });
 
@@ -110,11 +108,10 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     const { brand, model } = TT.parseTypeInput({ sport, brand: b.brand, model: b.model }, await storage.listSports());
     const [from, label] = [TT.typeLabel(x), TT.typeLabel({ brand, model })];
     TT.checkNewType(sport, label, own.filter((y) => y.id !== x.id));
-    await storage.putTableType({ ...x, brand, model });
+    await storage.putTableType({ ...x, brand, model }, [logLine({ kind: 'table_type', by: admin.id, data: { action: 'edit', label, from } })]);
     for (const d of await storage.listLocations())
       if (d.tables.some((y) => sportOf(y) === sport && y.model === from))
         await update(d.id, (doc) => doc.tables.forEach((y) => sportOf(y) === sport && y.model === from && (y.model = label)));
-    await log({ kind: 'table_type', by: admin.id, data: { action: 'edit', label, from } });
     return c.json(await tableTypesRes(admin));
   });
 
@@ -123,8 +120,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     const admin = await needAdmin(c);
     const id = c.req.param('id');
     if (TT.isBuiltin(id)) fail('err_bad_request');
-    await storage.deleteTableType(id);
-    await log({ kind: 'table_type', by: admin.id, data: { action: 'remove', id } });
+    await storage.deleteTableType(id, [logLine({ kind: 'table_type', by: admin.id, data: { action: 'remove', id } })]);
     return c.json(await tableTypesRes(admin));
   });
 
@@ -132,8 +128,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
   app.post('/api/admin/sports', async (c) => {
     const admin = await needAdmin(c);
     const input = S.parseSportInput(await body(c), await storage.listSports());
-    await storage.putSport({ id: `x_${randomUUID()}`, ...input, createdAt: now(), createdBy: admin.id });
-    await log({ kind: 'sport', by: admin.id, data: { action: 'add', name: input.name } });
+    await storage.putSport({ id: `x_${randomUUID()}`, ...input, createdAt: now(), createdBy: admin.id }, [logLine({ kind: 'sport', by: admin.id, data: { action: 'add', name: input.name } })]);
     return c.json(await tableTypesRes(admin));
   });
 
@@ -144,8 +139,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     const admin = await needAdmin(c);
     const x = await ownSport(c.req.param('id'));
     const input = S.parseSportInput(await body(c), await storage.listSports(), x.id);
-    await storage.putSport({ ...x, ...input });
-    await log({ kind: 'sport', by: admin.id, data: { action: 'edit', name: input.name, from: x.name } });
+    await storage.putSport({ ...x, ...input }, [logLine({ kind: 'sport', by: admin.id, data: { action: 'edit', name: input.name, from: x.name } })]);
     return c.json(await tableTypesRes(admin));
   });
 
@@ -153,8 +147,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     const admin = await needAdmin(c);
     const x = await ownSport(c.req.param('id'));
     if (S.sportInUse(x.id, await storage.listLocations())) fail('err_sport_in_use');
-    await storage.putSport({ ...x, deletedAt: now() });
-    await log({ kind: 'sport', by: admin.id, data: { action: 'remove', name: x.name } });
+    await storage.putSport({ ...x, deletedAt: now() }, [logLine({ kind: 'sport', by: admin.id, data: { action: 'remove', name: x.name } })]);
     return c.json(await tableTypesRes(admin));
   });
 }
