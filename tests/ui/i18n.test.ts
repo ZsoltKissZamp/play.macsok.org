@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { eventMailText, mailText } from '../../server/mail';
+import { eventMailText, eventPushText, mailText } from '../../server/mail';
 import { hu } from '../../src/i18n/hu';
 import { detectLang, formsOf, LANGS, loadLang, loadStaffTexts, translate } from '../../src/i18n/index';
 import { hu as huStaff } from '../../src/i18n/staff/hu';
@@ -151,3 +151,15 @@ function sources() {
   const staff = new Set(files(join(root, 'src')).filter((f) => !player.has(f) && !relative(root, f).startsWith(join('src', 'i18n'))));
   return { player, staff };
 }
+
+it('an event\'s message tells the zone of its time, winter or summer, in every language', () => {
+  const info = (startsAt: number) => ({ name: 'Ana', event: 'Kupa', startsAt, where: 'Bar', link: 'https://x/e' });
+  const winter = info(Date.UTC(2026, 11, 11, 17, 0));
+  for (const { code } of LANGS) {
+    const mail = eventMailText(code, 'reminder', winter, 'Europe/Bucharest').text;
+    const push = eventPushText(code, 'reminder', winter, 'Europe/Bucharest').body;
+    for (const text of [mail, push]) expect(text, code).toMatch(/ 19:00 (EET|OEZ|(GMT|UTC) ?\+2)/);
+  }
+  expect(eventPushText('hu', 'reminder', info(Date.UTC(2027, 6, 2, 16, 0)), 'Europe/Bucharest').body).toContain('19:00 EEST');
+  expect(eventPushText('hu', 'reminder', winter, 'Europe/Budapest').body).toContain('18:00 CET');
+});

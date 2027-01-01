@@ -209,7 +209,7 @@ user_notes(id, user_id, admin_id, kind ENUM('note','warning','ban'), text, creat
 
 Időpontok UTC-ben, megjelenítéskor a helyszín időzónájában. Az `overdue` és a lejárt sor/szándék szintén lekéréskor számolódik (nem kell cron).
 
-**Pontosítva (2026-12-30):** a helyszín időzónája a nyitvatartásáé; ha nincs neki, a szerveré (`TIME_ZONE`). Ebben jelenik meg és ebben értendő beíráskor minden helyszínhez kötött időpont az appban, a levelekben és az értesítésekben. Ha a készülék órája mást mutat, az időpont mögött ott a zóna (pl. „19:00 EET”). Ami nem helyszínhez kötött (például a regisztráció ideje az adminnál), a készülék ideje szerint látszik.
+**Pontosítva (2026-12-30):** a helyszín időzónája a nyitvatartásáé; ha nincs neki, a szerveré (`TIME_ZONE`). Ebben jelenik meg és ebben értendő beíráskor minden helyszínhez kötött időpont az appban, a levelekben és az értesítésekben. Ha a készülék órája mást mutat, az időpont mögött ott a zóna (pl. „19:00 EET”). Az események leveleiben és értesítéseiben mindig ott van (2027-01-01), mert a szerver nem tudja, hol olvassák. Ami nem helyszínhez kötött (például a regisztráció ideje az adminnál), a készülék ideje szerint látszik.
 
 ### 6.5 API (Hono)
 
