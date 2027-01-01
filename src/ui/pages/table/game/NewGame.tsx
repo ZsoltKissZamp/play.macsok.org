@@ -4,10 +4,9 @@ import type { GameRes } from '../../../../../shared/api';
 import { TOSS_DECIDES, type TossDecides } from '../../../../../shared/engine/types';
 import { drawDyp, targetOf } from '../../../../../shared/games/games';
 import type { Sport } from '../../../../../shared/types';
-import { serverNow } from '../../../../api';
 import { useT } from '../../../../i18n';
-import { FRESH_TOSS_MS } from '../../tournament/MyMatchCard';
 import { SIZE } from './choice';
+import { Coin } from '../../../components/Coin';
 import { Icon } from '../../../components/Icon';
 import { Button } from '../../../components/controls';
 
@@ -115,9 +114,7 @@ export function NewGame({
       </div>
       {toss ? (
         <p className="toss" role="status">
-          <span className={serverNow() - toss.at < FRESH_TOSS_MS ? 'coin coin-flip' : 'coin'} aria-hidden="true">
-            <Icon name="coin" />
-          </span>{' '}
+          <Coin at={toss.at} />{' '}
           <b>{t(`tn_toss_won_${toss.decides}`, { name: toss.names[toss.winner] })}</b>
         </p>
       ) : (

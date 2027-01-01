@@ -204,3 +204,25 @@ test('a page that fails says so, and the server is told, without the address', a
   expect(answer.request().postDataJSON().text).toContain('Error');
   await context.close();
 });
+
+test('the event’s own page is downloaded only by who opens one; from its link at once, not after the rest', async ({ as }) => {
+  const admin = await as('admin');
+  const id = await tournamentEvent(admin, 'Külön töltött kupa', inHours(70));
+  const page = await as('guest');
+  const downloads: string[] = [];
+  page.on('request', (r) => downloads.push(r.url()));
+  const eventPage = () => downloads.filter((x) => /\/assets\/EventPage-/.test(x));
+  await page.goto(`/?t=${(await seedTable(admin, 'dev-t1')).qrToken}`);
+  await expect(page.locator('main h1')).toBeVisible();
+  expect(eventPage()).toEqual([]);
+
+  // Who is logged in is not known yet.
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route('**/api/me', async (r) => (await held, r.continue()));
+  await page.goto(`/?e=${id}`);
+  await expect.poll(eventPage).toHaveLength(1);
+  answer();
+  await expect(page.locator('main h1')).toContainText('Külön töltött kupa');
+  expect(eventPage()).toHaveLength(1);
+});

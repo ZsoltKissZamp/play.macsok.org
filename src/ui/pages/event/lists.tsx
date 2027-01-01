@@ -1,8 +1,9 @@
 // The lists of events: on their own page and on a location's (ahead, one's own, past, a new one).
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { NowView, PlayEventSummary } from '../../../../shared/api';
 import { ARCHIVE_PAGE } from '../../../../shared/types';
+import { pages } from '../../../app/lazyPages';
 import { api, serverNow } from '../../../api';
 import { type Key, type T, useT } from '../../../i18n';
 import { Button, Chip, Empty, ErrorBox, Loading, Tag, fromHere } from '../../components';
@@ -10,8 +11,10 @@ import { EnterButtons } from '../../components/Enter';
 import { fmtTime } from '../../lib/format';
 import { useAction, useMe, usePoll } from '../../lib/hooks';
 import { countLine, evTypeKey, fmtSpan, Podium, statusKey } from './common';
-import { NewEventForm } from './EventFormPage';
 import { Icon } from '../../components/Icon';
+
+// Only an organizer needs it.
+const { NewEventForm } = pages(() => import('./EventFormPage'));
 
 type Playing = Extract<NowView, { kind: 'tournament' }>;
 const playing = (now: NowView[] = []) => now.filter((x): x is Playing => x.kind === 'tournament');
@@ -110,7 +113,7 @@ function NewEvent({ locations }: { locations: Array<{ id: string; name?: string 
           </select>
         </label>
       )}
-      {id && <NewEventForm key={id} locationId={id} />}
+      <Suspense fallback={<Loading />}>{id && <NewEventForm key={id} locationId={id} />}</Suspense>
     </>
   );
 }

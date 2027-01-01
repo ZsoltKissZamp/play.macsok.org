@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { getLang, loadLang } from './i18n';
 import { refreshMe } from './api';
 import { reloadOnNewVersion } from './app/newVersion';
-import { App } from './app/App';
+import { App, loadAhead } from './app/App';
 import { routeOf } from './app/links';
 import { rememberSource } from './app/source';
 import { initTheme } from './app/theme';
@@ -17,6 +17,7 @@ const route = routeOf(location.search);
 if (route) history.replaceState(null, '', `/#${route}`);
 
 reloadOnNewVersion();
+loadAhead(location.hash);
 dropOldDrafts();
 document.documentElement.lang = getLang();
 initTheme();

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import type { RankingRes } from '../../../../shared/api';
-import { RANKING_PERIODS, type RankingPeriod } from '../../../../shared/location/ranking';
+import { RANKING_PERIODS, type RankingPeriod } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Avatar, BackLink, Button, Card, ErrorBox, Loading, Segmented } from '../../components';

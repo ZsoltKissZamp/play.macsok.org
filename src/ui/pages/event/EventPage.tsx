@@ -3,6 +3,7 @@ import { Suspense, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { PlayEventRes } from '../../../../shared/api';
 import { api, getMe, refreshMe } from '../../../api';
+import { pages } from '../../../app/lazyPages';
 import { useT } from '../../../i18n';
 import { useAsk } from '../../components/Ask';
 import { PlayQueue } from '../../components/PlayQueue';
@@ -15,12 +16,14 @@ import { fmtDateTime } from '../../lib/format';
 import { useAction, useMe, useNow, usePageTitle, usePoll } from '../../lib/hooks';
 import { locKey } from '../../lib/where';
 import { countLine, evTypeKey, fmtSpan, modeKey, PastLogin, StatusBadge, teamKey } from './common';
-import { EditEventForm } from './EventFormPage';
 import { InviteBox, Manage, ManageTab, WalkInBox } from './organizer';
 import { useSaveEvent } from './saveEvent';
 import { ShareEvent } from './Share';
 import { Interest, Signup } from './signup';
 import { CupPage, MyMatch, MyMatchHere, TournamentList } from './tournaments';
+
+// Only an organizer needs it.
+const { EditEventForm } = pages(() => import('./EventFormPage'));
 
 export function EventPage() {
   const t = useT();
@@ -263,14 +266,16 @@ export function EventPage() {
       <ManageTab
         editing={
           canEdit && (
-            <EditEventForm
-              event={ev}
-              // Saved: what it is like now.
-              onSaved={(r) => {
-                res.set(r);
-                nav(`${path}${invite ? '&' : '?'}tab=info`, { replace: true, state });
-              }}
-            />
+            <Suspense fallback={<Loading />}>
+              <EditEventForm
+                event={ev}
+                // Saved: what it is like now.
+                onSaved={(r) => {
+                  res.set(r);
+                  nav(`${path}${invite ? '&' : '?'}tab=info`, { replace: true, state });
+                }}
+              />
+            </Suspense>
           )
         }
       >

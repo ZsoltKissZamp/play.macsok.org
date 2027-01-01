@@ -6,10 +6,6 @@ import type { Game, Id, PlayEvent } from '../types';
 
 export const RANKING_ROWS = 50;
 
-/** A location's ranking: this calendar month there, or all time. */
-export const RANKING_PERIODS = ['month', 'all'] as const;
-export type RankingPeriod = (typeof RANKING_PERIODS)[number];
-
 export interface RankingEntry {
   userId: Id;
   place: number;
