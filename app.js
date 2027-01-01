@@ -26381,9 +26381,15 @@ function checkBeforeEvent(doc, tableId, end, now) {
 function tableOf(doc, tableId) {
   return doc.tables.find((t) => t.id === tableId) ?? fail("err_not_found", 404);
 }
-function tableShown(doc, table, userId, now) {
-  if (table.active) return true;
-  return doc.bookings.some((b) => b.tableId === table.id && b.userId === userId && (isRunning(b, now) || isPending(b, now) || b.ball === "out"));
+function takesPartAt(doc, tableId, userId, now) {
+  if (!userId) return false;
+  if (queueOf(doc, tableId, now).some((e) => e.userId === userId)) return true;
+  return doc.bookings.some((b) => {
+    if (b.tableId !== tableId) return false;
+    const held = isRunning(b, now) || isPending(b, now);
+    if (b.userId === userId) return held || b.ball === "out";
+    return held && !!b.game?.players.some((p) => p.userId === userId);
+  });
 }
 function runningBooking(doc, tableId, now) {
   return doc.bookings.find((b) => b.tableId === tableId && isRunning(b, now));
@@ -44371,7 +44377,9 @@ function locations(ctx) {
     const locId = await storage.locationOfQr(qr);
     const doc = locId ? await storage.getLocation(locId) : null;
     const table = doc?.tables.find((t) => t.qrToken === qr);
-    if (!doc || doc.deletedAt || !table || !tableShown(doc, table, viewer?.id, now()) || !canSee(viewer, doc)) return fail("err_not_found", 404);
+    if (!doc || doc.deletedAt || !table) return fail("err_not_found", 404);
+    const open = table.active && canSee(viewer, doc);
+    if (!open && !takesPartAt(doc, table.id, viewer?.id, now())) fail("err_not_found", 404);
     return { doc, tableId: table.id };
   }
   function tableRes(doc, tableId, userId) {
