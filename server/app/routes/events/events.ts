@@ -16,7 +16,7 @@ import type { Ctx } from '../../context';
 export function eventsRoutes(app: Hono, ctx: Ctx) {
   const {
     storage, now, actionLimit, searchLimit, limit, currentUser, needUser, isAdmin, needAdmin, liveLocations, loadDoc, needLocalAdmin, canManage, linkOk,
-    canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, eventRes, logEvent, mailEvent, ids, noteVisit,
+    canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, eventRes, eventLine, mailEvent, ids, noteVisit,
   } = ctx;
 
   // Upcoming and running events (and those of the last day), optionally of one location.
@@ -70,8 +70,7 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     const doc = await loadDoc(isStr(b.locationId, 1, 64) ? b.locationId : '');
     if (!canManage(u, doc)) fail('err_forbidden', 403);
     const ev = E.createEvent(E.parseEventInput(b, doc), doc, u.id, now(), randomUUID());
-    await storage.createPlayEvent(ev);
-    await logEvent('event_change', ev, u.id, { change: 'create' });
+    await storage.createPlayEvent(ev, [eventLine('event_change', ev, u.id, { change: 'create' })]);
     return c.json(await eventRes(ev.id, u));
   });
 
@@ -100,19 +99,20 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
         const v = await storage.getUser(x.userId);
         if (v) interested.set(v.id, v);
       }
-    const { ev, result } = await changeWithTables(old, (ev) => {
+    const { ev, result } = await changeWithTables(old, (ev, logWith) => {
+      const wasAnnounced = !!ev.announced;
       const up = input ? E.updateEvent(ev, input, t, seen) : [];
       if (announce !== undefined && announce !== !!ev.announced) E.setAnnounced(ev, announce, t);
       const wasDraft = ev.status === 'draft';
       if (status && status !== ev.status) E.setStatus(ev, status, t);
       const auto = wasDraft && ev.status === 'published' ? E.signUpInterested(ev, interested, t, (id) => L.bannedHere(doc, id)) : null;
+      if (announce !== undefined && announce !== wasAnnounced) logWith(eventLine('event_announce', ev, u.id, { on: announce }));
+      if (input || status) logWith(eventLine('event_change', ev, u.id, { change: status ?? 'edit', promoted: ids(up) }));
+      for (const p of auto?.joined ?? []) logWith(eventLine('event_join', ev, p.userId, { status: p.status, auto: true }, p.userId));
       return { up, auto };
     }, b.askCuts === true);
     const { up, auto } = result;
-    if (announce !== undefined && announce !== !!old.announced) await logEvent('event_announce', ev, u.id, { on: announce });
-    if (input || status) await logEvent('event_change', ev, u.id, { change: status ?? 'edit', promoted: ids(up) });
     if (auto) {
-      for (const p of auto.joined) await logEvent('event_join', ev, p.userId, { status: p.status, auto: true }, p.userId);
       await mailEvent('opened_in', ev, ids(auto.joined.filter((p) => p.status === 'registered')));
       await mailEvent('opened_waitlist', ev, ids(auto.joined.filter((p) => p.status === 'waitlist')));
       await mailEvent('opened', ev, auto.skipped);
@@ -137,16 +137,16 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     const { ev: old, doc } = await loadEvent(c);
     const u = await needLocalAdmin(c, doc);
     const t = now();
-    const { ev, result: calledOff } = await changeEvent(old.id, (ev) => {
+    const { ev, result: calledOff } = await changeEvent(old.id, (ev, logWith) => {
       if (ev.deletedAt) return false;
       const ahead = ev.status === 'published' && ev.endsAt > t;
       if (ahead) E.setStatus(ev, 'cancelled', t);
       ev.deletedAt = t;
       if (!isAdmin(u)) ev.deletedLocally = true;
+      logWith(eventLine('event_delete', ev, u.id));
       return ahead;
     });
     await syncHold(ev);
-    await logEvent('event_delete', ev, u.id);
     if (calledOff) await mailEvent('cancelled', ev, ids(ev.participants.filter((p) => E.isActive(p) || E.isInvited(p))));
     else if (ev.status === 'draft' && ev.announced) await mailEvent('cancelled', ev, (ev.interested ?? []).map((x) => x.userId));
     return c.json({ ok: true });
@@ -157,11 +157,11 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     if (!old?.deletedAt) return fail('err_not_found', 404);
     const doc = await loadDoc(old.locationId); // not at a deleted location
     const u = old.deletedLocally ? await needLocalAdmin(c, doc) : await needAdmin(c);
-    const { ev } = await changeEvent(old.id, (ev) => {
+    const { ev } = await changeEvent(old.id, (ev, logWith) => {
       delete ev.deletedAt;
       delete ev.deletedLocally;
+      logWith(eventLine('event_restore', ev, u.id));
     });
-    await logEvent('event_restore', ev, u.id);
     return c.json(await eventRes(ev.id, u));
   });
 
@@ -187,8 +187,11 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     const u = await needLocalAdmin(c, doc);
     const b = await body<{ mode?: unknown }>(c);
     const mode = RESULT_CONFIRMS.includes(b.mode as ResultConfirm) ? (b.mode as ResultConfirm) : fail('err_bad_request');
-    const { ev, result: applied } = await changeEvent(old.id, (ev) => E.setResultConfirm(ev, mode, now()));
-    if (E.resultConfirmOf(old) !== mode) await logEvent('event_change', ev, u.id, { change: 'result_confirm', mode, applied });
+    const { ev } = await changeEvent(old.id, (ev, logWith) => {
+      const before = E.resultConfirmOf(ev);
+      const applied = E.setResultConfirm(ev, mode, now());
+      if (before !== mode) logWith(eventLine('event_change', ev, u.id, { change: 'result_confirm', mode, applied }));
+    });
     return c.json(await eventRes(ev.id, u));
   });
 
@@ -200,8 +203,11 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     limit(actionLimit(u.id));
     const withLink = linkOk(old, b.invite);
     if (L.bannedHere(await loadDoc(old.locationId, true), u.id)) fail('err_banned_here', 403);
-    const { ev, result: p } = await changeEvent(old.id, (ev) => E.register(ev, u, now(), withLink && linkOk(ev, b.invite)));
-    await logEvent('event_join', ev, u.id, { status: p.status, link: withLink || undefined }, u.id);
+    const { ev, result: p } = await changeEvent(old.id, (ev, logWith) => {
+      const p = E.register(ev, u, now(), withLink && linkOk(ev, b.invite));
+      logWith(eventLine('event_join', ev, u.id, { status: p.status, link: withLink || undefined }, u.id));
+      return p;
+    });
     await mailEvent(p.status === 'waitlist' ? 'waitlist' : 'joined', ev, [u.id]);
     return c.json(await eventRes(ev.id, u, withLink));
   });
@@ -212,24 +218,29 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     const u = await needUser(c);
     limit(actionLimit(u.id));
     if (L.bannedHere(doc, u.id)) fail('err_banned_here', 403);
-    const { ev, result: added } = await changeEvent(old.id, (ev) => E.addInterest(ev, u, now()));
-    if (added) await logEvent('event_interest', ev, u.id, undefined, u.id);
+    const { ev } = await changeEvent(old.id, (ev, logWith) => {
+      if (E.addInterest(ev, u, now())) logWith(eventLine('event_interest', ev, u.id, undefined, u.id));
+    });
     return c.json(await eventRes(ev.id, u));
   });
 
   app.delete('/api/events/:id/interest', async (c) => {
     const { ev: old } = await loadEvent(c);
     const u = await needUser(c);
-    const { ev, result: removed } = await changeEvent(old.id, (ev) => E.removeInterest(ev, u.id));
-    if (removed) await logEvent('event_uninterest', ev, u.id, undefined, u.id);
+    const { ev } = await changeEvent(old.id, (ev, logWith) => {
+      if (E.removeInterest(ev, u.id)) logWith(eventLine('event_uninterest', ev, u.id, undefined, u.id));
+    });
     return c.json(await eventRes(ev.id, u));
   });
 
   app.delete('/api/events/:id/register', async (c) => {
     const { ev: old } = await loadEvent(c);
     const u = await needUser(c);
-    const { ev, result: up } = await changeEvent(old.id, (ev) => E.leave(ev, u.id, now()));
-    await logEvent('event_leave', ev, u.id, { promoted: ids(up) }, u.id);
+    const { ev, result: up } = await changeEvent(old.id, (ev, logWith) => {
+      const up = E.leave(ev, u.id, now());
+      logWith(eventLine('event_leave', ev, u.id, { promoted: ids(up) }, u.id));
+      return up;
+    });
     await mailEvent('promoted', ev, ids(up));
     return c.json(await eventRes(ev.id, u));
   });
@@ -246,8 +257,11 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
   app.delete('/api/events/:id/participants/:uid', async (c) => {
     const { ev: old, u } = await needManager(c);
     const uid = c.req.param('uid');
-    const { ev, result: up } = await changeEvent(old.id, (ev) => E.removeParticipant(ev, uid, now()));
-    await logEvent('event_leave', ev, u.id, { removed: true, promoted: ids(up) }, uid);
+    const { ev, result: up } = await changeEvent(old.id, (ev, logWith) => {
+      const up = E.removeParticipant(ev, uid, now());
+      logWith(eventLine('event_leave', ev, u.id, { removed: true, promoted: ids(up) }, uid));
+      return up;
+    });
     await mailEvent('promoted', ev, ids(up));
     return c.json(await eventRes(ev.id, u));
   });
@@ -290,10 +304,11 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     }
     const t = now();
     const here = await loadDoc(old.locationId, true);
-    const { ev, result: added } = await changeEvent(old.id, (ev) =>
-      users.filter((x) => x.status !== 'banned' && !L.bannedHere(here, x.id)).filter((x) => E.invite(ev, x, u.id, t)),
-    );
-    for (const x of added) await logEvent('event_invite', ev, u.id, undefined, x.id);
+    const { ev, result: added } = await changeEvent(old.id, (ev, logWith) => {
+      const added = users.filter((x) => x.status !== 'banned' && !L.bannedHere(here, x.id)).filter((x) => E.invite(ev, x, u.id, t));
+      for (const x of added) logWith(eventLine('event_invite', ev, u.id, undefined, x.id));
+      return added;
+    });
     await mailEvent('invite', ev, added.map((x) => x.id), u.name);
     return c.json({ ...(await eventRes(ev.id, u)), invited: added.length, notFound });
   });

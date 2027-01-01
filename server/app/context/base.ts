@@ -86,8 +86,10 @@ export function base(cfg: AppConfig) {
 
   const roleOf = (u: User): Role => (isFixedAdmin(u) ? 'admin' : (u.role ?? 'user'));
   const isAdmin = (u: User) => roleOf(u) === 'admin';
-  /** For what is not a change to a location; there `update` gives a `logWith`. */
-  const log = (e: NewLog) => storage.log({ at: now(), ...e });
+  /** A line of the log, to store with a change: `update` takes it without this, the storage's own functions with it. */
+  const logLine = (e: NewLog): LogEvent => ({ at: now(), ...e });
+  /** For what is not a change of a stored user, location, event or game: there the line goes with the change. */
+  const log = (e: NewLog) => storage.log(logLine(e));
 
   async function currentUser(c: Context): Promise<User | null> {
     const s = signer.readSession(getCookie(c, SESSION_COOKIE), now());
@@ -174,7 +176,7 @@ export function base(cfg: AppConfig) {
 
   return {
     cfg, storage, inBackground, keepProblem, failed, mailQuietly, mailLater, mailAdmins, signer, now, timeZone, zoneAt, admins, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, actionLimit, uploadLimit, searchLimit, ip, limit,
-    cookieOpts, isFixedAdmin, roleOf, isAdmin, log, currentUser, needUser, needActive, login, canSee, barLocations,
+    cookieOpts, isFixedAdmin, roleOf, isAdmin, log, logLine, currentUser, needUser, needActive, login, canSee, barLocations,
     managedLocations, liveLocations, loadDoc, update, needStaff, needAdmin, needLocalAdmin,
   };
 }

@@ -45,19 +45,22 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     }
   };
   const isTaken = (e: unknown) => (e as { code?: string }).code === 'ER_DUP_ENTRY';
-  /** Adds a row; false if there is one with its id. */
-  const inserted = async (sql: string, values: unknown[]): Promise<boolean> => {
+  const writeLog = async (conn: mysql.Pool | mysql.PoolConnection, entries: LogEvent[]) => {
+    const rows = entries.map(({ at, kind, locationId, tableId, userId, ...rest }) => [at, kind, locationId ?? null, tableId ?? null, userId ?? null, JSON.stringify(rest)]);
+    if (rows.length) await conn.query('INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES ?', [rows]);
+  };
+  /** Adds a row, with its lines in the log; false if there is one with its id. */
+  const inserted = async (sql: string, values: unknown[], log: LogEvent[]): Promise<boolean> => {
     try {
-      await pool.query(sql, values);
+      await inTransaction(async (conn) => {
+        await conn.query(sql, values);
+        await writeLog(conn, log);
+      });
       return true;
     } catch (e) {
       if (isTaken(e)) return false;
       throw e;
     }
-  };
-  const writeLog = async (conn: mysql.Pool | mysql.PoolConnection, entries: LogEvent[]) => {
-    const rows = entries.map(({ at, kind, locationId, tableId, userId, ...rest }) => [at, kind, locationId ?? null, tableId ?? null, userId ?? null, JSON.stringify(rest)]);
-    if (rows.length) await conn.query('INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES ?', [rows]);
   };
   const tokensOf = (doc: LocationDoc) => doc.tables.map((t) => t.qrToken);
   // Only the codes that changed: deleting by location locks the gap beside its rows too, and two
@@ -73,21 +76,12 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
     async ping() {
       await pool.query({ sql: 'SELECT 1', timeout: 2000 });
     },
-    async createUser(u) {
-      try {
-        await pool.query('INSERT INTO play_users (id, email, name, created_at, data, google_sub) VALUES (?, ?, ?, ?, ?, ?)', [
-          u.id,
-          norm(u.email),
-          u.name,
-          u.createdAt,
-          JSON.stringify(u),
-          u.googleSub ?? null,
-        ]);
-        return true;
-      } catch (e) {
-        if (isTaken(e)) return false;
-        throw e;
-      }
+    async createUser(u, log = []) {
+      return inserted(
+        'INSERT INTO play_users (id, email, name, created_at, data, google_sub) VALUES (?, ?, ?, ?, ?, ?)',
+        [u.id, norm(u.email), u.name, u.createdAt, JSON.stringify(u), u.googleSub ?? null],
+        log,
+      );
     },
     async getUser(id) {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_users WHERE id = ?', [id]);
@@ -116,13 +110,15 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       inTransaction(async (conn) => {
         const [rows] = await conn.query<Rows>('SELECT data FROM play_users WHERE id = ? FOR UPDATE', [id]);
         if (!rows.length) return null;
-        const next = fn(userOf(rows[0]));
+        const entries: LogEvent[] = [];
+        const next = fn(userOf(rows[0]), (e) => void entries.push(e));
         await conn.query('UPDATE play_users SET name = ?, data = ?, google_sub = ? WHERE id = ?', [
           next.name,
           JSON.stringify(next),
           next.googleSub ?? null,
           id,
         ]);
+        await writeLog(conn, entries);
         return next;
       }),
     async deleteUser(id) {
@@ -160,10 +156,11 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       const [rows] = await pool.query<Rows>('SELECT data FROM play_locations WHERE id = ?', [id]);
       return rows.length ? upgradeDoc(JSON.parse(rows[0].data as string) as LocationDoc) : null;
     },
-    createLocation: (doc) =>
+    createLocation: (doc, log = []) =>
       inTransaction(async (conn) => {
         await conn.query('INSERT INTO play_locations (id, data, updated_at) VALUES (?, ?, ?)', [doc.id, JSON.stringify(doc), Date.now()]);
         await indexQr(conn, doc.id, [], tokensOf(doc));
+        await writeLog(conn, log);
       }),
     updateLocation: (id, fn) =>
       inTransaction(async (conn) => {
@@ -199,27 +196,27 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
       const [rows] = await pool.query<Rows>('SELECT data FROM play_event_docs WHERE id = ?', [id]);
       return rows.length ? evOf(rows[0]) : null;
     },
-    async createPlayEvent(ev) {
-      return inserted('INSERT INTO play_event_docs (id, location_id, starts_at, data, updated_at) VALUES (?, ?, ?, ?, ?)', [
-        ev.id,
-        ev.locationId,
-        ev.startsAt,
-        JSON.stringify(ev),
-        Date.now(),
-      ]);
+    async createPlayEvent(ev, log = []) {
+      return inserted(
+        'INSERT INTO play_event_docs (id, location_id, starts_at, data, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [ev.id, ev.locationId, ev.startsAt, JSON.stringify(ev), Date.now()],
+        log,
+      );
     },
     updatePlayEvent: (id, fn) =>
       inTransaction(async (conn) => {
         const [rows] = await conn.query<Rows>('SELECT data FROM play_event_docs WHERE id = ? FOR UPDATE', [id]);
         if (!rows.length) return null;
         const ev = evOf(rows[0]);
-        const result = fn(ev);
+        const entries: LogEvent[] = [];
+        const result = fn(ev, (e) => void entries.push(e));
         await conn.query('UPDATE play_event_docs SET starts_at = ?, data = ?, updated_at = GREATEST(?, updated_at + 1) WHERE id = ?', [
           ev.startsAt,
           JSON.stringify(ev),
           Date.now(),
           id,
         ]);
+        await writeLog(conn, entries);
         return { ev, result };
       }),
 
@@ -304,15 +301,12 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         await conn.query('UPDATE play_feedback SET data = ? WHERE id = ?', [JSON.stringify(next), id]);
         return next;
       }),
-    async createGame(g) {
-      return inserted('INSERT INTO play_games (id, booking_id, at, user_ids, has_locals, data) VALUES (?, ?, ?, ?, ?, ?)', [
-        g.id,
-        g.bookingId,
-        g.at,
-        gameUsers(g),
-        hasLocals(g),
-        JSON.stringify(g),
-      ]);
+    async createGame(g, log = []) {
+      return inserted(
+        'INSERT INTO play_games (id, booking_id, at, user_ids, has_locals, data) VALUES (?, ?, ?, ?, ?, ?)',
+        [g.id, g.bookingId, g.at, gameUsers(g), hasLocals(g), JSON.stringify(g)],
+        log,
+      );
     },
     async getGame(id) {
       const [rows] = await pool.query<Rows>('SELECT data FROM play_games WHERE id = ?', [id]);
@@ -323,8 +317,10 @@ export async function mysqlStorage(config: mysql.PoolOptions): Promise<Storage> 
         const [rows] = await conn.query<Rows>('SELECT data FROM play_games WHERE id = ? FOR UPDATE', [id]);
         if (!rows[0]) return null;
         const game = JSON.parse(rows[0].data as string) as Game;
-        const result = fn(game);
+        const entries: LogEvent[] = [];
+        const result = fn(game, (e) => void entries.push(e));
         await conn.query('UPDATE play_games SET user_ids = ?, has_locals = ?, data = ? WHERE id = ?', [gameUsers(game), hasLocals(game), JSON.stringify(game), id]);
+        await writeLog(conn, entries);
         return { game, result };
       }),
     async listGames(q) {

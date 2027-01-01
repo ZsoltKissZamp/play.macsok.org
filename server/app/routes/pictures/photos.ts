@@ -8,7 +8,7 @@ import { body, isStr, smallId } from '../../config';
 import type { Ctx } from '../../context';
 
 export function photosRoutes(app: Hono, ctx: Ctx) {
-  const { storage, now, uploadLimit, limit, log, loadDoc, update, needStaff, actionLimit, uploadedImage, uploadedSmall } = ctx;
+  const { storage, now, uploadLimit, limit, loadDoc, update, needStaff, actionLimit, uploadedImage, uploadedSmall } = ctx;
 
   async function photosRes(doc: LocationDoc, u: Id) {
     const stored = new Set(await storage.imageIds(doc.id));
@@ -45,12 +45,12 @@ export function photosRoutes(app: Hono, ctx: Ctx) {
     await storage.putImage({ ...img, id, data });
     if (small) await storage.putImage({ ...img, id: smallId(id), data: small });
     try {
-      const { doc } = await update(doc0.id, (d) => {
+      const { doc } = await update(doc0.id, (d, logWith) => {
         const list = tableId ? (L.tableOf(d, tableId).photos ??= []) : (d.photos ??= []);
         if (list.length >= (tableId ? MAX_TABLE_PHOTOS : MAX_LOCATION_PHOTOS)) fail('err_too_many_photos');
         list.push(id);
+        logWith({ kind: 'photo', tableId, by: staff.by, data: { action: 'add', imageId: id } });
       });
-      await log({ kind: 'photo', locationId: doc.id, tableId, by: staff.by, data: { action: 'add', imageId: id } });
       return c.json(await photosRes(doc, staff.by));
     } catch (e) {
       await dropPhoto(id);
@@ -79,8 +79,11 @@ export function photosRoutes(app: Hono, ctx: Ctx) {
     const b = await body<{ photosPublic?: unknown; cover?: unknown }>(c);
     if (b.photosPublic !== undefined && typeof b.photosPublic !== 'boolean') fail('err_bad_request');
     const cover = isStr(b.cover, 1, 64) ? b.cover : undefined;
-    const { doc } = await update(doc0.id, (d) => {
-      if (typeof b.photosPublic === 'boolean') d.photosPublic = b.photosPublic;
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      if (typeof b.photosPublic === 'boolean') {
+        d.photosPublic = b.photosPublic;
+        logWith({ kind: 'photo', by: staff.by, data: { action: b.photosPublic ? 'public' : 'members' } });
+      }
       if (cover) {
         const list = [d.photos ?? [], ...d.tables.map((t) => t.photos ?? [])].find((l) => l.includes(cover));
         if (!list) fail('err_not_found', 404);
@@ -88,8 +91,6 @@ export function photosRoutes(app: Hono, ctx: Ctx) {
         list!.unshift(cover);
       }
     });
-    if (typeof b.photosPublic === 'boolean')
-      await log({ kind: 'photo', locationId: doc.id, by: staff.by, data: { action: b.photosPublic ? 'public' : 'members' } });
     return c.json(await photosRes(doc, staff.by));
   });
 
@@ -97,18 +98,13 @@ export function photosRoutes(app: Hono, ctx: Ctx) {
     const doc0 = await loadDoc(c.req.param('id'));
     const staff = await needStaff(c, doc0);
     const id = c.req.param('img');
-    const { doc, result: tableId } = await update(doc0.id, (d) => {
-      if (d.photos?.includes(id)) {
-        d.photos = d.photos.filter((x) => x !== id);
-        return undefined;
-      }
-      const t = d.tables.find((x) => x.photos?.includes(id));
-      if (!t) return fail('err_not_found', 404);
-      t.photos = t.photos!.filter((x) => x !== id);
-      return t.id;
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      const t = d.photos?.includes(id) ? undefined : (d.tables.find((x) => x.photos?.includes(id)) ?? fail('err_not_found', 404));
+      const holder = t ?? d;
+      holder.photos = holder.photos!.filter((x) => x !== id);
+      logWith({ kind: 'photo', tableId: t?.id, by: staff.by, data: { action: 'remove', imageId: id } });
     });
     await dropPhoto(id);
-    await log({ kind: 'photo', locationId: doc.id, tableId, by: staff.by, data: { action: 'remove', imageId: id } });
     return c.json(await photosRes(doc, staff.by));
   });
 }

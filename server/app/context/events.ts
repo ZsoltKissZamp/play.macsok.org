@@ -7,13 +7,13 @@ import { fail } from '../../../shared/errors';
 import * as E from '../../../shared/events';
 import * as L from '../../../shared/logic';
 import * as Q from '../../../shared/events/playQueue';
-import type { EventKind, Id, LocationDoc, Participant, PlayEvent, User } from '../../../shared/types';
+import type { EventKind, Id, LocationDoc, LogEvent, Participant, PlayEvent, User } from '../../../shared/types';
 import { type EventMailKind, eventMailText, eventPushText, wantsMail } from '../../mail';
 import type { base } from './base';
 import type { push } from './push';
 
 export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
-  const { cfg, storage, inBackground, mailLater, now, zoneAt, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
+  const { cfg, storage, inBackground, mailLater, now, zoneAt, isAdmin, logLine, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
 
   /** Admins, the location's local admins and its bar users organize its events. */
   const canManage = (u: User | null, doc: LocationDoc) =>
@@ -65,12 +65,12 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
   }
 
   /** Every change moves the version on (updatedAt): pages that poll see it. */
-  async function changeEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R }> {
+  async function changeEvent<R>(id: Id, fn: (ev: PlayEvent, logWith: (e: LogEvent) => void) => R): Promise<{ ev: PlayEvent; result: R }> {
     let called: ReturnType<typeof Q.calledSince> = [];
-    const r = await storage.updatePlayEvent(id, (ev) => {
+    const r = await storage.updatePlayEvent(id, (ev, logWith) => {
       const before = ev.updatedAt;
       const tables = Q.tablesNow(ev);
-      const result = fn(ev);
+      const result = fn(ev, logWith);
       Q.schedule(ev, now(), tables);
       E.autoToss(ev, () => (randomInt(2) === 0 ? 0 : 1), now()); // where the server tosses: as a match gets its table
       called = Q.calledSince(ev, tables);
@@ -126,11 +126,11 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
    * the location are two documents: the tables are taken first, checked under the location's lock, so
    * of two events at once one gets them. If the event is not written then, they are given back; if the
    * server stops in between, the hourly round does that (chores.ts). Bookings are cut short only once the
-   * event is written. `change` runs twice, first on a copy.
+   * event is written. `change` runs twice, first on a copy (which logs nothing).
    */
-  async function changeWithTables<R>(old: PlayEvent, change: (ev: PlayEvent) => R, askCuts: boolean) {
+  async function changeWithTables<R>(old: PlayEvent, change: (ev: PlayEvent, logWith: (e: LogEvent) => void) => R, askCuts: boolean) {
     const planned = structuredClone(old);
-    change(planned);
+    change(planned, () => undefined);
     const holds = !!E.holdOf(planned);
     if (holds) await takeTables(planned, askCuts);
     try {
@@ -161,8 +161,9 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
   const canSetResultConfirm = (u: User | null, doc: LocationDoc) =>
     !!u && u.status !== 'banned' && (isAdmin(u) || managedLocations(u, [doc]).length > 0);
 
-  const logEvent = (kind: EventKind, ev: PlayEvent, by: Id, data?: Record<string, unknown>, userId?: Id) =>
-    log({ kind, locationId: ev.locationId, userId, by, data: { eventId: ev.id, name: ev.name, ...data } });
+  /** A line of the log about an event, for the `logWith` of its change. */
+  const eventLine = (kind: EventKind, ev: PlayEvent, by: Id, data?: Record<string, unknown>, userId?: Id) =>
+    logLine({ kind, locationId: ev.locationId, userId, by, data: { eventId: ev.id, name: ev.name, ...data } });
 
   /** The answer to the player's own step needs no notification: they are looking at it. */
   const OWN_STEP: EventMailKind[] = ['joined', 'waitlist'];
@@ -190,5 +191,5 @@ export function events(ctx: ReturnType<typeof base> & ReturnType<typeof push>) {
 
   const ids = (ps: Participant[]) => ps.map((p) => p.userId);
 
-  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, takeTables, current, eventRes, logEvent, mailEvent, ids };
+  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, takeTables, current, eventRes, eventLine, mailEvent, ids };
 }

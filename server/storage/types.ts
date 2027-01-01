@@ -30,11 +30,15 @@ export interface StoredImage {
   createdAt: number;
 }
 
+/** Writes a line of the log along with the change being made: both are stored, or neither. */
+type WriteLog = (e: LogEvent) => void;
+
+/** Whatever is made (`log`) or changed (`logWith`) is stored together with its lines in the log: both, or neither. */
 export interface Storage {
   /** Resolves if the storage answers, rejects if it does not. */
   ping(): Promise<void>;
-  /** False if the email is taken. */
-  createUser(u: User): Promise<boolean>;
+  /** False if the email is taken; then `log` is not written either. */
+  createUser(u: User, log?: LogEvent[]): Promise<boolean>;
   getUser(id: Id): Promise<User | null>;
   /** These users, in this order; the ones that do not exist are left out. */
   getUsers(ids: Id[]): Promise<User[]>;
@@ -42,7 +46,7 @@ export interface Storage {
   usersOfLocation(locationId: Id): Promise<User[]>;
   getUserByEmail(email: string): Promise<User | null>;
   getUserByGoogle(sub: string): Promise<User | null>;
-  updateUser(id: Id, fn: (u: User) => User): Promise<User | null>;
+  updateUser(id: Id, fn: (u: User, logWith: WriteLog) => User): Promise<User | null>;
   /** Removes the account for good (the user asked; their traces elsewhere are anonymised first). */
   deleteUser(id: Id): Promise<void>;
   /** Whose account is marked for deletion (deletingAt), and is still there. */
@@ -55,12 +59,9 @@ export interface Storage {
   /** Read only, as the events' list: the documents may be shared between requests (frozen). */
   listLocations(): Promise<LocationDoc[]>;
   getLocation(id: Id): Promise<LocationDoc | null>;
-  createLocation(doc: LocationDoc): Promise<void>;
-  /**
-   * Changes one location atomically: `fn` changes the document it gets and returns a result. What it
-   * gives to `logWith` goes into the log along with the change: both are written, or neither.
-   */
-  updateLocation<R>(id: Id, fn: (doc: LocationDoc, logWith: (e: LogEvent) => void) => R): Promise<{ doc: LocationDoc; result: R } | null>;
+  createLocation(doc: LocationDoc, log?: LogEvent[]): Promise<void>;
+  /** Changes one location atomically: `fn` changes the document it gets and returns a result. */
+  updateLocation<R>(id: Id, fn: (doc: LocationDoc, logWith: WriteLog) => R): Promise<{ doc: LocationDoc; result: R } | null>;
   /** The location a table QR token belongs to. */
   locationOfQr(token: string): Promise<Id | null>;
 
@@ -68,11 +69,12 @@ export interface Storage {
   /** By start time: oldest first, or newest first with `newestFirst` (the archive). */
   listPlayEvents(q?: PlayEventQuery): Promise<PlayEvent[]>;
   getPlayEvent(id: Id): Promise<PlayEvent | null>;
-  /** False if there is one with this id: that one stays as it is. */
-  createPlayEvent(ev: PlayEvent): Promise<boolean>;
+  /** False if there is one with this id: that one stays as it is, and `log` is not written. */
+  createPlayEvent(ev: PlayEvent, log?: LogEvent[]): Promise<boolean>;
   /** Changes one event atomically, like updateLocation. */
-  updatePlayEvent<R>(id: Id, fn: (ev: PlayEvent) => R): Promise<{ ev: PlayEvent; result: R } | null>;
+  updatePlayEvent<R>(id: Id, fn: (ev: PlayEvent, logWith: WriteLog) => R): Promise<{ ev: PlayEvent; result: R } | null>;
 
+  /** For what is not told of a change stored here. */
   log(e: LogEvent): Promise<void>;
   /** Deletes the log before this time (the retention period); returns how many went. */
   purgeLog(before: number): Promise<number>;
@@ -101,10 +103,10 @@ export interface Storage {
   listSports(): Promise<CustomSport[]>;
   putSport(s: CustomSport): Promise<void>;
 
-  /** Games played at bookings (PLAN.md 16.), newest first. False if there is one with this id: that one stays as it is. */
-  createGame(g: Game): Promise<boolean>;
+  /** Games played at bookings (PLAN.md 16.), newest first. False if there is one with this id: that one stays as it is, and `log` is not written. */
+  createGame(g: Game, log?: LogEvent[]): Promise<boolean>;
   getGame(id: Id): Promise<Game | null>;
-  updateGame<R>(id: Id, fn: (g: Game) => R): Promise<{ game: Game; result: R } | null>;
+  updateGame<R>(id: Id, fn: (g: Game, logWith: WriteLog) => R): Promise<{ game: Game; result: R } | null>;
   listGames(q: GameQuery): Promise<Game[]>;
   /** The local players' nicknames go from games before this time; returns how many changed. */
   clearLocalNames(before: number): Promise<number>;

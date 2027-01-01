@@ -17,7 +17,7 @@ import { body, isStr } from '../../config';
 import type { Ctx } from '../../context';
 
 export function eventDayRoutes(app: Hono, ctx: Ctx) {
-  const { current, storage, now, actionLimit, limit, needUser, loadDoc, runsEvent, loadEvent, needManager, changeEvent, eventRes, logEvent } = ctx;
+  const { current, storage, now, actionLimit, limit, needUser, loadDoc, runsEvent, loadEvent, needManager, changeEvent, eventRes, eventLine } = ctx;
 
   /** "I am here": the player, from the event's QR code, in the check-in window. */
   app.post('/api/events/:id/checkin', async (c) => {
@@ -42,8 +42,10 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     const b = await body<{ userId?: string }>(c);
     const who = (isStr(b.userId, 1, 64) && (await storage.getUser(b.userId))) || fail('err_not_found', 404);
     if (L.bannedHere(await loadDoc(old.locationId, true), who.id)) fail('err_banned_here', 403);
-    const { ev } = await changeEvent(old.id, (ev) => E.addWalkIn(ev, who, now()));
-    await logEvent('event_join', ev, u.id, { walkIn: true }, who.id);
+    await changeEvent(old.id, (ev, logWith) => {
+      E.addWalkIn(ev, who, now());
+      logWith(eventLine('event_join', ev, u.id, { walkIn: true }, who.id));
+    });
     return c.json(await eventRes(old.id, u));
   });
 
@@ -168,8 +170,11 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     const b = await body<{ matchId?: unknown; sets?: unknown }>(c);
     const matchId = isStr(b.matchId, 1, 64) ? b.matchId : fail('err_bad_request');
     const sets = cleanSets(b.sets);
-    const { ev, result } = await changeEvent(old.id, (ev) => E.reportResult(ev, tid, matchId, u, sets, false, now()));
-    await logEvent('match_result', ev, u.id, { tournamentId: tid, matchId, sets, outcome: result }, u.id);
+    const { ev, result } = await changeEvent(old.id, (ev, logWith) => {
+      const outcome = E.reportResult(ev, tid, matchId, u, sets, false, now());
+      logWith(eventLine('match_result', ev, u.id, { tournamentId: tid, matchId, sets, outcome }, u.id));
+      return outcome;
+    });
     return c.json({ ...(await tournamentRes(ev.id, tid, u)), outcome: result });
   });
 
@@ -192,11 +197,12 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
     const { ev: old, doc, u } = await needManager(c);
     const b = await body<Record<string, unknown>>(c);
     limit(actionLimit(u.id));
-    const { ev, result: t } = await changeEvent(old.id, (ev) => {
+    const { ev, result: t } = await changeEvent(old.id, (ev, logWith) => {
       if (ev.booking && !C.cupView(ev, doc, now())!.active) fail('err_no_game');
-      return E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now(), Math.random, E.parseTossRule(b.toss));
+      const t = E.addTournament(ev, E.parseTournamentInput(ev.booking ? { ...b, tableIds: [ev.booking.tableId] } : b, ev, doc), now(), Math.random, E.parseTossRule(b.toss));
+      logWith(eventLine('event_change', ev, u.id, { change: 'tournament', tournament: t.name }));
+      return t;
     });
-    await logEvent('event_change', ev, u.id, { change: 'tournament', tournament: t.name });
     return c.json(await tournamentRes(ev.id, t.id, u));
   });
 
@@ -223,12 +229,12 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
       // The result it replaces, as the organizer saw it: none is an empty list.
       const none = Array.isArray(b.seen) && !b.seen.length;
       const seen = b.seen === undefined ? undefined : none ? [] : cleanSets(b.seen);
-      const { ev } = await changeEvent(old.id, (ev) => {
+      await changeEvent(old.id, (ev, logWith) => {
         if (seen) E.checkResultSeen(ev, tid, id, seen, sets);
         if (action === 'result') E.reportResult(ev, tid, id, u, sets, true, t);
         else E.clearMatch(ev, tid, id, t);
+        logWith(eventLine('match_result', ev, u.id, { tournamentId: tid, matchId: id, sets: action === 'result' ? sets : null, staff: true }));
       });
-      await logEvent('match_result', ev, u.id, { tournamentId: tid, matchId: id, sets: action === 'result' ? sets : null, staff: true });
       return c.json(await tournamentRes(old.id, tid, u));
     }
     const step = (x: Tournament): Tournament => {
@@ -260,8 +266,10 @@ export function eventDayRoutes(app: Hono, ctx: Ctx) {
 
   app.delete('/api/events/:id/tournaments/:tid', async (c) => {
     const { ev: old, u } = await needManager(c);
-    const { ev } = await changeEvent(old.id, (ev) => E.removeTournament(ev, c.req.param('tid')));
-    await logEvent('event_change', ev, u.id, { change: 'tournament_delete' });
+    const { ev } = await changeEvent(old.id, (ev, logWith) => {
+      E.removeTournament(ev, c.req.param('tid'));
+      logWith(eventLine('event_change', ev, u.id, { change: 'tournament_delete' }));
+    });
     return c.json(await eventRes(ev.id, u));
   });
 }

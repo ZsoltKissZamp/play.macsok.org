@@ -2,7 +2,7 @@
 // the other tests see with the memory one holds for the real database too.
 import { describe, expect, it } from 'vitest';
 import type { Storage } from '../../server/storage';
-import type { Feedback, TableType } from '../../shared/types';
+import type { Feedback, LogEvent, TableType } from '../../shared/types';
 import { aGame, aLocation, anEvent, aUser } from '../helpers/docs';
 
 const ids = (list: Array<{ id: string }>) => list.map((x) => x.id);
@@ -152,6 +152,39 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       await expect(refused).rejects.toThrow('rule');
       expect((await s.getLocation('l1'))!.name).toBe('Új');
       expect(await s.events({})).toEqual(written);
+    });
+
+    it('users, events and games: what is made or changed, and its line in the log, together or neither', async () => {
+      const s = await make();
+      const line = (at: number): LogEvent => ({ at, kind: 'role', by: 'a', data: { at } });
+      const unwritable: LogEvent = { at: 9, kind: 'role', data: { toJSON: () => { throw new Error('unwritable'); } } };
+      const made = {
+        user: (log: LogEvent[]) => s.createUser(aUser('a'), log),
+        location: (log: LogEvent[]) => s.createLocation(aLocation('l1'), log),
+        event: (log: LogEvent[]) => s.createPlayEvent(anEvent('e1', 'l1', 1000), log),
+        game: (log: LogEvent[]) => s.createGame(aGame('g1', ['a'], 1), log),
+      };
+      for (const make of Object.values(made)) await expect(make([line(1), unwritable])).rejects.toThrow();
+      const stored = () => Promise.all([s.getUser('a'), s.getLocation('l1'), s.getPlayEvent('e1'), s.getGame('g1')]);
+      expect(await stored()).toEqual([null, null, null, null]);
+      expect(await s.events({})).toEqual([]);
+
+      for (const make of Object.values(made)) await make([line(1)]);
+      for (const make of [made.user, made.event, made.game]) expect(await make([line(2)])).toBe(false); // there already: nothing to log
+      expect(await s.events({})).toEqual([line(1), line(1), line(1), line(1)]);
+
+      const before = await stored();
+      const changes = (e: LogEvent) => [
+        s.updateUser('a', (u, logWith) => (logWith(e), { ...u, name: 'Új' })),
+        s.updatePlayEvent('e1', (ev, logWith) => (logWith(e), void (ev.name = 'Új'))),
+        s.updateGame('g1', (g, logWith) => (logWith(e), void (g.score = [1, 1]))),
+      ];
+      for (const r of await Promise.allSettled(changes(unwritable))) expect(r).toMatchObject({ status: 'rejected' });
+      expect(await stored()).toEqual(before);
+      expect(await s.events({})).toHaveLength(4);
+      await Promise.all(changes(line(3)));
+      expect((await stored()).map((x) => x && 'name' in x && x.name)).toEqual(['Új', before[1]!.name, 'Új', false]);
+      expect((await s.events({})).slice(0, 3)).toEqual([line(3), line(3), line(3)]);
     });
 
     it('a QR code leads to its location; a replaced or removed one nowhere', async () => {
