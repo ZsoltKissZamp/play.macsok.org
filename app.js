@@ -42523,22 +42523,46 @@ ${m.text}
     await transport.sendMail({ from, to: m.to, subject: m.subject, text: m.text, replyTo: m.replyTo });
   };
 }
+var AWAY = /* @__PURE__ */ new Set(["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS"]);
+function mayWorkLater(e) {
+  const { code, responseCode } = e ?? {};
+  if (typeof responseCode === "number") return responseCode >= 400 && responseCode < 500;
+  return AWAY.has(code);
+}
 var isMailLang = isLang;
 var mailLang = (x) => isMailLang(x) ? x : "hu";
 
 // server/mail/outbox.ts
 var AT_ONCE = 3;
-function createOutbox(send, inBackground) {
+var MIN4 = 6e4;
+var TRY_AGAIN_AFTER = [MIN4, 5 * MIN4, 20 * MIN4];
+function createOutbox({ mailer, inBackground, failed }) {
   const waiting = [];
   let senders = 0;
+  async function send({ mail, failures }) {
+    try {
+      await mailer(mail);
+    } catch (e) {
+      const wait = TRY_AGAIN_AFTER.at(failures);
+      if (wait === void 0 || !mayWorkLater(e)) return failed("mail failed", e);
+      console.error(`play: mail failed, tried again in ${wait / MIN4} min`, e);
+      setTimeout(() => put([{ mail, failures: failures + 1 }]), wait).unref();
+    }
+  }
   async function sendWaiting() {
     senders++;
-    for (let m = waiting.shift(); m; m = waiting.shift()) await send(m);
+    for (let next = waiting.shift(); next; next = waiting.shift()) await send(next);
     senders--;
   }
-  return (mails) => {
-    waiting.push(...mails);
+  function put(more) {
+    waiting.push(...more);
     while (senders < AT_ONCE && waiting.length) inBackground(sendWaiting());
+  }
+  return {
+    /** Ends with the first try, whether the mail went or not. */
+    mailNow: (mail) => send({ mail, failures: 0 }),
+    /** After the answer: a slow mail server does not hold up who did something. */
+    mailLater: (mails) => put(mails.map((mail) => ({ mail, failures: 0 })))
   };
 }
 
@@ -43148,10 +43172,10 @@ function problemsMailText(groups, tz) {
 var SESSION_COOKIE = "play_s";
 var GOOGLE_COOKIE = "play_g";
 var COOKIE_DAYS = 180;
-var MIN4 = 6e4;
-var DAY4 = 24 * 60 * MIN4;
+var MIN5 = 6e4;
+var DAY4 = 24 * 60 * MIN5;
 var VISIT_KINDS = ["book", "request", "request_cancel", "extend", "queue_join", "intent", "report", "event_join", "match_result"];
-var VISIT_EVERY = 6 * 60 * MIN4;
+var VISIT_EVERY = 6 * 60 * MIN5;
 var isStr = (x, min = 1, max = 200) => typeof x === "string" && x.trim().length >= min && x.trim().length <= max;
 var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 async function body(c) {
@@ -43162,7 +43186,7 @@ var smallId = (id) => `${id}.s`;
 
 // server/app/context/account.ts
 function account(ctx) {
-  const { cfg, storage, mailQuietly, signer, now, roleOf, isAdmin, barLocations, managedLocations, canSeeEvent, timeZone } = ctx;
+  const { cfg, storage, mailNow, signer, now, roleOf, isAdmin, barLocations, managedLocations, canSeeEvent, timeZone } = ctx;
   const mayCreateOwn = (u, all) => u.verified && u.status !== "banned" && !isAdmin(u) && canCreateOwn(all, u.id);
   async function takesPartIn(u, docs, t) {
     const live = new Map(docs.map((d) => [d.id, d]));
@@ -43216,9 +43240,9 @@ function account(ctx) {
     };
   }
   async function sendMail(user, kind) {
-    const token = kind === "verify" ? signer.emailToken("verify", user.id, 7 * 24 * 60 * MIN4, "", now()) : signer.emailToken("reset", user.id, 60 * MIN4, user.passwordHash, now());
+    const token = kind === "verify" ? signer.emailToken("verify", user.id, 7 * 24 * 60 * MIN5, "", now()) : signer.emailToken("reset", user.id, 60 * MIN5, user.passwordHash, now());
     const link = `${cfg.publicUrl}/?${kind}=${encodeURIComponent(token)}`;
-    await mailQuietly({ to: user.email, ...mailText(user.lang, kind, user.name, link) });
+    await mailNow({ to: user.email, ...mailText(user.lang, kind, user.name, link) });
   }
   const statsCache = /* @__PURE__ */ new Map();
   const rankingCache = /* @__PURE__ */ new Map();
@@ -43520,15 +43544,16 @@ function base2(cfg) {
   const timeZone = cfg.timeZone ?? "Europe/Bucharest";
   const zoneAt = (doc) => (doc && zoneOf(doc)) ?? timeZone;
   const admins = new Set(cfg.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
-  const authLimit = rateLimiter(20, 10 * MIN4);
-  const networkLimit = rateLimiter(100, 10 * MIN4);
-  const signupLimit = rateLimiter(300, 24 * 60 * MIN4);
-  const accountLimit = rateLimiter(100, 10 * MIN4);
-  const mailLimit = rateLimiter(5, 60 * MIN4);
-  const actionLimit = rateLimiter(120, MIN4);
-  const uploadLimit = rateLimiter(40, 60 * MIN4);
-  const searchLimit = rateLimiter(300, 10 * MIN4);
-  async function mailQuietly(m) {
+  const authLimit = rateLimiter(20, 10 * MIN5);
+  const networkLimit = rateLimiter(100, 10 * MIN5);
+  const signupLimit = rateLimiter(300, 24 * 60 * MIN5);
+  const accountLimit = rateLimiter(100, 10 * MIN5);
+  const mailLimit = rateLimiter(5, 60 * MIN5);
+  const actionLimit = rateLimiter(120, MIN5);
+  const uploadLimit = rateLimiter(40, 60 * MIN5);
+  const searchLimit = rateLimiter(300, 10 * MIN5);
+  const { mailNow, mailLater } = createOutbox({ mailer, inBackground, failed });
+  async function mailOnce(m) {
     try {
       await mailer(m);
       return true;
@@ -43537,7 +43562,6 @@ function base2(cfg) {
       return false;
     }
   }
-  const mailLater = createOutbox(mailQuietly, inBackground);
   const mailAdmins = (m) => mailLater([...admins].map((to) => ({ to, ...m })));
   const ip = (c) => {
     const last = c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim();
@@ -43616,7 +43640,8 @@ function base2(cfg) {
     inBackground,
     keepProblem,
     failed,
-    mailQuietly,
+    mailOnce,
+    mailNow,
     mailLater,
     mailAdmins,
     signer,
@@ -44036,7 +44061,7 @@ function anonymizeEvent(ev, userId, oldName) {
 
 // server/app/context/chores.ts
 function chores(ctx) {
-  const { storage, failed, admins, mailQuietly, timeZone, now, log, eventLine, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
+  const { storage, failed, admins, mailOnce, timeZone, now, log, eventLine, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
   async function fixHolds() {
     const docs = await liveLocations();
     const events2 = await storage.listPlayEvents();
@@ -44061,7 +44086,7 @@ function chores(ctx) {
     if (!kept.length) return;
     const groups = groupProblems(kept.map((e) => ({ ...e.data, time: e.at })));
     const mail = problemsMailText(groups, timeZone);
-    const went = await Promise.all([...admins].map((to) => mailQuietly({ to, ...mail })));
+    const went = await Promise.all([...admins].map((to) => mailOnce({ to, ...mail })));
     if (went.some(Boolean)) await log({ kind: "problem_mail", at: t, by: "system", data: { count: kept.length } });
   }
   async function doChores() {
@@ -44099,7 +44124,7 @@ function chores(ctx) {
   async function choresDue() {
     const t = now();
     if (t < choresAt) return;
-    choresAt = t + 60 * MIN4;
+    choresAt = t + 60 * MIN5;
     try {
       await doChores();
     } catch (e) {
@@ -44449,7 +44474,7 @@ function locations(ctx) {
   }
   async function barRes(doc) {
     const t = now();
-    const reports = await storage.events({ locationId: doc.id, kinds: ["report"], from: t - 24 * 60 * MIN4, limit: 30 });
+    const reports = await storage.events({ locationId: doc.id, kinds: ["report"], from: t - 24 * 60 * MIN5, limit: 30 });
     return {
       location: locationView(doc, t, null, true),
       ballsOut: doc.bookings.filter((b) => b.ball === "out").sort((a, b) => (a.ballOutAt ?? 0) - (b.ballOutAt ?? 0)).map((b) => ({
@@ -44460,7 +44485,7 @@ function locations(ctx) {
         player: b.userName,
         since: b.ballOutAt ?? b.startsAt,
         endedAt: bookingEnd(b),
-        overdue: !isRunning(b, t) && t > bookingEnd(b) + doc.settings.ballGraceMin * MIN4
+        overdue: !isRunning(b, t) && t > bookingEnd(b) + doc.settings.ballGraceMin * MIN5
       })),
       reports: await reportViews(doc, reports),
       serverNow: t
@@ -44871,7 +44896,7 @@ function upkeep(ctx) {
   let hoursRun = null;
   async function followHours() {
     const t = now();
-    let next = t + MIN4;
+    let next = t + MIN5;
     try {
       for (const d of await liveLocations()) {
         if (!d.hours?.auto) continue;
@@ -45239,7 +45264,7 @@ function authRoutes(app, ctx) {
     const asked = c.req.query("lang");
     const lang = isMailLang(asked) ? asked : "-";
     const src = parseSourceToken(c.req.query("src")) ? Buffer.from(c.req.query("src")).toString("base64url") : "-";
-    setCookie(c, GOOGLE_COOKIE, signer.sign("g", flow.state, flow.nonce, flow.verifier, next, lang, src, now() + 10 * MIN4), googleCookie);
+    setCookie(c, GOOGLE_COOKIE, signer.sign("g", flow.state, flow.nonce, flow.verifier, next, lang, src, now() + 10 * MIN5), googleCookie);
     return c.redirect(authUrl(g, googleRedirect, flow), 302);
   });
   app.post("/api/auth/google/callback", async (c) => {
@@ -45426,15 +45451,15 @@ function feedbackRoutes(app, ctx) {
 }
 
 // shared/account/stats.ts
-var MIN5 = 6e4;
+var MIN6 = 6e4;
 var STATS_TOURNAMENT_LIST = 20;
 var SESSION_KINDS = ["approve", "book", "extend", "shorten", "end"];
 var inPeriod = (at, p) => (p.from === void 0 || at >= p.from) && (p.to === void 0 || at < p.to);
 var positive = (x) => typeof x === "number" && Number.isFinite(x) && x > 0 ? x : 0;
 function plannedEndOf(start, booking) {
-  let end = start.at + positive(start.data?.minutes) * MIN5;
+  let end = start.at + positive(start.data?.minutes) * MIN6;
   for (const e of [...booking].sort((a, b) => a.at - b.at)) {
-    if (e.kind === "extend") end += positive(e.data?.minutes) * MIN5;
+    if (e.kind === "extend") end += positive(e.data?.minutes) * MIN6;
     if (e.kind === "shorten") end = Math.min(end, positive(e.data?.until) || end);
   }
   return end;
@@ -45452,7 +45477,7 @@ function sessionsOf2(log, userId, now) {
     const plannedEnd = plannedEndOf(start, es);
     const ended = es.filter((e) => e.kind === "end" && e.at >= start.at).sort((a, b) => a.at - b.at)[0];
     const end = Math.min(plannedEnd, ended?.at ?? plannedEnd, now);
-    out.push({ bookingId, userId: start.userId, locationId: start.locationId, tableId: start.tableId, startsAt: start.at, minutes: Math.max(0, Math.round((end - start.at) / MIN5)) });
+    out.push({ bookingId, userId: start.userId, locationId: start.locationId, tableId: start.tableId, startsAt: start.at, minutes: Math.max(0, Math.round((end - start.at) / MIN6)) });
   }
   return out.sort((a, b) => b.startsAt - a.startsAt);
 }
@@ -45610,7 +45635,7 @@ function meRoutes(app, ctx) {
     const t = now();
     const key2 = `${u.id}:${from ?? ""}`;
     const hit = statsCache.get(key2);
-    if (hit && t - hit.at < MIN4) return c.json({ ...hit.res, serverNow: t });
+    if (hit && t - hit.at < MIN5) return c.json({ ...hit.res, serverNow: t });
     limit(actionLimit(u.id));
     const [log, events2, docs, games] = await Promise.all([
       storage.events({ userId: u.id, kinds: [...SESSION_KINDS], from: from ?? void 0, limit: 2e4 }),
@@ -45821,7 +45846,7 @@ function withoutManager(u, locationId) {
 }
 
 // shared/location/usage.ts
-var MIN6 = 6e4;
+var MIN7 = 6e4;
 var USAGE_DAYS = [7, 30, 90];
 function usageOf(log, tables, tz, from, to) {
   const sessions = sessionsOf2(log, null, to).filter((s) => s.startsAt >= from);
@@ -45832,7 +45857,7 @@ function usageOf(log, tables, tz, from, to) {
   for (const s of sessions) {
     const t = byTable.get(s.tableId) ?? { sessions: 0, minutes: 0 };
     byTable.set(s.tableId, { sessions: t.sessions + 1, minutes: t.minutes + s.minutes });
-    eachHour(s.startsAt, s.startsAt + s.minutes * MIN6, tz, (day, hour, ms) => used[day][hour] += ms);
+    eachHour(s.startsAt, s.startsAt + s.minutes * MIN7, tz, (day, hour, ms) => used[day][hour] += ms);
   }
   const shown = tables.filter((t) => t.active || byTable.has(t.id));
   const grid = used.map((hours, d) => hours.map((ms, h) => span[d][h] && shown.length ? Math.min(1, ms / (span[d][h] * shown.length)) : 0));
@@ -45847,7 +45872,7 @@ function usageOf(log, tables, tz, from, to) {
 }
 
 // server/app/routes/admin/locations.ts
-var MAKING_AT_MOST = MIN4;
+var MAKING_AT_MOST = MIN5;
 function adminLocationsRoutes(app, ctx) {
   const {
     cfg,
@@ -45898,7 +45923,7 @@ function adminLocationsRoutes(app, ctx) {
     const days = Number(c.req.query("days"));
     if (!USAGE_DAYS.includes(days)) fail("err_bad_request");
     const t = now();
-    const from = Math.max(t - days * 24 * 60 * MIN4, doc.createdAt);
+    const from = Math.max(t - days * 24 * 60 * MIN5, doc.createdAt);
     const log = await storage.events({ locationId: doc.id, kinds: [...SESSION_KINDS], from, limit: 1e5 });
     const res = { ...usageOf(log, doc.tables, zoneAt(doc), from, t), serverNow: t };
     return c.json(res);
@@ -47567,7 +47592,7 @@ function locationsRoutes(app, ctx) {
     const t = now();
     const key2 = `${doc.id}:${period}`;
     const hit = rankingCache.get(key2);
-    if (hit && t - hit.at < MIN4) return hit.rows;
+    if (hit && t - hit.at < MIN5) return hit.rows;
     const from = period === "month" ? monthStart(t, zoneAt(doc)) : void 0;
     const [events2, games] = await Promise.all([
       storage.listPlayEvents({ locationId: doc.id, ...from === void 0 ? {} : { startsFrom: from - EVENT_MAX_MS } }),
@@ -47920,7 +47945,7 @@ function pictureRoutes(app, ctx) {
 // server/app/routes/problems.ts
 function problemRoutes(app, ctx) {
   const { keepProblem, limit, ip, now } = ctx;
-  const reportLimit = rateLimiter(10, 10 * MIN4);
+  const reportLimit = rateLimiter(10, 10 * MIN5);
   app.post("/api/problems", async (c) => {
     limit(reportLimit(ip(c), now()));
     const b = await body(c);
