@@ -47641,7 +47641,25 @@ function locationsRoutes(app, ctx) {
 // server/app/routes/locations/tables.ts
 var import_node_crypto22 = require("node:crypto");
 function tablesRoutes(app, ctx) {
-  const { storage, now, actionLimit, uploadLimit, uploadedImage, limit, log, currentUser, needActive, tableByQr, tableRes, playerAction, leaveElsewhere, noteVisit } = ctx;
+  const { storage, now, actionLimit, uploadLimit, uploadedImage, limit, log, currentUser, needUser, needActive, tableByQr, tableRes, playerAction, leaveElsewhere, noteVisit } = ctx;
+  async function withFaultPhoto(photo, write) {
+    if (!photo) return write();
+    const id = (0, import_node_crypto22.randomUUID)();
+    await storage.putImage({ id, kind: "report", ownerId: photo.locationId, data: photo.data, createdAt: now() });
+    try {
+      return await write(id);
+    } catch (e) {
+      await storage.deleteImage(id).catch(() => void 0);
+      throw e;
+    }
+  }
+  async function photoTaken(c, data) {
+    const user = await needUser(c);
+    const { doc } = await tableByQr(c.req.param("qr") ?? "", user);
+    if (!featureOn(doc, "faultPhoto")) return void 0;
+    limit(uploadLimit(user.id));
+    return { locationId: doc.id, data };
+  }
   app.get("/api/t/:qr", async (c) => {
     const u = await currentUser(c);
     const { doc, tableId } = await tableByQr(c.req.param("qr"), u);
@@ -47653,8 +47671,7 @@ function tablesRoutes(app, ctx) {
     if (!BOOKING_MINUTES.includes(b.minutes) || typeof b.conditionOk !== "boolean") fail("err_bad_request");
     if (b.game !== void 0 && b.game !== null && !GAME_FORMATS.includes(b.game)) fail("err_bad_request");
     const note = isStr(b.note, 1, 1e3) ? b.note.trim() : void 0;
-    const photo = b.data === void 0 || b.conditionOk ? void 0 : uploadedImage(b);
-    const photoId = photo && (0, import_node_crypto22.randomUUID)();
+    const sent = b.data === void 0 || b.conditionOk ? void 0 : uploadedImage(b);
     const req = {
       minutes: b.minutes,
       conditionOk: b.conditionOk,
@@ -47663,18 +47680,17 @@ function tablesRoutes(app, ctx) {
       newCode: () => String((0, import_node_crypto22.randomInt)(1e4)).padStart(4, "0"),
       ...b.game ? { game: b.game } : {}
     };
-    const r = await playerAction(c, ({ d, tableId, user, activity, t, logWith }) => {
-      const conditionImageId = photoId && featureOn(d, "faultPhoto") ? photoId : void 0;
-      if (conditionImageId) limit(uploadLimit(user.id));
-      const booked = book(d, tableId, user, activity, { ...req, conditionImageId }, t, (0, import_node_crypto22.randomUUID)());
-      logWith({ kind: "request", bookingId: booked.id, data: { minutes: b.minutes, conditionOk: b.conditionOk, ...b.game ? { game: b.game } : {} } });
-      if (!b.conditionOk || note)
-        logWith({ kind: "report", bookingId: booked.id, data: { note: note ?? "", atBooking: true, ...conditionImageId ? { imageId: conditionImageId } : {} } });
-      return booked;
-    });
+    const r = await withFaultPhoto(
+      sent && await photoTaken(c, sent),
+      (conditionImageId) => playerAction(c, ({ d, tableId, user, activity, t, logWith }) => {
+        const booked = book(d, tableId, user, activity, { ...req, conditionImageId }, t, (0, import_node_crypto22.randomUUID)());
+        logWith({ kind: "request", bookingId: booked.id, data: { minutes: b.minutes, conditionOk: b.conditionOk, ...b.game ? { game: b.game } : {} } });
+        if (!b.conditionOk || note)
+          logWith({ kind: "report", bookingId: booked.id, data: { note: note ?? "", atBooking: true, ...conditionImageId ? { imageId: conditionImageId } : {} } });
+        return booked;
+      })
+    );
     await leaveElsewhere(r.user.id, r.doc.id);
-    const imageId = r.result.conditionImageId;
-    if (photo && imageId) await storage.putImage({ id: imageId, kind: "report", ownerId: r.doc.id, data: photo, createdAt: now() });
     return c.json(tableRes(r.doc, r.tableId, r.user.id));
   });
   app.delete("/api/t/:qr/book", async (c) => {
@@ -47722,14 +47738,12 @@ function tablesRoutes(app, ctx) {
     if (!isStr(b.note, 1, 1e3)) fail("err_bad_request");
     const { doc, tableId } = await tableByQr(c.req.param("qr"), u);
     const running2 = runningBooking(doc, tableId, now());
-    let imageId;
-    if (b.data !== void 0) {
-      limit(uploadLimit(u.id));
-      const data = uploadedImage(b);
-      imageId = (0, import_node_crypto22.randomUUID)();
-      await storage.putImage({ id: imageId, kind: "report", ownerId: doc.id, data, createdAt: now() });
-    }
-    await log({ kind: "report", locationId: doc.id, tableId, userId: u.id, by: u.id, bookingId: running2?.id, data: { note: b.note.trim(), ...imageId ? { imageId } : {} } });
+    if (b.data !== void 0) limit(uploadLimit(u.id));
+    const photo = b.data === void 0 ? void 0 : { locationId: doc.id, data: uploadedImage(b) };
+    await withFaultPhoto(
+      photo,
+      (imageId) => log({ kind: "report", locationId: doc.id, tableId, userId: u.id, by: u.id, bookingId: running2?.id, data: { note: b.note.trim(), ...imageId ? { imageId } : {} } })
+    );
     return c.json({ ok: true });
   });
 }
