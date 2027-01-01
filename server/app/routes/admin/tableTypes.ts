@@ -3,6 +3,7 @@ import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import type { TableTypesRes, TableTypeView } from '../../../../shared/api';
 import { fail } from '../../../../shared/errors';
+import * as E from '../../../../shared/events';
 import * as O from '../../../../shared/location/official';
 import * as S from '../../../../shared/location/sports';
 import * as TT from '../../../../shared/location/tableTypes';
@@ -15,7 +16,7 @@ import type { Ctx } from '../../context';
 export function tableTypesRoutes(app: Hono, ctx: Ctx) {
   const {
     cfg, storage, mailAdmins, now, isAdmin, logLine, needActive, managedLocations, liveLocations, loadDoc, needAdmin,
-    needLocalAdmin, update,
+    needLocalAdmin, update, changeEvent,
   } = ctx;
 
   async function typeViews(list: TableType[], withRequester: boolean): Promise<TableTypeView[]> {
@@ -98,7 +99,7 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     return c.json(await tableTypesRes(admin));
   });
 
-  // Another brand or model for an added type: the tables that have it follow.
+  // Another brand or model for an added type: the tables that have it follow, and those who chose it at an event.
   app.patch('/api/admin/table-types/:id', async (c) => {
     const admin = await needAdmin(c);
     const b = await body<{ brand?: unknown; model?: unknown }>(c);
@@ -110,8 +111,11 @@ export function tableTypesRoutes(app: Hono, ctx: Ctx) {
     TT.checkNewType(sport, label, own.filter((y) => y.id !== x.id));
     await storage.putTableType({ ...x, brand, model }, [logLine({ kind: 'table_type', by: admin.id, data: { action: 'edit', label, from } })]);
     for (const d of await storage.listLocations())
-      if (d.tables.some((y) => sportOf(y) === sport && y.model === from))
-        await update(d.id, (doc) => doc.tables.forEach((y) => sportOf(y) === sport && y.model === from && (y.model = label)));
+      if (d.tables.some((y) => sportOf(y) === sport && y.model === from)) {
+        const { doc } = await update(d.id, (doc) => doc.tables.forEach((y) => sportOf(y) === sport && y.model === from && (y.model = label)));
+        for (const ev of await storage.listPlayEvents({ locationId: d.id }))
+          if (E.hasTableModel(ev, from)) await changeEvent(ev.id, (x) => E.renameTableModel(x, doc, { sport, from, to: label }));
+      }
     return c.json(await tableTypesRes(admin));
   });
 

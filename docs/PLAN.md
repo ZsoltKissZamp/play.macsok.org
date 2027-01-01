@@ -851,6 +851,7 @@ A 69 böngészős teszt egymás után kb. 7 perc, ezért a CI-ben párhuzamosan 
   - A szervező a „Most ez jön” gombbal más típusú asztalra is hívhatja, ha a választottak közül egy sem szabad.
   - Az egyenes és a dupla kiesés döntőjében, ha több nyert szettig megy és a két fél mást választott, a szettek felváltva mennek a két fél asztalán. A meccs mindkét asztalt lefoglalja (`otherTableId`), az első szett az ágrajzon elöl álló fél asztalán megy.
   - Az asztalok típusát a verseny indításkor eltárolja (`tableModels`), ezért a korábban indított versenyekre ez nem vonatkozik.
+  - Ha egy admin átnevez egy típust a katalógusban, a játékosok korábbi választása és a futó versenyek is az új nevet kapják (`renameTableModel`).
 - **Új versenyrendszer, a Fix pozíciók (2027-01-01):** páros játék, amelyben a verseny mondja meg, ki melyik helyen játszik: az asztal bal vagy jobb oldalán, elöl vagy hátul (`shared/engine/modes/fixedPositions.ts`). Mindenki pontosan egyszer játszik mind a négy helyen, tehát 4 meccset, és összesen annyi meccs van, ahány játékos.
   - Legalább 4 játékos kell, a számuk nem muszáj, hogy néggyel osztható legyen. Csak csocsóasztalon megy.
   - A társ lehet minden meccsen új (alapból ez), sorsolt vagy kézzel választott állandó pár; az állandó pár két tagja helyet cserél. Új társnál a motor a lehető legkevesebbszer hozza össze ugyanazokat. Négy játékosnál egy körben mindenkinek csak kétféle társa lehet, ha mindenki minden helyen egyszer játszik.

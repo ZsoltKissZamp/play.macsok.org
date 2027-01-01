@@ -1,6 +1,6 @@
 // Events: sign-up, invitations, drafts.
 import { describe, expect, it } from 'vitest';
-import type { MeRes, PlayEventRes, PlayEventSummary, TableRes } from '../../shared/api';
+import type { MeRes, PlayEventRes, PlayEventSummary, TableRes, TableTypesRes } from '../../shared/api';
 import { OPEN_END_MS } from '../../shared/events/eventForm';
 import { setup, TERMS } from './setup';
 
@@ -161,6 +161,15 @@ describe('API: events', () => {
     expect((await anna<PlayEventRes>('POST', `${url}/register`, { tableModel: 'Garlando' })).json.event.me).toMatchObject({ status: 'registered', tableModel: 'Garlando' });
     expect((await anna<PlayEventRes>('POST', `${url}/table-type`, { tableModel: 'Bonzini' })).json.event.me?.tableModel).toBe('Bonzini');
     expect((await anna('POST', `${url}/table-type`, { tableModel: 5 })).status).toBe(400);
+
+    // An admin renames the type in the catalog: the tables follow, and so does what was chosen.
+    const type = (await boss<TableTypesRes>('POST', '/api/table-types', { sport: 'foosball', brand: 'Ulrich', model: 'Sport' })).json.requests[0];
+    await s.storage.updateLocation(loc.id, (d) => void (d.tables[0].model = 'Ulrich Sport'));
+    await anna('POST', `${url}/table-type`, { tableModel: 'Ulrich Sport' });
+    expect((await boss('PATCH', `/api/admin/table-types/${type.id}`, { brand: 'Ulrich', model: 'Profi' })).status).toBe(200);
+    const after = (await anna<PlayEventRes>('GET', url)).json.event;
+    expect(after.tableModels).toEqual(['Garlando', 'Ulrich Profi']);
+    expect(after.me?.tableModel).toBe('Ulrich Profi');
     expect((await anna<PlayEventRes>('POST', `${url}/table-type`, { tableModel: null })).json.event.me).not.toHaveProperty('tableModel');
   });
 

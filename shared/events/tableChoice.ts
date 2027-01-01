@@ -4,7 +4,7 @@ import { rulesAt } from '../engine/result';
 import type { Match, Tournament } from '../engine/types';
 import { fail } from '../errors';
 import { sportOf } from '../location/tableInfo';
-import type { Id, LocationDoc, PlayEvent, Table } from '../types';
+import type { Id, LocationDoc, PlayEvent, Sport, Table } from '../types';
 import { isActive } from './common';
 
 /** The makes to choose from among these tables: of the sports that have more than one. */
@@ -35,6 +35,20 @@ export function withTableModels(t: Tournament, loc: LocationDoc): Tournament {
   const tables = loc.tables.filter((x) => t.tableIds.includes(x.id));
   const { tableModels: _, ...rest } = t;
   return modelsToChoose(tables).length ? { ...rest, tableModels: Object.fromEntries(tables.flatMap((x) => (x.model ? [[x.id, x.model]] : []))) } : rest;
+}
+
+/** Somebody chose this make, or a tournament keeps it: it is to follow when the make is renamed. */
+export const hasTableModel = (ev: PlayEvent, model: string): boolean =>
+  ev.participants.some((p) => p.tableModel === model) || !!ev.tournaments?.some((t) => Object.values(t.tableModels ?? {}).includes(model));
+
+/** An admin renamed a sport's make in the catalog: what the players chose follows. `loc`: with its tables renamed already. */
+export function renameTableModel(ev: PlayEvent, loc: LocationDoc, { sport, from, to }: { sport: Sport; from: string; to: string }) {
+  const ofSport = new Set(loc.tables.filter((x) => sportOf(x) === sport).map((x) => x.id));
+  for (const t of ev.tournaments ?? [])
+    for (const [id, model] of Object.entries(t.tableModels ?? {})) if (model === from && ofSport.has(id)) t.tableModels![id] = to;
+  // Another sport's table here has the same name still: that may be the one they meant.
+  if (loc.tables.some((x) => ev.tableIds.includes(x.id) && x.model === from)) return;
+  for (const p of ev.participants) if (p.tableModel === from) p.tableModel = to;
 }
 
 /** What each side of a match chose, of what the tournament has. */
