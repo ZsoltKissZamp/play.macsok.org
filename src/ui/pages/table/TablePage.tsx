@@ -14,7 +14,7 @@ import { locKey } from '../../lib/where';
 import { BookFlow, MyBooking, PendingTicket } from './booking';
 import { FaultPhoto } from './FaultPhoto';
 import { GameCard, GameStarter } from './game';
-import { QueueBox, Status } from './queue';
+import { LeaveQueue, QueueBox, Status } from './queue';
 import { VerifyFirst } from './VerifyFirst';
 import { Icon } from '../../components/Icon';
 
@@ -103,7 +103,9 @@ export function TablePage() {
         <PendingTicket res={res.data} busy={act.busy} onAction={doAction} />
       ) : table.mine ? (
         <MyBooking res={res.data} busy={act.busy} onAction={doAction} />
-      ) : table.off ? null : table.state === 'closed' ? (
+      ) : table.off ? (
+        table.myQueue && <LeaveQueue busy={act.busy} onAction={doAction} />
+      ) : table.state === 'closed' ? (
         <Card>
           <h2>{t('t_closed_title')}</h2>
           <p>{t('bar_closed')}</p>

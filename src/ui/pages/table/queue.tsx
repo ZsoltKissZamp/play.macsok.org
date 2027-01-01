@@ -28,6 +28,15 @@ export function Status({ res }: { res: TableRes }) {
   );
 }
 
+export function LeaveQueue({ busy, onAction }: { busy: boolean; onAction: OnAction }) {
+  const t = useT();
+  return (
+    <Button disabled={busy} onClick={() => onAction('DELETE', 'queue')}>
+      {t('t_queue_leave')}
+    </Button>
+  );
+}
+
 export function QueueBox({ res, busy, onAction }: { res: TableRes; busy: boolean; onAction: OnAction }) {
   const t = useT();
   const q = res.table.myQueue;
@@ -41,9 +50,7 @@ export function QueueBox({ res, busy, onAction }: { res: TableRes; busy: boolean
           <Button disabled={busy} onClick={() => onAction('POST', 'queue')}>
             {t('t_queue_still')}
           </Button>
-          <Button disabled={busy} onClick={() => onAction('DELETE', 'queue')}>
-            {t('t_queue_leave')}
-          </Button>
+          <LeaveQueue busy={busy} onAction={onAction} />
         </div>
       </div>
     );

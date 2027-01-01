@@ -1,4 +1,5 @@
-// A table switched off (or given a new QR code) while somebody has it: they can finish, nobody else gets in.
+// A table switched off (or given a new QR code), or its location hidden, while somebody has it or waits for it: they
+// can finish, nobody else gets in.
 import { describe, expect, it } from 'vitest';
 import type { AdminLocationRes, MeRes, TableRes } from '../../shared/api';
 import { setup } from './setup';
@@ -19,7 +20,8 @@ async function asked() {
   const ballBack = () => boss('POST', `/api/bar/${location.id}/bookings/${bookingId}/ball`, { ball: 'back' });
   const table = `/api/admin/locations/${location.id}/tables/${id}`;
   const switchOff = () => boss('PATCH', table, { active: false });
-  return { s, boss, anna, bea, url, table, approve, ballBack, switchOff };
+  const hide = () => boss('PATCH', `/api/admin/locations/${location.id}`, { public: false });
+  return { s, boss, anna, bea, url, table, approve, ballBack, switchOff, hide };
 }
 
 describe('a table switched off while somebody has it', () => {
@@ -40,15 +42,40 @@ describe('a table switched off while somebody has it', () => {
     expect((await anna<MeRes>('GET', '/api/me')).json.activity!.booking).toBeUndefined();
   });
 
-  it('nobody else sees it: not a visitor, a player who joined the game, or the admin', async () => {
+  it('nobody else sees it: not a visitor, a player with nothing to do with it, or the admin', async () => {
     const { s, boss, anna, bea, url, approve, switchOff } = await asked();
     await approve();
-    expect((await bea('POST', `${url}/game/join`)).status).toBe(200);
     await switchOff();
     for (const c of [s.client(), bea, boss]) expect((await c('GET', url)).status).toBe(404);
     expect((await bea('POST', `${url}/book`, { minutes: 30, conditionOk: true })).status).toBe(404);
     expect((await bea('POST', `${url}/queue`)).status).toBe(404);
     expect((await anna('GET', url)).status).toBe(200);
+  });
+
+  it('who joined the game plays on, until they leave it or it is over', async () => {
+    const { s, anna, bea, url, approve, switchOff } = await asked();
+    const cili = await s.player('cili');
+    await approve();
+    for (const c of [bea, cili]) expect((await c('POST', `${url}/game/join`)).status).toBe(200);
+    await switchOff();
+    expect((await bea<TableRes>('GET', url)).json.table).toMatchObject({ off: true, game: { joined: true } });
+    expect((await bea('GET', `${url}/game`)).status).toBe(200);
+    expect((await cili('DELETE', `${url}/game/join`)).status).toBe(200);
+    expect((await cili('GET', url)).status).toBe(404);
+    await anna('POST', `${url}/end`);
+    // The ball is the booker's matter.
+    expect((await bea('GET', url)).status).toBe(404);
+  });
+
+  it('who waits for it sees that it is off, and can leave the queue', async () => {
+    const { bea, url, approve, switchOff } = await asked();
+    await approve();
+    await bea('POST', `${url}/queue`);
+    await switchOff();
+    expect((await bea<TableRes>('GET', url)).json.table).toMatchObject({ off: true, myQueue: { position: 1, offered: false } });
+    expect((await bea('DELETE', `${url}/queue`)).status).toBe(200);
+    expect((await bea<MeRes>('GET', '/api/me')).json.activity!.queue).toBeUndefined();
+    expect((await bea('GET', url)).status).toBe(404);
   });
 
   it('it cannot be had for longer, or again', async () => {
@@ -76,6 +103,38 @@ describe('a table switched off while somebody has it', () => {
     await switchOff();
     await boss('PATCH', table, { active: true });
     for (const c of [anna, bea]) expect((await c<TableRes>('GET', url)).json.table.off).toBeUndefined();
+  });
+});
+
+describe('a location hidden while somebody plays there', () => {
+  it('its booker, who joined and who waits go on; nobody new gets in', async () => {
+    const { s, anna, bea, url, approve, ballBack, hide } = await asked();
+    const [cili, dani] = [await s.player('cili'), await s.player('dani')];
+    await approve();
+    await bea('POST', `${url}/game/join`);
+    await cili('POST', `${url}/queue`);
+    await hide();
+    for (const c of [s.client(), dani]) expect((await c('GET', url)).status).toBe(404);
+    expect((await dani('POST', `${url}/queue`)).status).toBe(404);
+    expect((await dani('POST', `${url}/game/join`)).status).toBe(404);
+    for (const c of [anna, bea, cili]) expect((await c('GET', url)).status).toBe(200);
+
+    expect((await anna('POST', `${url}/end`)).status).toBe(200);
+    expect((await bea('GET', url)).status).toBe(404);
+    await ballBack();
+    expect((await anna('GET', url)).status).toBe(404);
+    // Their turn was promised before.
+    expect((await cili<TableRes>('GET', url)).json.table.myQueue).toMatchObject({ offered: true });
+    expect((await cili('POST', `${url}/book`, { minutes: 30, conditionOk: true })).status).toBe(200);
+  });
+
+  it('a request can be withdrawn, a place in the queue given up', async () => {
+    const { anna, bea, url, hide } = await asked();
+    await bea('POST', `${url}/queue`);
+    await hide();
+    expect((await bea('DELETE', `${url}/queue`)).status).toBe(200);
+    expect((await anna('DELETE', `${url}/book`)).status).toBe(200);
+    for (const c of [anna, bea]) expect((await c('GET', url)).status).toBe(404);
   });
 });
 

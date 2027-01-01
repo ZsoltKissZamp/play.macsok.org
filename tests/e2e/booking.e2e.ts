@@ -93,6 +93,9 @@ test('a table switched off while somebody plays: the admin is told, the player f
   await playing(player, admin, table);
   await player.goto(`/#/t/${table.qrToken}`);
   await expect(player.locator('.ticket')).toBeVisible();
+  await other.goto(`/#/t/${table.qrToken}`);
+  await other.getByRole('button', { name: 'Beállok a sorba' }).click();
+  await expect(other.getByRole('button', { name: 'Kilépek a sorból' })).toBeVisible();
 
   await admin.goto(`/#/admin/l/${SLUG}?tab=setup`);
   const card = admin.locator('.manage-part:visible .grid > .card', { hasText: name }).last();
@@ -102,7 +105,10 @@ test('a table switched off while somebody plays: the admin is told, the player f
 
   await expect(player.locator('main')).toContainText('Ezt az asztalt kikapcsolták');
   await expect(player.getByRole('button', { name: /^Hosszabbítás/ })).toHaveCount(0);
-  await other.goto(`/#/t/${table.qrToken}`);
+  // Who waited for it is told, and can go; then they are like anybody else.
+  await expect(other.locator('main')).toContainText('Ezt az asztalt kikapcsolták');
+  await expect(other.getByRole('button', { name: 'Még itt vagyok' })).toHaveCount(0);
+  await other.getByRole('button', { name: 'Kilépek a sorból' }).click();
   await expect(other.locator('main')).toContainText('Ilyen asztal nincs');
 
   const id = await bookingAt(admin, table);
