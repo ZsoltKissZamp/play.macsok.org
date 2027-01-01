@@ -26096,6 +26096,7 @@ var REJECT_REASONS = ["not_here", "ball_debt", "table_bad", "other"];
 // shared/types/games.ts
 var GAME_FORMATS = ["singles", "doubles", "dyp"];
 var RANKING_PERIODS = ["month", "all"];
+var RANKING_LISTS = ["tournament", "club_night", "practice", "other"];
 
 // shared/types/locations.ts
 var DEFAULT_SETTINGS = {
@@ -26117,7 +26118,7 @@ var THEMES = ["system", "light", "dark", "garlando", "leonhart", "tornado", "bon
 var MAX_PUSH_DEVICES = 5;
 
 // shared/types/events.ts
-var EVENT_TYPES = ["tournament", "club_night", "league", "private", "other"];
+var EVENT_TYPES = ["tournament", "club_night", "practice", "league", "private", "other"];
 var TEAM_FORMS = ["single", "doubles", "dyp"];
 var EVENT_MODES = [
   "swiss",
@@ -26265,6 +26266,7 @@ function parseEventInput(raw2, loc) {
     registrationEndsAt,
     // Not sent by a form opened before this field existed: what is set stays.
     ...typeof b.lateSignup === "boolean" ? { lateSignup: b.lateSignup } : {},
+    ...typeof b.inStats === "boolean" ? { inStats: b.inStats } : {},
     tableIds: [...new Set(b.tableIds)],
     setupMin,
     capacity,
@@ -27770,6 +27772,16 @@ function tournamentsNow(ev, loc, userId, now) {
   });
 }
 
+// shared/events/statistics.ts
+var OPTIONAL = ["practice", "private", "other"];
+var statsOptional = (type) => OPTIONAL.includes(type);
+var countsInStats = (ev) => ev.inStats !== false || !statsOptional(ev.type);
+function rankingListOf(ev) {
+  if (!countsInStats(ev)) return null;
+  if (ev.booking) return "other";
+  return ev.type === "private" || ev.type === "league" ? null : ev.type;
+}
+
 // shared/events/start.ts
 function startMatch(ev, tid, matchId, userId, staff, again, now) {
   openForPlay(ev);
@@ -28248,6 +28260,7 @@ function eventView(ev, loc, viewerId, canManage, now, withLink = false) {
     ...ev.endOpen ? { endOpen: true } : {},
     registrationEndsAt: ev.registrationEndsAt,
     lateSignup: !!ev.lateSignup,
+    inStats: countsInStats(ev),
     tables: ev.tableIds.map((id) => {
       const table = loc.tables.find((t) => t.id === id);
       return { id, name: table?.name ?? "?", sport: sportOf(table ?? {}) };
@@ -45581,6 +45594,7 @@ function matchOutcome(t, m, userId) {
 }
 function computeUserStats(userId, log, events2, names, now, period = {}, games = []) {
   const matches = { played: 0, won: 0, lost: 0, drawn: 0, goalsFor: 0, goalsAgainst: 0 };
+  const perType = /* @__PURE__ */ new Map();
   const tournaments = [];
   const byTable = /* @__PURE__ */ new Map();
   const playedAt = (locationId, tableId, at, minutes) => {
@@ -45594,6 +45608,8 @@ function computeUserStats(userId, log, events2, names, now, period = {}, games =
   for (const ev of events2) {
     if (!inPeriod(ev.startsAt, period) || ev.status === "draft" || ev.status === "cancelled") continue;
     const p = ev.participants.find((x) => x.userId === userId);
+    const counts3 = countsInStats(ev);
+    const type = ev.booking ? "other" : ev.type;
     let played = false;
     for (const t of ev.tournaments ?? []) {
       if (!t.participants.some((x) => x.playerIds.includes(userId))) continue;
@@ -45602,14 +45618,16 @@ function computeUserStats(userId, log, events2, names, now, period = {}, games =
         if (m.status !== "done" || m.bye || m.winner === null) continue;
         if (sideOf(t, m.id, userId) === null) continue;
         if (m.tableId) playedAt(ev.locationId, m.tableId, ev.startsAt);
-        const o = matchOutcome(t, m, userId);
+        const o = counts3 ? matchOutcome(t, m, userId) : null;
         if (!o) continue;
+        const sum = perType.get(type) ?? { played: 0, won: 0 };
+        perType.set(type, { played: sum.played + 1, won: sum.won + (o.result === "won" ? 1 : 0) });
         matches.played++;
         matches.goalsFor += o.goalsFor;
         matches.goalsAgainst += o.goalsAgainst;
         matches[o.result]++;
       }
-      tournaments.push({
+      if (counts3) tournaments.push({
         eventId: ev.id,
         eventName: ev.name,
         tournamentId: t.id,
@@ -45641,6 +45659,7 @@ function computeUserStats(userId, log, events2, names, now, period = {}, games =
   const most = (a, b) => b.sessions - a.sessions || b.minutes - a.minutes;
   return {
     matches,
+    byType: EVENT_TYPES.flatMap((type) => perType.has(type) ? [{ type, ...perType.get(type) }] : []),
     tournaments: {
       played: tournaments.length,
       wins: places.filter((x) => x === 1).length,
@@ -47009,12 +47028,17 @@ function eventsRoutes(app, ctx) {
     if (u) await noteVisit(ev.locationId, u.id);
     return c.json(await eventRes({ ev, doc }, u, linkOk(ev, c.req.query("i"))));
   });
+  function checkLeague(u, input) {
+    if (input.type === "league" && !isAdmin(u)) fail("err_event_league", 403);
+  }
   app.post("/api/events", async (c) => {
     const u = await needUser(c);
     const b = await body(c);
     const doc = await loadDoc(isStr(b.locationId, 1, 64) ? b.locationId : "");
     if (!canManage(u, doc)) fail("err_forbidden", 403);
-    const ev = createEvent(parseEventInput(b, doc), doc, u.id, now(), (0, import_node_crypto19.randomUUID)());
+    const input = parseEventInput(b, doc);
+    checkLeague(u, input);
+    const ev = createEvent(input, doc, u.id, now(), (0, import_node_crypto19.randomUUID)());
     await storage.createPlayEvent(ev, [eventLine("event_change", ev, u.id, { change: "create" })]);
     return c.json(await eventRes(ev.id, u));
   });
@@ -47022,6 +47046,7 @@ function eventsRoutes(app, ctx) {
     const { ev: old, doc, u } = await needManager(c);
     const b = await body(c);
     const input = b.name !== void 0 ? parseEventInput(b, doc) : void 0;
+    if (input && old.type !== "league") checkLeague(u, input);
     const status = b.status;
     if (status !== void 0 && !["draft", "published", "finished", "cancelled"].includes(status)) fail("err_bad_request");
     if (b.announced !== void 0 && typeof b.announced !== "boolean") fail("err_bad_request");
@@ -47609,16 +47634,13 @@ var import_node_crypto21 = require("node:crypto");
 
 // shared/location/ranking.ts
 var RANKING_ROWS = 50;
-function rankingOf(players, events2, games, from = 0) {
+function rankingOf(list, players, events2, games, from = 0) {
+  const counted = events2.filter((ev) => rankingListOf(ev) === list && ev.startsAt >= from && ev.status !== "draft" && ev.status !== "cancelled");
+  const casual = list === "other" ? games.filter((g) => g.winLoss) : [];
   const rows = players.map((userId) => {
-    const c = casualStats(
-      games.filter((g) => g.winLoss),
-      userId,
-      from
-    );
+    const c = casualStats(casual, userId, from);
     const row = { userId, place: 0, won: c.won, played: c.played };
-    for (const ev of events2) {
-      if (ev.startsAt < from || ev.status === "draft" || ev.status === "cancelled") continue;
+    for (const ev of counted) {
       for (const t of ev.tournaments ?? []) {
         if (!t.participants.some((p) => p.playerIds.includes(userId))) continue;
         for (const m of t.matches) {
@@ -47676,9 +47698,10 @@ function locationsRoutes(app, ctx) {
     return c.json({ location: view, serverNow: now() });
   });
   const periodOf = (x) => RANKING_PERIODS.includes(x) ? x : fail("err_bad_request");
-  async function rankingAt(doc, period) {
+  const listOf = (x = "tournament") => RANKING_LISTS.includes(x) ? x : fail("err_bad_request");
+  async function rankingAt(doc, list, period) {
     const t = now();
-    const key2 = `${doc.id}:${period}`;
+    const key2 = `${doc.id}:${list}:${period}`;
     const hit = rankingCache.get(key2);
     if (hit && t - hit.at < MIN5) return hit.rows;
     const from = period === "month" ? monthStart(t, zoneAt(doc)) : void 0;
@@ -47689,7 +47712,7 @@ function locationsRoutes(app, ctx) {
     const played = /* @__PURE__ */ new Set([...games.flatMap((g) => g.userIds), ...events2.flatMap((ev) => ev.tournaments ?? []).flatMap((x) => x.participants.flatMap((p) => p.playerIds))]);
     const users = await storage.getUsers([...played]);
     const listed = new Map(users.filter((x) => x.rankingAt && x.status !== "banned" && !bannedHere(doc, x.id)).map((x) => [x.id, x]));
-    const rows = rankingOf([...listed.keys()], events2.filter((ev) => !ev.deletedAt), games, from).map((r) => {
+    const rows = rankingOf(list, [...listed.keys()], events2.filter((ev) => !ev.deletedAt), games, from).map((r) => {
       const { name: name2, avatarId } = listed.get(r.userId);
       return { ...r, name: name2, ...avatarId ? { avatarId } : {} };
     });
@@ -47705,13 +47728,14 @@ function locationsRoutes(app, ctx) {
     const u = await needUser(c);
     const doc = await loadDoc(c.req.param("id"));
     if (!canSee(u, doc) || !featureOn(doc, "ranking")) fail("err_not_found", 404);
-    return c.json(rankingRes(u, await rankingAt(doc, periodOf(c.req.query("period")))));
+    return c.json(rankingRes(u, await rankingAt(doc, listOf(c.req.query("list")), periodOf(c.req.query("period")))));
   });
   app.get("/api/ranking", async (c) => {
     const u = await needUser(c);
     const period = periodOf(c.req.query("period"));
+    const list = listOf(c.req.query("list"));
     const docs = (await liveLocations()).filter((d) => d.public && featureOn(d, "ranking"));
-    const lists = await Promise.all(docs.map((d) => rankingAt(d, period)));
+    const lists = await Promise.all(docs.map((d) => rankingAt(d, list, period)));
     const who = new Map(lists.flat().map(({ userId, name: name2, avatarId }) => [userId, { name: name2, ...avatarId ? { avatarId } : {} }]));
     return c.json(rankingRes(u, addedUp(lists).map((r) => ({ ...r, ...who.get(r.userId) }))));
   });
