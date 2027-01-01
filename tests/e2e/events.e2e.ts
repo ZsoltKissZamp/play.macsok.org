@@ -41,6 +41,17 @@ test('the bar makes an event, publishes it and changes its name', async ({ as })
   await expect(guest.locator('main')).toContainText('E2E kupa 2');
 });
 
+test('the fields beside each other stay in line when one of them has a mistake', async ({ as }) => {
+  const page = await as('pult');
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.goto(`/#/l/${SLUG}?tab=events&ev=new`);
+  await page.getByRole('button', { name: /Tovább/ }).click();
+  await expect(page.locator('#err-name')).toBeVisible();
+  const [type, name] = [(await page.locator('select[name=type]').boundingBox())!, (await page.locator('input[name=name]').boundingBox())!];
+  expect(name.x).toBeGreaterThan(type.x + type.width);
+  expect(Math.abs(name.y - type.y)).toBeLessThanOrEqual(1);
+});
+
 test('a new event half filled in is still there after a reload, until it is created or started over', async ({ as }) => {
   const page = await as('pult');
   const main = page.locator('main');
