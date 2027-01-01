@@ -26722,6 +26722,10 @@ function place(m, a, b) {
   const ids2 = (o) => o.kind === "known" ? o.ids : [];
   const changed = m.sides[0].participantIds.join() !== ids2(a).join() || m.sides[1].participantIds.join() !== ids2(b).join();
   m.sides = [{ participantIds: ids2(a) }, { participantIds: ids2(b) }];
+  if (changed) {
+    delete m.startedAt;
+    delete m.endedAt;
+  }
   if (a.kind === "dead" && b.kind === "dead") {
     Object.assign(m, { bye: true, status: "done", winner: null, sets: [], tableId: null });
     return { win: DEAD, lose: DEAD };
@@ -26797,6 +26801,8 @@ function setSides(m, a, b) {
   m.winner = null;
   m.sets = [];
   m.tableId = null;
+  delete m.startedAt;
+  delete m.endedAt;
 }
 var elimination = {
   id: "elimination",
@@ -26877,6 +26883,7 @@ var fail2 = (key2, params) => {
 };
 
 // shared/engine/result.ts
+var rulesAt = (t, m) => m.bracket?.stage === "losers" && t.settings.lower ? { ...t.settings, ...t.settings.lower } : t.settings;
 function endsByTwo(s, target) {
   const high = Math.max(s.a, s.b);
   const low = Math.min(s.a, s.b);
@@ -27393,6 +27400,7 @@ function assignTables(t) {
   }
   return { ...t, matches };
 }
+var waitsForStart = (t, m) => !!t.startsByButton && m.status === "pending" && !m.startedAt;
 function canEditMatch(t, m) {
   if (t.status === "finished" || m.bye) return false;
   if (m.sides.some((s) => s.participantIds.length === 0)) return false;
@@ -27409,7 +27417,7 @@ function recordResult(t, matchId, sets) {
   const m = t.matches.find((x) => x.id === matchId);
   if (!m) return fail2("err_no_match");
   if (!canEditMatch(t, m)) fail2("err_locked");
-  const check = evaluateSets(sets, t.settings);
+  const check = evaluateSets(sets, rulesAt(t, m));
   if (!check.ok) fail2(check.error.key, check.error.params);
   let matches = t.matches.map(
     (x) => x.id === matchId ? { ...x, sets, winner: check.winner, status: "done" } : x
@@ -27515,12 +27523,18 @@ function sportCounts(tables) {
 // shared/events/tournaments.ts
 var FORMATIONS = ["single", "fixed_pairs", "draw_pairs", "rotating"];
 var between = (x, lo, hi, def) => typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi ? x : def;
-function parseSettings(raw2, sport) {
+function parseLower(raw2, main2, mode) {
+  if (!raw2 || typeof raw2 !== "object" || mode !== "double_elimination" || main2.scoring === "quick") return void 0;
+  const b = raw2;
+  const lower = { goalsToWin: between(b.goalsToWin, 1, 21, main2.goalsToWin), winningSets: between(b.winningSets, 1, 5, main2.winningSets) };
+  return lower.goalsToWin === main2.goalsToWin && lower.winningSets === main2.winningSets ? void 0 : lower;
+}
+function parseSettings(raw2, sport, mode) {
   const b = raw2 ?? {};
   const d = settingsFor(sport);
   const winBy = b.winBy === void 0 ? d.winBy : b.winBy;
   const winningSets = between(b.winningSets, 1, 5, d.winningSets);
-  return {
+  const main2 = {
     scoring: b.scoring === "quick" ? "quick" : "goals",
     goalsToWin: between(b.goalsToWin, 1, 21, d.goalsToWin),
     winningSets,
@@ -27531,6 +27545,8 @@ function parseSettings(raw2, sport) {
     pointsDraw: between(b.pointsDraw, 0, 3, d.pointsDraw),
     rateByes: b.rateByes === true
   };
+  const lower = parseLower(b.lower, main2, mode);
+  return lower ? { ...main2, lower } : main2;
 }
 function parseOptions(raw2) {
   const b = raw2 ?? {};
@@ -27569,14 +27585,14 @@ function parseTournamentInput(raw2, ev, loc) {
     players: playerIds.map((id) => ({ id, name: people.get(id).name, level: null, position: "any", archived: false, createdAt: 0 })),
     pairs,
     tableIds: [...new Set(b.tableIds)],
-    settings: parseSettings(b.settings, sport),
+    settings: parseSettings(b.settings, sport, b.mode),
     options: parseOptions(b.options)
   };
 }
 var openForPlay = (ev) => ev.status === "published" || ev.status === "finished" || fail("err_event_closed");
-function addTournament(ev, input, now, rng = Math.random, toss) {
+function addTournament(ev, input, now, rng = Math.random, rules = {}) {
   openForPlay(ev);
-  const t = { ...createTournament(input, rng, now), ...toss ? { toss } : {} };
+  const t = { ...createTournament(input, rng, now), ...rules };
   ev.tournaments = [...ev.tournaments ?? [], t];
   ev.updatedAt = now;
   return t;
@@ -27651,11 +27667,13 @@ function reportResult(ev, tid, matchId, user, sets, staff, now) {
   const side = staff ? null : sideOf(t, matchId, user.id);
   if (!staff && side === null) fail("err_not_your_match", 403);
   if (t.status !== "running" || !canEditMatch(t, m)) fail("err_locked");
-  const check = evaluateSets(sets, t.settings);
+  if (!staff && waitsForStart(t, m)) fail("err_match_not_started");
+  const check = evaluateSets(sets, rulesAt(t, m));
   if (!check.ok) throw new Fail(check.error.key, 400, check.error.params);
   const others = (ev.matchReports ?? []).filter((r) => !(r.tournamentId === tid && r.matchId === matchId));
   const old = reportsOf(ev, tid, matchId);
   const report = { tournamentId: tid, matchId, userId: user.id, name: user.name, side, sets, at: now };
+  if (m.startedAt) m.endedAt ??= now;
   const record = () => changeTournament(ev, tid, (x) => recordResult(x, matchId, sets), now);
   if (staff) {
     record();
@@ -27697,7 +27715,7 @@ function setResultConfirm(ev, mode, now) {
       const t = tournamentOf(ev, t0.id);
       const m = t.matches.find((x) => x.id === m0.id);
       const last = rs.at(-1);
-      if (!m || m.status === "done" || !canEditMatch(t, m) || !evaluateSets(last.sets, t.settings).ok) continue;
+      if (!m || m.status === "done" || !canEditMatch(t, m) || !evaluateSets(last.sets, rulesAt(t, m)).ok) continue;
       changeTournament(ev, t.id, (x) => recordResult(x, m.id, last.sets), now);
       applied++;
     }
@@ -27726,7 +27744,9 @@ function myMatchIn(t, loc, userId, queue = []) {
     tournamentName: t.name,
     matchId: m.id,
     tableName: m.tableId ? loc.tables.find((x) => x.id === m.tableId)?.name ?? "?" : null,
-    opponent
+    opponent,
+    ...m.tableId && waitsForStart(t, m) ? { toStart: true } : {},
+    ...m.startedAt ? { startedAt: m.startedAt } : {}
   };
 }
 function myMatch(ev, loc, userId) {
@@ -27748,6 +27768,18 @@ function tournamentsNow(ev, loc, userId, now) {
       ...m ? { match: { tableName: m.tableName, opponent: m.opponent } } : {}
     };
   });
+}
+
+// shared/events/start.ts
+function startMatch(ev, tid, matchId, userId, staff, again, now) {
+  openForPlay(ev);
+  const t = tournamentOf(ev, tid);
+  const m = t.matches.find((x) => x.id === matchId) ?? fail("err_no_match");
+  if (!staff && sideOf(t, matchId, userId) === null) fail("err_not_your_match", 403);
+  if (t.status !== "running" || m.status !== "pending" || reportsOf(ev, tid, matchId).length) fail("err_locked");
+  if (!m.tableId) fail("err_match_no_table");
+  if (m.startedAt && !(staff && again)) return;
+  changeTournament(ev, tid, (x) => ({ ...x, matches: x.matches.map((y) => y.id === matchId ? { ...y, startedAt: now, endedAt: void 0 } : y) }), now);
 }
 
 // shared/events/toss.ts
@@ -28028,10 +28060,17 @@ function schedule(ev, now, before = tablesNow(ev)) {
     const table = before.get(r.m.id);
     const was = r.m.tableId;
     r.m.tableId = null;
-    if (!table) continue;
-    const stays = was === table && r.t.tableIds.includes(table) && !busyTables.has(table) && !playersOf(r).some((id) => busyPeople.has(id)) && (reported(ev, r.m) || dueAnyway(ev, r, now) || !awayFrom(ev, r, now).length);
+    const stop = () => void (r.m.endedAt || delete r.m.startedAt);
+    if (!table) {
+      stop();
+      continue;
+    }
+    const stays = was === table && r.t.tableIds.includes(table) && !busyTables.has(table) && !playersOf(r).some((id) => busyPeople.has(id)) && (!!r.m.startedAt || reported(ev, r.m) || dueAnyway(ev, r, now) || !awayFrom(ev, r, now).length);
     if (stays) take(r, table);
-    else back.push(r.m.id);
+    else {
+      stop();
+      back.push(r.m.id);
+    }
   }
   const waits = (id) => !!open.get(id) && !open.get(id).m.tableId;
   const kept = [...new Set(ev.queue ?? [])].filter(waits);
@@ -28122,6 +28161,7 @@ function queueView(ev, loc, viewerId, canManage, now) {
       matchId: r.m.id,
       sides: r.m.sides.map((s) => s.participantIds.map((id) => r.t.participants.find((p) => p.id === id)?.name ?? "?").join(" & ")),
       ...r.m.tableId ? { tableName: loc.tables.find((x) => x.id === r.m.tableId)?.name ?? "?" } : {},
+      ...r.m.startedAt && !r.m.endedAt ? { startedAt: r.m.startedAt } : {},
       away: away.map(name2),
       overdue: away.length > 0 && dueAnyway(ev, r, now),
       mine: playersOf(r).includes(viewerId)
@@ -46760,6 +46800,7 @@ function eventDayRoutes(app, ctx) {
         matchId: x.matchId,
         sides: x.sides,
         ...x.tableName ? { tableName: x.tableName } : {},
+        ...x.startedAt ? { startedAt: x.startedAt } : {},
         ...q.several ? { tournamentName: x.tournamentName } : {},
         ...toss ? { toss: toss.winner, decides: tossRuleOf(tournamentOf(ev, x.tournamentId)).decides } : {}
       };
@@ -46817,13 +46858,24 @@ function eventDayRoutes(app, ctx) {
     await changeEvent(old.id, (ev) => tossCoin(ev, tid, matchId, u.id, staff, () => (0, import_node_crypto18.randomInt)(2) === 0 ? 0 : 1, now()));
     return c.json(await tournamentRes(old.id, tid, u));
   });
+  app.post("/api/events/:id/tournaments/:tid/start", async (c) => {
+    const { ev: old, doc } = await loadEvent(c);
+    const u = await needUser(c);
+    if (u.status === "banned") fail("err_banned", 403);
+    limit(actionLimit(u.id));
+    const tid = c.req.param("tid");
+    const b = await body(c);
+    const matchId = isStr(b.matchId, 1, 64) ? b.matchId : fail("err_bad_request");
+    await changeEvent(old.id, (ev) => startMatch(ev, tid, matchId, u.id, runsEvent(u, old, doc), b.again === true, now()));
+    return c.json(await tournamentRes(old.id, tid, u));
+  });
   app.post("/api/events/:id/tournaments", async (c) => {
     const { ev: old, doc, u } = await needManager(c);
     const b = await body(c);
     limit(actionLimit(u.id));
     const { ev, result: t } = await changeEvent(old.id, (ev2, logWith) => {
       if (ev2.booking && !cupView(ev2, doc, now()).active) fail("err_no_game");
-      const t2 = addTournament(ev2, parseTournamentInput(ev2.booking ? { ...b, tableIds: [ev2.booking.tableId] } : b, ev2, doc), now(), Math.random, parseTossRule(b.toss));
+      const t2 = addTournament(ev2, parseTournamentInput(ev2.booking ? { ...b, tableIds: [ev2.booking.tableId] } : b, ev2, doc), now(), Math.random, { toss: parseTossRule(b.toss), startsByButton: true });
       logWith(eventLine("event_change", ev2, u.id, { change: "tournament", tournament: t2.name }));
       return t2;
     });

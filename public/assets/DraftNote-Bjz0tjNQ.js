@@ -1,0 +1,1 @@
+import{Ht as e,Kt as t,hn as n}from"./index-Q35X9CQ3.js";var r=t();function i({onDrop:t}){let i=n();return r.jsxs(`div`,{className:`alert alert-ok row between`,role:`status`,children:[r.jsx(`span`,{children:i(`tn_draft_on`)}),r.jsx(e,{type:`button`,size:`dense`,onClick:t,children:i(`tn_draft_drop`)})]})}export{i as t};
