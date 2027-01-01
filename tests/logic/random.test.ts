@@ -97,7 +97,7 @@ function evening(seed: number, steps: number, seen: Map<string, number>, withPru
       const startsAt = now + Math.floor(rng() * 60) * MIN;
       const ev = { id: id(), name: 'Kupa', status: 'published', tableIds: [t], startsAt, setupMin: pick([0, 30]), endsAt: startsAt + 20 * MIN } as PlayEvent;
       E.checkHoldFree(d, E.holdOf(ev)!);
-      E.applyHold(d, ev);
+      E.applyHold(d, ev, now);
       return E.cutForEvent(d, ev, now);
     },
     bar: (d) => {

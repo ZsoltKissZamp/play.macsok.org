@@ -26,7 +26,7 @@ export interface Table {
   qrAt?: number;
   active: boolean;
   lock?: TableLock;
-  /** When its lock was last lifted or an event last gave it back: the queue's offers count from then. */
+  /** When its lock was last lifted, an event last gave it back, or it was last switched on: the queue's offers count from then. */
   unlockedAt?: number;
   /** The turns of its queue count from here, if it has been free for longer (someone before has left). */
   turnsFrom?: number;

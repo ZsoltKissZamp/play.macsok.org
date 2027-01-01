@@ -1,6 +1,6 @@
 // The hold an event puts on its tables.
 import { Fail } from '../errors';
-import { isPending, isRunning } from '../logic/state';
+import { holdOf as heldAt, isPending, isRunning } from '../logic/state';
 import type { Booking, EventHold, Id, LocationDoc, PlayEvent } from '../types';
 import { MIN } from './common';
 
@@ -10,10 +10,15 @@ export function holdOf(ev: PlayEvent): EventHold | null {
   return { eventId: ev.id, name: ev.name, tableIds: ev.tableIds, from: ev.startsAt - ev.setupMin * MIN, until: ev.endsAt };
 }
 
-/** Writes the event's current hold into its location's document. */
-export function applyHold(doc: LocationDoc, ev: PlayEvent) {
+/**
+ * Writes the event's current hold into its location's document. A table it gives back before its time
+ * (called off, closed, moved) is free from now on: the queue's turns count from here.
+ */
+export function applyHold(doc: LocationDoc, ev: PlayEvent, now: number) {
   const h = holdOf(ev);
+  const held = doc.tables.filter((t) => heldAt(doc, t.id, now));
   doc.eventHolds = [...(doc.eventHolds ?? []).filter((x) => x.eventId !== ev.id), ...(h ? [h] : [])];
+  for (const t of held) if (!heldAt(doc, t.id, now)) t.unlockedAt = now;
 }
 
 /** Two events cannot hold the same table at the same time. */

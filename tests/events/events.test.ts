@@ -5,7 +5,7 @@ import { DEFAULT_OPTIONS, DEFAULT_SETTINGS as TN_SETTINGS, type Player } from '.
 import * as E from '../../shared/events';
 import { OPEN_END_MS } from '../../shared/events/eventForm';
 import * as L from '../../shared/logic';
-import { DEFAULT_SETTINGS, RULES_VERSION, type LocationDoc, type User } from '../../shared/types';
+import { DEFAULT_SETTINGS, RULES_VERSION, type LocationDoc, type PlayEvent, type User } from '../../shared/types';
 
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 11, 7, 17, 0);
@@ -441,7 +441,7 @@ describe('events', () => {
     const d = doc();
     const ev = published(d);
     expect(E.wrongHolds(d, [ev], T0)).toEqual(['ev1']);
-    E.applyHold(d, ev);
+    E.applyHold(d, ev, T0);
     expect(E.wrongHolds(d, [ev], T0)).toEqual([]);
     expect(E.wrongHolds(d, [{ ...ev, setupMin: ev.setupMin + 5 }], T0)).toEqual(['ev1']);
     expect(E.wrongHolds(d, [{ ...ev, status: 'cancelled' }], T0)).toEqual(['ev1']);
@@ -452,7 +452,7 @@ describe('events', () => {
 
   it('two events cannot hold the same table at once', () => {
     const d = doc();
-    E.applyHold(d, published(d));
+    E.applyHold(d, published(d), T0);
     const other = published(d, { startsAt: T0 + 300 * MIN, endsAt: T0 + 400 * MIN });
     other.id = 'ev2';
     expect(errKey(() => E.checkHoldFree(d, E.holdOf(other)!))).toBe('err_event_table_taken');
@@ -462,11 +462,19 @@ describe('events', () => {
 });
 
 describe('the hold on the tables', () => {
+  /** An event has t1 from T0+90' on; somebody waits for the table since T0, and is still here `at`. */
+  const waiting = (at: number) => {
+    const d = doc();
+    const ev = published(d);
+    E.applyHold(d, ev, T0);
+    d.queue.push({ id: 'q1', tableId: 't1', userId: 'q', userName: 'Q', joinedAt: T0, refreshedAt: at });
+    return { d, ev };
+  };
   const request = (minutes: 30 | 60) => ({ minutes, conditionOk: true, token: `tok${minutes}`, newCode: () => '1234' });
 
   it('bookings must end before the setup; the table is locked during the event', () => {
     const d = doc();
-    E.applyHold(d, published(d)); // t1 held from T0+90' to T0+360'
+    E.applyHold(d, published(d), T0); // t1 held from T0+90' to T0+360'
     const a = user('a');
     const act = () => L.activityOf([d], 'a', T0);
     expect(errKey(() => L.book(d, 't1', a, act(), request(60), T0 + 40 * MIN, 'b1'))).toBe('err_event_soon');
@@ -501,7 +509,7 @@ describe('the hold on the tables', () => {
     L.approve(d, b.id, user('a'), L.activityOf([d], 'a', at), at);
     L.joinQueue(d, 't1', user('q'), L.activityOf([d], 'q', at), at, 'q1');
     const ev = published(d, { endsAt: T0 + 130 * MIN });
-    E.applyHold(d, ev); // t1 held from T0+90'
+    E.applyHold(d, ev, T0); // t1 held from T0+90'
     expect(E.cutForEvent(d, ev, at).map((x) => x.id)).toEqual(['b1']);
     expect(b.endsAt).toBe(T0 + 90 * MIN);
 
@@ -511,6 +519,33 @@ describe('the hold on the tables', () => {
     expect(offer).toMatchObject({ entry: { userId: 'q' }, from: ev.endsAt });
     L.prune(d, now);
     expect(L.offerState(d, d.tables[0], now).offer).toEqual(offer);
+  });
+
+  it('whoever waits gets their whole turn also when the event gives the table back early', () => {
+    const at = T0 + 200 * MIN; // the table was last played on hours ago
+    const early: Array<[string, (ev: PlayEvent) => void]> = [
+      ['called off', (ev) => E.setStatus(ev, 'cancelled', at)],
+      ['closed', (ev) => E.setStatus(ev, 'finished', at)],
+      ['put off', (ev) => void Object.assign(ev, { startsAt: T0 + 400 * MIN, endsAt: T0 + 500 * MIN })],
+      ['on another table', (ev) => void (ev.tableIds = ['t2'])],
+    ];
+    for (const [how, change] of early) {
+      const { d, ev } = waiting(at);
+      change(ev);
+      E.applyHold(d, ev, at);
+      expect(L.offerState(d, d.tables[0], at).offer, how).toMatchObject({ entry: { userId: 'q' }, from: at });
+    }
+  });
+
+  it('an event that did not have the table yet, or still has it, does not start the turns again', () => {
+    const { d, ev } = waiting(T0 + 200 * MIN);
+    ev.name = 'Kupa 2';
+    E.applyHold(d, ev, T0 + 200 * MIN);
+    expect(d.tables[0].unlockedAt).toBeUndefined();
+    const ahead = waiting(T0 + 10 * MIN);
+    E.setStatus(ahead.ev, 'cancelled', T0 + 10 * MIN);
+    E.applyHold(ahead.d, ahead.ev, T0 + 10 * MIN);
+    expect(ahead.d.tables[0].unlockedAt).toBeUndefined();
   });
 });
 
