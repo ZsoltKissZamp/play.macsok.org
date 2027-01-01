@@ -86,7 +86,7 @@ export function account(ctx: ReturnType<typeof base> & ReturnType<typeof events>
   /** Recent answers (a minute): the page asks again when the period changes or it is reopened. */
   const statsCache = new Map<string, { at: number; res: UserStatsRes }>();
 
-  /** The locations' rankings ("<location>:<period>"), for a minute; a player who comes or goes empties it. */
+  /** The locations' rankings ("<location>:<list>:<period>"), for a minute; a player who comes or goes empties it. */
   const rankingCache = new Map<string, { at: number; rows: Array<Omit<RankingRes['rows'][number], 'me'> & { userId: Id }> }>();
 
   return { me, sendMail, statsCache, rankingCache };

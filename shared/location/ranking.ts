@@ -1,8 +1,9 @@
-// Who wins the most at a location: decided tournament matches and confirmed games, as in the
-// players' own summaries. Only those who asked to be on it.
+// Who wins the most at a location, a ranking for each type of event: decided tournament matches, and
+// among the others the confirmed games at bookings. Only those who asked to be on it.
 import { matchOutcome } from '../account/stats';
+import { rankingListOf } from '../events';
 import { casualStats } from '../games/games';
-import type { Game, Id, PlayEvent } from '../types';
+import type { Game, Id, PlayEvent, RankingList } from '../types';
 
 export const RANKING_ROWS = 50;
 
@@ -13,17 +14,14 @@ export interface RankingEntry {
   played: number;
 }
 
-export function rankingOf(players: Id[], events: PlayEvent[], games: Game[], from = 0): RankingEntry[] {
+export function rankingOf(list: RankingList, players: Id[], events: PlayEvent[], games: Game[], from = 0): RankingEntry[] {
+  const counted = events.filter((ev) => rankingListOf(ev) === list && ev.startsAt >= from && ev.status !== 'draft' && ev.status !== 'cancelled');
+  // A casual game counts here only when it can be won or lost (not against local players only).
+  const casual = list === 'other' ? games.filter((g) => g.winLoss) : [];
   const rows = players.map((userId) => {
-    // A casual game counts here only when it can be won or lost (not against local players only).
-    const c = casualStats(
-      games.filter((g) => g.winLoss),
-      userId,
-      from,
-    );
+    const c = casualStats(casual, userId, from);
     const row = { userId, place: 0, won: c.won, played: c.played };
-    for (const ev of events) {
-      if (ev.startsAt < from || ev.status === 'draft' || ev.status === 'cancelled') continue;
+    for (const ev of counted) {
       for (const t of ev.tournaments ?? []) {
         if (!t.participants.some((p) => p.playerIds.includes(userId))) continue;
         for (const m of t.matches) {

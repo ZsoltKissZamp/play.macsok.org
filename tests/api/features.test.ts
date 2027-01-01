@@ -83,18 +83,21 @@ describe('API: what a location switches', () => {
     const entered = (await anna<GameRes>('POST', `/api/t/${qr}/game/results`, { sides: [[key('anna')], [key('bela')]], score: [10, 5] })).json;
     await bela('POST', `/api/games/${entered.games[0].id}/confirm`, { ok: true });
 
-    const path = `/api/locations/${id}/ranking?period=month`;
+    const path = `/api/locations/${id}/ranking?list=other&period=month`;
     const rows = async (c: typeof anna, p = path) => (await c<RankingRes>('GET', p)).json;
     expect((await anna('GET', path)).status).toBe(404);
     await helga('PATCH', url, { features: { ranking: true } });
     expect((await s.client()('GET', path)).status).toBe(401);
-    expect((await anna('GET', `/api/locations/${id}/ranking?period=x`)).status).toBe(400);
+    expect((await anna('GET', `/api/locations/${id}/ranking?list=other&period=x`)).status).toBe(400);
+    expect((await anna('GET', `/api/locations/${id}/ranking?list=x&period=month`)).status).toBe(400);
     expect(await rows(anna)).toMatchObject({ rows: [], listed: false });
 
     expect((await anna('PATCH', '/api/me', { ranking: 'yes' })).status).toBe(400);
     expect((await anna<MeRes>('PATCH', '/api/me', { ranking: true })).json.user?.ranking).toBe(true);
     const r = await rows(anna);
     expect(r).toMatchObject({ rows: [{ place: 1, name: 'anna', won: 1, played: 1, me: true }], listed: true });
+    // A game at a booking is not among the tournaments', which is what an app opened earlier asks for.
+    expect((await rows(anna, `/api/locations/${id}/ranking?period=month`)).rows).toEqual([]);
     expect(Object.keys(r.rows[0]).sort()).toEqual(['me', 'name', 'place', 'played', 'won']);
     await bela('PATCH', '/api/me', { ranking: true });
     expect((await rows(bela)).rows.map((x) => [x.name, x.me])).toEqual([['anna', false], ['bela', true]]);
@@ -109,9 +112,9 @@ describe('API: what a location switches', () => {
     await anna('PATCH', '/api/me', { ranking: false });
     expect((await rows(bela)).rows.map((x) => x.name)).toEqual(['bela']);
     // The home page's: the same from every public location that has one.
-    const all = '/api/ranking?period=month';
+    const all = '/api/ranking?list=other&period=month';
     expect((await s.client()('GET', all)).status).toBe(401);
-    expect((await anna('GET', '/api/ranking?period=x')).status).toBe(400);
+    expect((await anna('GET', '/api/ranking?list=other&period=x')).status).toBe(400);
     expect((await rows(bela, all)).rows).toEqual([{ place: 1, name: 'bela', won: 0, played: 1, me: true }]);
     await helga('PATCH', url, { public: false });
     expect((await rows(bela, all)).rows).toEqual([]);
@@ -122,6 +125,6 @@ describe('API: what a location switches', () => {
     // Next month: empty, all time not.
     s.tick(30 * 24 * 3600_000);
     expect((await rows(bela)).rows).toEqual([]);
-    expect((await rows(bela, `/api/locations/${id}/ranking?period=all`)).rows).toMatchObject([{ name: 'bela', won: 0, played: 1 }]);
+    expect((await rows(bela, `/api/locations/${id}/ranking?list=other&period=all`)).rows).toMatchObject([{ name: 'bela', won: 0, played: 1 }]);
   });
 });

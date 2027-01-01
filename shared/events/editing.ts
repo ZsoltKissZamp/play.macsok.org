@@ -31,6 +31,7 @@ export interface EventInput {
   endOpen?: true;
   registrationEndsAt: number;
   lateSignup?: boolean;
+  inStats?: boolean;
   tableIds: Id[];
   setupMin: number;
   capacity: number | null;
@@ -76,6 +77,7 @@ export function parseEventInput(raw: unknown, loc: LocationDoc): EventInput {
     registrationEndsAt,
     // Not sent by a form opened before this field existed: what is set stays.
     ...(typeof b.lateSignup === 'boolean' ? { lateSignup: b.lateSignup } : {}),
+    ...(typeof b.inStats === 'boolean' ? { inStats: b.inStats } : {}),
     tableIds: [...new Set(b.tableIds as Id[])],
     setupMin,
     capacity,

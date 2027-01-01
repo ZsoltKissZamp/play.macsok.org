@@ -72,3 +72,7 @@ export interface Game {
 /** A location's ranking: this calendar month there, or all time. */
 export const RANKING_PERIODS = ['month', 'all'] as const;
 export type RankingPeriod = (typeof RANKING_PERIODS)[number];
+
+/** The rankings, by the type of the events; other: with the games at bookings. */
+export const RANKING_LISTS = ['tournament', 'club_night', 'practice', 'other'] as const;
+export type RankingList = (typeof RANKING_LISTS)[number];

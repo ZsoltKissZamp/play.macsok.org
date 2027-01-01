@@ -10,7 +10,7 @@ import { featureOn } from '../../../../shared/location/features';
 import { monthStart } from '../../../../shared/location/hours';
 import { addedUp, RANKING_ROWS, type RankingEntry, rankingOf } from '../../../../shared/location/ranking';
 import { findLocation } from '../../../../shared/location/slug';
-import { INTENT_MINUTES, type IntentMinutes, type LocationDoc, RANKING_PERIODS, type RankingPeriod, type User } from '../../../../shared/types';
+import { INTENT_MINUTES, type IntentMinutes, type LocationDoc, RANKING_LISTS, RANKING_PERIODS, type RankingList, type RankingPeriod, type User } from '../../../../shared/types';
 import { body, MIN } from '../../config';
 import type { Ctx } from '../../context';
 
@@ -49,12 +49,14 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
   });
 
   const periodOf = (x: string | undefined) => (RANKING_PERIODS.includes(x as RankingPeriod) ? (x as RankingPeriod) : fail('err_bad_request'));
+  /** Not said by an app opened before there were more: the tournaments'. */
+  const listOf = (x = 'tournament') => (RANKING_LISTS.includes(x as RankingList) ? (x as RankingList) : fail('err_bad_request'));
   type Ranked = RankingEntry & { name: string; avatarId?: string };
 
   /** Everybody on a location's ranking, kept for a minute. */
-  async function rankingAt(doc: LocationDoc, period: RankingPeriod): Promise<Ranked[]> {
+  async function rankingAt(doc: LocationDoc, list: RankingList, period: RankingPeriod): Promise<Ranked[]> {
     const t = now();
-    const key = `${doc.id}:${period}`;
+    const key = `${doc.id}:${list}:${period}`;
     const hit = rankingCache.get(key);
     if (hit && t - hit.at < MIN) return hit.rows;
     const from = period === 'month' ? monthStart(t, zoneAt(doc)) : undefined;
@@ -65,7 +67,7 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
     const played = new Set([...games.flatMap((g) => g.userIds), ...events.flatMap((ev) => ev.tournaments ?? []).flatMap((x) => x.participants.flatMap((p) => p.playerIds))]);
     const users = await storage.getUsers([...played]);
     const listed = new Map(users.filter((x) => x.rankingAt && x.status !== 'banned' && !L.bannedHere(doc, x.id)).map((x) => [x.id, x]));
-    const rows = rankingOf([...listed.keys()], events.filter((ev) => !ev.deletedAt), games, from).map((r) => {
+    const rows = rankingOf(list, [...listed.keys()], events.filter((ev) => !ev.deletedAt), games, from).map((r) => {
       const { name, avatarId } = listed.get(r.userId)!;
       return { ...r, name, ...(avatarId ? { avatarId } : {}) };
     });
@@ -78,20 +80,21 @@ export function locationsRoutes(app: Hono, ctx: Ctx) {
     serverNow: now(),
   });
 
-  /** Who wins the most here; ?period=month|all. For logged-in users, where the local admin switched it on. */
+  /** Who wins the most here; ?list=tournament|club_night|practice|other&period=month|all. For logged-in users, where the local admin switched it on. */
   app.get('/api/locations/:id/ranking', async (c) => {
     const u = await needUser(c);
     const doc = await loadDoc(c.req.param('id'));
     if (!canSee(u, doc) || !featureOn(doc, 'ranking')) fail('err_not_found', 404);
-    return c.json(rankingRes(u, await rankingAt(doc, periodOf(c.req.query('period')))));
+    return c.json(rankingRes(u, await rankingAt(doc, listOf(c.req.query('list')), periodOf(c.req.query('period')))));
   });
 
   /** The same for the home page: the public locations that have a ranking, added up. */
   app.get('/api/ranking', async (c) => {
     const u = await needUser(c);
     const period = periodOf(c.req.query('period'));
+    const list = listOf(c.req.query('list'));
     const docs = (await liveLocations()).filter((d) => d.public && featureOn(d, 'ranking'));
-    const lists = await Promise.all(docs.map((d) => rankingAt(d, period)));
+    const lists = await Promise.all(docs.map((d) => rankingAt(d, list, period)));
     const who = new Map(lists.flat().map(({ userId, name, avatarId }) => [userId, { name, ...(avatarId ? { avatarId } : {}) }]));
     return c.json(rankingRes(u, addedUp(lists).map((r) => ({ ...r, ...who.get(r.userId)! }))));
   });

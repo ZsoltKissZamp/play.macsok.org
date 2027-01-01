@@ -4,7 +4,7 @@ import { MODES, modeById } from '../../../../shared/engine/modes';
 import { settingsFor } from '../../../../shared/engine/sports';
 import { type NewTournamentInput, validateInput } from '../../../../shared/engine/tournament';
 import { DEFAULT_OPTIONS, type Formation, type Player } from '../../../../shared/engine/types';
-import type { Sport, TeamForm } from '../../../../shared/types';
+import type { EventMode, EventType, Sport, TeamForm } from '../../../../shared/types';
 import { type Choices, type Draft, playersNow } from './draft';
 
 type Pair = [string, string];
@@ -13,7 +13,7 @@ export interface WizardTable {
   name: string;
   sport: Sport;
 }
-type WizardEvent = Pick<PlayEventView, 'id' | 'name' | 'mode' | 'teamForm' | 'tables' | 'tournaments' | 'cup' | 'participants'>;
+type WizardEvent = Pick<PlayEventView, 'id' | 'type' | 'name' | 'mode' | 'teamForm' | 'tables' | 'tournaments' | 'cup' | 'participants'>;
 
 /** Changes some of the choices; a function gets them as they are by then. */
 export type Change = (patch: Partial<Choices> | ((now: Choices) => Partial<Choices>)) => void;
@@ -47,6 +47,16 @@ export function tablesOf(ev: WizardEvent, tablesAll: WizardTable[], sport: Sport
   return (offered.some((x) => x.sport === sport) ? offered : tablesAll).filter((x) => x.sport === sport).map((x) => x.id);
 }
 
+/** The system offered at each type of event, if the event names none. */
+const USUAL_MODE: Record<EventType, EventMode> = {
+  tournament: 'swiss',
+  club_night: 'monster_dyp',
+  practice: 'monster_dyp',
+  league: 'round_robin',
+  private: 'swiss',
+  other: 'swiss',
+};
+
 /** What the wizard opens with: the draft as far as it still holds, else what the event says. */
 export function firstChoices(ev: WizardEvent, tablesAll: WizardTable[], sportList: Sport[], draft: Draft | null): Choices {
   const people = listed(ev);
@@ -60,7 +70,7 @@ export function firstChoices(ev: WizardEvent, tablesAll: WizardTable[], sportLis
   const sameSport = draft?.sport === sport ? draft : null;
   return {
     selected: draft ? playersNow(draft, people.map((p) => p.userId), hereIds) : hereIds,
-    mode: draft?.mode ?? ev.mode ?? 'swiss',
+    mode: draft?.mode ?? ev.mode ?? USUAL_MODE[ev.type],
     formation: draft?.formation ?? formationOf(ev.teamForm),
     options: { ...DEFAULT_OPTIONS, ...draft?.options },
     pairs: draft ? draft.pairs : namedPairs(here),

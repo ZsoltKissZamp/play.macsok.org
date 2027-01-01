@@ -64,12 +64,19 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     return c.json(await eventRes({ ev, doc }, u, linkOk(ev, c.req.query('i'))));
   });
 
+  /** Until there are leagues, a round of one is made by the admins only (PLAN.md 24). */
+  function checkLeague(u: User, input: E.EventInput) {
+    if (input.type === 'league' && !isAdmin(u)) fail('err_event_league', 403);
+  }
+
   app.post('/api/events', async (c) => {
     const u = await needUser(c);
     const b = await body<{ locationId?: string }>(c);
     const doc = await loadDoc(isStr(b.locationId, 1, 64) ? b.locationId : '');
     if (!canManage(u, doc)) fail('err_forbidden', 403);
-    const ev = E.createEvent(E.parseEventInput(b, doc), doc, u.id, now(), randomUUID());
+    const input = E.parseEventInput(b, doc);
+    checkLeague(u, input);
+    const ev = E.createEvent(input, doc, u.id, now(), randomUUID());
     await storage.createPlayEvent(ev, [eventLine('event_change', ev, u.id, { change: 'create' })]);
     return c.json(await eventRes(ev.id, u));
   });
@@ -79,6 +86,7 @@ export function eventsRoutes(app: Hono, ctx: Ctx) {
     const { ev: old, doc, u } = await needManager(c);
     const b = await body<Record<string, unknown> & { status?: string; announced?: unknown }>(c);
     const input = b.name !== undefined ? E.parseEventInput(b, doc) : undefined;
+    if (input && old.type !== 'league') checkLeague(u, input);
     const status = b.status as PlayEvent['status'] | undefined;
     if (status !== undefined && !['draft', 'published', 'finished', 'cancelled'].includes(status)) fail('err_bad_request');
     if (b.announced !== undefined && typeof b.announced !== 'boolean') fail('err_bad_request');

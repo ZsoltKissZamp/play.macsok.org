@@ -1,13 +1,14 @@
-// Who wins the most: at a location, where its local admin switched it on, or at all of those together
+// Who wins the most, a ranking for each type of event: at a location, where its local admin switched it on, or at all of those together
 // (its own page); and, on the profile page, asking to be on it and whether to see it.
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import type { RankingRes } from '../../../../shared/api';
-import { RANKING_PERIODS, type RankingPeriod } from '../../../../shared/types';
+import { RANKING_LISTS, RANKING_PERIODS, type RankingList, type RankingPeriod } from '../../../../shared/types';
 import { api } from '../../../api';
 import { useT } from '../../../i18n';
 import { Avatar, BackLink, Button, Card, ErrorBox, Loading, Segmented } from '../../components';
 import { MeSwitches } from '../../components/MeSwitches';
+import { evTypeKey } from '../event';
 import { useMe, usePageTitle, usePoll } from '../../lib/hooks';
 
 /** Without `id`: every public location with a ranking, added up. */
@@ -15,14 +16,27 @@ export function RankingCard({ id }: { id?: string }) {
   const t = useT();
   const me = useMe();
   const [period, setPeriod] = useState<RankingPeriod>('month');
-  const res = usePoll(() => api<RankingRes>('GET', `${id ? `/locations/${id}` : ''}/ranking?period=${period}`), [id, period, me?.user?.ranking], 0);
+  const [list, setList] = useState<RankingList>('tournament');
+  const res = usePoll(() => api<RankingRes>('GET', `${id ? `/locations/${id}` : ''}/ranking?list=${list}&period=${period}`), [id, list, period, me?.user?.ranking], 0);
   return (
     <Card>
       <div className="row between">
         {id ? <h2>{t('feat_ranking')}</h2> : <h1>{t('feat_ranking')}</h1>}
         <Segmented label={t('st_period')} value={period} onChange={setPeriod} options={RANKING_PERIODS.map((p) => [p, t(p === 'month' ? 'rank_month' : 'st_all')] as const)} />
       </div>
-      <p className="muted small">{t(id ? 'rank_text' : 'rank_text_all')}</p>
+      <label>
+        {t('ev_type')}
+        <select name="list" value={list} onChange={(e) => setList(e.target.value as RankingList)}>
+          {RANKING_LISTS.map((x) => (
+            <option key={x} value={x}>
+              {t(evTypeKey(x))}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted small">
+        {t(id ? 'rank_text' : 'rank_text_all', { type: t(evTypeKey(list)) })} {list === 'other' && t('rank_other')}
+      </p>
       <ErrorBox error={res.error} />
       {!res.data ? (
         !res.error && <Loading />

@@ -10,6 +10,7 @@ import { editedAtOf } from './editing';
 import { interestOpen } from './interest';
 import { checkInOpen, registrationOpen } from './players';
 import { myMatch, resultConfirmOf } from './results';
+import { countsInStats } from './statistics';
 import { podiumOf, tournamentSummary } from './tournaments';
 
 function participantViews(ev: PlayEvent, withInvited: boolean): PlayEventParticipantView[] {
@@ -85,6 +86,7 @@ export function eventView(
     ...(ev.endOpen ? { endOpen: true as const } : {}),
     registrationEndsAt: ev.registrationEndsAt,
     lateSignup: !!ev.lateSignup,
+    inStats: countsInStats(ev),
     tables: ev.tableIds.map((id) => {
       const table = loc.tables.find((t) => t.id === id);
       return { id, name: table?.name ?? '?', sport: sportOf(table ?? {}) };

@@ -8,7 +8,7 @@ type Event = Parameters<typeof firstChoices>[0];
 type Person = NonNullable<Event['participants']>[number];
 
 const person = (userId: string, extra: Partial<Person> = {}) => ({ userId, name: userId.toUpperCase(), status: 'registered', checkedIn: true, ...extra }) as Person;
-const event = (extra: Partial<Event> = {}): Event => ({ id: 'e', name: 'Kupa', teamForm: 'single', tables: [], tournaments: [], participants: ['a', 'b', 'c', 'd'].map((x) => person(x)), ...extra });
+const event = (extra: Partial<Event> = {}): Event => ({ id: 'e', type: 'tournament', name: 'Kupa', teamForm: 'single', tables: [], tournaments: [], participants: ['a', 'b', 'c', 'd'].map((x) => person(x)), ...extra });
 const TABLES = [
   { id: 'f1', name: 'F1', sport: 'foosball' as const },
   { id: 'd1', name: 'D1', sport: 'darts' as const },
@@ -22,6 +22,12 @@ it('opens with who is here, and the tables of the sport there are the most of', 
   expect(open(ev)).toMatchObject({ selected: ['a', 'c'], mode: 'swiss', formation: 'single', sport: 'darts', tableIds: ['d1', 'd2'], toss: { mode: 'off' }, perMatch: null, rounds: null });
   // The event's own tables come before the location's.
   expect(open(event({ tables: [TABLES[0]], mode: 'elimination' }))).toMatchObject({ mode: 'elimination', sport: 'foosball', tableIds: ['f1'] });
+});
+
+it('the system offered goes by the type of the event, unless the event names one', () => {
+  const modes = (['tournament', 'club_night', 'practice', 'league', 'private', 'other'] as const).map((type) => open(event({ type })).mode);
+  expect(modes).toEqual(['swiss', 'monster_dyp', 'monster_dyp', 'round_robin', 'swiss', 'swiss']);
+  expect(open(event({ type: 'club_night', mode: 'whist' })).mode).toBe('whist');
 });
 
 it('doubles: only the pairs that named each other, and are both here', () => {

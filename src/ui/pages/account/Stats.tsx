@@ -10,6 +10,7 @@ import { BackLink, Button, Card, ErrorBox, Loading, Segmented, fromHere } from '
 import { fmtHours as hours } from '../../lib/format';
 import { useMe, usePageTitle, usePoll } from '../../lib/hooks';
 import { Icon } from '../../components/Icon';
+import { evTypeKey } from '../event';
 
 type Period = 'all' | 'year' | '30d';
 const DAY = 24 * 60 * 60_000;
@@ -196,6 +197,26 @@ export function StatsPage() {
               <dt>{t('st_goal_diff')}</dt>
               <dd>{(s.matches.goalsFor - s.matches.goalsAgainst > 0 ? '+' : '') + (s.matches.goalsFor - s.matches.goalsAgainst)}</dd>
             </dl>
+            {s.byType.length > 0 && (
+              <table className="type-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('ev_type')}</th>
+                    <th scope="col">{t('st_won')}</th>
+                    <th scope="col">{t('st_matches')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.byType.map((x) => (
+                    <tr key={x.type}>
+                      <td>{t(evTypeKey(x.type))}</td>
+                      <td>{x.won}</td>
+                      <td>{x.played}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
             <p className="muted small">{t('st_team_goals_hint')}</p>
           </Card>
 

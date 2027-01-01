@@ -114,6 +114,33 @@ describe('API: events', () => {
     expect((await anna<PlayEventRes>('POST', `/api/events/${ev.id}/register`)).json.event.me?.status).toBe('registered');
   });
 
+  it('events: a league round is made by an admin only; the organizer leaves a practice out of the statistics', async () => {
+    const s = setup();
+    const boss = await s.player('boss');
+    const helga = await s.player('helga');
+    const id = (await boss<{ location: { id: string } }>('POST', '/api/admin/locations', { name: 'Klub', public: true })).json.location.id;
+    await boss('POST', `/api/admin/locations/${id}/managers`, { email: 'helga@x.hu' });
+    const start = Date.UTC(2026, 11, 7, 18, 0);
+    const form = { locationId: id, type: 'practice', name: 'Edzés', startsAt: start, endsAt: start + 3600_000, tableIds: [], setupMin: 0, capacity: null, teamForm: 'single', access: 'open' };
+    const league = { ...form, type: 'league' };
+    const refused = { status: 403, json: { error: 'err_event_league' } };
+    expect(await helga('POST', '/api/events', league)).toMatchObject(refused);
+
+    const ev = (await helga<PlayEventRes>('POST', '/api/events', form)).json.event;
+    expect(ev).toMatchObject({ type: 'practice', inStats: true });
+    const url = `/api/events/${ev.id}`;
+    expect(await helga('PATCH', url, league)).toMatchObject(refused);
+    expect((await helga<PlayEventRes>('PATCH', url, { ...form, inStats: false })).json.event.inStats).toBe(false);
+    // A form opened before there was such a field leaves it.
+    expect((await helga<PlayEventRes>('PATCH', url, form)).json.event.inStats).toBe(false);
+    // Where it is not the organizer's choice, it counts.
+    expect((await helga<PlayEventRes>('PATCH', url, { ...form, type: 'tournament' })).json.event.inStats).toBe(true);
+
+    // The admin's league round stays one while the local admin changes the rest.
+    expect((await boss<PlayEventRes>('PATCH', url, league)).json.event.type).toBe('league');
+    expect((await helga<PlayEventRes>('PATCH', url, { ...league, name: 'Első forduló' })).json.event).toMatchObject({ type: 'league', name: 'Első forduló' });
+  });
+
   it('events: invitations, the invitation link, emails, the reminder', async () => {
     const s = setup();
     const boss = await s.player('boss');

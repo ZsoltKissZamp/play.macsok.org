@@ -120,6 +120,12 @@ export function EventPage() {
             )}
             <dt>{t('ev_team_form')}</dt>
             <dd>{t(teamKey(ev.teamForm))}</dd>
+            {!ev.inStats && (
+              <>
+                <dt>{t('st_matches')}</dt>
+                <dd>{t('ev_no_stats')}</dd>
+              </>
+            )}
             {ev.mode && (
               <>
                 <dt>{t('ev_mode')}</dt>
