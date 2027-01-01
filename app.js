@@ -43544,7 +43544,8 @@ function base2(cfg) {
   const isFixedAdmin = (u) => u.verified && admins.has(u.email.toLowerCase());
   const roleOf = (u) => isFixedAdmin(u) ? "admin" : u.role ?? "user";
   const isAdmin = (u) => roleOf(u) === "admin";
-  const log = (e) => storage.log({ at: now(), ...e });
+  const logLine = (e) => ({ at: now(), ...e });
+  const log = (e) => storage.log(logLine(e));
   async function currentUser(c) {
     const s = signer.readSession(getCookie(c, SESSION_COOKIE), now());
     if (!s) return null;
@@ -43629,6 +43630,7 @@ function base2(cfg) {
     roleOf,
     isAdmin,
     log,
+    logLine,
     currentUser,
     needUser,
     needActive,
@@ -44025,7 +44027,7 @@ function anonymizeEvent(ev, userId, oldName) {
 
 // server/app/context/chores.ts
 function chores(ctx) {
-  const { storage, failed, admins, mailQuietly, timeZone, now, log, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
+  const { storage, failed, admins, mailQuietly, timeZone, now, log, eventLine, mailEvent, ids: ids2, dropFeedback, liveLocations, takeTables, syncHold, finishDeletions } = ctx;
   async function fixHolds() {
     const docs = await liveLocations();
     const events2 = await storage.listPlayEvents();
@@ -44060,14 +44062,14 @@ function chores(ctx) {
     let reminded = 0;
     for (const old of await storage.listPlayEvents({ startsFrom: t, startsBefore: t + 2 * DAY4 })) {
       if (!reminderDue(old, t)) continue;
-      const r = await storage.updatePlayEvent(old.id, (ev) => {
+      const r = await storage.updatePlayEvent(old.id, (ev, logWith) => {
         if (!reminderDue(ev, t)) return false;
         ev.remindedAt = t;
+        logWith(eventLine("event_remind", ev, "system"));
         return true;
       });
       if (!r?.result) continue;
       await mailEvent("reminder", r.ev, ids2(r.ev.participants.filter((p) => p.status === "registered")));
-      await log({ kind: "event_remind", locationId: r.ev.locationId, by: "system", data: { eventId: r.ev.id, name: r.ev.name } });
       reminded++;
     }
     const keepFrom = t - LOG_RETENTION_DAYS * DAY4;
@@ -44133,7 +44135,7 @@ function deletion(ctx) {
 // server/app/context/events.ts
 var import_node_crypto9 = require("node:crypto");
 function events(ctx) {
-  const { cfg, storage, inBackground, mailLater, now, zoneAt, isAdmin, log, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
+  const { cfg, storage, inBackground, mailLater, now, zoneAt, isAdmin, logLine, currentUser, barLocations, managedLocations, loadDoc, update, pushText, pushTo } = ctx;
   const canManage = (u, doc) => !!u && u.status !== "banned" && (isAdmin(u) || barLocations(u, [doc]).length > 0);
   const runsEvent = (u, ev, doc) => canManage(u, doc) || !!u && !!ev.booking && ev.organizerId === u.id && u.status !== "banned" && !bannedHere(doc, u.id);
   const CUP_PATHS = /^\/api\/events\/[^/]+(\/break|\/queue|\/participants\/[^/]+\/break|\/tournaments(\/.*)?)?$/;
@@ -44164,10 +44166,10 @@ function events(ctx) {
   }
   async function changeEvent(id, fn) {
     let called = [];
-    const r = await storage.updatePlayEvent(id, (ev) => {
+    const r = await storage.updatePlayEvent(id, (ev, logWith) => {
       const before = ev.updatedAt;
       const tables = tablesNow(ev);
-      const result = fn(ev);
+      const result = fn(ev, logWith);
       schedule(ev, now(), tables);
       autoToss(ev, () => (0, import_node_crypto9.randomInt)(2) === 0 ? 0 : 1, now());
       called = calledSince(ev, tables);
@@ -44209,7 +44211,7 @@ function events(ctx) {
   });
   async function changeWithTables(old, change, askCuts) {
     const planned = structuredClone(old);
-    change(planned);
+    change(planned, () => void 0);
     const holds = !!holdOf2(planned);
     if (holds) await takeTables(planned, askCuts);
     try {
@@ -44233,7 +44235,7 @@ function events(ctx) {
     return { event: { ...view, cup: cupView(ev, doc, now()), canSetResultConfirm: canSetResultConfirm(u, doc) }, serverNow: now() };
   }
   const canSetResultConfirm = (u, doc) => !!u && u.status !== "banned" && (isAdmin(u) || managedLocations(u, [doc]).length > 0);
-  const logEvent = (kind, ev, by, data, userId) => log({ kind, locationId: ev.locationId, userId, by, data: { eventId: ev.id, name: ev.name, ...data } });
+  const eventLine = (kind, ev, by, data, userId) => logLine({ kind, locationId: ev.locationId, userId, by, data: { eventId: ev.id, name: ev.name, ...data } });
   const OWN_STEP = ["joined", "waitlist"];
   async function mailEvent(kind, ev, userIds, by) {
     if (!userIds.length) return;
@@ -44251,7 +44253,7 @@ function events(ctx) {
     mailLater(readers.map((u) => ({ to: u.email, ...eventMailText(u.lang, kind, { ...info, name: u.name }, zoneAt(doc)) })));
   }
   const ids2 = (ps) => ps.map((p) => p.userId);
-  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, takeTables, current, eventRes, logEvent, mailEvent, ids: ids2 };
+  return { canManage, runsEvent, linkOk, canSeeEvent, loadEvent, needManager, changeEvent, changeWithTables, syncHold, takeTables, current, eventRes, eventLine, mailEvent, ids: ids2 };
 }
 
 // server/app/context/health.ts
@@ -45152,7 +45154,7 @@ var likeEscape = (s) => s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 // server/app/routes/account/auth.ts
 function authRoutes(app, ctx) {
-  const { cfg, storage, inBackground, signer, now, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, ip, limit, cookieOpts, log, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
+  const { cfg, storage, inBackground, signer, now, authLimit, networkLimit, signupLimit, accountLimit, mailLimit, ip, limit, cookieOpts, logLine, currentUser, needUser, login, me, sendMail, databaseUp } = ctx;
   app.get("/api/health", async (c) => {
     const ok = await databaseUp();
     return c.json({ ok, ...cfg.version ? { version: cfg.version } : {} }, ok ? 200 : 503);
@@ -45195,9 +45197,11 @@ function authRoutes(app, ctx) {
       lang: isMailLang(b.lang) ? b.lang : void 0,
       source: await signupSource(b.source)
     };
-    if (!await storage.createUser(user)) fail("err_email_taken", 409);
-    await log({ kind: "register", userId: user.id, by: user.id, data: sourceLog(user) });
-    await log({ kind: "terms_accept", userId: user.id, by: user.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } });
+    const lines = [
+      logLine({ kind: "register", userId: user.id, by: user.id, data: sourceLog(user) }),
+      logLine({ kind: "terms_accept", userId: user.id, by: user.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } })
+    ];
+    if (!await storage.createUser(user, lines)) fail("err_email_taken", 409);
     await sendMail(user, "verify");
     login(c, user);
     return c.json(await me(c, user));
@@ -45268,14 +45272,15 @@ function authRoutes(app, ctx) {
       if (known.googleSub && known.googleSub !== id.sub) return null;
       if (known.googleSub) return known;
       const takeover = !known.verified;
-      const linked = await storage.updateUser(known.id, (x) => ({
-        ...x,
-        googleSub: id.sub,
-        verified: true,
-        ...takeover ? { passwordHash: "", sessionVersion: x.sessionVersion + 1 } : {}
-      }));
-      await log({ kind: "google_link", userId: known.id, by: known.id, data: takeover ? { unverifiedBefore: true } : void 0 });
-      return linked;
+      return storage.updateUser(known.id, (x, logWith) => {
+        logWith(logLine({ kind: "google_link", userId: x.id, by: x.id, data: takeover ? { unverifiedBefore: true } : void 0 }));
+        return {
+          ...x,
+          googleSub: id.sub,
+          verified: true,
+          ...takeover ? { passwordHash: "", sessionVersion: x.sessionVersion + 1 } : {}
+        };
+      });
     }
     const user = {
       id: (0, import_node_crypto13.randomUUID)(),
@@ -45292,8 +45297,8 @@ function authRoutes(app, ctx) {
       lang,
       source: await signupSource(src)
     };
-    if (!await storage.createUser(user)) return storage.getUserByEmail(id.email);
-    await log({ kind: "register", userId: user.id, by: user.id, data: { google: true, ...sourceLog(user) } });
+    const line = logLine({ kind: "register", userId: user.id, by: user.id, data: { google: true, ...sourceLog(user) } });
+    if (!await storage.createUser(user, [line])) return storage.getUserByEmail(id.email);
     return user;
   }
   app.post("/api/auth/logout", async (c) => {
@@ -45557,7 +45562,7 @@ function meRoutes(app, ctx) {
     ip,
     limit,
     roleOf,
-    log,
+    logLine,
     currentUser,
     needUser,
     canSee,
@@ -45598,7 +45603,7 @@ function meRoutes(app, ctx) {
     const hit = statsCache.get(key2);
     if (hit && t - hit.at < MIN4) return c.json({ ...hit.res, serverNow: t });
     limit(actionLimit(u.id));
-    const [log2, events2, docs, games] = await Promise.all([
+    const [log, events2, docs, games] = await Promise.all([
       storage.events({ userId: u.id, kinds: [...SESSION_KINDS], from: from ?? void 0, limit: 2e4 }),
       // One starting earlier than the longest event before the period cannot be in it.
       storage.listPlayEvents(from === null ? {} : { startsFrom: from - EVENT_MAX_MS }),
@@ -45608,7 +45613,7 @@ function meRoutes(app, ctx) {
     const byId = new Map(docs.map((d) => [d.id, d]));
     const stats = computeUserStats(
       u.id,
-      log2,
+      log,
       events2.filter((ev) => !ev.deletedAt),
       { location: (id) => byId.get(id)?.name, table: (l, tid) => byId.get(l)?.tables.find((x) => x.id === tid)?.name },
       t,
@@ -45629,14 +45634,16 @@ function meRoutes(app, ctx) {
     const u = await needUser(c);
     const b = await body(c);
     if (b.version !== TERMS_VERSION || b.ageOk !== true) fail("err_terms");
-    const next = await storage.updateUser(u.id, (x) => ({ ...x, termsVersion: TERMS_VERSION, termsAcceptedAt: now() }));
-    await log({ kind: "terms_accept", userId: u.id, by: u.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } });
+    const next = await storage.updateUser(u.id, (x, logWith) => {
+      logWith(logLine({ kind: "terms_accept", userId: u.id, by: u.id, data: { version: TERMS_VERSION, ageOk: true, ip: ip(c) } }));
+      return { ...x, termsVersion: TERMS_VERSION, termsAcceptedAt: now() };
+    });
     return c.json(await me(c, next));
   });
   app.get("/api/me/export", async (c) => {
     const u = await needUser(c);
     limit(mailLimit(`export:${u.id}`));
-    const [log2, events2, docs, feedback, games, types] = await Promise.all([
+    const [log, events2, docs, feedback, games, types] = await Promise.all([
       storage.events({ userId: u.id, limit: 1e5 }),
       storage.listPlayEvents(),
       storage.listLocations(),
@@ -45697,7 +45704,7 @@ function meRoutes(app, ctx) {
       })),
       stats: computeUserStats(
         u.id,
-        log2,
+        log,
         events2,
         { location: (id) => docs.find((d) => d.id === id)?.name, table: (l, tid) => docs.find((d) => d.id === l)?.tables.find((x) => x.id === tid)?.name },
         t,
@@ -45722,7 +45729,7 @@ function meRoutes(app, ctx) {
         handled: !!f.doneAt
       })),
       tableTypeRequests: types.filter((x) => x.requestedBy === u.id).map((x) => ({ brand: x.brand, model: x.model, note: x.note ?? null, status: x.status, at: new Date(x.createdAt).toISOString() })),
-      log: log2.map((e) => ({ ...e, at: new Date(e.at).toISOString() }))
+      log: log.map((e) => ({ ...e, at: new Date(e.at).toISOString() }))
     };
     c.header("Content-Disposition", `attachment; filename="macsok-play-${new Date(t).toISOString().slice(0, 10)}.json"`);
     return c.json(data);
@@ -45744,8 +45751,10 @@ function meRoutes(app, ctx) {
     const u = await needUser(c);
     const b = await body(c);
     if (b.version !== RULES_VERSION) fail("err_bad_request");
-    const next = await storage.updateUser(u.id, (x) => ({ ...x, rulesVersion: RULES_VERSION, rulesAcceptedAt: now() }));
-    await log({ kind: "rules_accept", userId: u.id, by: u.id, data: { version: RULES_VERSION, ip: ip(c) } });
+    const next = await storage.updateUser(u.id, (x, logWith) => {
+      logWith(logLine({ kind: "rules_accept", userId: u.id, by: u.id, data: { version: RULES_VERSION, ip: ip(c) } }));
+      return { ...x, rulesVersion: RULES_VERSION, rulesAcceptedAt: now() };
+    });
     return c.json(await me(c, next));
   });
 }
@@ -45839,7 +45848,7 @@ function adminLocationsRoutes(app, ctx) {
     now,
     roleOf,
     isAdmin,
-    log,
+    logLine,
     needActive,
     loadDoc,
     update,
@@ -45881,8 +45890,8 @@ function adminLocationsRoutes(app, ctx) {
     if (!USAGE_DAYS.includes(days)) fail("err_bad_request");
     const t = now();
     const from = Math.max(t - days * 24 * 60 * MIN4, doc.createdAt);
-    const log2 = await storage.events({ locationId: doc.id, kinds: [...SESSION_KINDS], from, limit: 1e5 });
-    const res = { ...usageOf(log2, doc.tables, zoneAt(doc), from, t), serverNow: t };
+    const log = await storage.events({ locationId: doc.id, kinds: [...SESSION_KINDS], from, limit: 1e5 });
+    const res = { ...usageOf(log, doc.tables, zoneAt(doc), from, t), serverNow: t };
     return c.json(res);
   });
   app.post("/api/admin/locations/:id/users/:uid/ban", async (c) => {
@@ -45896,7 +45905,8 @@ function adminLocationsRoutes(app, ctx) {
     if (isAdmin(target) || target.managerOf?.includes(doc0.id) || target.id === by.id) fail("err_role_locked", 403);
     if (!(await visitorsOf(doc0)).has(target.id)) fail("err_not_found", 404);
     const t = now();
-    await update(doc0.id, (d) => {
+    await update(doc0.id, (d, logWith) => {
+      logWith({ kind: b.banned ? "loc_ban" : "loc_unban", userId: target.id, by: by.id, data: b.banned ? { note } : void 0 });
       d.bans = (d.bans ?? []).filter((x) => x.userId !== target.id);
       if (b.banned) {
         d.bans.push({ userId: target.id, note, by: by.id, at: t });
@@ -45905,7 +45915,6 @@ function adminLocationsRoutes(app, ctx) {
       }
       if (!d.bans.length) delete d.bans;
     });
-    await log({ kind: b.banned ? "loc_ban" : "loc_unban", locationId: doc0.id, userId: target.id, by: by.id, data: b.banned ? { note } : void 0 });
     return c.json({ ok: true });
   });
   app.get("/api/admin/locations", async (c) => {
@@ -45962,11 +45971,11 @@ function adminLocationsRoutes(app, ctx) {
     const admin = await needAdmin(c);
     const doc0 = await loadDoc(c.req.param("id"), true);
     if (!doc0.deletedAt) return c.json(await adminRes(doc0, admin));
-    const { doc } = await update(doc0.id, (d) => {
+    const { doc } = await update(doc0.id, (d, logWith) => {
       delete d.deletedAt;
       delete d.deletedBy;
+      logWith({ kind: "location_restore", by: admin.id, data: { name: d.name } });
     });
-    await log({ kind: "location_restore", locationId: doc.id, by: admin.id, data: { name: doc.name } });
     return c.json(await adminRes(doc, admin));
   });
   function tableSports(b, missing, max, own) {
@@ -46001,8 +46010,8 @@ function adminLocationsRoutes(app, ctx) {
       ...more
     };
   }
-  async function addLocation(doc) {
-    await storage.createLocation(doc);
+  async function addLocation(doc, log = []) {
+    await storage.createLocation(doc, log);
     for (let clashes = slugClashes(await storage.listLocations()); clashes.length; clashes = slugClashes(await storage.listLocations()))
       for (const { id, from, to } of clashes)
         await storage.updateLocation(id, (d) => {
@@ -46019,13 +46028,19 @@ function adminLocationsRoutes(app, ctx) {
     const ready = (madeId) => storage.updateUser(u.id, ({ makingLocationAt: _, ...x }) => madeId ? { ...x, managerOf: [.../* @__PURE__ */ new Set([...x.managerOf ?? [], madeId])] } : x);
     try {
       if (!canCreateOwn(await storage.listLocations(), u.id)) fail("err_own_location_limit");
-      const doc = await addLocation(await make());
+      const made = await make();
+      const doc = await addLocation(made, [logLine({ kind: "location_create", locationId: made.id, userId: u.id, by: u.id, data: { name: made.name } })]);
       return { doc, owner: await ready(doc.id) ?? u };
     } catch (e) {
       await ready();
       throw e;
     }
   }
+  const giveBar = (userId, locationId, by, had) => storage.updateUser(userId, (x, logWith) => {
+    const barOf = [.../* @__PURE__ */ new Set([...had(x) ?? [], locationId])];
+    logWith(logLine({ kind: "role", userId, by: by.id, locationId, data: { role: "bar", barOf } }));
+    return { ...x, role: "bar", barOf };
+  });
   app.post("/api/admin/locations", async (c) => {
     const admin = await needAdmin(c);
     const b = await body(c);
@@ -46036,10 +46051,7 @@ function adminLocationsRoutes(app, ctx) {
     const barUser = barEmail ? await storage.getUserByEmail(barEmail) : null;
     if (barEmail && (!barUser || barUser.status === "banned")) fail("err_bar_user");
     const doc = await addLocation(await newLocation(b, sports, { public: b.public === true }));
-    if (barUser && !isAdmin(barUser)) {
-      const u = await storage.updateUser(barUser.id, (x) => ({ ...x, role: "bar", barOf: [.../* @__PURE__ */ new Set([...x.barOf ?? [], doc.id])] }));
-      await log({ kind: "role", userId: barUser.id, by: admin.id, locationId: doc.id, data: { role: "bar", barOf: u?.barOf } });
-    }
+    if (barUser && !isAdmin(barUser)) await giveBar(barUser.id, doc.id, admin, (x) => x.barOf);
     return c.json(await adminRes(doc, admin));
   });
   app.post("/api/locations", async (c) => {
@@ -46051,15 +46063,16 @@ function adminLocationsRoutes(app, ctx) {
     const sports = tableSports(b, 1, OWN_MAX_TABLES, await storage.listSports());
     if (sports === "too_many") return fail("err_too_many_tables");
     const { doc, owner } = await addOwnLocation(u, () => newLocation(b, sports, { public: false, createdBy: u.id, official: { state: "none" } }));
-    await log({ kind: "location_create", locationId: doc.id, userId: u.id, by: u.id, data: { name: doc.name } });
     return c.json(await adminRes(doc, owner));
   });
   app.post("/api/admin/locations/:id/official-request", async (c) => {
     const doc0 = await loadDoc(c.req.param("id"));
     const by = await needLocalAdmin(c, doc0);
     const note = officialText((await body(c)).note);
-    const { doc } = await update(doc0.id, (d) => requestOfficial(d, by.id, note, now()));
-    await log({ kind: "location_request", locationId: doc.id, by: by.id, data: note ? { note } : void 0 });
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      requestOfficial(d, by.id, note, now());
+      logWith({ kind: "location_request", by: by.id, data: note ? { note } : void 0 });
+    });
     const m = officialRequestMailText({ name: doc.name, address: doc.address, tables: doc.tables.length, note }, by, `${cfg.publicUrl}/#/admin?tab=locations`);
     mailAdmins({ replyTo: by.email, ...m });
     return c.json(await adminRes(doc, by));
@@ -46071,10 +46084,13 @@ function adminLocationsRoutes(app, ctx) {
     const decision = b.decision;
     if (!["approve", "reject", "revoke", "ack"].includes(decision)) fail("err_bad_request");
     const reason = officialText(b.reason);
-    const { doc } = await update(doc0.id, (d) => decideOfficial(d, decision, admin.id, reason, now(), b.public === true));
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      decideOfficial(d, decision, admin.id, reason, now(), b.public === true);
+      if (decision === "ack") return;
+      const kind = { approve: "location_approve", reject: "location_reject", revoke: "location_revoke" }[decision];
+      logWith({ kind, by: admin.id, data: { name: d.name, ...reason ? { reason } : {}, ...d.public ? { public: true } : {} } });
+    });
     if (decision === "ack") return c.json(await adminRes(doc, admin));
-    const kind = { approve: "location_approve", reject: "location_reject", revoke: "location_revoke" }[decision];
-    await log({ kind, locationId: doc.id, by: admin.id, data: { name: doc.name, ...reason ? { reason } : {}, ...doc.public ? { public: true } : {} } });
     const owner = doc.createdBy ? await storage.getUser(doc.createdBy) : null;
     if (owner && wantsMail(owner)) {
       const m = locationMailText(owner.lang, decision, { name: owner.name, location: doc.name, reason, link: `${cfg.publicUrl}/#/l/${doc.slug ?? doc.id}?tab=details` });
@@ -46101,49 +46117,47 @@ function adminLocationsRoutes(app, ctx) {
     if (!isAdmin(by) && !isOfficial(doc)) fail("err_bar_not_official");
     const target = await grantee((await body(c)).email, "err_bar_user");
     barTarget(doc, by, target);
-    const u = await storage.updateUser(target.id, (x) => ({
-      ...x,
-      role: "bar",
-      barOf: [.../* @__PURE__ */ new Set([...roleOf(x) === "bar" ? x.barOf ?? [] : [], doc.id])]
-    }));
-    await log({ kind: "role", userId: target.id, by: by.id, locationId: doc.id, data: { role: "bar", barOf: u?.barOf } });
+    await giveBar(target.id, doc.id, by, (x) => roleOf(x) === "bar" ? x.barOf : []);
     return c.json(await adminRes(doc, by));
   });
-  async function takeRight(userId, without) {
-    let had = false;
-    const u = await storage.updateUser(userId, (x) => {
-      const next = without(x);
-      had = next !== x;
-      return next;
-    });
-    return had ? u : null;
-  }
+  const takeRight = (userId, without, line) => storage.updateUser(userId, (x, logWith) => {
+    const next = without(x);
+    if (next !== x) logWith(line(next));
+    return next;
+  });
   app.delete("/api/admin/locations/:id/bar-users/:uid", async (c) => {
     const doc = await loadDoc(c.req.param("id"));
     const by = await needLocalAdmin(c, doc);
     const target = await storage.getUser(c.req.param("uid")) ?? fail("err_not_found", 404);
     if (roleOf(target) !== "bar" || !target.barOf?.includes(doc.id)) return c.json(await adminRes(doc, by));
     barTarget(doc, by, target);
-    const u = await takeRight(target.id, (x) => withoutBar(x, doc.id));
-    if (u) await log({ kind: "role", userId: target.id, by: by.id, locationId: doc.id, data: { role: u.role, barOf: u.barOf } });
+    await takeRight(
+      target.id,
+      (x) => withoutBar(x, doc.id),
+      (next) => logLine({ kind: "role", userId: target.id, by: by.id, locationId: doc.id, data: { role: next.role, barOf: next.barOf } })
+    );
     return c.json(await adminRes(doc, by));
   });
   app.post("/api/admin/locations/:id/managers", async (c) => {
     const admin = await needAdmin(c);
     const doc = await loadDoc(c.req.param("id"), true);
     const target = await grantee((await body(c)).email, "err_manager_user");
-    if (!target.managerOf?.includes(doc.id)) {
-      await storage.updateUser(target.id, (x) => ({ ...x, managerOf: [.../* @__PURE__ */ new Set([...x.managerOf ?? [], doc.id])] }));
-      await log({ kind: "manager", userId: target.id, by: admin.id, locationId: doc.id, data: { action: "add" } });
-    }
+    if (!target.managerOf?.includes(doc.id))
+      await storage.updateUser(target.id, (x, logWith) => {
+        logWith(logLine({ kind: "manager", userId: target.id, by: admin.id, locationId: doc.id, data: { action: "add" } }));
+        return { ...x, managerOf: [.../* @__PURE__ */ new Set([...x.managerOf ?? [], doc.id])] };
+      });
     return c.json(await adminRes(doc, admin));
   });
   app.delete("/api/admin/locations/:id/managers/:uid", async (c) => {
     const admin = await needAdmin(c);
     const doc = await loadDoc(c.req.param("id"), true);
     const target = await storage.getUser(c.req.param("uid")) ?? fail("err_not_found", 404);
-    if (await takeRight(target.id, (x) => withoutManager(x, doc.id)))
-      await log({ kind: "manager", userId: target.id, by: admin.id, locationId: doc.id, data: { action: "remove" } });
+    await takeRight(
+      target.id,
+      (x) => withoutManager(x, doc.id),
+      () => logLine({ kind: "manager", userId: target.id, by: admin.id, locationId: doc.id, data: { action: "remove" } })
+    );
     return c.json(await adminRes(doc, admin));
   });
   const SETTING_RANGES = {
@@ -46403,7 +46417,7 @@ var USER_SORTS = ["new", "old", "name"];
 
 // server/app/routes/admin/users.ts
 function adminUsersRoutes(app, ctx) {
-  const { storage, now, isFixedAdmin, roleOf, log, liveLocations, needAdmin, names } = ctx;
+  const { storage, now, isFixedAdmin, roleOf, logLine, liveLocations, needAdmin, names } = ctx;
   const sourceView = (src, names2) => {
     const doc = names2?.docs.find((d) => d.id === src.locationId);
     return {
@@ -46516,9 +46530,11 @@ function adminUsersRoutes(app, ctx) {
       barOf = [...new Set(b.barOf)];
     }
     const target = await otherUser(c, admin);
-    const u = await storage.updateUser(target.id, (x) => ({ ...x, role, barOf: role === "bar" ? barOf : void 0 }));
+    const u = await storage.updateUser(target.id, (x, logWith) => {
+      logWith(logLine({ kind: "role", userId: x.id, by: admin.id, data: { role, barOf: role === "bar" ? barOf : void 0 } }));
+      return { ...x, role, barOf: role === "bar" ? barOf : void 0 };
+    });
     if (!u) return fail("err_not_found", 404);
-    await log({ kind: "role", userId: u.id, by: admin.id, data: { role, barOf: role === "bar" ? barOf : void 0 } });
     return c.json(userView(u));
   });
   app.post("/api/admin/users/:uid/ban", async (c) => {
@@ -46527,27 +46543,29 @@ function adminUsersRoutes(app, ctx) {
     if (typeof b.banned !== "boolean") fail("err_bad_request");
     const note = isStr(b.note, 1, 500) ? b.note.trim() : void 0;
     const target = await otherUser(c, admin);
-    const u = await storage.updateUser(target.id, (x) => ({
-      ...x,
-      status: b.banned ? "banned" : "active",
-      banNote: b.banned ? note : void 0,
-      sessionVersion: b.banned ? x.sessionVersion + 1 : x.sessionVersion
-    }));
+    const u = await storage.updateUser(target.id, (x, logWith) => {
+      logWith(logLine({ kind: b.banned ? "ban" : "unban", userId: x.id, by: admin.id, data: note ? { note } : void 0 }));
+      return {
+        ...x,
+        status: b.banned ? "banned" : "active",
+        banNote: b.banned ? note : void 0,
+        sessionVersion: b.banned ? x.sessionVersion + 1 : x.sessionVersion
+      };
+    });
     if (!u) return fail("err_not_found", 404);
-    await log({ kind: b.banned ? "ban" : "unban", userId: u.id, by: admin.id, data: note ? { note } : void 0 });
     return c.json({ ok: true });
   });
   app.delete("/api/admin/users/:uid/avatar", async (c) => {
     const admin = await needAdmin(c);
     const target = await storage.getUser(c.req.param("uid")) ?? fail("err_not_found", 404);
     if (!target.avatarId) return c.json(userView(target));
-    const u = await storage.updateUser(target.id, (x) => {
+    const u = await storage.updateUser(target.id, (x, logWith) => {
       const y = { ...x };
       delete y.avatarId;
+      logWith(logLine({ kind: "photo", userId: x.id, by: admin.id, data: { action: "avatar_remove", imageId: target.avatarId } }));
       return y;
     });
     await storage.deleteImage(target.avatarId);
-    await log({ kind: "photo", userId: target.id, by: admin.id, data: { action: "avatar_remove", imageId: target.avatarId } });
     return c.json(userView(u ?? target));
   });
 }
@@ -46573,7 +46591,7 @@ function cronRoutes(app, ctx) {
 // server/app/routes/events/eventDay.ts
 var import_node_crypto18 = require("node:crypto");
 function eventDayRoutes(app, ctx) {
-  const { current, storage, now, actionLimit, limit, needUser, loadDoc, runsEvent, loadEvent, needManager, changeEvent, eventRes, logEvent } = ctx;
+  const { current, storage, now, actionLimit, limit, needUser, loadDoc, runsEvent, loadEvent, needManager, changeEvent, eventRes, eventLine } = ctx;
   app.post("/api/events/:id/checkin", async (c) => {
     const { ev: old } = await loadEvent(c);
     const u = await needUser(c);
@@ -46592,8 +46610,10 @@ function eventDayRoutes(app, ctx) {
     const b = await body(c);
     const who = isStr(b.userId, 1, 64) && await storage.getUser(b.userId) || fail("err_not_found", 404);
     if (bannedHere(await loadDoc(old.locationId, true), who.id)) fail("err_banned_here", 403);
-    const { ev } = await changeEvent(old.id, (ev2) => addWalkIn(ev2, who, now()));
-    await logEvent("event_join", ev, u.id, { walkIn: true }, who.id);
+    await changeEvent(old.id, (ev, logWith) => {
+      addWalkIn(ev, who, now());
+      logWith(eventLine("event_join", ev, u.id, { walkIn: true }, who.id));
+    });
     return c.json(await eventRes(old.id, u));
   });
   app.post("/api/events/:id/break", async (c) => {
@@ -46703,8 +46723,11 @@ function eventDayRoutes(app, ctx) {
     const b = await body(c);
     const matchId = isStr(b.matchId, 1, 64) ? b.matchId : fail("err_bad_request");
     const sets = cleanSets(b.sets);
-    const { ev, result } = await changeEvent(old.id, (ev2) => reportResult(ev2, tid, matchId, u, sets, false, now()));
-    await logEvent("match_result", ev, u.id, { tournamentId: tid, matchId, sets, outcome: result }, u.id);
+    const { ev, result } = await changeEvent(old.id, (ev2, logWith) => {
+      const outcome = reportResult(ev2, tid, matchId, u, sets, false, now());
+      logWith(eventLine("match_result", ev2, u.id, { tournamentId: tid, matchId, sets, outcome }, u.id));
+      return outcome;
+    });
     return c.json({ ...await tournamentRes(ev.id, tid, u), outcome: result });
   });
   app.post("/api/events/:id/tournaments/:tid/toss", async (c) => {
@@ -46723,11 +46746,12 @@ function eventDayRoutes(app, ctx) {
     const { ev: old, doc, u } = await needManager(c);
     const b = await body(c);
     limit(actionLimit(u.id));
-    const { ev, result: t } = await changeEvent(old.id, (ev2) => {
+    const { ev, result: t } = await changeEvent(old.id, (ev2, logWith) => {
       if (ev2.booking && !cupView(ev2, doc, now()).active) fail("err_no_game");
-      return addTournament(ev2, parseTournamentInput(ev2.booking ? { ...b, tableIds: [ev2.booking.tableId] } : b, ev2, doc), now(), Math.random, parseTossRule(b.toss));
+      const t2 = addTournament(ev2, parseTournamentInput(ev2.booking ? { ...b, tableIds: [ev2.booking.tableId] } : b, ev2, doc), now(), Math.random, parseTossRule(b.toss));
+      logWith(eventLine("event_change", ev2, u.id, { change: "tournament", tournament: t2.name }));
+      return t2;
     });
-    await logEvent("event_change", ev, u.id, { change: "tournament", tournament: t.name });
     return c.json(await tournamentRes(ev.id, t.id, u));
   });
   app.get("/api/events/:id/tournaments/:tid", async (c) => {
@@ -46747,12 +46771,12 @@ function eventDayRoutes(app, ctx) {
       const sets = action === "result" ? cleanSets(b.sets) : [];
       const none = Array.isArray(b.seen) && !b.seen.length;
       const seen = b.seen === void 0 ? void 0 : none ? [] : cleanSets(b.seen);
-      const { ev } = await changeEvent(old.id, (ev2) => {
-        if (seen) checkResultSeen(ev2, tid, id, seen, sets);
-        if (action === "result") reportResult(ev2, tid, id, u, sets, true, t);
-        else clearMatch(ev2, tid, id, t);
+      await changeEvent(old.id, (ev, logWith) => {
+        if (seen) checkResultSeen(ev, tid, id, seen, sets);
+        if (action === "result") reportResult(ev, tid, id, u, sets, true, t);
+        else clearMatch(ev, tid, id, t);
+        logWith(eventLine("match_result", ev, u.id, { tournamentId: tid, matchId: id, sets: action === "result" ? sets : null, staff: true }));
       });
-      await logEvent("match_result", ev, u.id, { tournamentId: tid, matchId: id, sets: action === "result" ? sets : null, staff: true });
       return c.json(await tournamentRes(old.id, tid, u));
     }
     const step = (x) => {
@@ -46783,8 +46807,10 @@ function eventDayRoutes(app, ctx) {
   });
   app.delete("/api/events/:id/tournaments/:tid", async (c) => {
     const { ev: old, u } = await needManager(c);
-    const { ev } = await changeEvent(old.id, (ev2) => removeTournament(ev2, c.req.param("tid")));
-    await logEvent("event_change", ev, u.id, { change: "tournament_delete" });
+    const { ev } = await changeEvent(old.id, (ev2, logWith) => {
+      removeTournament(ev2, c.req.param("tid"));
+      logWith(eventLine("event_change", ev2, u.id, { change: "tournament_delete" }));
+    });
     return c.json(await eventRes(ev.id, u));
   });
 }
@@ -46814,7 +46840,7 @@ function eventsRoutes(app, ctx) {
     changeWithTables,
     syncHold,
     eventRes,
-    logEvent,
+    eventLine,
     mailEvent,
     ids: ids2,
     noteVisit
@@ -46862,8 +46888,7 @@ function eventsRoutes(app, ctx) {
     const doc = await loadDoc(isStr(b.locationId, 1, 64) ? b.locationId : "");
     if (!canManage(u, doc)) fail("err_forbidden", 403);
     const ev = createEvent(parseEventInput(b, doc), doc, u.id, now(), (0, import_node_crypto19.randomUUID)());
-    await storage.createPlayEvent(ev);
-    await logEvent("event_change", ev, u.id, { change: "create" });
+    await storage.createPlayEvent(ev, [eventLine("event_change", ev, u.id, { change: "create" })]);
     return c.json(await eventRes(ev.id, u));
   });
   app.patch("/api/events/:id", async (c) => {
@@ -46886,19 +46911,20 @@ function eventsRoutes(app, ctx) {
         const v = await storage.getUser(x.userId);
         if (v) interested.set(v.id, v);
       }
-    const { ev, result } = await changeWithTables(old, (ev2) => {
+    const { ev, result } = await changeWithTables(old, (ev2, logWith) => {
+      const wasAnnounced = !!ev2.announced;
       const up2 = input ? updateEvent(ev2, input, t, seen) : [];
       if (announce !== void 0 && announce !== !!ev2.announced) setAnnounced(ev2, announce, t);
       const wasDraft = ev2.status === "draft";
       if (status && status !== ev2.status) setStatus(ev2, status, t);
       const auto2 = wasDraft && ev2.status === "published" ? signUpInterested(ev2, interested, t, (id) => bannedHere(doc, id)) : null;
+      if (announce !== void 0 && announce !== wasAnnounced) logWith(eventLine("event_announce", ev2, u.id, { on: announce }));
+      if (input || status) logWith(eventLine("event_change", ev2, u.id, { change: status ?? "edit", promoted: ids2(up2) }));
+      for (const p of auto2?.joined ?? []) logWith(eventLine("event_join", ev2, p.userId, { status: p.status, auto: true }, p.userId));
       return { up: up2, auto: auto2 };
     }, b.askCuts === true);
     const { up, auto } = result;
-    if (announce !== void 0 && announce !== !!old.announced) await logEvent("event_announce", ev, u.id, { on: announce });
-    if (input || status) await logEvent("event_change", ev, u.id, { change: status ?? "edit", promoted: ids2(up) });
     if (auto) {
-      for (const p of auto.joined) await logEvent("event_join", ev, p.userId, { status: p.status, auto: true }, p.userId);
       await mailEvent("opened_in", ev, ids2(auto.joined.filter((p) => p.status === "registered")));
       await mailEvent("opened_waitlist", ev, ids2(auto.joined.filter((p) => p.status === "waitlist")));
       await mailEvent("opened", ev, auto.skipped);
@@ -46916,16 +46942,16 @@ function eventsRoutes(app, ctx) {
     const { ev: old, doc } = await loadEvent(c);
     const u = await needLocalAdmin(c, doc);
     const t = now();
-    const { ev, result: calledOff } = await changeEvent(old.id, (ev2) => {
+    const { ev, result: calledOff } = await changeEvent(old.id, (ev2, logWith) => {
       if (ev2.deletedAt) return false;
       const ahead = ev2.status === "published" && ev2.endsAt > t;
       if (ahead) setStatus(ev2, "cancelled", t);
       ev2.deletedAt = t;
       if (!isAdmin(u)) ev2.deletedLocally = true;
+      logWith(eventLine("event_delete", ev2, u.id));
       return ahead;
     });
     await syncHold(ev);
-    await logEvent("event_delete", ev, u.id);
     if (calledOff) await mailEvent("cancelled", ev, ids2(ev.participants.filter((p) => isActive(p) || isInvited(p))));
     else if (ev.status === "draft" && ev.announced) await mailEvent("cancelled", ev, (ev.interested ?? []).map((x) => x.userId));
     return c.json({ ok: true });
@@ -46935,11 +46961,11 @@ function eventsRoutes(app, ctx) {
     if (!old?.deletedAt) return fail("err_not_found", 404);
     const doc = await loadDoc(old.locationId);
     const u = old.deletedLocally ? await needLocalAdmin(c, doc) : await needAdmin(c);
-    const { ev } = await changeEvent(old.id, (ev2) => {
+    const { ev } = await changeEvent(old.id, (ev2, logWith) => {
       delete ev2.deletedAt;
       delete ev2.deletedLocally;
+      logWith(eventLine("event_restore", ev2, u.id));
     });
-    await logEvent("event_restore", ev, u.id);
     return c.json(await eventRes(ev.id, u));
   });
   app.get("/api/admin/deleted-events", async (c) => {
@@ -46955,8 +46981,11 @@ function eventsRoutes(app, ctx) {
     const u = await needLocalAdmin(c, doc);
     const b = await body(c);
     const mode = RESULT_CONFIRMS.includes(b.mode) ? b.mode : fail("err_bad_request");
-    const { ev, result: applied } = await changeEvent(old.id, (ev2) => setResultConfirm(ev2, mode, now()));
-    if (resultConfirmOf(old) !== mode) await logEvent("event_change", ev, u.id, { change: "result_confirm", mode, applied });
+    const { ev } = await changeEvent(old.id, (ev2, logWith) => {
+      const before = resultConfirmOf(ev2);
+      const applied = setResultConfirm(ev2, mode, now());
+      if (before !== mode) logWith(eventLine("event_change", ev2, u.id, { change: "result_confirm", mode, applied }));
+    });
     return c.json(await eventRes(ev.id, u));
   });
   app.post("/api/events/:id/register", async (c) => {
@@ -46966,8 +46995,11 @@ function eventsRoutes(app, ctx) {
     limit(actionLimit(u.id));
     const withLink = linkOk(old, b.invite);
     if (bannedHere(await loadDoc(old.locationId, true), u.id)) fail("err_banned_here", 403);
-    const { ev, result: p } = await changeEvent(old.id, (ev2) => register(ev2, u, now(), withLink && linkOk(ev2, b.invite)));
-    await logEvent("event_join", ev, u.id, { status: p.status, link: withLink || void 0 }, u.id);
+    const { ev, result: p } = await changeEvent(old.id, (ev2, logWith) => {
+      const p2 = register(ev2, u, now(), withLink && linkOk(ev2, b.invite));
+      logWith(eventLine("event_join", ev2, u.id, { status: p2.status, link: withLink || void 0 }, u.id));
+      return p2;
+    });
     await mailEvent(p.status === "waitlist" ? "waitlist" : "joined", ev, [u.id]);
     return c.json(await eventRes(ev.id, u, withLink));
   });
@@ -46976,22 +47008,27 @@ function eventsRoutes(app, ctx) {
     const u = await needUser(c);
     limit(actionLimit(u.id));
     if (bannedHere(doc, u.id)) fail("err_banned_here", 403);
-    const { ev, result: added } = await changeEvent(old.id, (ev2) => addInterest(ev2, u, now()));
-    if (added) await logEvent("event_interest", ev, u.id, void 0, u.id);
+    const { ev } = await changeEvent(old.id, (ev2, logWith) => {
+      if (addInterest(ev2, u, now())) logWith(eventLine("event_interest", ev2, u.id, void 0, u.id));
+    });
     return c.json(await eventRes(ev.id, u));
   });
   app.delete("/api/events/:id/interest", async (c) => {
     const { ev: old } = await loadEvent(c);
     const u = await needUser(c);
-    const { ev, result: removed } = await changeEvent(old.id, (ev2) => removeInterest(ev2, u.id));
-    if (removed) await logEvent("event_uninterest", ev, u.id, void 0, u.id);
+    const { ev } = await changeEvent(old.id, (ev2, logWith) => {
+      if (removeInterest(ev2, u.id)) logWith(eventLine("event_uninterest", ev2, u.id, void 0, u.id));
+    });
     return c.json(await eventRes(ev.id, u));
   });
   app.delete("/api/events/:id/register", async (c) => {
     const { ev: old } = await loadEvent(c);
     const u = await needUser(c);
-    const { ev, result: up } = await changeEvent(old.id, (ev2) => leave(ev2, u.id, now()));
-    await logEvent("event_leave", ev, u.id, { promoted: ids2(up) }, u.id);
+    const { ev, result: up } = await changeEvent(old.id, (ev2, logWith) => {
+      const up2 = leave(ev2, u.id, now());
+      logWith(eventLine("event_leave", ev2, u.id, { promoted: ids2(up2) }, u.id));
+      return up2;
+    });
     await mailEvent("promoted", ev, ids2(up));
     return c.json(await eventRes(ev.id, u));
   });
@@ -47006,8 +47043,11 @@ function eventsRoutes(app, ctx) {
   app.delete("/api/events/:id/participants/:uid", async (c) => {
     const { ev: old, u } = await needManager(c);
     const uid = c.req.param("uid");
-    const { ev, result: up } = await changeEvent(old.id, (ev2) => removeParticipant(ev2, uid, now()));
-    await logEvent("event_leave", ev, u.id, { removed: true, promoted: ids2(up) }, uid);
+    const { ev, result: up } = await changeEvent(old.id, (ev2, logWith) => {
+      const up2 = removeParticipant(ev2, uid, now());
+      logWith(eventLine("event_leave", ev2, u.id, { removed: true, promoted: ids2(up2) }, uid));
+      return up2;
+    });
     await mailEvent("promoted", ev, ids2(up));
     return c.json(await eventRes(ev.id, u));
   });
@@ -47042,11 +47082,11 @@ function eventsRoutes(app, ctx) {
     }
     const t = now();
     const here = await loadDoc(old.locationId, true);
-    const { ev, result: added } = await changeEvent(
-      old.id,
-      (ev2) => users.filter((x) => x.status !== "banned" && !bannedHere(here, x.id)).filter((x) => invite(ev2, x, u.id, t))
-    );
-    for (const x of added) await logEvent("event_invite", ev, u.id, void 0, x.id);
+    const { ev, result: added } = await changeEvent(old.id, (ev2, logWith) => {
+      const added2 = users.filter((x) => x.status !== "banned" && !bannedHere(here, x.id)).filter((x) => invite(ev2, x, u.id, t));
+      for (const x of added2) logWith(eventLine("event_invite", ev2, u.id, void 0, x.id));
+      return added2;
+    });
     await mailEvent("invite", ev, added.map((x) => x.id), u.name);
     return c.json({ ...await eventRes(ev.id, u), invited: added.length, notFound });
   });
@@ -47237,7 +47277,7 @@ function gamesRoutes(app, ctx) {
     now,
     actionLimit,
     limit,
-    log,
+    logLine,
     needUser,
     needActive,
     liveLocations,
@@ -47384,8 +47424,8 @@ function gamesRoutes(app, ctx) {
       false,
       (d, b, u, t) => sentBefore ? checkSameResult(sentBefore, b, u.id, input, t) : recordResult2(d, b, u.id, input, t, id)
     );
-    if (r.out && await storage.createGame(r.out))
-      await log({
+    if (r.out) {
+      const line = logLine({
         kind: "game_result",
         locationId: r.doc.id,
         tableId: r.tableId,
@@ -47393,14 +47433,19 @@ function gamesRoutes(app, ctx) {
         bookingId: r.b?.id,
         data: { gameId: r.out.id, score: r.out.score, status: r.out.status }
       });
+      await storage.createGame(r.out, [line]);
+    }
     return c.json(await gameRes(r.b, r.u));
   });
   app.post("/api/games/:id/confirm", async (c) => {
     const u = await needActive(c);
     const ok = (await body(c)).ok;
     if (typeof ok !== "boolean") fail("err_bad_request");
-    const r = await storage.updateGame(c.req.param("id"), (g) => confirmGame(g, u.id, ok, now())) ?? fail("err_not_found", 404);
-    await log({ kind: "game_confirm", locationId: r.game.locationId, tableId: r.game.tableId, by: u.id, bookingId: r.game.bookingId, data: { gameId: r.game.id, ok } });
+    const confirmed = await storage.updateGame(c.req.param("id"), (g, logWith) => {
+      confirmGame(g, u.id, ok, now());
+      logWith(logLine({ kind: "game_confirm", locationId: g.locationId, tableId: g.tableId, by: u.id, bookingId: g.bookingId, data: { gameId: g.id, ok } }));
+    });
+    const r = confirmed ?? fail("err_not_found", 404);
     for (const id of r.game.userIds) statsCache.forEach((_, k) => k.startsWith(`${id}:`) && statsCache.delete(k));
     return c.json(gameRow(r.game, u.id));
   });
@@ -47695,7 +47740,7 @@ function locationRoutes(app, ctx) {
 // server/app/routes/pictures/photos.ts
 var import_node_crypto23 = require("node:crypto");
 function photosRoutes(app, ctx) {
-  const { storage, now, uploadLimit, limit, log, loadDoc, update, needStaff, actionLimit, uploadedImage, uploadedSmall } = ctx;
+  const { storage, now, uploadLimit, limit, loadDoc, update, needStaff, actionLimit, uploadedImage, uploadedSmall } = ctx;
   async function photosRes(doc, u) {
     const stored = new Set(await storage.imageIds(doc.id));
     const photos = [...doc.photos ?? [], ...doc.tables.flatMap((t) => t.photos ?? [])];
@@ -47728,12 +47773,12 @@ function photosRoutes(app, ctx) {
     await storage.putImage({ ...img, id, data });
     if (small) await storage.putImage({ ...img, id: smallId(id), data: small });
     try {
-      const { doc } = await update(doc0.id, (d) => {
+      const { doc } = await update(doc0.id, (d, logWith) => {
         const list = tableId ? tableOf(d, tableId).photos ??= [] : d.photos ??= [];
         if (list.length >= (tableId ? MAX_TABLE_PHOTOS : MAX_LOCATION_PHOTOS)) fail("err_too_many_photos");
         list.push(id);
+        logWith({ kind: "photo", tableId, by: staff.by, data: { action: "add", imageId: id } });
       });
-      await log({ kind: "photo", locationId: doc.id, tableId, by: staff.by, data: { action: "add", imageId: id } });
       return c.json(await photosRes(doc, staff.by));
     } catch (e) {
       await dropPhoto(id);
@@ -47758,8 +47803,11 @@ function photosRoutes(app, ctx) {
     const b = await body(c);
     if (b.photosPublic !== void 0 && typeof b.photosPublic !== "boolean") fail("err_bad_request");
     const cover = isStr(b.cover, 1, 64) ? b.cover : void 0;
-    const { doc } = await update(doc0.id, (d) => {
-      if (typeof b.photosPublic === "boolean") d.photosPublic = b.photosPublic;
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      if (typeof b.photosPublic === "boolean") {
+        d.photosPublic = b.photosPublic;
+        logWith({ kind: "photo", by: staff.by, data: { action: b.photosPublic ? "public" : "members" } });
+      }
       if (cover) {
         const list = [d.photos ?? [], ...d.tables.map((t) => t.photos ?? [])].find((l) => l.includes(cover));
         if (!list) fail("err_not_found", 404);
@@ -47767,26 +47815,19 @@ function photosRoutes(app, ctx) {
         list.unshift(cover);
       }
     });
-    if (typeof b.photosPublic === "boolean")
-      await log({ kind: "photo", locationId: doc.id, by: staff.by, data: { action: b.photosPublic ? "public" : "members" } });
     return c.json(await photosRes(doc, staff.by));
   });
   app.delete("/api/locations/:id/photos/:img", async (c) => {
     const doc0 = await loadDoc(c.req.param("id"));
     const staff = await needStaff(c, doc0);
     const id = c.req.param("img");
-    const { doc, result: tableId } = await update(doc0.id, (d) => {
-      if (d.photos?.includes(id)) {
-        d.photos = d.photos.filter((x) => x !== id);
-        return void 0;
-      }
-      const t = d.tables.find((x) => x.photos?.includes(id));
-      if (!t) return fail("err_not_found", 404);
-      t.photos = t.photos.filter((x) => x !== id);
-      return t.id;
+    const { doc } = await update(doc0.id, (d, logWith) => {
+      const t = d.photos?.includes(id) ? void 0 : d.tables.find((x) => x.photos?.includes(id)) ?? fail("err_not_found", 404);
+      const holder = t ?? d;
+      holder.photos = holder.photos.filter((x) => x !== id);
+      logWith({ kind: "photo", tableId: t?.id, by: staff.by, data: { action: "remove", imageId: id } });
     });
     await dropPhoto(id);
-    await log({ kind: "photo", locationId: doc.id, tableId, by: staff.by, data: { action: "remove", imageId: id } });
     return c.json(await photosRes(doc, staff.by));
   });
 }
@@ -48330,10 +48371,15 @@ function memoryStorage(file) {
     chain = p.catch(() => void 0);
     return p;
   };
+  const withLog = (fn) => {
+    const lines = [];
+    return { result: fn((e) => void lines.push(clone(e))), lines };
+  };
   return {
     ping: async () => void 0,
-    createUser: (u) => serial(() => {
+    createUser: (u, log = []) => serial(() => {
       if ([...users.values()].some((x) => norm(x.email) === norm(u.email))) return false;
+      events2.push(...clone(log));
       users.set(u.id, clone(u));
       save();
       return true;
@@ -48359,8 +48405,9 @@ function memoryStorage(file) {
     updateUser: (id, fn) => serial(() => {
       const u = users.get(id);
       if (!u) return null;
-      const next = fn(clone(u));
+      const { result: next, lines } = withLog((logWith) => fn(clone(u), logWith));
       users.set(id, clone(next));
+      events2.push(...lines);
       save();
       return clone(next);
     }),
@@ -48386,7 +48433,8 @@ function memoryStorage(file) {
       const l = locations2.get(id);
       return l ? clone(l) : null;
     },
-    createLocation: (doc) => serial(() => {
+    createLocation: (doc, log = []) => serial(() => {
+      events2.push(...clone(log));
       locations2.set(doc.id, clone(doc));
       save();
     }),
@@ -48394,10 +48442,9 @@ function memoryStorage(file) {
       const l = locations2.get(id);
       if (!l) return null;
       const doc = clone(l);
-      const entries = [];
-      const result = fn(doc, (e) => void entries.push(clone(e)));
+      const { result, lines } = withLog((logWith) => fn(doc, logWith));
       locations2.set(id, clone(doc));
-      events2.push(...entries);
+      events2.push(...lines);
       save();
       return { doc: clone(doc), result };
     }),
@@ -48415,8 +48462,9 @@ function memoryStorage(file) {
       const e = playEvents.get(id);
       return e ? clone(e) : null;
     },
-    createPlayEvent: (ev) => serial(() => {
+    createPlayEvent: (ev, log = []) => serial(() => {
       if (playEvents.has(ev.id)) return false;
+      events2.push(...clone(log));
       playEvents.set(ev.id, clone(ev));
       save();
       return true;
@@ -48425,8 +48473,9 @@ function memoryStorage(file) {
       const e = playEvents.get(id);
       if (!e) return null;
       const ev = clone(e);
-      const result = fn(ev);
+      const { result, lines } = withLog((logWith) => fn(ev, logWith));
       playEvents.set(id, clone(ev));
+      events2.push(...lines);
       save();
       return { ev: clone(ev), result };
     }),
@@ -48495,8 +48544,9 @@ function memoryStorage(file) {
       sports.set(s.id, clone(s));
       save();
     }),
-    createGame: (g) => serial(() => {
+    createGame: (g, log = []) => serial(() => {
       if (games.has(g.id)) return false;
+      events2.push(...clone(log));
       games.set(g.id, clone(g));
       save();
       return true;
@@ -48509,8 +48559,9 @@ function memoryStorage(file) {
       const g = games.get(id);
       if (!g) return null;
       const next = clone(g);
-      const result = fn(next);
+      const { result, lines } = withLog((logWith) => fn(next, logWith));
       games.set(id, clone(next));
+      events2.push(...lines);
       save();
       return { game: clone(next), result };
     }),
@@ -48689,18 +48740,21 @@ async function mysqlStorage(config) {
     }
   };
   const isTaken = (e) => e.code === "ER_DUP_ENTRY";
-  const inserted = async (sql, values) => {
+  const writeLog = async (conn, entries) => {
+    const rows = entries.map(({ at, kind, locationId, tableId, userId, ...rest }) => [at, kind, locationId ?? null, tableId ?? null, userId ?? null, JSON.stringify(rest)]);
+    if (rows.length) await conn.query("INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES ?", [rows]);
+  };
+  const inserted = async (sql, values, log) => {
     try {
-      await pool.query(sql, values);
+      await inTransaction(async (conn) => {
+        await conn.query(sql, values);
+        await writeLog(conn, log);
+      });
       return true;
     } catch (e) {
       if (isTaken(e)) return false;
       throw e;
     }
-  };
-  const writeLog = async (conn, entries) => {
-    const rows = entries.map(({ at, kind, locationId, tableId, userId, ...rest }) => [at, kind, locationId ?? null, tableId ?? null, userId ?? null, JSON.stringify(rest)]);
-    if (rows.length) await conn.query("INSERT INTO play_events (at, kind, location_id, table_id, user_id, data) VALUES ?", [rows]);
   };
   const tokensOf = (doc) => doc.tables.map((t) => t.qrToken);
   const indexQr = async (conn, id, before, after) => {
@@ -48713,21 +48767,12 @@ async function mysqlStorage(config) {
     async ping() {
       await pool.query({ sql: "SELECT 1", timeout: 2e3 });
     },
-    async createUser(u) {
-      try {
-        await pool.query("INSERT INTO play_users (id, email, name, created_at, data, google_sub) VALUES (?, ?, ?, ?, ?, ?)", [
-          u.id,
-          norm(u.email),
-          u.name,
-          u.createdAt,
-          JSON.stringify(u),
-          u.googleSub ?? null
-        ]);
-        return true;
-      } catch (e) {
-        if (isTaken(e)) return false;
-        throw e;
-      }
+    async createUser(u, log = []) {
+      return inserted(
+        "INSERT INTO play_users (id, email, name, created_at, data, google_sub) VALUES (?, ?, ?, ?, ?, ?)",
+        [u.id, norm(u.email), u.name, u.createdAt, JSON.stringify(u), u.googleSub ?? null],
+        log
+      );
     },
     async getUser(id) {
       const [rows] = await pool.query("SELECT data FROM play_users WHERE id = ?", [id]);
@@ -48754,13 +48799,15 @@ async function mysqlStorage(config) {
     updateUser: (id, fn) => inTransaction(async (conn) => {
       const [rows] = await conn.query("SELECT data FROM play_users WHERE id = ? FOR UPDATE", [id]);
       if (!rows.length) return null;
-      const next = fn(userOf(rows[0]));
+      const entries = [];
+      const next = fn(userOf(rows[0]), (e) => void entries.push(e));
       await conn.query("UPDATE play_users SET name = ?, data = ?, google_sub = ? WHERE id = ?", [
         next.name,
         JSON.stringify(next),
         next.googleSub ?? null,
         id
       ]);
+      await writeLog(conn, entries);
       return next;
     }),
     async deleteUser(id) {
@@ -48794,9 +48841,10 @@ async function mysqlStorage(config) {
       const [rows] = await pool.query("SELECT data FROM play_locations WHERE id = ?", [id]);
       return rows.length ? upgradeDoc(JSON.parse(rows[0].data)) : null;
     },
-    createLocation: (doc) => inTransaction(async (conn) => {
+    createLocation: (doc, log = []) => inTransaction(async (conn) => {
       await conn.query("INSERT INTO play_locations (id, data, updated_at) VALUES (?, ?, ?)", [doc.id, JSON.stringify(doc), Date.now()]);
       await indexQr(conn, doc.id, [], tokensOf(doc));
+      await writeLog(conn, log);
     }),
     updateLocation: (id, fn) => inTransaction(async (conn) => {
       const [rows] = await conn.query("SELECT data FROM play_locations WHERE id = ? FOR UPDATE", [id]);
@@ -48830,26 +48878,26 @@ async function mysqlStorage(config) {
       const [rows] = await pool.query("SELECT data FROM play_event_docs WHERE id = ?", [id]);
       return rows.length ? evOf(rows[0]) : null;
     },
-    async createPlayEvent(ev) {
-      return inserted("INSERT INTO play_event_docs (id, location_id, starts_at, data, updated_at) VALUES (?, ?, ?, ?, ?)", [
-        ev.id,
-        ev.locationId,
-        ev.startsAt,
-        JSON.stringify(ev),
-        Date.now()
-      ]);
+    async createPlayEvent(ev, log = []) {
+      return inserted(
+        "INSERT INTO play_event_docs (id, location_id, starts_at, data, updated_at) VALUES (?, ?, ?, ?, ?)",
+        [ev.id, ev.locationId, ev.startsAt, JSON.stringify(ev), Date.now()],
+        log
+      );
     },
     updatePlayEvent: (id, fn) => inTransaction(async (conn) => {
       const [rows] = await conn.query("SELECT data FROM play_event_docs WHERE id = ? FOR UPDATE", [id]);
       if (!rows.length) return null;
       const ev = evOf(rows[0]);
-      const result = fn(ev);
+      const entries = [];
+      const result = fn(ev, (e) => void entries.push(e));
       await conn.query("UPDATE play_event_docs SET starts_at = ?, data = ?, updated_at = GREATEST(?, updated_at + 1) WHERE id = ?", [
         ev.startsAt,
         JSON.stringify(ev),
         Date.now(),
         id
       ]);
+      await writeLog(conn, entries);
       return { ev, result };
     }),
     log: (e) => writeLog(pool, [e]),
@@ -48926,15 +48974,12 @@ async function mysqlStorage(config) {
       await conn.query("UPDATE play_feedback SET data = ? WHERE id = ?", [JSON.stringify(next), id]);
       return next;
     }),
-    async createGame(g) {
-      return inserted("INSERT INTO play_games (id, booking_id, at, user_ids, has_locals, data) VALUES (?, ?, ?, ?, ?, ?)", [
-        g.id,
-        g.bookingId,
-        g.at,
-        gameUsers(g),
-        hasLocals(g),
-        JSON.stringify(g)
-      ]);
+    async createGame(g, log = []) {
+      return inserted(
+        "INSERT INTO play_games (id, booking_id, at, user_ids, has_locals, data) VALUES (?, ?, ?, ?, ?, ?)",
+        [g.id, g.bookingId, g.at, gameUsers(g), hasLocals(g), JSON.stringify(g)],
+        log
+      );
     },
     async getGame(id) {
       const [rows] = await pool.query("SELECT data FROM play_games WHERE id = ?", [id]);
@@ -48944,8 +48989,10 @@ async function mysqlStorage(config) {
       const [rows] = await conn.query("SELECT data FROM play_games WHERE id = ? FOR UPDATE", [id]);
       if (!rows[0]) return null;
       const game = JSON.parse(rows[0].data);
-      const result = fn(game);
+      const entries = [];
+      const result = fn(game, (e) => void entries.push(e));
       await conn.query("UPDATE play_games SET user_ids = ?, has_locals = ?, data = ? WHERE id = ?", [gameUsers(game), hasLocals(game), JSON.stringify(game), id]);
+      await writeLog(conn, entries);
       return { game, result };
     }),
     async listGames(q) {
