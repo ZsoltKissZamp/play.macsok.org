@@ -442,6 +442,7 @@ export const hu = {
   ev_mode_monster_dyp: 'Monster DYP',
   ev_mode_last_one_standing: 'Last one standing',
   ev_mode_whist: 'Whist',
+  ev_mode_fixed_positions: 'Fix pozíciók',
   ev_status_draft: 'Piszkozat',
   ev_status_published: 'Közzétéve',
   ev_status_finished: 'Lezárva',

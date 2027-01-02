@@ -2,9 +2,11 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { eventMailText, eventPushText, mailText } from '../../server/mail';
+import { EVENT_MODES } from '../../shared/types';
 import { hu } from '../../src/i18n/hu';
 import { detectLang, formsOf, LANGS, loadLang, loadStaffTexts, translate } from '../../src/i18n/index';
 import { hu as huStaff } from '../../src/i18n/staff/hu';
+import { modeKey } from '../../src/ui/pages/event/common';
 
 const params = (s: string) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort();
 
@@ -22,6 +24,11 @@ describe('translations', () => {
       }
     }
     expect(Object.keys(huStaff).filter((k) => k in hu)).toEqual([]);
+  });
+
+  // The key is built at run time, so the type check does not notice a missing one.
+  it('every tournament system an event may have has its name', () => {
+    expect(EVENT_MODES.filter((mode) => !(modeKey(mode) in hu))).toEqual([]);
   });
 
   it('a word after a number has as many forms as its language tells apart', async () => {
