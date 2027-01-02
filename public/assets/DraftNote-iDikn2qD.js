@@ -1,1 +1,0 @@
-import{Ut as e,gn as t,qt as n}from"./index-CdPlrA9W.js";var r=n();function i({onDrop:n}){let i=t();return r.jsxs(`div`,{className:`alert alert-ok row between`,role:`status`,children:[r.jsx(`span`,{children:i(`tn_draft_on`)}),r.jsx(e,{type:`button`,size:`dense`,onClick:n,children:i(`tn_draft_drop`)})]})}export{i as t};
