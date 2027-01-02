@@ -428,6 +428,7 @@ export const en: Record<BaseKey, string> = {
   ev_mode_monster_dyp: 'Monster DYP',
   ev_mode_last_one_standing: 'Last one standing',
   ev_mode_whist: 'Whist',
+  ev_mode_fixed_positions: 'Fixed positions',
   ev_status_draft: 'Draft',
   ev_status_published: 'Published',
   ev_status_finished: 'Finished',
